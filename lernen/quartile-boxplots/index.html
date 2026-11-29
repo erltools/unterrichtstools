@@ -146,25 +146,26 @@ input.zahl.falsch { border-color: var(--err); }
 .liste span { font-size: 22px; font-weight: 700; padding: 6px 10px; background: rgba(34,197,94,.14); color: var(--ok); border-radius: 10px; }
 .liste .leer { color: var(--muted); font-size: 17px; padding: 0 6px; background: none; font-weight: 400; }
 
-/* Ergebnis */
-.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 20px; padding: 24px; display: grid; gap: 16px; }
-.ergebnis .marke { color: #475569; }
-.ergebnis h2 { font-size: clamp(26px, 4vw, 36px); }
-.ergebnis input.name { font: inherit; font-size: 24px; font-weight: 700; border: 2px solid #cbd5e1; border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; color: #0f172a; background: #fff; }
-.ergebnis table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
-.ergebnis th, .ergebnis td { padding: 10px 8px; border-bottom: 2px solid #e2e8f0; text-align: left; vertical-align: middle; }
-.ergebnis th { font-size: 15px; color: #475569; }
-.ergebnis td.zahl, .ergebnis th.zahl { text-align: center; }
-.e-stufe { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 8px; border-radius: 8px; margin: 2px 4px 2px 0; border: 2px solid #cbd5e1; color: #94a3b8; }
-.e-stufe.fertig { border-color: #16a34a; background: #dcfce7; color: #166534; }
-.selbst { display: flex; gap: 10px; flex-wrap: wrap; }
-.selbst button { font: inherit; font-size: 18px; font-weight: 700; border: 2px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 12px; min-height: 52px; padding: 0 16px; cursor: pointer; }
-.selbst button[aria-pressed="true"] { background: #0f172a; color: #fff; border-color: #0f172a; }
-.summe { display: flex; gap: 12px; flex-wrap: wrap; }
-.summe div { flex: 1 1 150px; background: #e2e8f0; border-radius: 14px; padding: 12px 14px; }
-.summe b { display: block; font-size: 32px; line-height: 1.1; }
-.zeit { font-size: 17px; color: #475569; }
-
+/* Ergebnis: kompakt, passt als Screenshot auch auf einen Handybildschirm */
+.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 18px; padding: 16px 18px; display: grid; gap: 12px; width: 100%; max-width: 440px; justify-self: center; }
+.ergebnis .marke { color: #475569; font-size: 13px; }
+.ergebnis h2 { font-size: 26px; }
+.ergebnis .zeit { font-size: 15px; color: #475569; }
+.pruefcode { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 14px; }
+.pruefcode span { font-size: 14px; color: #cbd5e1; }
+.pruefcode b { font-size: 28px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.summe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.summe div { background: #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.2; }
+.summe b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.e-zeilen { display: grid; gap: 0; }
+.e-zeile { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 2px solid #e2e8f0; font-size: 15px; }
+.e-zeile:last-child { border-bottom: 0; }
+.e-zeile .name { flex: 1; font-weight: 700; min-width: 0; }
+.e-zeile .tipps { font-size: 13px; color: #475569; white-space: nowrap; }
+.e-stufen { display: flex; gap: 4px; }
+.e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
+.e-legende { font-size: 13px; color: #475569; }
 /* QR-Overlay */
 .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
 .overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; }
@@ -775,46 +776,49 @@ function schrittGeloest(mitLoesung) {
 }
 
 // ---------- Ergebnisbildschirm ----------
+// Prüfcode: wird einmal pro Gerät zufällig erzeugt und bleibt gleich. Schicken zwei Kinder denselben Code,
+// stammt der Screenshot vom selben Gerät. Er verrät nichts über das Kind und geht an keinen Server.
+function geraetecode() {
+  let c = store.get('lernen-geraetecode', '');
+  if (!/^[A-Z]{3}-\d{3}$/.test(c)) {
+    const B = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+    const r = crypto.getRandomValues(new Uint32Array(4));
+    c = B[r[0] % B.length] + B[r[1] % B.length] + B[r[2] % B.length] + '-' + String(r[3] % 900 + 100);
+    store.set('lernen-geraetecode', c);
+  }
+  return c;
+}
 function zeigeErgebnis31() {
   document.title = 'Ergebnis 3.1 Quartile';
-  const e = stand.ergebnisInfo || {};
-  let sumA = 0, sumAnh = 0, sumG = 0, sumT = 0, stufenFertig = 0;
+  let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
   const zeilen = STATIONEN_31.map((s, i) => {
     const st = stStand('3.1', s.id);
-    sumA += st.aufgaben; sumAnh += st.anhieb; sumG += st.geloest; sumT += st.tipps;
+    sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
     STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
-    return `<tr><td><b>${i + 1}. ${s.titel}</b></td><td>${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</td>
-      <td class="zahl">${st.geloest} / ${st.aufgaben}</td><td class="zahl">${st.anhieb}</td><td class="zahl">${st.tipps}</td></tr>`;
+    return `<div class="e-zeile"><span class="name">${i + 1}. ${s.titel}</span>
+      <span class="e-stufen">${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}" title="${x}">${st.stufen[x] ? '✓' : x[0].toUpperCase()}</span>`).join('')}</span></div>`;
   }).join('');
   const jetzt = new Date();
-  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-  const selbst = e.selbst || '';
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3.1" style="text-decoration:none">‹ 3.1 Quartile</a></header>
   <section class="ergebnis" id="ergebnis">
-    <div><span class="marke">${EINHEIT.klasse} · ${EINHEIT.titel}</span><h2>Ergebnis: 3.1 Quartile</h2><div class="zeit">${zeit}</div></div>
-    <input class="name" id="eName" placeholder="Dein Name oder Kürzel" value="${esc(e.name || '')}" autocomplete="off" aria-label="Name oder Kürzel">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis 3.1 Quartile</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
-      <div><b>${stufenFertig} / ${STATIONEN_31.length * 3}</b>Stufen geschafft</div>
-      <div><b>${sumG} / ${sumA}</b>Aufgaben gelöst</div>
-      <div><b>${sumAnh}</b>auf Anhieb richtig</div>
-      <div><b>${sumT}</b>Tipps genutzt</div>
+      <div><b>${stufenFertig}/${STATIONEN_31.length * 3}</b>Stufen</div>
+      <div><b>${sumG}/${sumA}</b>gelöst</div>
+      <div><b>${sumT}</b>Tipps</div>
     </div>
-    <div style="overflow-x:auto"><table><tr><th>Station</th><th>Stufen</th><th class="zahl">gelöst</th><th class="zahl">auf Anhieb</th><th class="zahl">Tipps</th></tr>${zeilen}</table></div>
-    <div style="display:grid;gap:8px"><b>So sicher fühle ich mich:</b>
-      <div class="selbst">${['Kann ich gut', 'Geht so', 'Noch unsicher'].map((t) => `<button type="button" data-selbst="${t}" aria-pressed="${selbst === t}">${t === 'Kann ich gut' ? '😊' : t === 'Geht so' ? '😐' : '😟'} ${t}</button>`).join('')}</div>
-    </div>
+    <div class="e-zeilen">${zeilen}</div>
+    <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
   </section>
-  <p class="muted klein">Mach einen Screenshot von diesem Bildschirm und gib ihn ab. Der Name wird nur auf diesem Gerät gemerkt.</p>
-  <div class="knopfreihe"><button class="btn klein" type="button" id="eReset">Alles zurücksetzen</button></div>`;
-  $('eName').addEventListener('input', (ev) => { stand.ergebnisInfo = Object.assign(stand.ergebnisInfo || {}, { name: ev.target.value }); sichern(); });
-  app.querySelectorAll('[data-selbst]').forEach((b) => { b.onclick = () => { stand.ergebnisInfo = Object.assign(stand.ergebnisInfo || {}, { selbst: b.dataset.selbst }); sichern(); app.querySelectorAll('[data-selbst]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
   const r = $('eReset'); let sicher = false;
   r.onclick = () => {
-    if (!sicher) { sicher = true; r.textContent = 'Wirklich alles löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Alles zurücksetzen'; r.classList.remove('primaer'); }, 4000); return; }
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
     stand = {}; sichern(); zeigeErgebnis31();
   };
 }
-
 // ---------- QR-Code ----------
 function zeigeQr(id, titel) {
   const url = location.href.split('#')[0] + '#' + id;
