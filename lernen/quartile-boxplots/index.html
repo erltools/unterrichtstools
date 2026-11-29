@@ -464,13 +464,13 @@ const sichern = () => store.set(SPEICHER, stand);
 function zeigeUebersicht() {
   document.title = 'Quartile und Boxplots';
   let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><h1>${EINHEIT.titel}</h1>
-    <p class="muted">Tippe auf ein Unterkapitel. Mit „Zeigen“ erscheint ein QR-Code für das Smartboard, damit die Klasse direkt dort landet.</p></header><div class="kapitel">`;
+    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     const id = k.id || k.nr;
     h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
     h += k.aktiv ? `<a class="titel" href="#${id}">${k.titel}</a>` : `<span class="titel" style="font-size:23px;font-weight:700">${k.titel}</span>`;
     h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
-    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${id}" data-titel="${k.nr} ${k.titel}">Zeigen</button><a class="btn klein primaer" href="#${id}">Öffnen</a>` : ''}</div></div>`;
+    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${id}" data-titel="${k.nr} ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${id}">Öffnen</a>` : ''}</div></div>`;
   });
   h += '</div>';
   app.innerHTML = h;
@@ -486,7 +486,7 @@ function zeigeKapitel31() {
     h += `<a class="station" href="#3.1/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
       <div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div></a>`;
   });
-  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#3.1/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="3.1" data-titel="3.1 Quartile">QR-Code zeigen</button></div>`;
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#3.1/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="3.1" data-titel="3.1 Quartile">Teilen</button></div>`;
   app.innerHTML = h;
 }
 
