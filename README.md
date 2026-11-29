@@ -16,6 +16,7 @@ Vorschau ohne Server-Funktionen: https://erltools.github.io/unterrichtstools/
 | Mathefußball | `mathefussball/` |
 | Vokabelfußball | `vokabelfussball/` (Listen lokal im Browser; geteilte Listen per 5-stelligem Code in `vokabelfussball/listen/`, braucht PHP, Löschung nach 5 Jahren ohne Abruf) |
 | Sitzplan-Würfel | `sitzplan/` (Klassen und Pläne nur lokal im Browser) |
+| Lerneinheit Quartile und Boxplots (Mathe Kl. 8) | `lernen/quartile-boxplots/` (Aufgaben zufällig erzeugt, Fortschritt nur lokal im Browser) |
 
 Impressum und Datenschutzerklärung liegen in `impressum/` und `datenschutz/` (Stil: `gemeinsam/textseite.css`), verlinkt unten auf der Startseite. Name, Anschrift und E-Mail stehen absichtlich nicht im Repo: `gemeinsam/kontakt.php` liest sie aus `kontakt.php` eine Ebene über `httpdocs` auf dem Server. Fehlt die Datei, zeigen die Seiten gelbe Platzhalter. Auf GitHub Pages laufen diese beiden PHP-Seiten nicht. Neue Tools, die Daten auf dem Server speichern oder neue Gerätefunktionen nutzen, müssen in der Datenschutzerklärung ergänzt werden.
 
@@ -26,5 +27,7 @@ Zurück-Link: Jedes Tool bindet `gemeinsam/zurueck.css` ein und setzt `<a class=
 Schrift: Atkinson Hyperlegible liegt lokal in `schrift/` (SIL Open Font License), damit keine Verbindung zu Google Fonts entsteht. Neue Tools binden `schrift/schrift.css` ein.
 
 Runden-Tools (Wortwolke, Abstimmung, Gruppen einteilen): Gemeinsamer Server-Teil in `gemeinsam/runden.php` (Runden als JSON-Dateien im `daten/`-Ordner des Tools, 4-stelliger Code, Löschung nach 24 h), gemeinsamer Browser-Teil in `gemeinsam/runde.js` und `gemeinsam/qrcode.js`, gemeinsames Aussehen in `gemeinsam/runde.css`. Jedes Tool hat eine eigene `api.php` mit seinen Aktionen und einen `daten/`-Ordner mit `.htaccess` (kein direkter Zugriff).
+
+Lerneinheiten liegen in `lernen/<thema>/`, folgen dem Aufbau des Schulbuchs (Unterkapitel wie im Buch, keine Aufgabentypen vorgreifen) und verlinken zurück mit `href="../../"`. Jedes Unterkapitel ist per Adresse mit `#3.1` usw. direkt erreichbar (für QR-Codes am Smartboard). Quartile nach der Buchregel: Rangplatz n·1/4 (bzw. 2/4, 3/4); nicht ganzzahlig → nächsthöherer Rangplatz, ganzzahlig → Mittelwert aus diesem und dem nächsten.
 
 Hochladen: netcup holt `main` über die Git-Verbindung in Plesk automatisch nach `/klassenkit.de/httpdocs` (Webhook in GitHub). Rundendaten (`*/daten/*.json`) liegen nicht im Repo und bleiben dabei erhalten.
