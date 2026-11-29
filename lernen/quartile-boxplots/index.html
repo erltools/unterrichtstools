@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Quartile und Boxplots</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<style>
+/* Lerneinheit Klasse 8: Daten, Quartile und Boxplots.
+   Aufbau wie im Schulbuch (3.1, 3.2, 3.3, Abschluss). Alle Aufgaben werden zufällig erzeugt.
+   Nichts wird an einen Server geschickt. Nur die Häkchen und Zähler liegen im Browser (localStorage). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --minmax: #60a5fa; --quartil: #c084fc; --median: #f87171; --ok: #22c55e; --err: #ef4444; --gelb: #facc15;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
+main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
+.tipp table.rang th { background: #2a2a1e; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
+h3 { margin: 0; font-size: 21px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.klein { font-size: 16px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+.kopfzeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kopfzeile .platz { flex: 1; }
+.marke { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+button.btn, a.btn {
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: 14px; min-height: 52px; padding: 0 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center;
+}
+button.btn:focus-visible, a.btn:focus-visible, input:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+button.btn:disabled { opacity: .35; cursor: default; }
+.btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.gruen { background: var(--ok); color: #06210f; border-color: var(--ok); }
+.btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Übersicht der Einheit */
+.kapitel { display: grid; gap: 12px; }
+.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--minmax); }
+.kap a.titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
+.kap a.titel:hover { text-decoration: underline; }
+.kap.bald { opacity: .5; }
+.kap.bald .nr { color: var(--muted); }
+.kap .knopfreihe { justify-content: flex-end; }
+@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Unterkapitel */
+.stationen { display: grid; gap: 12px; }
+.station { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--fg); text-decoration: none; }
+.station:hover, .station:focus-visible { border-color: var(--fg); outline: none; }
+.station strong { font-size: 21px; display: block; }
+.stufen { display: flex; gap: 6px; }
+.stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
+.stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 600px) { .station { grid-template-columns: 1fr; } }
+
+/* Rangliste als Tabelle */
+.tabwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+table.rang { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+table.rang th { text-align: left; padding: 6px 12px 6px 0; font-size: 15px; color: var(--muted); white-space: nowrap; font-weight: 700; position: sticky; left: 0; background: var(--panel); z-index: 1; }
+table.rang td { text-align: center; min-width: 50px; padding: 8px 6px; border-left: 1px solid var(--line); }
+table.rang tr.platz td { font-size: 15px; color: var(--muted); }
+table.rang tr.wert td { font-size: 21px; font-weight: 700; border-top: 1px solid var(--line); }
+table.rang td.hl-minmax { color: var(--minmax); background: rgba(96,165,250,.14); }
+table.rang td.hl-quartil { color: var(--quartil); background: rgba(192,132,252,.16); }
+table.rang td.hl-median { color: var(--median); background: rgba(248,113,113,.16); }
+table.rang td.hl-tipp { background: rgba(250,204,21,.22); color: var(--gelb); }
+table.rang tr.marker td { font-size: 15px; font-weight: 700; border-left-color: transparent; padding-top: 2px; line-height: 1.2; }
+.c-minmax { color: var(--minmax); } .c-quartil { color: var(--quartil); } .c-median { color: var(--median); }
+
+/* Formeln: x̃ mit eigener Tilde (sicherer als das kombinierende Zeichen) */
+.med { position: relative; display: inline-block; font-style: italic; }
+.med::before { content: "~"; position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font-style: normal; font-size: .9em; }
+.var { font-style: italic; }
+sub { font-size: .65em; line-height: 0; }
+
+/* Merkwissen */
+.merk { background: #13263d; border: 2px dashed #3b6ea5; border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.schrittinfo { min-height: 3.2em; font-size: 20px; }
+.rechnung { font-variant-numeric: tabular-nums; background: var(--panel2); border-radius: 12px; padding: 10px 14px; }
+.bereiche { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; font-size: 15px; color: var(--muted); }
+.bereiche span { border-top: 3px solid var(--line); padding-top: 4px; }
+
+/* Aufgabe */
+.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.fortschritt i.jetzt { border-color: var(--fg); }
+.fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
+.fortschritt i.halb { background: var(--gelb); border-color: var(--gelb); }
+.fortschritt i.nein { background: var(--err); border-color: var(--err); }
+.stufenwahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.stufenwahl .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.aufgabentext { font-size: 21px; }
+.felder { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.feld { display: grid; gap: 4px; }
+.feld label { font-size: 17px; font-weight: 700; }
+input.zahl {
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--fg); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; font-variant-numeric: tabular-nums;
+}
+input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
+input.zahl.falsch { border-color: var(--err); }
+.feld .loes { font-size: 15px; color: var(--gelb); }
+.tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
+.meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
+.meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
+.loesung { background: var(--panel2); border-radius: 12px; padding: 12px 16px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; }
+.aktionen .btn { flex: 1 1 160px; }
+
+/* Schritte */
+.schritte { display: grid; gap: 10px; }
+.schritt { display: grid; gap: 8px; }
+.schritt.erledigt { color: var(--muted); }
+.schritt.erledigt b { color: var(--ok); }
+.schritt .zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.schritt input.zahl { width: 160px; }
+.janein .btn { min-width: 100px; }
+
+/* Rangliste legen */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; min-height: 64px; }
+.chip { font: inherit; font-size: 24px; font-weight: 700; min-width: 64px; min-height: 58px; padding: 0 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel2); color: var(--fg); cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip.weg { visibility: hidden; }
+.chip.falsch { border-color: var(--err); background: rgba(239,68,68,.2); }
+.chip.tipp { border-color: var(--gelb); background: rgba(250,204,21,.2); }
+.liste { display: flex; flex-wrap: wrap; gap: 6px; min-height: 64px; align-items: center; padding: 8px; border: 2px dashed var(--line); border-radius: 14px; font-variant-numeric: tabular-nums; }
+.liste span { font-size: 22px; font-weight: 700; padding: 6px 10px; background: rgba(34,197,94,.14); color: var(--ok); border-radius: 10px; }
+.liste .leer { color: var(--muted); font-size: 17px; padding: 0 6px; background: none; font-weight: 400; }
+
+/* Ergebnis */
+.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 20px; padding: 24px; display: grid; gap: 16px; }
+.ergebnis .marke { color: #475569; }
+.ergebnis h2 { font-size: clamp(26px, 4vw, 36px); }
+.ergebnis input.name { font: inherit; font-size: 24px; font-weight: 700; border: 2px solid #cbd5e1; border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; color: #0f172a; background: #fff; }
+.ergebnis table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ergebnis th, .ergebnis td { padding: 10px 8px; border-bottom: 2px solid #e2e8f0; text-align: left; vertical-align: middle; }
+.ergebnis th { font-size: 15px; color: #475569; }
+.ergebnis td.zahl, .ergebnis th.zahl { text-align: center; }
+.e-stufe { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 8px; border-radius: 8px; margin: 2px 4px 2px 0; border: 2px solid #cbd5e1; color: #94a3b8; }
+.e-stufe.fertig { border-color: #16a34a; background: #dcfce7; color: #166534; }
+.selbst { display: flex; gap: 10px; flex-wrap: wrap; }
+.selbst button { font: inherit; font-size: 18px; font-weight: 700; border: 2px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 12px; min-height: 52px; padding: 0 16px; cursor: pointer; }
+.selbst button[aria-pressed="true"] { background: #0f172a; color: #fff; border-color: #0f172a; }
+.summe { display: flex; gap: 12px; flex-wrap: wrap; }
+.summe div { flex: 1 1 150px; background: #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+.summe b { display: block; font-size: 32px; line-height: 1.1; }
+.zeit { font-size: 17px; color: #475569; }
+
+/* QR-Overlay */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
+.overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; }
+.overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
+.overlay .qr svg { width: 100%; height: auto; display: block; }
+.overlay .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<main id="app"></main>
+<div class="overlay" id="qrOverlay" hidden>
+  <div class="inhalt">
+    <h2 id="qrTitel"></h2>
+    <div class="qr" id="qrBild"></div>
+    <div class="url" id="qrUrl"></div>
+    <button class="btn" type="button" id="qrZu">Schließen</button>
+  </div>
+</div>
+<script src="../../gemeinsam/qrcode.js"></script>
+<script>
+'use strict';
+// ---------- Hilfen ----------
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const rund = (x) => Math.round(x * 1e6) / 1e6;
+const fmt = (x) => rund(x).toLocaleString('de-DE', { maximumFractionDigits: 4, useGrouping: false });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function parseZahl(s) {
+  const t = String(s).replace(/[a-zA-Z€%\s]/g, '').replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return parseFloat(t);
+}
+const gleich = (a, b) => a !== null && Math.abs(a - b) < 1e-6;
+
+const MED = '<span class="med">x</span>';
+const QU = '<span class="var">q</span><sub>u</sub>';
+const QO = '<span class="var">q</span><sub>o</sub>';
+const XMIN = '<span class="var">x</span><sub>Min</sub>';
+const XMAX = '<span class="var">x</span><sub>Max</sub>';
+const Q = '<span class="var">q</span>';
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- Mathematik: Regel aus dem Buch ----------
+// Rangplatz = n · p. Nicht ganzzahlig: nächsthöherer Rangplatz. Ganzzahlig: Mittelwert aus diesem und dem nächsten Rangplatz.
+function kennwert(a, z, nenner) { // a sortiert, Anteil z/nenner (1/4, 2/4, 3/4)
+  const n = a.length;
+  if ((n * z) % nenner === 0) { const r = n * z / nenner; return { wert: rund((a[r - 1] + a[r]) / 2), r: r, ganz: true, plaetze: [r, r + 1] }; }
+  const r = n * z / nenner; const c = Math.ceil(r);
+  return { wert: a[c - 1], r: r, ganz: false, plaetze: [c] };
+}
+function kenngroessen(werte) {
+  const a = werte.slice().sort((x, y) => x - y);
+  const qu = kennwert(a, 1, 4), med = kennwert(a, 2, 4), qo = kennwert(a, 3, 4);
+  return { a, n: a.length, min: a[0], max: a[a.length - 1], spann: rund(a[a.length - 1] - a[0]), qu, med, qo, q: rund(qo.wert - qu.wert) };
+}
+const ANTEIL = { qu: [1, 4, '1/4'], med: [2, 4, '2/4'], qo: [3, 4, '3/4'] };
+const NAME = { qu: 'unteres Quartil ' + QU, med: 'Median ' + MED, qo: 'oberes Quartil ' + QO };
+const KURZ = { qu: QU, med: MED, qo: QO };
+const FARBE = { qu: 'quartil', med: 'median', qo: 'quartil' };
+
+function rechenweg(k, key) { // Text wie im Merkwissen
+  const [z, , txt] = ANTEIL[key]; const w = k[key];
+  let s = `${k.n} · ${txt} = ${fmt(w.r)}. `;
+  if (w.ganz) s += `Das ist ganzzahlig, also Mittelwert aus Rangplatz ${w.plaetze[0]} und ${w.plaetze[1]}: (${fmt(k.a[w.plaetze[0] - 1])} + ${fmt(k.a[w.plaetze[1] - 1])}) : 2 = ${fmt(w.wert)}`;
+  else s += `Das ist nicht ganzzahlig, also der nächsthöhere Rangplatz ${w.plaetze[0]}: Wert ${fmt(w.wert)}`;
+  return s;
+}
+
+// ---------- Zufallsdaten ----------
+function zahlen(n, lo, hi, opt = {}) {
+  const schritt = opt.schritt || 1;
+  const moeglich = []; for (let v = lo; v <= hi; v += schritt) moeglich.push(v);
+  let out;
+  if (opt.verschieden && moeglich.length >= n) out = shuffle(moeglich).slice(0, n);
+  else {
+    out = []; for (let i = 0; i < n; i++) out.push(pick(moeglich));
+    if (opt.doppelte) { const i = rnd(0, n - 1); let j = rnd(0, n - 1); if (j === i) j = (i + 1) % n; out[j] = out[i]; }
+  }
+  const f = opt.faktor || 1;
+  return out.map((v) => rund(v * f));
+}
+const KONTEXTE = [
+  { satz: 'In einer Klasse wurde gefragt, wie viele Minuten der Schulweg dauert.', groesse: 'Schulweg', einheit: 'min', lo: 3, hi: 45 },
+  { satz: 'Die Klasse hat notiert, wie viele Nachrichten jede Person gestern bekommen hat.', groesse: 'Nachrichten', einheit: '', lo: 2, hi: 40 },
+  { satz: 'Im Sportunterricht wurde gezählt, wie viele Liegestütze in einer Minute geschafft wurden.', groesse: 'Liegestütze', einheit: '', lo: 5, hi: 42 },
+  { satz: 'Einige Jugendliche haben angegeben, wie viel Taschengeld sie pro Monat bekommen.', groesse: 'Taschengeld', einheit: '€', lo: 10, hi: 60, schritt: 5 },
+  { satz: 'Für eine Umfrage wurde die Bildschirmzeit am Wochenende notiert.', groesse: 'Bildschirmzeit', einheit: 'min', lo: 30, hi: 300, schritt: 10 },
+  { satz: 'Beim Sportfest wurden die Zeiten im 50-m-Lauf gemessen.', groesse: 'Zeit', einheit: 's', lo: 68, hi: 98, faktor: 0.1, schwer: true },
+  { satz: 'Die Mitglieder einer Basketball-AG haben ihre Körpergröße gemessen.', groesse: 'Größe', einheit: 'm', lo: 148, hi: 186, faktor: 0.01, schwer: true },
+  { satz: 'Beim Weitsprung wurden folgende Weiten gemessen.', groesse: 'Weite', einheit: 'm', lo: 280, hi: 470, faktor: 0.01, schwer: true }
+];
+const NAMEN = ['Aylin', 'Ben', 'Chiara', 'Deniz', 'Emil', 'Fatma', 'Gabriel', 'Hannah', 'Ilyas', 'Jule', 'Kerem', 'Lina', 'Mats', 'Nele', 'Oskar', 'Paula', 'Rami', 'Sofia', 'Tim', 'Yara', 'Zoe', 'Luca'];
+function kontextDaten(n, schwer) {
+  const pool = KONTEXTE.filter((k) => !!k.schwer === !!schwer);
+  const k = pick(pool);
+  const werte = zahlen(n, k.lo, k.hi, { schritt: k.schritt, faktor: k.faktor, doppelte: true });
+  return { k, werte, namen: shuffle(NAMEN).slice(0, n) };
+}
+const mitEinheit = (x, k) => fmt(x) + (k && k.einheit ? ' ' + k.einheit : '');
+
+// ---------- Darstellung der Rangliste ----------
+function ranglisteHtml(a, opt = {}) {
+  const hl = opt.hl || {}; const marker = opt.marker || {};
+  let h = '<div class="tabwrap"><table class="rang"><tr class="platz"><th>Rangplatz</th>';
+  a.forEach((_, i) => { h += `<td>${i + 1}</td>`; });
+  h += `</tr><tr class="wert"><th>${esc(opt.titel || 'Wert')}</th>`;
+  a.forEach((v, i) => { h += `<td class="${hl[i + 1] ? 'hl-' + hl[i + 1] : ''}" data-platz="${i + 1}">${fmt(v)}</td>`; });
+  h += '</tr>';
+  if (Object.keys(marker).length) {
+    h += '<tr class="marker"><th></th>';
+    a.forEach((_, i) => { const m = marker[i + 1]; h += `<td class="${m ? 'c-' + m[1] : ''}">${m ? m[0] : ''}</td>`; });
+    h += '</tr>';
+  }
+  return h + '</table></div>';
+}
+
+// ---------- Struktur der Einheit ----------
+const EINHEIT = {
+  titel: 'Daten, Quartile und Boxplots',
+  klasse: 'Klasse 8 · Kapitel 3',
+  kapitel: [
+    { nr: '3.1', titel: 'Quartile', text: 'Minimum, Maximum, Median, unteres und oberes Quartil bestimmen.', aktiv: true },
+    { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: false },
+    { nr: '3.3', titel: 'Kenngrößen vergleichen und interpretieren', text: 'Zwei Datenreihen vergleichen und Aussagen prüfen.', aktiv: false },
+    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Zusammenfassung und gemischter Test. Erst zum Schluss!', aktiv: false }
+  ]
+};
+
+// ---------- Stationen 3.1 ----------
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+const RUNDE = 5;      // Aufgaben pro Runde
+const GESCHAFFT = 4;  // so viele ohne Lösung gelöst = Stufe geschafft
+
+const STATIONEN_31 = [
+  { id: 's1', titel: 'Rangliste erstellen', text: 'Tippe die Werte der Größe nach an.', neu: neuRangliste },
+  { id: 's2', titel: 'Minimum, Maximum, Spannweite', text: 'Kleinsten und größten Wert finden, Spannweite berechnen.', neu: neuMinMax },
+  { id: 's3', titel: 'Rangplatz berechnen', text: 'Schritt für Schritt zu Median und Quartilen.', neu: neuSchritte },
+  { id: 's4', titel: 'Alle Kenngrößen bestimmen', text: 'Aus einer Rangliste alles auf einmal bestimmen.', neu: neuAlle },
+  { id: 's5', titel: 'Sachaufgaben', text: 'Erst die Rangliste, dann alle Kenngrößen.', neu: neuSach }
+];
+
+// Station 1: Rangliste legen
+function neuRangliste(stufe) {
+  let werte, k = null;
+  if (stufe === 'leicht') werte = zahlen(rnd(7, 9), 1, 40, { verschieden: true });
+  else if (stufe === 'mittel') werte = zahlen(rnd(10, 12), 1, 60, { doppelte: true });
+  else { const d = kontextDaten(rnd(12, 15), true); werte = d.werte; k = d.k; }
+  return {
+    art: 'rangliste', werte,
+    text: k ? `${esc(k.satz)} Erstelle eine Rangliste: Tippe die Werte vom kleinsten zum größten an.` : 'Erstelle eine Rangliste: Tippe die Werte vom kleinsten zum größten an.',
+    tipps: ['Suche immer den kleinsten Wert, der noch übrig ist. Gleiche Werte kommen direkt hintereinander.', 'Der nächste Wert ist gelb markiert.'],
+    einheit: k
+  };
+}
+
+// Station 2: Minimum, Maximum, Spannweite
+function neuMinMax(stufe) {
+  let werte, k = null, sortiert = true;
+  if (stufe === 'leicht') werte = zahlen(rnd(7, 10), 1, 40, { doppelte: true });
+  else if (stufe === 'mittel') werte = zahlen(rnd(11, 15), 20, 250, { doppelte: true });
+  else { const d = kontextDaten(rnd(10, 14), true); werte = d.werte; k = d.k; sortiert = false; }
+  const kg = kenngroessen(werte);
+  const darst = sortiert ? ranglisteHtml(kg.a) : `<p class="rechnung">${werte.map((v) => mitEinheit(v, k)).join(';  ')}</p>`;
+  return {
+    art: 'felder',
+    text: (k ? esc(k.satz) + ' ' : '') + (sortiert ? 'Bestimme aus der Rangliste Minimum, Maximum und Spannweite.' : 'Die Werte sind noch nicht geordnet. Bestimme Minimum, Maximum und Spannweite.'),
+    darst,
+    felder: [
+      { label: 'Minimum ' + XMIN, ans: kg.min },
+      { label: 'Maximum ' + XMAX, ans: kg.max },
+      { label: 'Spannweite', ans: kg.spann }
+    ],
+    tipps: [
+      'Das Minimum ist der kleinste Wert, das Maximum der größte. Spannweite = Maximum − Minimum.',
+      sortiert ? `Das Minimum steht auf Rangplatz 1, das Maximum auf Rangplatz ${kg.n}.` : `Der kleinste Wert ist ${fmt(kg.min)}. Suche jetzt noch den größten.`
+    ],
+    hlTipp: sortiert ? [1, kg.n] : null,
+    loesung: `Minimum ${fmt(kg.min)}, Maximum ${fmt(kg.max)}.<br>Spannweite = ${fmt(kg.max)} − ${fmt(kg.min)} = ${fmt(kg.spann)}`
+  };
+}
+
+// Station 3: Schritt für Schritt
+function neuSchritte(stufe) {
+  let n;
+  if (stufe === 'leicht') n = pick([7, 9, 11, 13, 15]);
+  else if (stufe === 'mittel') n = pick([8, 10, 12, 14, 16]);
+  else n = rnd(13, 20);
+  const werte = stufe === 'schwer' ? zahlen(n, 10, 99, { doppelte: true }) : zahlen(n, 1, 50, { doppelte: true });
+  const kg = kenngroessen(werte);
+  const key = pick(['qu', 'med', 'qo']);
+  const [z, nn, txt] = ANTEIL[key]; const w = kg[key];
+  const teilTipp = { qu: 'n · 1/4 heißt: n geteilt durch 4.', med: 'n · 2/4 ist dasselbe wie n geteilt durch 2.', qo: 'n · 3/4 heißt: erst durch 4 teilen, dann mal 3.' }[key];
+  const teilTipp2 = { qu: `${n} : 4 = ${fmt(n / 4)}`, med: `${n} : 2 = ${fmt(n / 2)}`, qo: `${n} : 4 = ${fmt(n / 4)}, dann ${fmt(n / 4)} · 3 = ${fmt(n * 3 / 4)}` }[key];
+  const schritte = [
+    { frage: 'Wie viele Werte hat die Rangliste? <i>n</i> =', ans: n, tipps: ['Schau auf den letzten Rangplatz.', `Der letzte Rangplatz ist ${n}.`], fertig: `<i>n</i> = <b>${n}</b>` },
+    { frage: `Rechne <i>n</i> · ${txt} =`, ans: w.r, tipps: [teilTipp, teilTipp2], fertig: `${n} · ${txt} = <b>${fmt(w.r)}</b>` },
+    { frage: `Ist ${fmt(w.r)} ganzzahlig?`, janein: true, ans: w.ganz, tipps: ['Ganzzahlig heißt: keine Stelle hinter dem Komma.', `${fmt(w.r)} hat ${w.ganz ? 'keine' : 'eine'} Stelle hinter dem Komma.`], fertig: `${fmt(w.r)} ist <b>${w.ganz ? 'ganzzahlig' : 'nicht ganzzahlig'}</b>` }
+  ];
+  if (!w.ganz) {
+    const c = w.plaetze[0];
+    schritte.push({ frage: 'Welcher Rangplatz gilt?', ans: c, tipps: ['Nicht ganzzahlig: Nimm den nächsthöheren Rangplatz.', `Nach ${fmt(w.r)} kommt als nächster Rangplatz die ${c}.`], fertig: `nächsthöherer Rangplatz: <b>${c}</b>` });
+    schritte.push({ frage: `Welcher Wert steht auf Rangplatz ${c}?`, ans: w.wert, hl: [c], tipps: [`Suche in der Tabelle die Spalte mit Rangplatz ${c}.`, 'Die Spalte ist jetzt gelb markiert.'], fertig: `${KURZ[key]} = <b>${fmt(w.wert)}</b>` });
+  } else {
+    const [r1, r2] = w.plaetze;
+    schritte.push({ frage: `Welcher Wert steht auf Rangplatz ${r1}?`, ans: kg.a[r1 - 1], hl: [r1], tipps: ['Ganzzahlig: Du brauchst diesen und den nächsten Rangplatz.', 'Die Spalte ist jetzt gelb markiert.'], fertig: `Rangplatz ${r1}: <b>${fmt(kg.a[r1 - 1])}</b>` });
+    schritte.push({ frage: `Und auf Rangplatz ${r2}?`, ans: kg.a[r2 - 1], hl: [r2], tipps: ['Das ist der nächste Rangplatz rechts daneben.', 'Die Spalte ist jetzt gelb markiert.'], fertig: `Rangplatz ${r2}: <b>${fmt(kg.a[r2 - 1])}</b>` });
+    schritte.push({ frage: `Mittelwert: (${fmt(kg.a[r1 - 1])} + ${fmt(kg.a[r2 - 1])}) : 2 =`, ans: w.wert, tipps: ['Addiere beide Werte und teile durch 2.', `${fmt(kg.a[r1 - 1])} + ${fmt(kg.a[r2 - 1])} = ${fmt(kg.a[r1 - 1] + kg.a[r2 - 1])}`], fertig: `${KURZ[key]} = <b>${fmt(w.wert)}</b>` });
+  }
+  const ziel = { qu: 'das untere Quartil ' + QU, med: 'den Median ' + MED, qo: 'das obere Quartil ' + QO }[key];
+  return { art: 'schritte', text: `Bestimme ${ziel} Schritt für Schritt.`, darst: ranglisteHtml(kg.a), schritte };
+}
+
+// Station 4: alle Kenngrößen aus einer Rangliste
+function tippZuRangplaetzen(kg) {
+  return ['qu', 'med', 'qo'].map((key) => {
+    const w = kg[key];
+    return `${KURZ[key]}: ${kg.n} · ${ANTEIL[key][2]} = ${fmt(w.r)} → ${w.ganz ? `Mittelwert aus Platz ${w.plaetze[0]} und ${w.plaetze[1]}` : `Platz ${w.plaetze[0]}`}`;
+  }).join('<br>');
+}
+function loesungAlle(kg, mitMinMax) {
+  let h = '';
+  if (mitMinMax) h += `Minimum ${fmt(kg.min)}, Maximum ${fmt(kg.max)}<br>`;
+  h += `${QU}: ${rechenweg(kg, 'qu')}<br>${MED}: ${rechenweg(kg, 'med')}<br>${QO}: ${rechenweg(kg, 'qo')}<br>`;
+  h += `Quartilabstand ${Q} = ${fmt(kg.qo.wert)} − ${fmt(kg.qu.wert)} = ${fmt(kg.q)}<br>Spannweite = ${fmt(kg.max)} − ${fmt(kg.min)} = ${fmt(kg.spann)}`;
+  return h;
+}
+function neuAlle(stufe) {
+  let n;
+  if (stufe === 'leicht') n = pick([7, 9, 11]);
+  else if (stufe === 'mittel') n = pick([8, 10, 12, 14]);
+  else n = rnd(13, 20);
+  const werte = stufe === 'schwer' ? zahlen(n, 10, 120, { doppelte: true }) : zahlen(n, 1, 50, { doppelte: true });
+  const kg = kenngroessen(werte);
+  return {
+    art: 'felder', text: 'Bestimme die Kenngrößen aus der Rangliste.', darst: ranglisteHtml(kg.a),
+    felder: [
+      { label: 'unteres Quartil ' + QU, ans: kg.qu.wert },
+      { label: 'Median ' + MED, ans: kg.med.wert },
+      { label: 'oberes Quartil ' + QO, ans: kg.qo.wert },
+      { label: 'Quartilabstand ' + Q, ans: kg.q },
+      { label: 'Spannweite', ans: kg.spann }
+    ],
+    tipps: [
+      'Rangplatz = n · 1/4, n · 2/4 oder n · 3/4. Nicht ganzzahlig: nächsthöherer Rangplatz. Ganzzahlig: Mittelwert aus diesem und dem nächsten Rangplatz. Quartilabstand = ' + QO + ' − ' + QU + '.',
+      tippZuRangplaetzen(kg)
+    ],
+    loesung: loesungAlle(kg, false)
+  };
+}
+
+// Station 5: Sachaufgaben mit Urliste
+function neuSach(stufe) {
+  const n = stufe === 'leicht' ? rnd(9, 11) : stufe === 'mittel' ? rnd(12, 15) : rnd(14, 18);
+  const d = kontextDaten(n, stufe === 'schwer');
+  const kg = kenngroessen(d.werte);
+  const liste = d.namen.map((nm, i) => `${nm} (${mitEinheit(d.werte[i], d.k)})`).join(', ');
+  return {
+    art: 'felder',
+    text: `${esc(d.k.satz)}<br><span class="muted">Erstelle zuerst eine Rangliste, im Heft oder auf einem Zettel. Bestimme dann alle Kenngrößen.</span>`,
+    darst: `<p class="rechnung">${liste}</p>`,
+    felder: [
+      { label: 'Minimum ' + XMIN, ans: kg.min },
+      { label: 'Maximum ' + XMAX, ans: kg.max },
+      { label: 'Spannweite', ans: kg.spann },
+      { label: 'unteres Quartil ' + QU, ans: kg.qu.wert },
+      { label: 'Median ' + MED, ans: kg.med.wert },
+      { label: 'oberes Quartil ' + QO, ans: kg.qo.wert },
+      { label: 'Quartilabstand ' + Q, ans: kg.q }
+    ],
+    tipps: [
+      `Es sind ${kg.n} Werte, also <i>n</i> = ${kg.n}. Ordne sie zuerst der Größe nach. Die Namen brauchst du dafür nicht.`,
+      'So sieht die Rangliste aus:' + ranglisteHtml(kg.a, { titel: d.k.groesse }) + tippZuRangplaetzen(kg)
+    ],
+    loesung: loesungAlle(kg, true)
+  };
+}
+
+// ---------- Fortschritt (nur auf diesem Gerät) ----------
+const SPEICHER = 'lernen-quartile-boxplots-v1';
+let stand = store.get(SPEICHER, {});
+function stStand(kap, sid) {
+  stand[kap] = stand[kap] || {};
+  stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
+  return stand[kap][sid];
+}
+const sichern = () => store.set(SPEICHER, stand);
+
+// ---------- Ansichten ----------
+function zeigeUebersicht() {
+  document.title = 'Quartile und Boxplots';
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><h1>${EINHEIT.titel}</h1>
+    <p class="muted">Tippe auf ein Unterkapitel. Mit „Zeigen“ erscheint ein QR-Code für das Smartboard, damit die Klasse direkt dort landet.</p></header><div class="kapitel">`;
+  EINHEIT.kapitel.forEach((k) => {
+    const id = k.id || k.nr;
+    h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
+    h += k.aktiv ? `<a class="titel" href="#${id}">${k.titel}</a>` : `<span class="titel" style="font-size:23px;font-weight:700">${k.titel}</span>`;
+    h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
+    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${id}" data-titel="${k.nr} ${k.titel}">Zeigen</button><a class="btn klein primaer" href="#${id}">Öffnen</a>` : ''}</div></div>`;
+  });
+  h += '</div>';
+  app.innerHTML = h;
+}
+
+function zeigeKapitel31() {
+  document.title = '3.1 Quartile';
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>3.1 Quartile</h1></header>
+  <a class="station" href="#3.1/merk" style="background:#13263d;border-color:#3b6ea5"><div><strong>Merkwissen</strong><span class="muted klein">Erst lesen, dann üben. Mit Beispiel zum Durchklicken.</span></div><span style="font-size:28px">›</span></a>
+  <div class="stationen">`;
+  STATIONEN_31.forEach((s, i) => {
+    const st = stStand('3.1', s.id);
+    h += `<a class="station" href="#3.1/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
+      <div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div></a>`;
+  });
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#3.1/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="3.1" data-titel="3.1 Quartile">QR-Code zeigen</button></div>`;
+  app.innerHTML = h;
+}
+
+// Merkwissen mit Beispiel zum Durchklicken
+let merkBsp = null, merkSchritt = 0;
+function neuesMerkBeispiel() {
+  const n = pick([11, 12]);
+  merkBsp = kenngroessen(zahlen(n, 4, 40, { doppelte: true }));
+  merkSchritt = 0;
+}
+function zeigeMerk31() {
+  document.title = '3.1 Merkwissen';
+  if (!merkBsp) neuesMerkBeispiel();
+  const k = merkBsp;
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3.1" style="text-decoration:none">‹ 3.1 Quartile</a><h1>Merkwissen: Quartile</h1></header>
+  <div class="merk">
+    <h3>Die Kenngrößen</h3>
+    <ul>
+      <li>Ordne die Daten der Größe nach. So entsteht die <b>Rangliste</b> mit den Rangplätzen 1 bis <i>n</i>.</li>
+      <li>Der kleinste Wert ist das <b class="c-minmax">Minimum ${XMIN}</b>, der größte das <b class="c-minmax">Maximum ${XMAX}</b>.</li>
+      <li><b>Spannweite</b> = Maximum − Minimum.</li>
+      <li>Der <b class="c-median">Median ${MED}</b> liegt in der Mitte der Rangliste.</li>
+      <li>Das <b class="c-quartil">untere Quartil ${QU}</b> liegt in der Mitte zwischen Minimum und Median, das <b class="c-quartil">obere Quartil ${QO}</b> in der Mitte zwischen Median und Maximum.</li>
+      <li><b>Quartilabstand</b> ${Q} = ${QO} − ${QU}.</li>
+      <li>Die Quartile und der Median teilen die Rangliste in vier Bereiche. In jedem Bereich liegen mindestens 25 % der Werte.</li>
+    </ul>
+    <h3>So findest du den Rangplatz</h3>
+    <ul>
+      <li>${QU}: Rechne <i>n</i> · 1/4. &nbsp; ${MED}: Rechne <i>n</i> · 2/4. &nbsp; ${QO}: Rechne <i>n</i> · 3/4.</li>
+      <li><b>Nicht ganzzahlig</b> (z. B. 2,75): Nimm den Wert auf dem nächsthöheren Rangplatz (hier 3).</li>
+      <li><b>Ganzzahlig</b> (z. B. 3): Nimm den Mittelwert aus diesem und dem nächsten Rangplatz (hier 3 und 4).</li>
+    </ul>
+  </div>
+  <div class="karte">
+    <div class="kopfzeile"><h3 class="platz">Beispiel zum Durchklicken</h3><button class="btn klein" type="button" id="merkNeu">Neues Beispiel</button></div>
+    <div id="merkTab"></div>
+    <div class="schrittinfo" id="merkInfo"></div>
+    <div class="knopfreihe"><button class="btn" type="button" id="merkZurueck">‹ Zurück</button><button class="btn primaer" type="button" id="merkWeiter">Weiter ›</button></div>
+  </div>
+  <a class="btn primaer" href="#3.1">Zu den Stationen</a>`;
+  $('merkNeu').onclick = () => { neuesMerkBeispiel(); zeigeMerkSchritt(); };
+  $('merkWeiter').onclick = () => { merkSchritt = Math.min(5, merkSchritt + 1); zeigeMerkSchritt(); };
+  $('merkZurueck').onclick = () => { merkSchritt = Math.max(0, merkSchritt - 1); zeigeMerkSchritt(); };
+  zeigeMerkSchritt();
+}
+function zeigeMerkSchritt() {
+  const k = merkBsp; const s = merkSchritt; const hl = {}, marker = {};
+  if (s >= 1) { hl[1] = 'minmax'; hl[k.n] = 'minmax'; marker[1] = [XMIN, 'minmax']; marker[k.n] = [XMAX, 'minmax']; }
+  const setze = (key) => { k[key].plaetze.forEach((p) => { hl[p] = FARBE[key]; }); marker[k[key].plaetze[0]] = [KURZ[key], FARBE[key]]; };
+  if (s >= 2) setze('med');
+  if (s >= 3) setze('qu');
+  if (s >= 4) setze('qo');
+  let info = '';
+  if (s === 0) info = `Hier sind ${k.n} Werte schon der Größe nach geordnet. Es gibt ${k.n} Rangplätze, also <i>n</i> = ${k.n}.`;
+  if (s === 1) info = `Minimum ${XMIN} = ${fmt(k.min)}, Maximum ${XMAX} = ${fmt(k.max)}.<div class="rechnung">Spannweite = ${fmt(k.max)} − ${fmt(k.min)} = ${fmt(k.spann)}</div>`;
+  if (s === 2) info = `<b class="c-median">Median:</b><div class="rechnung">${rechenweg(k, 'med')}</div>`;
+  if (s === 3) info = `<b class="c-quartil">Unteres Quartil:</b><div class="rechnung">${rechenweg(k, 'qu')}</div>`;
+  if (s === 4) info = `<b class="c-quartil">Oberes Quartil:</b><div class="rechnung">${rechenweg(k, 'qo')}</div>`;
+  if (s === 5) info = `<div class="rechnung">Quartilabstand ${Q} = ${fmt(k.qo.wert)} − ${fmt(k.qu.wert)} = ${fmt(k.q)}</div>Die vier Bereiche Minimum bis ${QU}, ${QU} bis ${MED}, ${MED} bis ${QO} und ${QO} bis Maximum enthalten jeweils mindestens 25 % der Werte.<div class="bereiche" style="margin-top:8px"><span>≥ 25 %</span><span>≥ 25 %</span><span>≥ 25 %</span><span>≥ 25 %</span></div>`;
+  $('merkTab').innerHTML = ranglisteHtml(k.a, { hl, marker });
+  $('merkInfo').innerHTML = `<span class="marke">Schritt ${s + 1} von 6</span><br>` + info;
+  $('merkZurueck').disabled = s === 0; $('merkWeiter').disabled = s === 5;
+}
+
+// ---------- Station spielen ----------
+let lauf = null; // { kap, station, stufe, nr, ergebnisse:[], aufgabe, fehler, tippStufe, loesung, fertig }
+function startStation(kap, station, stufe) {
+  const st = stStand(kap, station.id);
+  if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [] };
+  neueAufgabe();
+}
+function neueAufgabe() {
+  lauf.aufgabe = lauf.station.neu(lauf.stufe);
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.fertig = false; lauf.schritt = 0;
+  zeigeAufgabe();
+}
+function kopfStation() {
+  const s = lauf.station; const i = STATIONEN_31.indexOf(s) + 1;
+  const punkte = Array.from({ length: RUNDE }, (_, j) => {
+    const e = lauf.ergebnisse[j];
+    const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${lauf.kap} Quartile</a>
+    <h2>Station ${i}: ${s.titel}</h2>
+    <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
+    <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
+}
+function zeigeAufgabe() {
+  const a = lauf.aufgabe;
+  let h = kopfStation() + `<div class="karte"><p class="aufgabentext">${a.text}</p>`;
+  if (a.darst) h += `<div id="darst">${a.darst}</div>`;
+  if (a.art === 'rangliste') {
+    lauf.chips = a.werte.map((v, i) => ({ v, i, weg: false }));
+    lauf.gelegt = [];
+    h += `<div class="chips" id="chips"></div><div class="marke">Deine Rangliste</div><div class="liste" id="liste"></div>`;
+  } else if (a.art === 'felder') {
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+  } else if (a.art === 'schritte') {
+    h += '<div class="schritte" id="schritte"></div>';
+  }
+  h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
+    <div class="aktionen">
+      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      ${a.art === 'felder' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
+    </div></div>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) startStation(lauf.kap, lauf.station, b.dataset.stufe); }; });
+  $('tippBtn').onclick = tippGeben;
+  $('weiterBtn').onclick = weiter;
+  if (a.art === 'rangliste') zeichneChips();
+  if (a.art === 'felder') {
+    $('pruefBtn').onclick = pruefeFelder;
+    app.querySelectorAll('input.zahl').forEach((inp, i, all) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (all[i + 1] && !all[i + 1].value) all[i + 1].focus(); else pruefeFelder(); } });
+      inp.addEventListener('input', () => inp.classList.remove('falsch'));
+    });
+  }
+  if (a.art === 'schritte') zeichneSchritte();
+}
+
+function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
+function markiereSpalten(plaetze) {
+  const d = $('darst'); if (!d) return;
+  d.querySelectorAll('td.hl-tipp').forEach((td) => td.classList.remove('hl-tipp'));
+  plaetze.forEach((p) => { const td = d.querySelector(`tr.wert td[data-platz="${p}"]`); if (td) { td.classList.add('hl-tipp'); td.scrollIntoView({ block: 'nearest', inline: 'center' }); } });
+}
+function tippGeben() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  lauf.tippBenutzt = true;
+  if (a.art === 'schritte') {
+    const sch = a.schritte[lauf.schritt];
+    lauf.tippStufe++;
+    if (lauf.tippStufe <= 2) {
+      zeigeTipp(sch.tipps[lauf.tippStufe - 1]);
+      if (lauf.tippStufe === 2 && sch.hl) markiereSpalten(sch.hl);
+    } else { lauf.loesung = true; schrittGeloest(true); return; }
+  } else {
+    lauf.tippStufe++;
+    if (lauf.tippStufe <= 2) {
+      zeigeTipp(a.tipps[lauf.tippStufe - 1]);
+      if (lauf.tippStufe === 2 && a.hlTipp) markiereSpalten(a.hlTipp);
+      if (lauf.tippStufe === 2 && a.art === 'rangliste') zeichneChips();
+    } else { zeigeLoesung(); return; }
+  }
+  stStand(lauf.kap, lauf.station.id).tipps++; sichern();
+  $('tippBtn').textContent = lauf.tippStufe >= 2 ? 'Lösung zeigen' : 'Noch ein Tipp';
+}
+
+// Felder
+function pruefeFelder() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe; let alle = true, leer = false;
+  a.felder.forEach((f, i) => {
+    const inp = $('f' + i); const v = parseZahl(inp.value);
+    if (inp.value.trim() === '') leer = true;
+    const ok = gleich(v, f.ans);
+    inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
+    if (!ok) alle = false;
+  });
+  if (alle) { aufgabeGeloest(); return; }
+  if (leer && !app.querySelector('input.zahl.falsch')) { meldung('Fülle noch alle Felder aus.', ''); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Noch nicht ganz. Die roten Felder stimmen nicht.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
+}
+function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
+function zeigeLoesung() {
+  const a = lauf.aufgabe; lauf.loesung = true;
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (!gleich(parseZahl(inp.value), f.ans)) { $('l' + i).textContent = 'richtig: ' + fmt(f.ans); inp.classList.add('falsch'); } inp.readOnly = true; });
+  if (a.art === 'rangliste') { lauf.chips.forEach((c) => { c.weg = true; }); lauf.gelegt = a.werte.slice().sort((x, y) => x - y); zeichneChips(); }
+  if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div></div>`;
+  abschliessen();
+}
+function aufgabeGeloest() {
+  app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
+  abschliessen();
+}
+function abschliessen() {
+  lauf.fertig = true;
+  const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
+  lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
+  const st = stStand(lauf.kap, lauf.station.id);
+  st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
+  if (lauf.loesung) meldung('Schau dir die Lösung genau an.', '');
+  else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function weiter() {
+  lauf.nr++;
+  if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
+  zeigeRundenende();
+}
+function zeigeRundenende() {
+  const geloest = lauf.ergebnisse.filter((e) => !e.loesung).length;
+  const anhieb = lauf.ergebnisse.filter((e) => e.anhieb).length;
+  const geschafft = geloest >= GESCHAFFT;
+  const st = stStand(lauf.kap, lauf.station.id);
+  if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
+  const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
+  const idx = STATIONEN_31.indexOf(lauf.station);
+  const naechsteStation = STATIONEN_31[idx + 1];
+  app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
+    <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
+    <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    <div class="knopfreihe" style="justify-content:center">
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
+      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      ${naechsteStation ? `<a class="btn" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station</a>` : ''}
+      <a class="btn" href="#${lauf.kap}">Zur Übersicht</a>
+    </div></div>`;
+  if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
+  $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => startStation(lauf.kap, lauf.station, b.dataset.stufe); });
+}
+
+// Rangliste legen
+function zeichneChips() {
+  const a = lauf.aufgabe;
+  const rest = lauf.chips.filter((c) => !c.weg);
+  const naechster = rest.length ? Math.min(...rest.map((c) => c.v)) : null;
+  $('chips').innerHTML = lauf.chips.map((c, i) => `<button type="button" class="chip${c.weg ? ' weg' : ''}${lauf.tippStufe >= 2 && !c.weg && c.v === naechster ? ' tipp' : ''}" data-i="${i}">${a.einheit ? mitEinheit(c.v, a.einheit) : fmt(c.v)}</button>`).join('');
+  $('liste').innerHTML = lauf.gelegt.length ? lauf.gelegt.map((v) => `<span>${fmt(v)}</span>`).join('') : '<span class="leer">Tippe oben den kleinsten Wert an.</span>';
+  $('chips').querySelectorAll('.chip').forEach((b) => { b.onclick = () => chipTippen(+b.dataset.i, b); });
+}
+function chipTippen(i, el) {
+  if (lauf.fertig) return;
+  const c = lauf.chips[i]; if (c.weg) return;
+  const rest = lauf.chips.filter((x) => !x.weg);
+  const min = Math.min(...rest.map((x) => x.v));
+  if (c.v === min) {
+    c.weg = true; lauf.gelegt.push(c.v); zeichneChips(); meldung('', '');
+    if (lauf.gelegt.length === lauf.chips.length) abschliessen();
+  } else {
+    lauf.fehler++; el.classList.add('falsch'); setTimeout(() => el.classList.remove('falsch'), 600);
+    meldung(`${fmt(c.v)} ist noch nicht dran. Es gibt einen kleineren Wert.`, 'err');
+  }
+}
+
+// Schritte
+function zeichneSchritte() {
+  const a = lauf.aufgabe; let h = '';
+  a.schritte.forEach((s, i) => {
+    if (i < lauf.schritt) h += `<div class="schritt erledigt">✓ ${s.fertig}</div>`;
+    else if (i === lauf.schritt) {
+      h += `<div class="schritt"><div class="zeile"><span style="font-size:21px">${s.frage}</span>`;
+      if (s.janein) h += `<span class="janein knopfreihe"><button class="btn" type="button" data-jn="1">Ja</button><button class="btn" type="button" data-jn="0">Nein</button></span>`;
+      else h += `<input class="zahl" id="sIn" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn primaer" type="button" id="sPruef">Prüfen</button>`;
+      h += '</div></div>';
+    }
+  });
+  $('schritte').innerHTML = h;
+  const s = a.schritte[lauf.schritt]; if (!s) return;
+  if (s.janein) app.querySelectorAll('[data-jn]').forEach((b) => { b.onclick = () => pruefeSchritt(b.dataset.jn === '1'); });
+  else {
+    const inp = $('sIn');
+    $('sPruef').onclick = () => pruefeSchritt(parseZahl(inp.value));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefeSchritt(parseZahl(inp.value)); } });
+    inp.addEventListener('input', () => inp.classList.remove('falsch'));
+    if (lauf.schritt > 0) inp.focus({ preventScroll: true });
+  }
+}
+function pruefeSchritt(v) {
+  if (lauf.fertig) return;
+  const s = lauf.aufgabe.schritte[lauf.schritt];
+  const ok = s.janein ? v === s.ans : gleich(v, s.ans);
+  if (ok) { schrittGeloest(false); return; }
+  if (!s.janein && v === null) { meldung('Gib eine Zahl ein.', ''); return; }
+  lauf.fehler++;
+  if ($('sIn')) $('sIn').classList.add('falsch');
+  meldung('Das stimmt noch nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
+}
+function schrittGeloest(mitLoesung) {
+  const a = lauf.aufgabe;
+  if (mitLoesung) meldung('Lösung für diesen Schritt eingesetzt.', ''); else meldung('', '');
+  lauf.schritt++; lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  markiereSpalten([]);
+  if (lauf.schritt >= a.schritte.length) { zeichneSchritte(); abschliessen(); return; }
+  zeichneSchritte();
+}
+
+// ---------- Ergebnisbildschirm ----------
+function zeigeErgebnis31() {
+  document.title = 'Ergebnis 3.1 Quartile';
+  const e = stand.ergebnisInfo || {};
+  let sumA = 0, sumAnh = 0, sumG = 0, sumT = 0, stufenFertig = 0;
+  const zeilen = STATIONEN_31.map((s, i) => {
+    const st = stStand('3.1', s.id);
+    sumA += st.aufgaben; sumAnh += st.anhieb; sumG += st.geloest; sumT += st.tipps;
+    STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
+    return `<tr><td><b>${i + 1}. ${s.titel}</b></td><td>${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</td>
+      <td class="zahl">${st.geloest} / ${st.aufgaben}</td><td class="zahl">${st.anhieb}</td><td class="zahl">${st.tipps}</td></tr>`;
+  }).join('');
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  const selbst = e.selbst || '';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3.1" style="text-decoration:none">‹ 3.1 Quartile</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse} · ${EINHEIT.titel}</span><h2>Ergebnis: 3.1 Quartile</h2><div class="zeit">${zeit}</div></div>
+    <input class="name" id="eName" placeholder="Dein Name oder Kürzel" value="${esc(e.name || '')}" autocomplete="off" aria-label="Name oder Kürzel">
+    <div class="summe">
+      <div><b>${stufenFertig} / ${STATIONEN_31.length * 3}</b>Stufen geschafft</div>
+      <div><b>${sumG} / ${sumA}</b>Aufgaben gelöst</div>
+      <div><b>${sumAnh}</b>auf Anhieb richtig</div>
+      <div><b>${sumT}</b>Tipps genutzt</div>
+    </div>
+    <div style="overflow-x:auto"><table><tr><th>Station</th><th>Stufen</th><th class="zahl">gelöst</th><th class="zahl">auf Anhieb</th><th class="zahl">Tipps</th></tr>${zeilen}</table></div>
+    <div style="display:grid;gap:8px"><b>So sicher fühle ich mich:</b>
+      <div class="selbst">${['Kann ich gut', 'Geht so', 'Noch unsicher'].map((t) => `<button type="button" data-selbst="${t}" aria-pressed="${selbst === t}">${t === 'Kann ich gut' ? '😊' : t === 'Geht so' ? '😐' : '😟'} ${t}</button>`).join('')}</div>
+    </div>
+  </section>
+  <p class="muted klein">Mach einen Screenshot von diesem Bildschirm und gib ihn ab. Der Name wird nur auf diesem Gerät gemerkt.</p>
+  <div class="knopfreihe"><button class="btn klein" type="button" id="eReset">Alles zurücksetzen</button></div>`;
+  $('eName').addEventListener('input', (ev) => { stand.ergebnisInfo = Object.assign(stand.ergebnisInfo || {}, { name: ev.target.value }); sichern(); });
+  app.querySelectorAll('[data-selbst]').forEach((b) => { b.onclick = () => { stand.ergebnisInfo = Object.assign(stand.ergebnisInfo || {}, { selbst: b.dataset.selbst }); sichern(); app.querySelectorAll('[data-selbst]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich alles löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Alles zurücksetzen'; r.classList.remove('primaer'); }, 4000); return; }
+    stand = {}; sichern(); zeigeErgebnis31();
+  };
+}
+
+// ---------- QR-Code ----------
+function zeigeQr(id, titel) {
+  const url = location.href.split('#')[0] + '#' + id;
+  let svg = '';
+  try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(url)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
+  $('qrTitel').textContent = titel;
+  $('qrBild').innerHTML = svg;
+  $('qrUrl').textContent = url.replace(/^https?:\/\//, '');
+  $('qrOverlay').hidden = false;
+}
+$('qrZu').onclick = () => { $('qrOverlay').hidden = true; };
+$('qrOverlay').addEventListener('click', (e) => { if (e.target === $('qrOverlay')) $('qrOverlay').hidden = true; });
+app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) zeigeQr(b.dataset.qr, b.dataset.titel); });
+
+// ---------- Navigation ----------
+function route() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  $('qrOverlay').hidden = true;
+  if (h === '3.1') zeigeKapitel31();
+  else if (h === '3.1/merk') zeigeMerk31();
+  else if (h === '3.1/ergebnis') zeigeErgebnis31();
+  else if (h.startsWith('3.1/')) {
+    const s = STATIONEN_31.find((x) => x.id === h.slice(4));
+    if (s) startStation('3.1', s); else zeigeKapitel31();
+  } else zeigeUebersicht();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
