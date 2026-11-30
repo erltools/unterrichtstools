@@ -290,6 +290,7 @@ const KONTEXTE = [
   { satz: 'Im Sportunterricht wurde gezählt, wie viele Liegestütze in einer Minute geschafft wurden.', groesse: 'Liegestütze', einheit: '', lo: 5, hi: 42 },
   { satz: 'Einige Jugendliche haben angegeben, wie viel Taschengeld sie pro Monat bekommen.', groesse: 'Taschengeld', einheit: '€', lo: 10, hi: 60, schritt: 5 },
   { satz: 'Für eine Umfrage wurde die Bildschirmzeit am Wochenende notiert.', groesse: 'Bildschirmzeit', einheit: 'min', lo: 30, hi: 300, schritt: 10 },
+  { satz: 'Im Frühling wurde an mehreren Tagen mittags die Temperatur gemessen.', groesse: 'Temperatur', einheit: '°C', lo: 1, hi: 22 },
   { satz: 'Beim Sportfest wurden die Zeiten im 50-m-Lauf gemessen.', groesse: 'Zeit', einheit: 's', lo: 68, hi: 98, faktor: 0.1, schwer: true },
   { satz: 'Die Mitglieder einer Basketball-AG haben ihre Körpergröße gemessen.', groesse: 'Größe', einheit: 'm', lo: 148, hi: 186, faktor: 0.01, schwer: true },
   { satz: 'Beim Weitsprung wurden folgende Weiten gemessen.', groesse: 'Weite', einheit: 'm', lo: 280, hi: 470, faktor: 0.01, schwer: true }
@@ -510,7 +511,7 @@ function bpInhalt(s, kw, o = {}) {
   h += `<line x1="${BP.ML - 12}" y1="${BP.AX}" x2="${BP.W - BP.MR + 12}" y2="${BP.AX}" stroke="#cbd5e1" stroke-width="2"/>`;
   const n = Math.round((s.hi - s.lo) / s.step);
   // Schmale Fläche und dreistellige Zahlen: nur jede zweite Beschriftung, sonst stoßen sie aneinander.
-  const lj = s.labelJede * (BP.W < 600 && n / s.labelJede > 6 && fmt(s.hi).length >= 3 ? 2 : 1);
+  const lj = s.labelJede * (BP.W < 600 && n / s.labelJede > 6 && Array.from({ length: n + 1 }, (_, i) => fmt(s.lo + i * s.step).length).some((l) => l >= 3) ? 2 : 1);
   for (let i = 0; i <= n; i++) {
     const v = rund(s.lo + i * s.step), x = X(v), g = i % lj === 0;
     h += `<line x1="${x}" y1="${BP.AX - (g ? 10 : 6)}" x2="${x}" y2="${BP.AX + (g ? 10 : 6)}" stroke="#cbd5e1" stroke-width="${g ? 2 : 1.3}"/>`;
@@ -568,6 +569,8 @@ function neueSkala(stufe) {
   }
   const lo = pick([0, 100, 200]); return { lo, hi: lo + 200, step: 10, labelJede: 2, snap: 5 };
 }
+// Kommazahlen wie im Buch (z. B. 3,0 bis 5,0 kg): ein Strich = 0,1
+function kommaSkala() { const lo = pick([0, 1, 2, 3]); return { lo, hi: lo + 2, step: 0.1, labelJede: 2, snap: 0.1 }; }
 const SKALA_40 = { lo: 0, hi: 40, step: 1, labelJede: 5, snap: 0.5 };
 function autoSkala(min, max) {
   for (const step of [1, 2, 5, 10, 20, 50, 100]) {
@@ -668,7 +671,7 @@ function neuBegriffe(stufe) {
 
 // Station 2: Ablesen
 function neuAblesen(stufe) {
-  const s = neueSkala(stufe); const kw = zufallsKw(s);
+  const s = stufe === 'schwer' && Math.random() < 0.5 ? kommaSkala() : neueSkala(stufe); const kw = zufallsKw(s);
   return {
     art: 'felder', text: 'Lies die fünf Kenngrößen am Boxplot ab.', darst: bpStatic(s, kw),
     felder: KEYS.map((k) => ({ label: KW_NAME[k], ans: kw[k] })),
@@ -715,10 +718,19 @@ function neuGefuehrt(stufe) {
 // Station 4: frei zeichnen
 function neuFrei(stufe) {
   let s, kw, darst, text, tipp2;
-  if (stufe === 'schwer') {
+  const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : null;
+  if (variante === 'rang') {
     const d = rangDaten(9, 13); kw = d.kw; s = SKALA_40; darst = ranglisteHtml(d.kg.a);
     text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
     tipp2 = tippZuRangplaetzen(d.kg) + '<br>Halbe Werte wie 12,5 liegen genau zwischen zwei Strichen.';
+  } else if (variante) {
+    // Wie im Buch: eine Kenngröße fehlt, dafür ist die Spannweite oder der Quartilabstand gegeben.
+    s = SKALA_40; kw = zufallsKw(s);
+    const spann = variante === 'spann';
+    const teile = KEYS.filter((k) => k !== (spann ? 'max' : 'qo')).map((k) => `${KW_KURZ[k]} = ${fmt(kw[k])}`);
+    darst = `<p class="rechnung">${teile.join(';&nbsp; ')}<br>${spann ? `Die Spannweite beträgt ${fmt(kw.max - kw.min)}.` : `Der Quartilabstand beträgt ${Q} = ${fmt(kw.qo - kw.qu)}.`}</p>`;
+    text = `Diese Kenngrößen sind bekannt. Bestimme zuerst ${spann ? 'das Maximum' : 'das obere Quartil'} und zeichne dann den Boxplot.`;
+    tipp2 = spann ? `Spannweite = Maximum − Minimum. Also: Maximum = Minimum + Spannweite = ${fmt(kw.min)} + ${fmt(kw.max - kw.min)}.` : `${Q} = ${QO} − ${QU}. Also: ${QO} = ${QU} + ${Q} = ${fmt(kw.qu)} + ${fmt(kw.qo - kw.qu)}.`;
   } else {
     s = neueSkala(stufe); kw = zufallsKw(s); darst = kwTabelle(kw); text = 'Zeichne den Boxplot zur Tabelle.';
     tipp2 = `Ein Strich auf der Skala steht für ${fmt(s.step)}. Die roten Marker stehen noch falsch.`;
@@ -759,7 +771,106 @@ function neuFehler(stufe) {
   };
 }
 
-// Station 6: Heft und App
+// Notenverteilung (Häufigkeiten 1 bis 6) und Säulendiagramm
+function notenDaten() {
+  for (let t = 0; t < 100; t++) {
+    const h = [rnd(0, 3), rnd(2, 7), rnd(3, 9), rnd(2, 7), rnd(0, 4), rnd(0, 2)];
+    const n = h.reduce((a, b) => a + b, 0);
+    if (n < 16 || n > 28) continue;
+    const werte = []; h.forEach((c, i) => { for (let j = 0; j < c; j++) werte.push(i + 1); });
+    const kw = kwAus(kenngroessen(werte));
+    if (kw.qu < kw.qo) return { h, werte };
+  }
+  return { h: [2, 5, 7, 5, 2, 1], werte: [1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 6] };
+}
+function saeulenSvg(h) {
+  const W = 420, H = 230, L = 40, B = 190, max = Math.max(...h) <= 8 ? 8 : 10, dy = (B - 20) / max, bw = (W - L - 20) / 6;
+  const farben = ['#22c55e', '#84cc16', '#60a5fa', '#facc15', '#c084fc', '#f87171'];
+  let g = '';
+  for (let y = 0; y <= max; y += 2) g += `<line x1="${L}" y1="${B - y * dy}" x2="${W - 10}" y2="${B - y * dy}" stroke="#2c333d"/><text x="${L - 8}" y="${B - y * dy + 6}" text-anchor="end" font-size="16" fill="#cbd5e1">${y}</text>`;
+  h.forEach((c, i) => {
+    const x = L + 10 + i * bw;
+    g += `<rect x="${x + 8}" y="${B - c * dy}" width="${bw - 16}" height="${c * dy}" rx="3" fill="${farben[i]}"/>`;
+    g += `<text x="${x + bw / 2}" y="${B + 24}" text-anchor="middle" font-size="18" font-weight="700" fill="#f3f5f7">${i + 1}</text>`;
+  });
+  g += `<line x1="${L}" y1="${B}" x2="${W - 10}" y2="${B}" stroke="#cbd5e1" stroke-width="2"/><line x1="${L}" y1="10" x2="${L}" y2="${B}" stroke="#cbd5e1" stroke-width="2"/>`;
+  return `<div class="bp" style="max-width:520px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Säulendiagramm: Anzahl je Note ${h.join(', ')}">${g}</svg><p class="muted klein" style="padding:0 10px 6px">Note (waagerecht) und Anzahl der Jugendlichen (senkrecht)</p></div>`;
+}
+
+// Station 6: Aussagen prüfen (wie im Buch: Informationen aus einem Boxplot entnehmen)
+const AUSSAGE_KONTEXTE = [
+  { satz: 'Der Boxplot zeigt, wie viele E-Mails die Lehrkräfte einer Schule in einem Monat bekommen haben.', wer: 'Lehrkräfte', werN: 'Lehrkräfte', werD: 'Lehrkräften', eine: 'Eine Lehrkraft', n: 32, achse: 'Anzahl der E-Mails', s: { lo: 0, hi: 140, step: 10, labelJede: 2, snap: 10 },
+    mehr: (v) => `haben ${v} oder mehr E-Mails bekommen`, weniger: (v) => `haben höchstens ${v} E-Mails bekommen`, genau1: (v) => `hat genau ${v} E-Mails bekommen`, genau: (v) => `haben genau ${v} E-Mails bekommen` },
+  { satz: 'Jugendliche aus zwei Klassen wurden gefragt, wie oft sie im letzten Jahr im Kino waren.', wer: 'Jugendlichen', werN: 'Jugendliche', werD: 'Jugendlichen', eine: 'Eine Person', n: 24, achse: 'Anzahl der Kinobesuche', s: { lo: 0, hi: 20, step: 1, labelJede: 2, snap: 1 },
+    mehr: (v) => `waren ${v}-mal oder öfter im Kino`, weniger: (v) => `waren höchstens ${v}-mal im Kino`, genau1: (v) => `war genau ${v}-mal im Kino`, genau: (v) => `waren genau ${v}-mal im Kino` },
+  { satz: 'Der Boxplot zeigt das Alter der Mitglieder einer Jugendfußball-Abteilung.', wer: 'Kinder und Jugendlichen', werN: 'Kinder und Jugendliche', werD: 'Kindern und Jugendlichen', eine: 'Ein Kind', n: 40, achse: 'Alter in Jahren', s: { lo: 4, hi: 20, step: 1, labelJede: 2, snap: 1 },
+    mehr: (v) => `sind ${v} Jahre oder älter`, weniger: (v) => `sind höchstens ${v} Jahre alt`, genau1: (v) => `ist genau ${v} Jahre alt`, genau: (v) => `sind genau ${v} Jahre alt` },
+  { satz: 'Beim Sporttest wurde gezählt, wie viele Liegestütze in einer Minute geschafft wurden.', wer: 'Jugendlichen', werN: 'Jugendliche', werD: 'Jugendlichen', eine: 'Eine Person', n: 28, achse: 'Anzahl der Liegestütze', s: { lo: 0, hi: 40, step: 2, labelJede: 5, snap: 2 },
+    mehr: (v) => `schaffen ${v} oder mehr Liegestütze`, weniger: (v) => `schaffen höchstens ${v} Liegestütze`, genau1: (v) => `schafft genau ${v} Liegestütze`, genau: (v) => `schaffen genau ${v} Liegestütze` },
+  { satz: 'Eine Klasse hat aufgeschrieben, wie viele Minuten der Schulweg dauert.', wer: 'Kinder', werN: 'Kinder', werD: 'Kindern', eine: 'Ein Kind', n: 28, achse: 'Schulweg in Minuten', s: { lo: 0, hi: 60, step: 5, labelJede: 2, snap: 5 },
+    mehr: (v) => `brauchen ${v} Minuten oder länger`, weniger: (v) => `brauchen höchstens ${v} Minuten`, genau1: (v) => `braucht genau ${v} Minuten`, genau: (v) => `brauchen genau ${v} Minuten` }
+];
+function aussagen(kw, c, stufe) {
+  const f = (v) => fmt(v); const n = c.n, w = c.wer, wN = c.werN, wD = c.werD, liste = [];
+  const add = (satz, ans, warum, ab) => liste.push({ satz, ans, warum, ab: ab || 'leicht' });
+  add(`Alle ${w} ${c.mehr(f(kw.min))}.`, 'ja', `Das Minimum ist ${f(kw.min)}. Kleiner ist kein Wert.`);
+  add(`Alle ${w} ${c.mehr(f(kw.qu))}.`, 'nein', `Links vom unteren Quartil ${f(kw.qu)} liegt die linke Antenne. Dort liegen mindestens 25 % der Werte, und die sind kleiner.`);
+  add(`Alle ${w} ${c.weniger(f(kw.max))}.`, 'ja', `Das Maximum ist ${f(kw.max)}. Größer ist kein Wert.`);
+  add(`Alle ${w} ${c.weniger(f(kw.qo))}.`, 'nein', `Rechts vom oberen Quartil ${f(kw.qo)} liegt die rechte Antenne bis ${f(kw.max)}. Dort gibt es größere Werte.`);
+  add(`Mindestens die Hälfte der ${w} ${c.mehr(f(kw.med))}.`, 'ja', `Vom Median ${f(kw.med)} bis zum Maximum liegen mindestens 50 % der Werte.`);
+  add(`Mindestens die Hälfte der ${w} ${c.mehr(f(kw.qo))}.`, 'nein', `Ab dem oberen Quartil ${f(kw.qo)} liegen nur mindestens 25 %. Die Hälfte beginnt erst beim Median ${f(kw.med)}.`);
+  add(`Mindestens ein Viertel der ${w} ${c.mehr(f(kw.qo))}.`, 'ja', `Vom oberen Quartil ${f(kw.qo)} bis zum Maximum liegen mindestens 25 %, also ein Viertel.`);
+  add(`Mindestens drei Viertel der ${w} ${c.mehr(f(kw.qu))}.`, 'ja', `Vom unteren Quartil ${f(kw.qu)} bis zum Maximum liegen drei Bereiche, also mindestens 75 %.`);
+  add(`Mindestens drei Viertel der ${w} ${c.mehr(f(kw.med))}.`, 'nein', `Vom Median ${f(kw.med)} an liegen nur zwei Bereiche, also mindestens 50 %, nicht 75 %.`);
+  add(`Die Spannweite beträgt ${f(kw.max - kw.min)}.`, 'ja', `Spannweite = Maximum − Minimum = ${f(kw.max)} − ${f(kw.min)} = ${f(kw.max - kw.min)}.`);
+  if (kw.qo - kw.qu !== kw.max - kw.min) add(`Die Spannweite beträgt ${f(kw.qo - kw.qu)}.`, 'nein', `${f(kw.qo)} − ${f(kw.qu)} ist die Länge der Box, also der Quartilabstand. Die Spannweite ist ${f(kw.max)} − ${f(kw.min)} = ${f(kw.max - kw.min)}.`);
+  // mit Anzahlen
+  add(`Mindestens ${n / 4} ${wN} ${c.mehr(f(kw.qo))}.`, 'ja', `25 % von ${n} sind ${n / 4}. Vom oberen Quartil bis zum Maximum liegen mindestens 25 %, also mindestens ${n / 4}.`, 'mittel');
+  add(`Mindestens ${n / 4} ${wN} ${c.weniger(f(kw.qu))}.`, 'ja', `25 % von ${n} sind ${n / 4}. Vom Minimum bis zum unteren Quartil liegen mindestens 25 %.`, 'mittel');
+  add(`Mindestens ${n / 2} ${wN} ${c.mehr(f(kw.qo))}.`, 'nein', `${n / 2} ist die Hälfte von ${n}. Ab dem oberen Quartil liegen aber nur mindestens 25 %, also ${n / 4}.`, 'mittel');
+  add(`Bei mindestens ${n / 2} ${wD} liegt der Wert zwischen ${f(kw.qu)} und ${f(kw.qo)}.`, 'ja', `Das ist die Box. In der Box liegen mindestens 50 %, also mindestens ${n / 2} von ${n}.`, 'mittel');
+  add(`Mindestens ${3 * n / 4} ${wN} ${c.mehr(f(kw.med))}.`, 'nein', `Ab dem Median liegen mindestens 50 %, das sind ${n / 2}, nicht ${3 * n / 4}.`, 'mittel');
+  // längere Teile
+  const lL = kw.qu - kw.min, lR = kw.max - kw.qo;
+  if (lL !== lR) {
+    const lang = lR > lL ? 'rechten' : 'linken', kurz = lR > lL ? 'linken' : 'rechten';
+    add(`In der ${lang} Antenne liegen mehr ${wN} als in der ${kurz}, weil sie länger ist.`, 'nein', 'In jeder Antenne liegen mindestens 25 %. Die längere Antenne zeigt nur, dass die Werte dort weiter auseinanderliegen.', 'mittel');
+    add(`Im Bereich der ${lang} Antenne liegen die Werte weiter auseinander als im Bereich der ${kurz} Antenne.`, 'ja', 'Beide Antennen enthalten mindestens 25 % der Werte. In der längeren Antenne verteilen sie sich auf einen größeren Bereich.', 'mittel');
+  }
+  const bL = kw.med - kw.qu, bR = kw.qo - kw.med;
+  if (bL !== bR) {
+    const lang = bR > bL ? 'rechte' : 'linke';
+    add(`Weil der ${lang} Teil der Box länger ist, liegen dort mehr ${wN}.`, 'nein', 'In beiden Teilen der Box liegen mindestens 25 %. Der längere Teil zeigt nur, dass die Werte dort weiter verstreut sind.', 'mittel');
+  }
+  // nicht entscheidbar
+  add(`Nur ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'offen', `Man weiß nur, dass mindestens eine Person den größten Wert ${f(kw.max)} hat. Ob es mehrere sind, zeigt der Boxplot nicht.`, 'schwer');
+  add(`Mindestens zwei ${wN} ${c.genau(f(kw.max))}.`, 'offen', `Der Boxplot zeigt nur, dass ${f(kw.max)} der größte Wert ist. Wie oft er vorkommt, sieht man nicht.`, 'schwer');
+  const zw = KEYS.map((k) => kw[k]); let v = null;
+  for (let x = kw.qu + c.s.step; x < kw.qo; x = rund(x + c.s.step)) if (!zw.includes(x)) { v = x; break; }
+  if (v !== null) add(`${c.eine} ${c.genau1(f(v))}.`, 'offen', `${f(v)} ist keine Kenngröße. Einzelne Werte außer den fünf Kenngrößen kann man am Boxplot nicht ablesen.`, 'schwer');
+  add(`Das arithmetische Mittel (der Durchschnitt) beträgt ${f(kw.med)}.`, 'offen', 'Der Boxplot zeigt den Median, nicht das arithmetische Mittel. Das kann größer oder kleiner sein.', 'schwer');
+  const stufen = { leicht: ['leicht'], mittel: ['leicht', 'mittel'], schwer: ['leicht', 'mittel', 'schwer'] }[stufe];
+  return liste.filter((a) => stufen.includes(a.ab));
+}
+function neuAussagen(stufe) {
+  const c = pick(AUSSAGE_KONTEXTE); const kw = zufallsKw(c.s, 2);
+  const alle = aussagen(kw, c, stufe);
+  // „schwer“: öfter „kann man nicht wissen“, „mittel“: öfter Anzahlen und Antennen
+  const bevorzugt = alle.filter((a) => a.ab === stufe);
+  const a = bevorzugt.length && Math.random() < 0.5 ? pick(bevorzugt) : pick(alle);
+  const opt = [{ html: 'stimmt', ok: a.ans === 'ja' }, { html: 'stimmt nicht', ok: a.ans === 'nein' }];
+  if (stufe === 'schwer') opt.push({ html: 'kann man nicht wissen', ok: a.ans === 'offen' });
+  return {
+    art: 'auswahl', darst: `${bpStatic(c.s, kw)}<p class="muted klein" style="text-align:right">${c.achse}</p>`,
+    text: `${c.satz} ${stufe === 'leicht' ? '' : `Es sind ${c.n} ${c.werN}.`}<br><b>„${a.satz}“</b><br>Stimmt diese Aussage?`,
+    optionen: opt,
+    tipps: [`Denk an die vier Bereiche: In jedem liegen mindestens 25 %${stufe === 'leicht' ? '' : `, bei ${c.n} ${c.werD} also mindestens ${c.n / 4}`}.` + (stufe === 'schwer' ? ' Manches zeigt ein Boxplot gar nicht, z. B. einzelne Werte.' : ''),
+      `Lies zuerst die Kenngrößen ab: ${kwLoesung(kw)}.`],
+    loesung: `${a.ans === 'ja' ? 'Die Aussage stimmt.' : a.ans === 'nein' ? 'Die Aussage stimmt nicht.' : 'Das kann man am Boxplot nicht erkennen.'} ${a.warum}`
+  };
+}
+
+// Station 7: Heft und App
 function neuHeft(stufe) {
   let kw, darst, text, s, kg = null;
   if (stufe === 'leicht') {
@@ -768,6 +879,11 @@ function neuHeft(stufe) {
   } else if (stufe === 'mittel') {
     const d = rangDaten(9, 12); kg = d.kg; kw = d.kw; s = autoSkala(kw.min, kw.max); darst = ranglisteHtml(kg.a);
     text = 'Bestimme im Heft die Kenngrößen und zeichne den Boxplot. Lies dann an deiner Zeichnung ab:';
+  } else if (Math.random() < 0.5) {
+    // Wie im Buch: Noten einer Klassenarbeit als Säulendiagramm
+    const d = notenDaten(); kg = kenngroessen(d.werte); kw = kwAus(kg); s = { lo: 1, hi: 6, step: 1, labelJede: 1, snap: 0.5 };
+    darst = saeulenSvg(d.h);
+    text = `Die Lehrkraft gibt das Ergebnis einer Klassenarbeit bekannt.<br><span class="muted">Schreibe die Noten im Heft als Rangliste auf, bestimme die Kenngrößen und zeichne den Boxplot. Lies dann an deiner Zeichnung ab:</span>`;
   } else {
     const d = kontextDaten(rnd(10, 13), false); kg = kenngroessen(d.werte); kw = kwAus(kg); s = autoSkala(kw.min, kw.max);
     darst = `<p class="rechnung">${d.werte.map((v) => mitEinheit(v, d.k)).join(';  ')}</p>`;
@@ -793,7 +909,8 @@ const STATIONEN_32 = [
   { id: 's3', titel: 'Geführt zeichnen', text: 'Skala wählen, Kenngrößen setzen, Box und Antennen.', neu: neuGefuehrt },
   { id: 's4', titel: 'Frei zeichnen', text: 'Den ganzen Boxplot ohne Anleitung zeichnen.', neu: neuFrei },
   { id: 's5', titel: 'Fehler finden und zuordnen', text: 'Die falsche Stelle finden oder den passenden Boxplot wählen.', neu: neuFehler },
-  { id: 's6', titel: 'Heft und App', text: 'Im Heft zeichnen, Werte eingeben, dann vergleichen.', neu: neuHeft }
+  { id: 's6', titel: 'Aussagen prüfen', text: 'Informationen aus einem Boxplot entnehmen: Stimmt die Aussage?', neu: neuAussagen },
+  { id: 's7', titel: 'Heft und App', text: 'Im Heft zeichnen, Werte eingeben, dann vergleichen.', neu: neuHeft }
 ];
 const KAPITEL = {
   '3.1': { titel: 'Quartile', stationen: STATIONEN_31, merk: zeigeMerk31, merkText: 'Erst lesen, dann üben. Mit Beispiel zum Durchklicken.' },
@@ -976,6 +1093,8 @@ function zeigeMerk32() {
       <li>Die <b>Antennen</b> gehen vom Minimum bis ${QU} und von ${QO} bis zum Maximum.</li>
       <li>Die Länge der Box ist der <b>Quartilabstand</b> ${Q}. Von Antennenende zu Antennenende reicht die <b>Spannweite</b>.</li>
       <li>In der Box liegen mindestens 50 % der Daten, in jeder Antenne mindestens 25 %.</li>
+      <li>Ist ein Teil länger als ein anderer, liegen dort <b>nicht mehr</b> Werte. Die Werte liegen dort nur <b>weiter auseinander</b>.</li>
+      <li>Einzelne Werte (außer den fünf Kenngrößen) und das arithmetische Mittel kann man am Boxplot nicht ablesen.</li>
     </ul>
     <h3>So zeichnest du einen Boxplot</h3>
     <ol>
