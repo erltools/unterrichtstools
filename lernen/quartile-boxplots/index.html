@@ -173,6 +173,30 @@ input.zahl.falsch { border-color: var(--err); }
 .overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
 .overlay .qr svg { width: 100%; height: auto; display: block; }
 .overlay .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
+
+/* Boxplots (3.2) */
+.merk ol { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
+.bp { background: var(--panel2); border-radius: 14px; padding: 6px 4px; }
+.bp svg, .wahl-bp svg { display: block; width: 100%; height: auto; }
+.bp svg text, .wahl-bp svg text { font-family: var(--font); }
+.bp-zeichnen { touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.bp-tippen { cursor: pointer; -webkit-user-select: none; user-select: none; }
+.wahlen { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: #06210f; }
+.btn.wahl.falsch { border-color: var(--err); opacity: .55; }
+.bp-wahl { display: grid; gap: 10px; }
+.wahl-bp { font: inherit; color: var(--fg); background: var(--panel2); border: 2px solid var(--line); border-radius: 14px; padding: 6px 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px; cursor: pointer; text-align: left; }
+.wahl-bp > b { font-size: 26px; padding: 0 10px; }
+.wahl-bp.richtig { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+.wahl-bp.falsch { border-color: var(--err); opacity: .5; }
+.kw-wahl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.kw-wahl .btn { min-width: 64px; }
+.kw-wahl .btn[aria-pressed="true"] { background: var(--gelb); color: #0f1216; border-color: var(--gelb); }
+.kw-wahl .btn.gesetzt::after { content: "•"; color: var(--ok); margin-left: 2px; }
+.kw-wahl .trenn { flex: 1; }
+.schritt .optionen { display: flex; gap: 10px; flex-wrap: wrap; }
+.schritt .optionen .btn { font-weight: 400; text-align: left; }
+.merkteil { display: grid; gap: 4px; }
 </style>
 </head>
 <body>
@@ -301,7 +325,7 @@ const EINHEIT = {
   klasse: 'Klasse 8 · Kapitel 3',
   kapitel: [
     { nr: '3.1', titel: 'Quartile', text: 'Minimum, Maximum, Median, unteres und oberes Quartil bestimmen.', aktiv: true },
-    { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: false },
+    { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: true },
     { nr: '3.3', titel: 'Kenngrößen vergleichen und interpretieren', text: 'Zwei Datenreihen vergleichen und Aussagen prüfen.', aktiv: false },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Zusammenfassung und gemischter Test. Erst zum Schluss!', aktiv: false }
   ]
@@ -456,6 +480,520 @@ function neuSach(stufe) {
   };
 }
 
+// ---------- Boxplot-Baustein (3.2) ----------
+// Ein Boxplot wird als SVG gezeichnet. Skala: lo bis hi, ein Strich = step, Beschriftung an jedem labelJede-ten Strich.
+// snap = Raster beim Setzen (z. B. halbe Striche bei „schwer“).
+// Auf schmalen Bildschirmen (Handy) wird die Zeichenfläche schmaler, damit Schrift und Striche größer bleiben.
+const BP = { W: Math.min(window.innerWidth, window.innerHeight) < 600 ? 420 : 640, H: 204, ML: 32, MR: 32, B1: 78, B2: 126, AX: 162 };
+const KEYS = ['min', 'qu', 'med', 'qo', 'max'];
+const BPF = { min: '#60a5fa', qu: '#c084fc', med: '#f87171', qo: '#c084fc', max: '#60a5fa' };
+const KW_KURZ = { min: XMIN, qu: QU, med: MED, qo: QO, max: XMAX };
+const KW_NAME = { min: 'Minimum ' + XMIN, qu: 'unteres Quartil ' + QU, med: 'Median ' + MED, qo: 'oberes Quartil ' + QO, max: 'Maximum ' + XMAX };
+const TEIL_NAME = { min: 'das Minimum', qu: 'das untere Quartil', med: 'der Median', qo: 'das obere Quartil', max: 'das Maximum', box: 'die Box', antenneL: 'die linke Antenne', antenneR: 'die rechte Antenne' };
+const akk = (t) => t.replace(/^der /, 'den ');
+const skalaX = (s, v) => BP.ML + (v - s.lo) / (s.hi - s.lo) * (BP.W - BP.ML - BP.MR);
+const skalaText = (s) => `von ${fmt(s.lo)} bis ${fmt(s.hi)}, ein Strich = ${fmt(s.step)}`;
+
+function svgKurz(k, x, y, farbe) {
+  const a = (yy) => `x="${x}" y="${yy}" text-anchor="middle" font-size="19" font-weight="700" fill="${farbe}"`;
+  if (k === 'min') return `<text ${a(y)}>Min</text>`;
+  if (k === 'max') return `<text ${a(y)}>Max</text>`;
+  if (k === 'med') return `<text ${a(y)} font-style="italic">x</text><text ${a(y - 10)}>~</text>`;
+  return `<text ${a(y)} font-style="italic">q<tspan font-size="13" font-style="normal" dy="4">${k === 'qu' ? 'u' : 'o'}</tspan></text>`;
+}
+function bpInhalt(s, kw, o = {}) {
+  const X = (v) => rund(skalaX(s, v)); const M = (BP.B1 + BP.B2) / 2;
+  const hat = (k) => kw && kw[k] !== undefined && kw[k] !== null;
+  let h = `<rect x="0" y="0" width="${BP.W}" height="${BP.H}" fill="transparent"/>`;
+  if (o.ziel !== undefined && o.ziel !== null) h += `<rect x="${X(o.ziel) - 8}" y="${BP.AX - 18}" width="16" height="36" rx="5" fill="rgba(250,204,21,.5)"/>`;
+  // Skala
+  h += `<line x1="${BP.ML - 12}" y1="${BP.AX}" x2="${BP.W - BP.MR + 12}" y2="${BP.AX}" stroke="#cbd5e1" stroke-width="2"/>`;
+  const n = Math.round((s.hi - s.lo) / s.step);
+  // Schmale Fläche und dreistellige Zahlen: nur jede zweite Beschriftung, sonst stoßen sie aneinander.
+  const lj = s.labelJede * (BP.W < 600 && n / s.labelJede > 6 && fmt(s.hi).length >= 3 ? 2 : 1);
+  for (let i = 0; i <= n; i++) {
+    const v = rund(s.lo + i * s.step), x = X(v), g = i % lj === 0;
+    h += `<line x1="${x}" y1="${BP.AX - (g ? 10 : 6)}" x2="${x}" y2="${BP.AX + (g ? 10 : 6)}" stroke="#cbd5e1" stroke-width="${g ? 2 : 1.3}"/>`;
+    if (g) h += `<text x="${x}" y="${BP.AX + 34}" text-anchor="middle" font-size="19" fill="#cbd5e1">${fmt(v)}</text>`;
+  }
+  // Hervorhebung (Lösung, Merkwissen)
+  const gelb = 'rgba(250,204,21,.55)';
+  if (o.hl && KEYS.includes(o.hl) && hat(o.hl)) h += `<line x1="${X(kw[o.hl])}" y1="${BP.B1 - 14}" x2="${X(kw[o.hl])}" y2="${BP.B2 + 14}" stroke="${gelb}" stroke-width="14" stroke-linecap="round"/>`;
+  if (o.hl === 'box') h += `<rect x="${X(kw.qu) - 7}" y="${BP.B1 - 7}" width="${X(kw.qo) - X(kw.qu) + 14}" height="${BP.B2 - BP.B1 + 14}" rx="6" fill="${gelb}"/>`;
+  if (o.hl === 'antenneL') h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
+  if (o.hl === 'antenneR') h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
+  const c = '#f3f5f7';
+  if (o.antennen && KEYS.every(hat)) {
+    h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
+    h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
+    h += `<line x1="${X(kw.min)}" y1="${M - 14}" x2="${X(kw.min)}" y2="${M + 14}" stroke="${c}" stroke-width="3"/>`;
+    h += `<line x1="${X(kw.max)}" y1="${M - 14}" x2="${X(kw.max)}" y2="${M + 14}" stroke="${c}" stroke-width="3"/>`;
+  }
+  if (o.box && hat('qu') && hat('qo')) {
+    h += `<rect x="${X(kw.qu)}" y="${BP.B1}" width="${Math.max(0, X(kw.qo) - X(kw.qu))}" height="${BP.B2 - BP.B1}" fill="rgba(243,245,247,.1)" stroke="${c}" stroke-width="3"/>`;
+    if (hat('med')) h += `<line x1="${X(kw.med)}" y1="${BP.B1}" x2="${X(kw.med)}" y2="${BP.B2}" stroke="${c}" stroke-width="5"/>`;
+  }
+  if (o.marker) KEYS.forEach((k) => {
+    if (!hat(k)) return;
+    const x = X(kw[k]); const y = (k === 'qu' || k === 'qo') ? 62 : 30;
+    const f = o.falsch && o.falsch.has(k) ? '#ef4444' : BPF[k]; const sel = o.sel === k;
+    h += `<line x1="${x}" y1="${y + 8}" x2="${x}" y2="${BP.AX}" stroke="${f}" stroke-width="3" stroke-dasharray="6 5"/>`;
+    h += `<rect x="${x - 25}" y="${y - 23}" width="50" height="31" rx="9" fill="${sel ? '#facc15' : '#0f1216'}" stroke="${f}" stroke-width="3"/>`;
+    h += svgKurz(k, x, y, sel ? '#0f1216' : f);
+  });
+  return h;
+}
+// Ohne Marker fällt der leere obere Bereich weg.
+const bpSvg = (s, kw, o = {}) => `<svg viewBox="0 ${o.marker ? 0 : 50} ${BP.W} ${o.marker ? BP.H : BP.H - 50}" role="img" aria-label="Boxplot">${bpInhalt(s, kw, Object.assign({ box: true, antennen: true }, o))}</svg>`;
+const bpStatic = (s, kw, o = {}) => `<div class="bp">${bpSvg(s, kw, o)}</div>`;
+function svgPunkt(svg, e) { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * BP.W / r.width, y: (e.clientY - r.top) * BP.H / r.height }; }
+// Welcher Teil wurde angetippt?
+function bpTreffer(s, kw, p, nurKeys) {
+  const X = (v) => skalaX(s, v);
+  if (nurKeys) { let best = null, bd = 1e9; KEYS.forEach((k) => { const d = Math.abs(X(kw[k]) - p.x); if (d < bd) { bd = d; best = k; } }); return bd < 40 ? best : null; }
+  let best = null, bd = 15; KEYS.forEach((k) => { const d = Math.abs(X(kw[k]) - p.x); if (d < bd) { bd = d; best = k; } });
+  if (best) return best;
+  if (p.x > X(kw.qu) && p.x < X(kw.qo)) return 'box';
+  if (p.x > X(kw.min) && p.x < X(kw.qu)) return 'antenneL';
+  if (p.x > X(kw.qo) && p.x < X(kw.max)) return 'antenneR';
+  return null;
+}
+
+// Skalen und Zufallswerte
+function neueSkala(stufe) {
+  if (stufe === 'leicht') { const lo = pick([0, 0, 10, 20]); return { lo, hi: lo + 20, step: 1, labelJede: 2, snap: 1 }; }
+  if (stufe === 'mittel') {
+    const step = pick([2, 5]); const lo = step === 2 ? pick([0, 10, 20]) : pick([0, 50, 100]);
+    return { lo, hi: lo + 20 * step, step, labelJede: step === 2 ? 5 : 2, snap: step };
+  }
+  const lo = pick([0, 100, 200]); return { lo, hi: lo + 200, step: 10, labelJede: 2, snap: 5 };
+}
+const SKALA_40 = { lo: 0, hi: 40, step: 1, labelJede: 5, snap: 0.5 };
+function autoSkala(min, max) {
+  for (const step of [1, 2, 5, 10, 20, 50, 100]) {
+    const g = step * 5; const lo = Math.floor(min / g) * g; let hi = Math.ceil(max / g) * g; if (hi === lo) hi += g;
+    const n = (hi - lo) / step;
+    if (n <= 30) return { lo, hi, step, labelJede: n <= 12 ? 1 : n <= 24 ? 2 : 5, snap: step / 2 };
+  }
+}
+function zufallsKw(s, minAbstand = 2) {
+  const N = Math.round((s.hi - s.lo) / s.snap); const ratio = Math.round(s.step / s.snap);
+  for (let t = 0; t < 500; t++) {
+    const idx = shuffle(Array.from({ length: N - 1 }, (_, i) => i + 1)).slice(0, 5).sort((a, b) => a - b);
+    let ok = idx[4] - idx[0] >= N * 0.5;
+    for (let i = 1; i < 5; i++) if (idx[i] - idx[i - 1] < minAbstand * ratio) ok = false;
+    if (ratio > 1 && idx.filter((i) => i % ratio !== 0).length < 2) ok = false;
+    if (ok) { const v = idx.map((i) => rund(s.lo + i * s.snap)); return { min: v[0], qu: v[1], med: v[2], qo: v[3], max: v[4] }; }
+  }
+  return { min: s.lo + s.step, qu: s.lo + 5 * s.step, med: s.lo + 9 * s.step, qo: s.lo + 13 * s.step, max: s.lo + 18 * s.step };
+}
+const kwAus = (kg) => ({ min: kg.min, qu: kg.qu.wert, med: kg.med.wert, qo: kg.qo.wert, max: kg.max });
+const gleicheKw = (a, b) => KEYS.every((k) => a[k] === b[k]);
+// Einen oder mehrere Werte verschieben, Reihenfolge bleibt erhalten
+function verfaelsche(s, kw, keys) {
+  for (let t = 0; t < 100; t++) {
+    const neu = Object.assign({}, kw); let geaendert = 0;
+    keys.forEach((k) => {
+      const i = KEYS.indexOf(k); const v = rund(neu[k] + pick([-4, -3, -2, 2, 3, 4]) * s.step);
+      const links = i > 0 ? neu[KEYS[i - 1]] : s.lo - 1e-9, rechts = i < 4 ? neu[KEYS[i + 1]] : s.hi + 1e-9;
+      if (v > links && v < rechts && v >= s.lo && v <= s.hi) { neu[k] = v; geaendert++; }
+    });
+    if (geaendert === keys.length) return neu;
+    keys = [pick(KEYS)];
+  }
+  return Object.assign({}, kw, { med: rund((kw.qu + kw.qo) / 2) === kw.med ? kw.qu : rund((kw.qu + kw.qo) / 2) });
+}
+function kwTabelle(kw) {
+  return `<div class="tabwrap"><table class="rang"><tr class="platz">${KEYS.map((k) => `<td style="font-size:19px;color:var(--fg);border-left:0">${KW_KURZ[k]}</td>`).join('')}</tr><tr class="wert">${KEYS.map((k) => `<td>${fmt(kw[k])}</td>`).join('')}</tr></table></div>`;
+}
+const kwLoesung = (kw) => KEYS.map((k) => `${KW_KURZ[k]} = ${fmt(kw[k])}`).join(', &nbsp;');
+function rangDaten(nVon, nBis) {
+  const kg = kenngroessen(zahlen(rnd(nVon, nBis), 1, 39, { doppelte: true }));
+  return { kg, kw: kwAus(kg) };
+}
+
+// ---------- Stationen 3.2 ----------
+const TEIL_TIPP = {
+  min: 'Das Minimum ist der kleinste Wert. Dort endet die linke Antenne.',
+  max: 'Das Maximum ist der größte Wert. Dort endet die rechte Antenne.',
+  qu: 'Das untere Quartil ist eine Kante der Box, und zwar die bei den kleineren Werten.',
+  qo: 'Das obere Quartil ist eine Kante der Box, und zwar die bei den größeren Werten.',
+  med: 'Der Median ist der Strich in der Box.',
+  box: 'Die Box ist das Rechteck in der Mitte.',
+  antenneL: 'Die Antennen sind die Linien links und rechts an der Box.',
+  antenneR: 'Die Antennen sind die Linien links und rechts an der Box.'
+};
+const PROZENT = [
+  ['In der Box liegen mindestens … der Daten.', 50],
+  ['In der linken Antenne (vom Minimum bis ' + QU + ') liegen mindestens … der Daten.', 25],
+  ['In der rechten Antenne (von ' + QO + ' bis zum Maximum) liegen mindestens … der Daten.', 25],
+  ['Vom Minimum bis zum Median liegen mindestens … der Daten.', 50],
+  ['Vom Median bis zum Maximum liegen mindestens … der Daten.', 50],
+  ['Vom Minimum bis zum oberen Quartil liegen mindestens … der Daten.', 75],
+  ['Vom unteren Quartil bis zum Maximum liegen mindestens … der Daten.', 75],
+  ['Vom Minimum bis zum Maximum liegen … der Daten.', 100]
+];
+
+// Station 1: Begriffe
+function neuBegriffe(stufe) {
+  const s = neueSkala(stufe === 'schwer' ? 'mittel' : 'leicht'); const kw = zufallsKw(s, 3);
+  const art = stufe === 'leicht' ? 'tippen' : stufe === 'mittel' ? pick(['prozent', 'prozent', 'tippen']) : pick(['laenge', 'laenge', 'prozent']);
+  if (art === 'tippen') {
+    const ziel = pick(['min', 'qu', 'med', 'qo', 'max', 'box', 'antenneL', 'antenneR']);
+    return {
+      art: 'tippen', skala: s, kw, ziel, zeigeNamen: true,
+      text: `Tippe im Boxplot auf ${akk(TEIL_NAME[ziel])}.`,
+      tipps: [TEIL_TIPP[ziel], 'Jetzt stehen die Namen der Kenngrößen am Boxplot.'],
+      loesung: `${TEIL_NAME[ziel][0].toUpperCase() + TEIL_NAME[ziel].slice(1)} ist gelb markiert.`
+    };
+  }
+  if (art === 'prozent') {
+    const [satz, ans] = pick(PROZENT);
+    return {
+      art: 'auswahl', darst: bpStatic(s, kw, { marker: true }),
+      text: satz.replace('…', '<b>___</b>'),
+      optionen: [25, 50, 75, 100].map((p) => ({ html: p + ' %', ok: p === ans })),
+      tipps: ['Median und Quartile teilen die Daten in vier Bereiche: linke Antenne, linke Hälfte der Box, rechte Hälfte der Box, rechte Antenne. In jedem Bereich liegen mindestens 25 %.', `Zähle die Bereiche ab: Es sind ${ans / 25} Bereich${ans === 25 ? '' : 'e'} zu je 25 %.`],
+      loesung: satz.replace('…', `<b>${ans} %</b>`)
+    };
+  }
+  const fr = pick([
+    ['Wie lang ist die Box? (Das ist der Quartilabstand.)', rund(kw.qo - kw.qu), `Die Box geht von ${QU} bis ${QO}. Rechne ${QO} − ${QU}.`, `${QO} = ${fmt(kw.qo)}, ${QU} = ${fmt(kw.qu)}.`, `${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}`],
+    ['Wie groß ist die Spannweite?', rund(kw.max - kw.min), 'Die Spannweite reicht von Antennenende zu Antennenende: Maximum − Minimum.', `Maximum = ${fmt(kw.max)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(kw.max - kw.min)}`],
+    ['Wie lang ist die linke Antenne?', rund(kw.qu - kw.min), `Die linke Antenne geht vom Minimum bis ${QU}.`, `${QU} = ${fmt(kw.qu)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}`],
+    ['Wie lang ist die rechte Antenne?', rund(kw.max - kw.qo), `Die rechte Antenne geht von ${QO} bis zum Maximum.`, `Maximum = ${fmt(kw.max)}, ${QO} = ${fmt(kw.qo)}.`, `${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`]
+  ]);
+  return { art: 'felder', darst: bpStatic(s, kw), text: fr[0], felder: [{ label: 'Länge', ans: fr[1] }], tipps: [fr[2], fr[3]], loesung: fr[4], loesungBild: bpStatic(s, kw, { marker: true }) };
+}
+
+// Station 2: Ablesen
+function neuAblesen(stufe) {
+  const s = neueSkala(stufe); const kw = zufallsKw(s);
+  return {
+    art: 'felder', text: 'Lies die fünf Kenngrößen am Boxplot ab.', darst: bpStatic(s, kw),
+    felder: KEYS.map((k) => ({ label: KW_NAME[k], ans: kw[k] })),
+    tipps: [`Die Antennen enden beim Minimum und beim Maximum. Die Box geht von ${QU} bis ${QO}. Der Strich in der Box ist der Median ${MED}.`,
+      `Ein Strich auf der Skala steht hier für ${fmt(s.step)}. Die Zahlen stehen an jedem ${s.labelJede === 1 ? '' : s.labelJede + '. '}Strich.` + (s.snap < s.step ? ' Liegt ein Wert genau zwischen zwei Strichen, nimm die Mitte.' : '')],
+    loesung: kwLoesung(kw), loesungBild: bpStatic(s, kw, { marker: true })
+  };
+}
+
+// Station 3: geführt zeichnen
+function neuGefuehrt(stufe) {
+  const s = neueSkala(stufe); const kw = zufallsKw(s);
+  const kurz = kw.max > s.lo + 10 * s.step ? { lo: s.lo, hi: s.lo + 10 * s.step, step: s.step } : { lo: s.lo + 10 * s.step, hi: s.hi + 10 * s.step, step: s.step };
+  const grob = { lo: s.lo, hi: s.lo + 200 * s.step, step: 10 * s.step };
+  const markerTipp2 = `Ein Strich steht für ${fmt(s.step)}.` + (s.snap < s.step ? ' Manche Werte liegen genau zwischen zwei Strichen.' : '') + ' Die richtige Stelle ist jetzt gelb markiert.';
+  const schritte = [{
+    typ: 'skala', frage: 'Welche Skala passt zu den Werten?',
+    optionen: shuffle([{ html: skalaText(s), ok: true }, { html: skalaText(kurz) }, { html: skalaText(grob) }]),
+    tipps: ['Alle Werte vom Minimum bis zum Maximum müssen auf die Skala passen.', `Das Minimum ist ${fmt(kw.min)}, das Maximum ${fmt(kw.max)}. Die Skala soll auch nicht viel zu groß sein, sonst klebt alles zusammen.`],
+    fertig: `Skala ${skalaText(s)}`
+  }];
+  KEYS.forEach((k) => schritte.push({
+    typ: 'marker', key: k, ans: kw[k], frage: `Setze ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Skala oder ziehe, dann „Prüfen“.`,
+    tipps: [`In der Tabelle steht ${KW_KURZ[k]} = ${fmt(kw[k])}. Suche ${fmt(kw[k])} auf der Skala.`, markerTipp2],
+    fertig: `${KW_KURZ[k]} = ${fmt(kw[k])} gesetzt`
+  }));
+  schritte.push({
+    typ: 'box', frage: 'Jetzt kommt die Box. Von wo bis wo geht sie?',
+    optionen: shuffle([{ html: `von ${QU} bis ${QO}`, ok: true }, { html: 'vom Minimum bis zum Maximum' }, { html: `vom Minimum bis zum Median ${MED}` }]),
+    tipps: ['In der Box liegen die mittleren 50 % der Daten.', `Die Box beginnt beim unteren Quartil und endet beim oberen Quartil. Der Median ist der Strich in der Box.`],
+    fertig: `Box von ${QU} bis ${QO} mit Median-Strich`
+  });
+  schritte.push({
+    typ: 'antennen', frage: 'Zum Schluss die Antennen. Wo verlaufen sie?',
+    optionen: shuffle([{ html: `vom Minimum bis ${QU} und von ${QO} bis zum Maximum`, ok: true }, { html: `vom Minimum bis zum Median und vom Median bis zum Maximum` }, { html: `von ${QU} bis zum Median und vom Median bis ${QO}` }]),
+    tipps: ['Die Antennen hängen links und rechts an der Box.', 'Sie reichen von der Box bis zu den äußersten Werten, also bis zum Minimum und zum Maximum.'],
+    fertig: 'Antennen gezeichnet'
+  });
+  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: kwTabelle(kw), schritte };
+}
+
+// Station 4: frei zeichnen
+function neuFrei(stufe) {
+  let s, kw, darst, text, tipp2;
+  if (stufe === 'schwer') {
+    const d = rangDaten(9, 13); kw = d.kw; s = SKALA_40; darst = ranglisteHtml(d.kg.a);
+    text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
+    tipp2 = tippZuRangplaetzen(d.kg) + '<br>Halbe Werte wie 12,5 liegen genau zwischen zwei Strichen.';
+  } else {
+    s = neueSkala(stufe); kw = zufallsKw(s); darst = kwTabelle(kw); text = 'Zeichne den Boxplot zur Tabelle.';
+    tipp2 = `Ein Strich auf der Skala steht für ${fmt(s.step)}. Die roten Marker stehen noch falsch.`;
+  }
+  return {
+    art: 'zeichnen', gefuehrt: false, skala: s, ans: kw, darst, text,
+    tipps: ['Wähle unten eine Kenngröße und tippe auf die passende Stelle der Skala. Mit ‹ und › verschiebst du sie fein. Box und Antennen zeichnet die App, wenn alles stimmt.', tipp2],
+    loesung: kwLoesung(kw)
+  };
+}
+
+// Station 5: Fehler finden und zuordnen
+function neuFehler(stufe) {
+  const modus = stufe === 'leicht' ? 'fehler' : stufe === 'mittel' ? pick(['fehler', 'zuordnen']) : 'zuordnen';
+  let s, kw, darst, kg = null;
+  if (stufe === 'schwer') { const d = rangDaten(9, 13); kg = d.kg; kw = d.kw; s = SKALA_40; darst = ranglisteHtml(kg.a); }
+  else { s = neueSkala(stufe); kw = zufallsKw(s, 3); darst = kwTabelle(kw); }
+  if (modus === 'fehler') {
+    const key = pick(KEYS); const fk = verfaelsche(s, kw, [key]); const wirklich = KEYS.find((k) => fk[k] !== kw[k]);
+    return {
+      art: 'tippen', nurKeys: true, skala: s, kw: fk, ziel: wirklich, zeigeNamen: true, darst,
+      text: 'Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.',
+      tipps: [`Vergleiche jeden Wert aus der Tabelle mit dem Boxplot: Minimum, ${QU}, ${MED}, ${QO}, Maximum.`, 'Jetzt stehen die Namen am Boxplot.'],
+      loesung: `Falsch ist ${TEIL_NAME[wirklich]}: Es gehört zu ${fmt(kw[wirklich])}, steht aber bei ${fmt(fk[wirklich])}.`
+    };
+  }
+  const v1 = verfaelsche(s, kw, [pick(KEYS)]); let v2 = v1;
+  for (let t = 0; t < 30 && (gleicheKw(v2, v1) || gleicheKw(v2, kw)); t++) v2 = verfaelsche(s, kw, shuffle(KEYS).slice(0, 2));
+  const opt = shuffle([{ kw, ok: true }, { kw: v1 }, { kw: v2 }]);
+  const richtig = 'ABC'[opt.findIndex((o) => o.ok)];
+  return {
+    art: 'auswahl', bpWahl: true, darst,
+    text: kg ? 'Welcher Boxplot passt zur Rangliste? Bestimme zuerst die Kenngrößen.' : 'Welcher Boxplot passt zur Tabelle?',
+    optionen: opt.map((o, i) => ({ html: `<b>${'ABC'[i]}</b>${bpSvg(s, o.kw)}`, ok: !!o.ok })),
+    tipps: [`Vergleiche Wert für Wert: Minimum, ${QU}, ${MED}, ${QO}, Maximum. Schon ein falscher Wert reicht, dann passt der Boxplot nicht.`,
+      kg ? tippZuRangplaetzen(kg) : `Die Kenngrößen sind ${kwLoesung(kw)}.`],
+    loesung: `Richtig ist Boxplot ${richtig}: ${kwLoesung(kw)}.`
+  };
+}
+
+// Station 6: Heft und App
+function neuHeft(stufe) {
+  let kw, darst, text, s, kg = null;
+  if (stufe === 'leicht') {
+    s = neueSkala('leicht'); kw = zufallsKw(s); darst = kwTabelle(kw);
+    text = 'Zeichne im Heft einen Boxplot zu dieser Tabelle. Lies dann an deiner Zeichnung ab:';
+  } else if (stufe === 'mittel') {
+    const d = rangDaten(9, 12); kg = d.kg; kw = d.kw; s = autoSkala(kw.min, kw.max); darst = ranglisteHtml(kg.a);
+    text = 'Bestimme im Heft die Kenngrößen und zeichne den Boxplot. Lies dann an deiner Zeichnung ab:';
+  } else {
+    const d = kontextDaten(rnd(10, 13), false); kg = kenngroessen(d.werte); kw = kwAus(kg); s = autoSkala(kw.min, kw.max);
+    darst = `<p class="rechnung">${d.werte.map((v) => mitEinheit(v, d.k)).join(';  ')}</p>`;
+    text = `${esc(d.k.satz)}<br><span class="muted">Erstelle im Heft eine Rangliste, bestimme die Kenngrößen und zeichne den Boxplot. Lies dann an deiner Zeichnung ab:</span>`;
+  }
+  const felder = (stufe === 'leicht' ? [] : [{ label: 'Median ' + MED, ans: kw.med }]).concat([
+    { label: 'Länge der Box', ans: rund(kw.qo - kw.qu) },
+    { label: 'Länge der linken Antenne', ans: rund(kw.qu - kw.min) },
+    { label: 'Länge der rechten Antenne', ans: rund(kw.max - kw.qo) }
+  ]);
+  return {
+    art: 'felder', text, darst, felder,
+    tipps: [`Die Box geht von ${QU} bis ${QO}, ihre Länge ist ${QO} − ${QU}. Die linke Antenne geht vom Minimum bis ${QU}, die rechte von ${QO} bis zum Maximum.`,
+      kg ? tippZuRangplaetzen(kg) : `Rechne ${fmt(kw.qo)} − ${fmt(kw.qu)}, dann ${fmt(kw.qu)} − ${fmt(kw.min)} und ${fmt(kw.max)} − ${fmt(kw.qo)}.`],
+    loesung: `${kwLoesung(kw)}<br>Box: ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}, linke Antenne: ${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}, rechte Antenne: ${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`,
+    nachher: `<div class="loesung"><b>Vergleiche mit deiner Zeichnung im Heft:</b>${bpStatic(s, kw, { marker: true })}<span class="muted klein">Deine Skala darf anders aussehen. Wichtig ist, dass die Abstände stimmen.</span></div>`
+  };
+}
+
+const STATIONEN_32 = [
+  { id: 's1', titel: 'Begriffe', text: 'Box, Antennen und Kenngrößen erkennen und verstehen.', neu: neuBegriffe },
+  { id: 's2', titel: 'Boxplot ablesen', text: 'Die fünf Kenngrößen aus einem Boxplot ablesen.', neu: neuAblesen },
+  { id: 's3', titel: 'Geführt zeichnen', text: 'Skala wählen, Kenngrößen setzen, Box und Antennen.', neu: neuGefuehrt },
+  { id: 's4', titel: 'Frei zeichnen', text: 'Den ganzen Boxplot ohne Anleitung zeichnen.', neu: neuFrei },
+  { id: 's5', titel: 'Fehler finden und zuordnen', text: 'Die falsche Stelle finden oder den passenden Boxplot wählen.', neu: neuFehler },
+  { id: 's6', titel: 'Heft und App', text: 'Im Heft zeichnen, Werte eingeben, dann vergleichen.', neu: neuHeft }
+];
+const KAPITEL = {
+  '3.1': { titel: 'Quartile', stationen: STATIONEN_31, merk: zeigeMerk31, merkText: 'Erst lesen, dann üben. Mit Beispiel zum Durchklicken.' },
+  '3.2': { titel: 'Boxplots', stationen: STATIONEN_32, merk: zeigeMerk32, merkText: 'Erst lesen, dann üben. Mit Boxplot zum Antippen.' }
+};
+
+// ---------- Aufgabenarten für 3.2 ----------
+// Auswahl (Antwort antippen)
+function initAuswahl() {
+  app.querySelectorAll('[data-w]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig || b.disabled) return;
+      if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
+    };
+  });
+}
+// Auf einen Teil des Boxplots tippen
+function tipZeichne() { const a = lauf.aufgabe; $('tipSvg').innerHTML = bpInhalt(a.skala, a.kw, { box: true, antennen: true, marker: lauf.namenAn, hl: lauf.tipHl }); }
+function initTippen() {
+  lauf.namenAn = false; lauf.tipHl = null; tipZeichne();
+  const svg = $('tipSvg');
+  svg.addEventListener('click', (e) => {
+    if (lauf.fertig) return;
+    const a = lauf.aufgabe; const p = svgPunkt(svg, e);
+    const teil = bpTreffer(a.skala, a.kw, p, a.nurKeys);
+    if (!teil) { meldung('Tippe direkt auf den Boxplot.', ''); return; }
+    const X = (v) => skalaX(a.skala, v);
+    const ok = teil === a.ziel || (a.ziel === 'box' && p.x >= X(a.kw.qu) && p.x <= X(a.kw.qo));
+    lauf.tipHl = ok ? a.ziel : teil; tipZeichne();
+    if (ok) { aufgabeGeloest(); return; }
+    lauf.fehler++;
+    meldung(a.nurKeys ? `${TEIL_NAME[teil][0].toUpperCase() + TEIL_NAME[teil].slice(1)} stimmt mit der Tabelle überein.` : `Das ist ${TEIL_NAME[teil]}. Versuch es nochmal.`, 'err');
+  });
+}
+
+// Zeichnen: Marker auf der Skala setzen (Tippen oder Ziehen, dazu ‹ › zum Feinverschieben)
+function bpZeichne() {
+  if (!$('bpSvg') || !lauf.skala) return;
+  $('bpSvg').innerHTML = bpInhalt(lauf.skala, lauf.kw, { marker: true, sel: lauf.fertig ? null : lauf.sel, falsch: lauf.falsch, box: lauf.boxDa, antennen: lauf.antDa, ziel: lauf.zielTick });
+}
+function initZeichnen() {
+  const a = lauf.aufgabe;
+  lauf.kw = {}; lauf.falsch = new Set(); lauf.boxDa = false; lauf.antDa = false; lauf.zielTick = null;
+  lauf.skala = a.gefuehrt ? null : a.skala; lauf.sel = a.gefuehrt ? null : 'min';
+  const svg = $('bpSvg'); let ziehen = false, warNeu = false;
+  const wert = (p) => {
+    const s = lauf.skala; let v = s.lo + (p.x - BP.ML) / (BP.W - BP.ML - BP.MR) * (s.hi - s.lo);
+    v = s.lo + Math.round((v - s.lo) / s.snap) * s.snap; return rund(Math.min(s.hi, Math.max(s.lo, v)));
+  };
+  svg.addEventListener('pointerdown', (e) => {
+    if (lauf.fertig || !lauf.skala) return;
+    const p = svgPunkt(svg, e);
+    if (!a.gefuehrt && p.y < BP.B1) { // auf einen gesetzten Marker tippen = ihn auswählen
+      let best = null, bd = 26;
+      KEYS.forEach((k) => { if (lauf.kw[k] !== undefined) { const d = Math.abs(skalaX(lauf.skala, lauf.kw[k]) - p.x); if (d < bd) { bd = d; best = k; } } });
+      if (best) lauf.sel = best;
+    }
+    if (!lauf.sel) return;
+    warNeu = lauf.kw[lauf.sel] === undefined;
+    ziehen = true; try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    setzeMarker(wert(p)); e.preventDefault();
+  });
+  svg.addEventListener('pointermove', (e) => { if (ziehen) setzeMarker(wert(svgPunkt(svg, e))); });
+  const ende = () => {
+    if (!ziehen) return; ziehen = false;
+    if (!a.gefuehrt && warNeu) { const naechster = KEYS.find((k) => lauf.kw[k] === undefined); if (naechster) lauf.sel = naechster; bpZeichne(); zeichneCtl(); }
+  };
+  svg.addEventListener('pointerup', ende); svg.addEventListener('pointercancel', ende);
+  if (a.gefuehrt) zeichneZSchritte(); else { bpZeichne(); zeichneCtl(); }
+}
+function setzeMarker(v) {
+  if (!lauf.sel || lauf.fertig) return;
+  if (lauf.kw[lauf.sel] === v) return;
+  lauf.kw[lauf.sel] = v; lauf.falsch.delete(lauf.sel); bpZeichne(); zeichneCtl(true);
+}
+function schiebe(d) {
+  if (!lauf.sel || lauf.fertig) return;
+  const s = lauf.skala; const v = lauf.kw[lauf.sel];
+  setzeMarker(v === undefined ? rund(s.lo + Math.round((s.hi - s.lo) / 2 / s.snap) * s.snap) : rund(Math.min(s.hi, Math.max(s.lo, v + d * s.snap))));
+}
+function zeichneCtl(nurStatus) {
+  const ctl = $('bpCtl'); if (!ctl) return;
+  const a = lauf.aufgabe;
+  if (lauf.fertig || !lauf.sel) { ctl.innerHTML = ''; return; }
+  if (nurStatus && ctl.childElementCount) { // nur Markierung „gesetzt“ aktualisieren, Knöpfe bleiben (Fokus)
+    ctl.querySelectorAll('[data-key]').forEach((b) => b.classList.toggle('gesetzt', lauf.kw[b.dataset.key] !== undefined));
+    return;
+  }
+  let h = '';
+  if (!a.gefuehrt) h += KEYS.map((k) => `<button class="btn klein${lauf.kw[k] !== undefined ? ' gesetzt' : ''}" type="button" data-key="${k}" aria-pressed="${k === lauf.sel}"><span>${KW_KURZ[k]}</span></button>`).join('');
+  h += `<span class="trenn"></span><button class="btn klein" type="button" id="bpLinks" aria-label="nach links">‹</button><button class="btn klein" type="button" id="bpRechts" aria-label="nach rechts">›</button>`;
+  if (a.gefuehrt) h += `<button class="btn primaer" type="button" id="bpPruef">Prüfen</button>`;
+  ctl.innerHTML = h;
+  ctl.querySelectorAll('[data-key]').forEach((b) => { b.onclick = () => { lauf.sel = b.dataset.key; bpZeichne(); zeichneCtl(); }; });
+  $('bpLinks').onclick = () => schiebe(-1); $('bpRechts').onclick = () => schiebe(1);
+  if ($('bpPruef')) $('bpPruef').onclick = pruefeMarkerSchritt;
+}
+// frei: alles prüfen
+function pruefeFrei() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  if (KEYS.some((k) => lauf.kw[k] === undefined)) { meldung('Setze noch alle fünf Kenngrößen.', ''); return; }
+  lauf.falsch = new Set(KEYS.filter((k) => !gleich(lauf.kw[k], a.ans[k])));
+  if (!lauf.falsch.size) { lauf.boxDa = lauf.antDa = true; lauf.sel = null; aufgabeGeloest(); bpZeichne(); zeichneCtl(); return; }
+  lauf.fehler++; bpZeichne();
+  meldung(lauf.falsch.size === 1 ? 'Ein Marker steht noch falsch (rot).' : `${lauf.falsch.size} Marker stehen noch falsch (rot).`, 'err');
+}
+// geführt: Schrittliste
+function zeichneZSchritte() {
+  const a = lauf.aufgabe; let h = '';
+  a.schritte.forEach((s, i) => {
+    if (i < lauf.schritt) h += `<div class="schritt erledigt"><span>✓ ${s.fertig}</span></div>`;
+    else if (i === lauf.schritt) {
+      h += `<div class="schritt"><span style="font-size:21px">${s.frage}</span>`;
+      if (s.optionen) h += `<div class="optionen">${s.optionen.map((o, j) => `<button class="btn wahl" type="button" data-zo="${j}">${o.html}</button>`).join('')}</div>`;
+      h += '</div>';
+    }
+  });
+  $('schritte').innerHTML = h;
+  $('bpWrap').hidden = !lauf.skala;
+  const s = a.schritte[lauf.schritt];
+  lauf.sel = s && s.typ === 'marker' ? s.key : null;
+  bpZeichne(); zeichneCtl();
+  if (s && s.optionen) app.querySelectorAll('[data-zo]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig || b.disabled) return;
+      if (s.optionen[+b.dataset.zo].ok) zSchrittGeloest(false);
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung('Das passt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err'); }
+    };
+  });
+}
+function pruefeMarkerSchritt() {
+  if (lauf.fertig) return;
+  const s = lauf.aufgabe.schritte[lauf.schritt];
+  if (lauf.kw[s.key] === undefined) { meldung('Tippe zuerst auf die Skala.', ''); return; }
+  if (gleich(lauf.kw[s.key], s.ans)) { zSchrittGeloest(false); return; }
+  lauf.fehler++; lauf.falsch.add(s.key); bpZeichne();
+  meldung('Noch nicht. Schau genau auf die Skala.', 'err');
+}
+function zSchrittGeloest(mitLoesung) {
+  const a = lauf.aufgabe; const s = a.schritte[lauf.schritt];
+  if (s.typ === 'skala') lauf.skala = a.skala;
+  if (s.typ === 'marker') { lauf.kw[s.key] = s.ans; lauf.falsch.delete(s.key); }
+  if (s.typ === 'box') lauf.boxDa = true;
+  if (s.typ === 'antennen') lauf.antDa = true;
+  meldung(mitLoesung ? 'Lösung für diesen Schritt eingesetzt.' : '', '');
+  lauf.zielTick = null; lauf.schritt++; lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  if (lauf.schritt >= a.schritte.length) { lauf.sel = null; zeichneZSchritte(); abschliessen(); return; }
+  zeichneZSchritte();
+}
+
+// ---------- Merkwissen 3.2 ----------
+let merk32 = null, merkTeil = null;
+function neuesMerk32() { const s = neueSkala('leicht'); merk32 = { s, kw: zufallsKw(s, 3) }; merkTeil = null; }
+function merkTeilText(t) {
+  const kw = merk32.kw;
+  const T = {
+    min: `<b class="c-minmax">Minimum ${XMIN} = ${fmt(kw.min)}</b><span>Der kleinste Wert. Hier endet die linke Antenne.</span>`,
+    max: `<b class="c-minmax">Maximum ${XMAX} = ${fmt(kw.max)}</b><span>Der größte Wert. Hier endet die rechte Antenne.</span>`,
+    qu: `<b class="c-quartil">Unteres Quartil ${QU} = ${fmt(kw.qu)}</b><span>Die linke Kante der Box. Links davon liegen mindestens 25 % der Daten.</span>`,
+    qo: `<b class="c-quartil">Oberes Quartil ${QO} = ${fmt(kw.qo)}</b><span>Die rechte Kante der Box. Rechts davon liegen mindestens 25 % der Daten.</span>`,
+    med: `<b class="c-median">Median ${MED} = ${fmt(kw.med)}</b><span>Der Strich in der Box. Er teilt die Daten in zwei Hälften: Links und rechts davon liegen jeweils mindestens 50 %.</span>`,
+    box: `<b>Die Box</b><span>Sie geht von ${QU} = ${fmt(kw.qu)} bis ${QO} = ${fmt(kw.qo)}. In der Box liegen mindestens 50 % der Daten. Ihre Länge ist der Quartilabstand: ${Q} = ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}.</span>`,
+    antenneL: `<b>Die linke Antenne</b><span>Sie geht vom Minimum ${fmt(kw.min)} bis ${QU} = ${fmt(kw.qu)}. Hier liegen mindestens 25 % der Daten.</span>`,
+    antenneR: `<b>Die rechte Antenne</b><span>Sie geht von ${QO} = ${fmt(kw.qo)} bis zum Maximum ${fmt(kw.max)}. Hier liegen mindestens 25 % der Daten.</span>`
+  };
+  return t ? `<div class="merkteil">${T[t]}</div>` : `<span class="muted">Tippe auf die Box, eine Antenne oder einen Strich. Von Antennenende zu Antennenende reicht die Spannweite: ${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(kw.max - kw.min)}.</span>`;
+}
+function zeigeMerk32() {
+  document.title = '3.2 Merkwissen';
+  if (!merk32) neuesMerk32();
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3.2" style="text-decoration:none">‹ 3.2 Boxplots</a><h1>Merkwissen: Boxplots</h1></header>
+  <div class="merk">
+    <h3>Der Boxplot</h3>
+    <ul>
+      <li>Ein <b>Boxplot</b> zeigt die fünf Kenngrößen auf einen Blick: <b class="c-minmax">${XMIN}</b>, <b class="c-quartil">${QU}</b>, <b class="c-median">${MED}</b>, <b class="c-quartil">${QO}</b> und <b class="c-minmax">${XMAX}</b>.</li>
+      <li>Die <b>Box</b> geht vom unteren Quartil ${QU} bis zum oberen Quartil ${QO}. Der Strich in der Box ist der Median ${MED}.</li>
+      <li>Die <b>Antennen</b> gehen vom Minimum bis ${QU} und von ${QO} bis zum Maximum.</li>
+      <li>Die Länge der Box ist der <b>Quartilabstand</b> ${Q}. Von Antennenende zu Antennenende reicht die <b>Spannweite</b>.</li>
+      <li>In der Box liegen mindestens 50 % der Daten, in jeder Antenne mindestens 25 %.</li>
+    </ul>
+    <h3>So zeichnest du einen Boxplot</h3>
+    <ol>
+      <li><b>Skala:</b> Zeichne eine Zahlengerade mit gleich großen Schritten. Alle Werte vom Minimum bis zum Maximum müssen draufpassen.</li>
+      <li><b>Kenngrößen:</b> Markiere die fünf Kenngrößen über der Skala mit kurzen Strichen.</li>
+      <li><b>Box und Antennen:</b> Zeichne die Box von ${QU} bis ${QO} mit dem Median-Strich. Verbinde dann die Box mit dem Minimum und dem Maximum.</li>
+    </ol>
+  </div>
+  <div class="karte">
+    <div class="kopfzeile"><h3 class="platz">Tippe auf einen Teil des Boxplots</h3><button class="btn klein" type="button" id="merkNeu">Neues Beispiel</button></div>
+    <div class="bp"><svg id="merkSvg" class="bp-tippen" viewBox="0 0 ${BP.W} ${BP.H}" role="img" aria-label="Boxplot zum Antippen"></svg></div>
+    <div class="schrittinfo" id="merkInfo"></div>
+  </div>
+  <a class="btn primaer" href="#3.2">Zu den Stationen</a>`;
+  const svg = $('merkSvg');
+  const zeichne = () => { svg.innerHTML = bpInhalt(merk32.s, merk32.kw, { box: true, antennen: true, marker: true, hl: merkTeil }); $('merkInfo').innerHTML = merkTeilText(merkTeil); };
+  svg.addEventListener('click', (e) => { merkTeil = bpTreffer(merk32.s, merk32.kw, svgPunkt(svg, e)); zeichne(); });
+  $('merkNeu').onclick = () => { neuesMerk32(); zeichne(); };
+  zeichne();
+}
+
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
 const SPEICHER = 'lernen-quartile-boxplots-v1';
 let stand = store.get(SPEICHER, {});
@@ -482,17 +1020,18 @@ function zeigeUebersicht() {
   app.innerHTML = h;
 }
 
-function zeigeKapitel31() {
-  document.title = '3.1 Quartile';
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>3.1 Quartile</h1></header>
-  <a class="station" href="#3.1/merk" style="background:#13263d;border-color:#3b6ea5"><div><strong>Merkwissen</strong><span class="muted klein">Erst lesen, dann üben. Mit Beispiel zum Durchklicken.</span></div><span style="font-size:28px">›</span></a>
+function zeigeKapitel(kap) {
+  const K = KAPITEL[kap];
+  document.title = `${kap} ${K.titel}`;
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>${kap} ${K.titel}</h1></header>
+  <a class="station" href="#${kap}/merk" style="background:#13263d;border-color:#3b6ea5"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
   <div class="stationen">`;
-  STATIONEN_31.forEach((s, i) => {
-    const st = stStand('3.1', s.id);
-    h += `<a class="station" href="#3.1/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
+  K.stationen.forEach((s, i) => {
+    const st = stStand(kap, s.id);
+    h += `<a class="station" href="#${kap}/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
       <div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div></a>`;
   });
-  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#3.1/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="3.1" data-titel="3.1 Quartile">Teilen</button></div>`;
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div>`;
   app.innerHTML = h;
 }
 
@@ -571,13 +1110,13 @@ function neueAufgabe() {
   zeigeAufgabe();
 }
 function kopfStation() {
-  const s = lauf.station; const i = STATIONEN_31.indexOf(s) + 1;
+  const s = lauf.station; const i = KAPITEL[lauf.kap].stationen.indexOf(s) + 1;
   const punkte = Array.from({ length: RUNDE }, (_, j) => {
     const e = lauf.ergebnisse[j];
     const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
     return `<i class="${cls}"></i>`;
   }).join('');
-  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${lauf.kap} Quartile</a>
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${lauf.kap} ${KAPITEL[lauf.kap].titel}</a>
     <h2>Station ${i}: ${s.titel}</h2>
     <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
     <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
@@ -594,11 +1133,18 @@ function zeigeAufgabe() {
     h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
   } else if (a.art === 'schritte') {
     h += '<div class="schritte" id="schritte"></div>';
+  } else if (a.art === 'auswahl') {
+    h += `<div class="${a.bpWahl ? 'bp-wahl' : 'wahlen'}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="${a.bpWahl ? 'wahl-bp' : 'btn wahl'}" data-w="${i}">${o.html}</button>`).join('')}</div>`;
+  } else if (a.art === 'tippen') {
+    h += `<div class="bp"><svg id="tipSvg" class="bp-tippen" viewBox="0 0 ${BP.W} ${BP.H}" role="img" aria-label="Boxplot zum Antippen"></svg></div>`;
+  } else if (a.art === 'zeichnen') {
+    if (a.gefuehrt) h += '<div class="schritte" id="schritte"></div>';
+    h += `<div class="bp" id="bpWrap"${a.gefuehrt ? ' hidden' : ''}><svg id="bpSvg" class="bp-zeichnen" viewBox="0 0 ${BP.W} ${BP.H}" role="img" aria-label="Boxplot zeichnen"></svg></div><div id="bpCtl" class="kw-wahl"></div>`;
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
       <button class="btn" type="button" id="tippBtn">Tipp</button>
-      ${a.art === 'felder' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      ${a.art === 'felder' || (a.art === 'zeichnen' && !a.gefuehrt) ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
   app.innerHTML = h;
@@ -606,6 +1152,7 @@ function zeigeAufgabe() {
   $('tippBtn').onclick = tippGeben;
   $('weiterBtn').onclick = weiter;
   if (a.art === 'rangliste') zeichneChips();
+  if (a.art === 'zeichnen' && !a.gefuehrt) $('pruefBtn').onclick = pruefeFrei;
   if (a.art === 'felder') {
     $('pruefBtn').onclick = pruefeFelder;
     app.querySelectorAll('input.zahl').forEach((inp, i, all) => {
@@ -614,6 +1161,9 @@ function zeigeAufgabe() {
     });
   }
   if (a.art === 'schritte') zeichneSchritte();
+  if (a.art === 'auswahl') initAuswahl();
+  if (a.art === 'tippen') initTippen();
+  if (a.art === 'zeichnen') initZeichnen();
 }
 
 function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
@@ -626,19 +1176,21 @@ function tippGeben() {
   if (lauf.fertig) return;
   const a = lauf.aufgabe;
   lauf.tippBenutzt = true;
-  if (a.art === 'schritte') {
+  if (a.art === 'schritte' || (a.art === 'zeichnen' && a.gefuehrt)) {
     const sch = a.schritte[lauf.schritt];
     lauf.tippStufe++;
     if (lauf.tippStufe <= 2) {
       zeigeTipp(sch.tipps[lauf.tippStufe - 1]);
       if (lauf.tippStufe === 2 && sch.hl) markiereSpalten(sch.hl);
-    } else { lauf.loesung = true; schrittGeloest(true); return; }
+      if (lauf.tippStufe === 2 && sch.typ === 'marker') { lauf.zielTick = sch.ans; bpZeichne(); }
+    } else { lauf.loesung = true; if (a.art === 'schritte') schrittGeloest(true); else zSchrittGeloest(true); return; }
   } else {
     lauf.tippStufe++;
     if (lauf.tippStufe <= 2) {
       zeigeTipp(a.tipps[lauf.tippStufe - 1]);
       if (lauf.tippStufe === 2 && a.hlTipp) markiereSpalten(a.hlTipp);
       if (lauf.tippStufe === 2 && a.art === 'rangliste') zeichneChips();
+      if (lauf.tippStufe === 2 && a.art === 'tippen' && a.zeigeNamen) { lauf.namenAn = true; tipZeichne(); }
     } else { zeigeLoesung(); return; }
   }
   stStand(lauf.kap, lauf.station.id).tipps++; sichern();
@@ -666,7 +1218,10 @@ function zeigeLoesung() {
   const a = lauf.aufgabe; lauf.loesung = true;
   if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (!gleich(parseZahl(inp.value), f.ans)) { $('l' + i).textContent = 'richtig: ' + fmt(f.ans); inp.classList.add('falsch'); } inp.readOnly = true; });
   if (a.art === 'rangliste') { lauf.chips.forEach((c) => { c.weg = true; }); lauf.gelegt = a.werte.slice().sort((x, y) => x - y); zeichneChips(); }
-  if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div></div>`;
+  if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
+  if (a.art === 'tippen') { lauf.namenAn = true; lauf.tipHl = a.ziel; tipZeichne(); }
+  if (a.art === 'zeichnen') { lauf.kw = Object.assign({}, a.ans); lauf.falsch = new Set(); lauf.boxDa = lauf.antDa = true; lauf.sel = null; bpZeichne(); zeichneCtl(); }
+  if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
   abschliessen();
 }
 function aufgabeGeloest() {
@@ -682,6 +1237,7 @@ function abschliessen() {
   if (lauf.loesung) meldung('Schau dir die Lösung genau an.', '');
   else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
@@ -698,8 +1254,8 @@ function zeigeRundenende() {
   const st = stStand(lauf.kap, lauf.station.id);
   if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
-  const idx = STATIONEN_31.indexOf(lauf.station);
-  const naechsteStation = STATIONEN_31[idx + 1];
+  const idx = KAPITEL[lauf.kap].stationen.indexOf(lauf.station);
+  const naechsteStation = KAPITEL[lauf.kap].stationen[idx + 1];
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
@@ -742,7 +1298,7 @@ function chipTippen(i, el) {
 function zeichneSchritte() {
   const a = lauf.aufgabe; let h = '';
   a.schritte.forEach((s, i) => {
-    if (i < lauf.schritt) h += `<div class="schritt erledigt">✓ ${s.fertig}</div>`;
+    if (i < lauf.schritt) h += `<div class="schritt erledigt"><span>✓ ${s.fertig}</span></div>`;
     else if (i === lauf.schritt) {
       h += `<div class="schritt"><div class="zeile"><span style="font-size:21px">${s.frage}</span>`;
       if (s.janein) h += `<span class="janein knopfreihe"><button class="btn" type="button" data-jn="1">Ja</button><button class="btn" type="button" data-jn="0">Nein</button></span>`;
@@ -793,11 +1349,12 @@ function geraetecode() {
   }
   return c;
 }
-function zeigeErgebnis31() {
-  document.title = 'Ergebnis 3.1 Quartile';
+function zeigeErgebnis(kap) {
+  const K = KAPITEL[kap];
+  document.title = `Ergebnis ${kap} ${K.titel}`;
   let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
-  const zeilen = STATIONEN_31.map((s, i) => {
-    const st = stStand('3.1', s.id);
+  const zeilen = K.stationen.map((s, i) => {
+    const st = stStand(kap, s.id);
     sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
     STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
     return `<div class="e-zeile"><span class="name">${i + 1}. ${s.titel}</span>
@@ -805,12 +1362,12 @@ function zeigeErgebnis31() {
   }).join('');
   const jetzt = new Date();
   const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3.1" style="text-decoration:none">‹ 3.1 Quartile</a></header>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${K.titel}</a></header>
   <section class="ergebnis" id="ergebnis">
-    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis 3.1 Quartile</h2><div class="zeit">${zeit}</div></div>
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis ${kap} ${K.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
-      <div><b>${stufenFertig}/${STATIONEN_31.length * 3}</b>Stufen</div>
+      <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
       <div><b>${sumG}/${sumA}</b>gelöst</div>
       <div><b>${sumT}</b>Tipps</div>
     </div>
@@ -821,7 +1378,7 @@ function zeigeErgebnis31() {
   const r = $('eReset'); let sicher = false;
   r.onclick = () => {
     if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
-    stand = {}; sichern(); zeigeErgebnis31();
+    delete stand[kap]; sichern(); zeigeErgebnis(kap);
   };
 }
 // ---------- QR-Code ----------
@@ -867,13 +1424,18 @@ app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); 
 function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
-  if (h === '3.1') zeigeKapitel31();
-  else if (h === '3.1/merk') zeigeMerk31();
-  else if (h === '3.1/ergebnis') zeigeErgebnis31();
-  else if (h.startsWith('3.1/')) {
-    const s = STATIONEN_31.find((x) => x.id === h.slice(4));
-    if (s) startStation('3.1', s); else zeigeKapitel31();
-  } else zeigeUebersicht();
+  const m = h.match(/^(3\.[12])(?:\/(.+))?$/);
+  if (!m) zeigeUebersicht();
+  else {
+    const kap = m[1], rest = m[2];
+    if (!rest) zeigeKapitel(kap);
+    else if (rest === 'merk') KAPITEL[kap].merk();
+    else if (rest === 'ergebnis') zeigeErgebnis(kap);
+    else {
+      const s = KAPITEL[kap].stationen.find((x) => x.id === rest);
+      if (s) startStation(kap, s); else zeigeKapitel(kap);
+    }
+  }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
