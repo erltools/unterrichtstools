@@ -7,8 +7,9 @@
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <style>
-/* Übersicht der Lerneinheiten: Fach → Klasse → Kapitel.
-   Neue Einheit: unter dem passenden Fach eine Klasse (h3) und ein Kapitel (a.kapitel) ergänzen. */
+/* Übersicht der Lerneinheiten: Fach → Klasse (zum Aufklappen) → Kapitel.
+   Neue Einheit: unter dem passenden Fach ein details.klasse mit Kapitel-Karten (div.kapitel) ergänzen,
+   Klassen in aufsteigender Reihenfolge, Anzahl der Themen im <small> anpassen. */
 :root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --blau:#3b82f6; color-scheme:dark; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:64px 32px; }
@@ -24,7 +25,16 @@ p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
 section.fach { display:grid; gap:14px; scroll-margin-top:16px; }
 h2 { margin:20px 0 0; font-size:30px; display:flex; align-items:center; gap:12px; }
 h2::after { content:""; flex:1; height:2px; background:var(--line); }
-h3 { margin:8px 0 0; font-size:20px; color:var(--muted); font-weight:700; }
+details.klasse { background:var(--panel); border:2px solid var(--line); border-radius:16px; }
+details.klasse[open] { background:none; }
+details.klasse > summary { display:flex; align-items:center; gap:14px; min-height:64px; padding:0 20px; cursor:pointer; list-style:none;
+  font-size:24px; font-weight:700; -webkit-tap-highlight-color:transparent; }
+details.klasse > summary::-webkit-details-marker { display:none; }
+details.klasse > summary::before { content:"›"; font-size:30px; color:var(--muted); width:16px; transition:transform .15s; }
+details.klasse[open] > summary::before { transform:rotate(90deg); }
+details.klasse > summary small { margin-left:auto; font-size:16px; font-weight:400; color:var(--muted); }
+details.klasse > summary:hover, details.klasse > summary:focus-visible { color:#fff; }
+details.klasse > .grid { padding:0 16px 16px; }
 .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
 .kapitel { display:grid; gap:10px; padding:20px; background:var(--panel); border:2px solid var(--line); border-radius:16px; }
 .kapitel > a { display:grid; gap:6px; color:var(--fg); text-decoration:none; }
@@ -43,7 +53,7 @@ h3 { margin:8px 0 0; font-size:20px; color:var(--muted); font-weight:700; }
 <a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
 <main>
   <h1>Lerneinheiten</h1>
-  <p>Zum Üben mit dem iPad, aufgebaut wie im Schulbuch. Fach wählen, dann Klasse und Kapitel.</p>
+  <p>Zum Üben mit dem iPad, aufgebaut wie im Schulbuch. Fach wählen, Klasse antippen, Thema auswählen.</p>
 
   <nav class="faecher" aria-label="Fächer">
     <a href="#mathe">Mathematik</a>
@@ -54,8 +64,9 @@ h3 { margin:8px 0 0; font-size:20px; color:var(--muted); font-weight:700; }
   <section class="fach" id="mathe">
     <h2>Mathematik</h2>
 
-    <h3>Klasse 8</h3>
-    <div class="grid">
+    <details class="klasse" id="mathe-8">
+      <summary>Klasse 8 <small>1 Thema</small></summary>
+      <div class="grid">
       <div class="kapitel">
         <a href="quartile-boxplots/">
           <span class="dots"><i style="background:#60a5fa;width:10px;border-radius:3px"></i><i style="background:#facc15;width:34px;border-radius:4px;box-shadow:inset 0 0 0 2px #f87171"></i><i style="background:#60a5fa;width:10px;border-radius:3px"></i></span>
@@ -68,8 +79,23 @@ h3 { margin:8px 0 0; font-size:20px; color:var(--muted); font-weight:700; }
           <li><span>3.3 Vergleichen (bald)</span></li>
         </ul>
       </div>
-    </div>
+      </div>
+    </details>
   </section>
 </main>
+<script>
+// Merkt sich, welche Klassen aufgeklappt sind (nur auf diesem Gerät).
+(function () {
+  var KEY = 'lernen-offen', offen = [];
+  try { offen = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+  document.querySelectorAll('details.klasse').forEach(function (d) {
+    if (offen.indexOf(d.id) >= 0) d.open = true;
+    d.addEventListener('toggle', function () {
+      var ids = [].map.call(document.querySelectorAll('details.klasse[open]'), function (x) { return x.id; });
+      try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {}
+    });
+  });
+})();
+</script>
 </body>
 </html>
