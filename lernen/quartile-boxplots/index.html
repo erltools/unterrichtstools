@@ -681,14 +681,16 @@ function neuAblesen(stufe) {
 // Station 3: geführt zeichnen
 function neuGefuehrt(stufe) {
   const s = neueSkala(stufe); const kw = zufallsKw(s);
-  const kurz = kw.max > s.lo + 10 * s.step ? { lo: s.lo, hi: s.lo + 10 * s.step, step: s.step } : { lo: s.lo + 10 * s.step, hi: s.hi + 10 * s.step, step: s.step };
-  const grob = { lo: s.lo, hi: s.lo + 200 * s.step, step: 10 * s.step };
+  const kurz = kw.max > s.lo + 10 * s.step ? { lo: s.lo, hi: s.lo + 10 * s.step, step: s.step, labelJede: s.labelJede } : { lo: s.lo + 10 * s.step, hi: s.hi + 10 * s.step, step: s.step, labelJede: s.labelJede };
+  const grob = { lo: s.lo, hi: s.lo + 200 * s.step, step: 10 * s.step, labelJede: s.labelJede };
+  // Zahlengerade als kleines Bild (nur der untere Teil der Zeichenfläche)
+  const gerade = (sk) => `<svg viewBox="0 ${BP.AX - 24} ${BP.W} ${BP.H - BP.AX + 24}" role="img" aria-label="Zahlengerade ${skalaText(sk)}">${bpInhalt(sk, {})}</svg>`;
   const markerTipp2 = `Ein Strich steht für ${fmt(s.step)}.` + (s.snap < s.step ? ' Manche Werte liegen genau zwischen zwei Strichen.' : '') + ' Die richtige Stelle ist jetzt gelb markiert.';
   const schritte = [{
-    typ: 'skala', frage: 'Welche Skala passt zu den Werten?',
-    optionen: shuffle([{ html: skalaText(s), ok: true }, { html: skalaText(kurz) }, { html: skalaText(grob) }]),
-    tipps: ['Alle Werte vom Minimum bis zum Maximum müssen auf die Skala passen.', `Das Minimum ist ${fmt(kw.min)}, das Maximum ${fmt(kw.max)}. Die Skala soll auch nicht viel zu groß sein, sonst klebt alles zusammen.`],
-    fertig: `Skala ${skalaText(s)}`
+    typ: 'skala', frage: 'Zuerst brauchst du eine Skala (Zahlengerade). Welche passt zu den Werten in der Tabelle?', bilder: true,
+    optionen: shuffle([{ html: gerade(s), ok: true }, { html: gerade(kurz) }, { html: gerade(grob) }]).map((o, i) => ({ html: `<b>${'ABC'[i]}</b>${o.html}`, ok: o.ok })),
+    tipps: ['Alle Werte vom Minimum bis zum Maximum müssen auf die Zahlengerade passen.', `Das Minimum ist ${fmt(kw.min)}, das Maximum ${fmt(kw.max)}. Die Zahlengerade soll aber auch nicht viel zu lang sein, sonst klebt der Boxplot ganz klein zusammen.`],
+    fertig: `Skala von ${fmt(s.lo)} bis ${fmt(s.hi)} gewählt`
   }];
   KEYS.forEach((k) => schritte.push({
     typ: 'marker', key: k, ans: kw[k], frage: `Setze ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Skala oder ziehe, dann „Prüfen“.`,
@@ -907,7 +909,8 @@ function zeichneZSchritte() {
     if (i < lauf.schritt) h += `<div class="schritt erledigt"><span>✓ ${s.fertig}</span></div>`;
     else if (i === lauf.schritt) {
       h += `<div class="schritt"><span style="font-size:21px">${s.frage}</span>`;
-      if (s.optionen) h += `<div class="optionen">${s.optionen.map((o, j) => `<button class="btn wahl" type="button" data-zo="${j}">${o.html}</button>`).join('')}</div>`;
+      if (s.optionen) h += s.bilder ? `<div class="bp-wahl">${s.optionen.map((o, j) => `<button class="wahl-bp" type="button" data-zo="${j}">${o.html}</button>`).join('')}</div>`
+        : `<div class="optionen">${s.optionen.map((o, j) => `<button class="btn wahl" type="button" data-zo="${j}">${o.html}</button>`).join('')}</div>`;
       h += '</div>';
     }
   });
