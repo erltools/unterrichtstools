@@ -43,6 +43,8 @@
   </ul>
   <p>Diese Angaben sind nötig, um die Seite auszuliefern und den Betrieb sicher zu halten, etwa um Angriffe zu erkennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Protokolle werden nach <mark>7 Tagen</mark> automatisch gelöscht und nicht mit anderen Daten zusammengeführt.</p>
 
+  <p>Zum Schutz vor Missbrauch (zum Beispiel, damit niemand mit einem Programm Runden-Codes durchprobiert oder den Speicher füllt) zählt der Server bei Wortwolke, Abstimmung, Gruppen einteilen, beim Teilen von Vokabellisten und beim Feedback-Formular kurz mit, wie viele Anfragen aus einem Netz kommen. Dafür wird nicht die IP-Adresse gespeichert, sondern nur ein Prüfwert, der mit einem geheimen Zufallswert aus ihr gebildet wird. Der Zufallswert wird täglich neu erzeugt, danach lässt sich der Prüfwert keiner Adresse mehr zuordnen. Die Zähler werden spätestens nach einem Tag gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
+
   <h2>3. Speicherung auf Ihrem Gerät</h2>
   <p>Einige Werkzeuge merken sich Einstellungen und Listen im lokalen Speicher Ihres Browsers (localStorage), zum Beispiel:</p>
   <ul>
@@ -68,7 +70,7 @@
     <li>ein vierstelliger Runden-Code</li>
     <li>pro Gerät ein Prüfwert, der aus einer zufälligen Kennung gebildet wird. Er dient nur dazu, die Zahl der Eingaben pro Gerät zu begrenzen bzw. einem Gerät bei erneutem Aufruf dieselbe Gruppe zu zeigen, und lässt keinen Rückschluss auf Person oder Gerät zu.</li>
   </ul>
-  <p>Namen und IP-Adressen werden in den Runden nicht gespeichert. Jede Runde wird nach 24 Stunden automatisch gelöscht, auf Wunsch der Lehrkraft auch sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
+  <p>Namen und IP-Adressen werden in den Runden nicht gespeichert. Grobe Beleidigungen in der Wortwolke werden von einem Wortfilter aussortiert und nicht gespeichert. Jede Runde wird nach 24 Stunden automatisch gelöscht, auf Wunsch der Lehrkraft auch sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
   <p>Bitte geben Sie in diesen Werkzeugen keine Namen oder andere persönliche Angaben ein, auch nicht als Gruppennamen.</p>
 
   <h2>6. Vokabellisten teilen (Vokabelfußball)</h2>

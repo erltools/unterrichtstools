@@ -4,12 +4,14 @@
 // Empfänger steht NICHT im Repo, sondern in kontakt.php auf dem Server: 'feedback' => '...' (sonst 'email').
 declare(strict_types=1);
 require __DIR__ . '/../gemeinsam/kontakt.php';
+require __DIR__ . '/../gemeinsam/schutz.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
 const MAX_PRO_STUNDE = 20;
+const MAX_PRO_NETZ = 5;       // pro Netz und Stunde, damit ein Einzelner nicht alle anderen aussperrt
 const MAX_TEXT = 3000;
 const MIN_MS = 3000;          // schneller abgeschickt = Programm
 const ZAEHLER = __DIR__ . '/daten/zaehler.json';
@@ -41,7 +43,8 @@ $k = kontakt();
 $an = trim((string)(($k['feedback'] ?? '') ?: ($k['email'] ?? '')));
 if (!filter_var($an, FILTER_VALIDATE_EMAIL)) fail('Das Feedback-Formular ist noch nicht eingerichtet.', 503);
 
-// Falle 4: Mengengrenze für alle zusammen
+// Falle 4: Mengengrenze pro Netz und für alle zusammen
+bremse('feedback', MAX_PRO_NETZ, 3600, 'Von hier wurden gerade schon mehrere Nachrichten geschickt. Bitte versuchen Sie es später noch einmal.');
 $h = @fopen(ZAEHLER, 'c+');
 if (!$h) fail('Speicherfehler.', 500);
 flock($h, LOCK_EX);

@@ -8,6 +8,7 @@
 //   GET  ?action=laden&code=K7M4P                                    -> {ok, liste:{name, a, b, paare}}
 
 declare(strict_types=1);
+require __DIR__ . '/../gemeinsam/schutz.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -21,17 +22,20 @@ const MAX_PAARE = 500;
 const MAX_WORT = 80;
 const ZEICHEN = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // ohne 0/O und 1/I, 32 Zeichen
 const LAENGE = 5;
+const MAX_TEILEN_PRO_STUNDE = 30;    // neue geteilte Listen pro Netz und Stunde (siehe gemeinsam/schutz.php)
+const MAX_TEILEN_PRO_TAG = 100;
+const MAX_FALSCH_10MIN = 60;         // falsche Codes pro Netz in 10 Minuten (gegen Durchprobieren)
 
 function out(array $d, int $status = 200): void { http_response_code($status); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $msg, int $status = 400): void { out(['ok' => false, 'error' => $msg], $status); }
 function clean($s, int $max): string {
-  $s = preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string)$s) ?? '';
+  $s = preg_replace('/[\x00-\x1F\x7F]/u', ' ', is_scalar($s) ? (string)$s : '') ?? '';
   $s = preg_replace('/\s+/u', ' ', $s) ?? '';
   return mb_substr(trim($s), 0, $max);
 }
 function datei(string $code): string { return DIR . '/' . $code . '.json'; }
 function codeLesen($c): string {
-  $c = strtoupper(preg_replace('/[\s\-]/', '', (string)$c) ?? '');
+  $c = strtoupper(preg_replace('/[\s\-]/', '', is_scalar($c) ? (string)$c : '') ?? '');
   if (!preg_match('/^[' . ZEICHEN . ']{' . LAENGE . '}$/', $c)) fail('Diesen Code gibt es nicht. Bitte noch einmal prüfen.', 404);
   return $c;
 }
@@ -44,7 +48,8 @@ function aufraeumen(): void {
 
 if (!is_dir(DIR)) @mkdir(DIR, 0750, true);
 $in = $_SERVER['REQUEST_METHOD'] === 'POST' ? (json_decode(file_get_contents('php://input') ?: '', true) ?: []) : $_GET;
-$action = (string)($in['action'] ?? '');
+if (!is_array($in)) $in = [];
+$action = is_scalar($in['action'] ?? '') ? (string)($in['action'] ?? '') : '';
 
 switch ($action) {
   case 'teilen': {
@@ -71,6 +76,10 @@ switch ($action) {
       if ($alt !== '' && is_file(datei($alt))) { @touch(datei($alt)); @touch($index); out(['ok' => true, 'code' => $alt]); }
     }
 
+    // Neue Liste: Mengengrenze pro Netz, damit niemand den Speicher mit Listen füllt.
+    $voll = 'Von diesem Netz wurden gerade sehr viele Listen geteilt. Bitte später noch einmal versuchen. Ihre Listen auf diesem Gerät funktionieren weiterhin.';
+    bremse('teilenstunde', MAX_TEILEN_PRO_STUNDE, 3600, $voll);
+    bremse('teilentag', MAX_TEILEN_PRO_TAG, 86400, $voll);
     aufraeumen();
     $dateien = glob(DIR . '/*.json') ?: [];
     $gesamt = strlen($json);
@@ -88,9 +97,13 @@ switch ($action) {
   }
 
   case 'laden': {
+    bremse('listefalsch', MAX_FALSCH_10MIN, 600, 'Zu viele falsche Codes. Bitte in 10 Minuten noch einmal versuchen.', false);
     $code = codeLesen($in['code'] ?? '');
     $f = datei($code);
-    if (!is_file($f) || (filemtime($f) !== false && time() - filemtime($f) > MAX_ALTER)) fail('Diesen Code gibt es nicht. Bitte noch einmal prüfen.', 404);
+    if (!is_file($f) || (filemtime($f) !== false && time() - filemtime($f) > MAX_ALTER)) {
+      bremse_zaehlen('listefalsch', 600);
+      fail('Diesen Code gibt es nicht. Bitte noch einmal prüfen.', 404);
+    }
     $liste = json_decode((string)file_get_contents($f), true);
     if (!is_array($liste)) fail('Diese Liste ist beschädigt.', 500);
     @touch($f); // Frist neu starten

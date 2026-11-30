@@ -5,3 +5,18 @@
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# Sicherheits-Einstellungen für alle Seiten:
+# - nosniff: Browser nehmen Dateien nur als das, was sie sind (keine versteckten Skripte in Textdateien)
+# - SAMEORIGIN: fremde Seiten dürfen klassenkit.de nicht unsichtbar einbetten (Schutz vor Klick-Tricks)
+# - Referrer-Policy: beim Klick auf fremde Links wird nur "klassenkit.de" weitergegeben, nicht die ganze Adresse
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Git-Verwaltungsdateien nie ausliefern, falls sie einmal mit hochgeladen werden
+<IfModule mod_alias.c>
+  RedirectMatch 404 /\.git
+</IfModule>

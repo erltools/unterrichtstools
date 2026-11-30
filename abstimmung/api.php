@@ -24,26 +24,27 @@ function publicView(array $d, array $in, string $code): array {
 }
 
 $in = eingabe();
-$action = (string)($in['action'] ?? '');
+$action = feld($in, 'action');
 runden_standard($action, $in, 'publicView');
 
 switch ($action) {
   case 'create': {
     $opts = [];
     foreach ((array)($in['options'] ?? []) as $o) {
-      $o = clean((string)$o, MAX_OPT_LEN);
+      $o = clean(is_scalar($o) ? (string)$o : '', MAX_OPT_LEN);
       if ($o !== '') $opts[] = $o;
     }
     $opts = array_slice($opts, 0, MAX_OPTS);
     if (count($opts) < 2) fail('Bitte mindestens zwei Antworten eintragen.');
-    [$code, $key] = neueRunde(['question' => clean((string)($in['question'] ?? ''), MAX_Q), 'options' => $opts,
+    [$code, $key] = neueRunde(['question' => clean(feld($in, 'question'), MAX_Q), 'options' => $opts,
                                'counts' => array_fill(0, count($opts), 0), 'votes' => new stdClass()]);
     out(['ok' => true, 'code' => $code, 'key' => $key]);
   }
 
   case 'vote': {
     $code = validCode($in['r'] ?? '');
-    $choice = (int)($in['choice'] ?? -1);
+    $choice = (int)feld($in, 'choice', '-1');
+    eingabe_bremsen();
     $dev = deviceHash($code, $in['device'] ?? '');
     withRound($code, function (array &$d) use ($choice, $dev) {
       if (!$d['open']) fail('Die Abstimmung ist beendet.', 409);
@@ -64,7 +65,7 @@ switch ($action) {
     // Gleiche Frage noch einmal: alle Stimmen löschen und Abstimmung wieder öffnen.
     $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) {
-      checkKey($d, (string)($in['key'] ?? ''));
+      checkKey($d, feld($in, 'key'));
       $d['counts'] = array_fill(0, count($d['options']), 0);
       $d['votes'] = new stdClass();
       $d['open'] = true;
