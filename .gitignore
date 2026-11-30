@@ -1,3 +1,5 @@
 /kontakt.php
 /vokabelfussball/listen/*.json
 /vokabelfussball/listen/index-*
+/gemeinsam/schutz/*.json
+/gemeinsam/schutz/salz.txt

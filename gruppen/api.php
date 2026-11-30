@@ -29,7 +29,7 @@ function publicView(array $d, array $in, string $code): array {
 function names(array $raw, int $n): array {
   $out = [];
   for ($i = 0; $i < $n; $i++) {
-    $s = clean((string)($raw[$i] ?? ''), MAX_NAME);
+    $s = clean(is_scalar($raw[$i] ?? '') ? (string)($raw[$i] ?? '') : '', MAX_NAME);
     $out[] = $s !== '' ? $s : 'Gruppe ' . ($i + 1);
   }
   return $out;
@@ -52,7 +52,7 @@ function nextGroup(array &$d): int {
 }
 
 $in = eingabe();
-$action = (string)($in['action'] ?? '');
+$action = feld($in, 'action');
 runden_standard($action, $in, 'publicView');
 
 switch ($action) {
@@ -69,6 +69,7 @@ switch ($action) {
   case 'join': {
     // Gerät bekommt eine Gruppe. Hat es schon eine, bekommt es dieselbe wieder.
     $code = validCode($in['r'] ?? '');
+    eingabe_bremsen();
     $dev = deviceHash($code, $in['device'] ?? '');
     [, $g] = withRound($code, function (array &$d) use ($dev) {
       if (!is_array($d['devices'])) $d['devices'] = [];
@@ -89,7 +90,7 @@ switch ($action) {
     $code = validCode($in['r'] ?? '');
     $add = (int)($in['add'] ?? 0);
     withRound($code, function (array &$d) use ($in, $add) {
-      checkKey($d, (string)($in['key'] ?? ''));
+      checkKey($d, feld($in, 'key'));
       if ($add < 1) fail('Ungültige Anzahl.');
       if ($d['seats'] + $add > MAX_SEATS) fail('Mehr als 200 Plätze gehen nicht.');
       $d['seats'] += $add;
@@ -101,7 +102,7 @@ switch ($action) {
   case 'rename': {
     $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) {
-      checkKey($d, (string)($in['key'] ?? ''));
+      checkKey($d, feld($in, 'key'));
       $d['names'] = names((array)($in['names'] ?? []), count($d['names']));
       $d['version']++;
     }, true);
