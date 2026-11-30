@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lerneinheiten</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<style>
+/* Übersicht der Lerneinheiten: Fach → Klasse → Kapitel.
+   Neue Einheit: unter dem passenden Fach eine Klasse (h3) und ein Kapitel (a.kapitel) ergänzen. */
+:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --blau:#3b82f6; color-scheme:dark; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
+  padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:64px 32px; }
+main { max-width:960px; margin:0 auto; display:grid; gap:20px; }
+h1 { margin:0; font-size:clamp(32px,6vw,52px); }
+p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
+.faecher { display:flex; flex-wrap:wrap; gap:10px; }
+.faecher a { display:inline-flex; align-items:center; min-height:48px; padding:0 20px; border-radius:999px; font-size:18px; font-weight:700;
+  color:var(--fg); text-decoration:none; background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
+.faecher a:hover, .faecher a:focus-visible { border-color:var(--fg); }
+.faecher span { display:inline-flex; align-items:center; min-height:48px; padding:0 20px; border-radius:999px; font-size:18px;
+  color:var(--muted); border:2px dashed var(--line); }
+section.fach { display:grid; gap:14px; scroll-margin-top:16px; }
+h2 { margin:20px 0 0; font-size:30px; display:flex; align-items:center; gap:12px; }
+h2::after { content:""; flex:1; height:2px; background:var(--line); }
+h3 { margin:8px 0 0; font-size:20px; color:var(--muted); font-weight:700; }
+.grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.kapitel { display:grid; gap:10px; padding:20px; background:var(--panel); border:2px solid var(--line); border-radius:16px; }
+.kapitel > a { display:grid; gap:6px; color:var(--fg); text-decoration:none; }
+.kapitel > a strong { font-size:24px; }
+.kapitel > a p { font-size:16px; line-height:1.4; }
+.kapitel:has(> a:hover), .kapitel:has(> a:focus-visible) { border-color:var(--fg); }
+.unter { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.unter a, .unter span { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:10px; font-size:16px; }
+.unter a { color:var(--fg); text-decoration:none; background:#13263d; border:2px solid #3b6ea5; font-weight:700; }
+.unter a:hover, .unter a:focus-visible { border-color:var(--fg); }
+.unter span { color:var(--muted); border:2px dashed var(--line); }
+.dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<main>
+  <h1>Lerneinheiten</h1>
+  <p>Zum Üben mit dem iPad, aufgebaut wie im Schulbuch. Fach wählen, dann Klasse und Kapitel.</p>
+
+  <nav class="faecher" aria-label="Fächer">
+    <a href="#mathe">Mathematik</a>
+    <span>Informatik (bald)</span>
+    <span>Sport-Theorie (bald)</span>
+  </nav>
+
+  <section class="fach" id="mathe">
+    <h2>Mathematik</h2>
+
+    <h3>Klasse 8</h3>
+    <div class="grid">
+      <div class="kapitel">
+        <a href="quartile-boxplots/">
+          <span class="dots"><i style="background:#60a5fa;width:10px;border-radius:3px"></i><i style="background:#facc15;width:34px;border-radius:4px;box-shadow:inset 0 0 0 2px #f87171"></i><i style="background:#60a5fa;width:10px;border-radius:3px"></i></span>
+          <strong>Quartile und Boxplots</strong>
+          <p>Rangliste, Median, Quartile und Boxplots üben.</p>
+        </a>
+        <ul class="unter">
+          <li><a href="quartile-boxplots/#3.1">3.1 Quartile</a></li>
+          <li><span>3.2 Boxplots (bald)</span></li>
+          <li><span>3.3 Vergleichen (bald)</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

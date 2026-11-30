@@ -6,17 +6,27 @@
 <title>Unterrichtstools</title>
 <link rel="stylesheet" href="schrift/schrift.css">
 <style>
-:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; color-scheme:dark; }
+:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --lern:#1d3a5c; --lern-rand:#3b82f6; color-scheme:dark; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:32px; }
-main { max-width:900px; margin:0 auto; display:grid; gap:24px; }
+main { max-width:960px; margin:0 auto; display:grid; gap:20px; }
 h1 { margin:0; font-size:clamp(32px,6vw,56px); }
+h2 { margin:16px 0 0; font-size:24px; display:flex; align-items:center; gap:12px; }
+h2::after { content:""; flex:1; height:2px; background:var(--line); }
 p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
-.grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
-a.tool { display:grid; gap:8px; padding:24px; background:var(--panel); border:2px solid var(--line); border-radius:16px;
-  color:var(--fg); text-decoration:none; min-height:120px; }
+.grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+a.tool { display:grid; gap:6px; align-content:start; padding:18px 20px; background:var(--panel); border:2px solid var(--line); border-radius:16px;
+  color:var(--fg); text-decoration:none; -webkit-tap-highlight-color:transparent; }
 a.tool:focus-visible, a.tool:hover { border-color:var(--fg); }
-a.tool strong { font-size:24px; }
+a.tool strong { font-size:22px; }
+a.tool p { font-size:16px; line-height:1.4; }
+a.lernen { display:flex; align-items:center; gap:20px; padding:22px 24px; border-radius:18px; text-decoration:none; color:var(--fg);
+  background:var(--lern); border:2px solid var(--lern-rand); -webkit-tap-highlight-color:transparent; }
+a.lernen:hover, a.lernen:focus-visible { border-color:var(--fg); }
+a.lernen .symbol { font-size:44px; line-height:1; }
+a.lernen strong { display:block; font-size:clamp(24px,4vw,32px); }
+a.lernen p { color:#c7d6e8; }
+a.lernen .pfeil { margin-left:auto; font-size:40px; color:#c7d6e8; }
 footer { display:flex; gap:20px; justify-content:center; padding-top:16px; font-size:15px; }
 footer a { color:var(--muted); text-decoration:none; padding:8px 4px; }
 footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underline; }
@@ -27,37 +37,62 @@ footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underl
 <main>
   <h1>Unterrichtstools</h1>
   <p>Kleine Helfer für den Unterricht.</p>
+
+  <a class="lernen" href="lernen/">
+    <span class="symbol" aria-hidden="true">📘</span>
+    <span><strong>Lerneinheiten</strong><p>Zum Üben mit dem iPad, nach Fach, Klasse und Kapitel.</p></span>
+    <span class="pfeil" aria-hidden="true">›</span>
+  </a>
+
+  <h2>Ruhe &amp; Zeit</h2>
   <div class="grid">
     <a class="tool" href="ampel/">
       <span class="dots"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i></span>
       <strong>Lautstärke-Ampel</strong>
       <p>Zeigt per Mikrofon, ob es in der Klasse zu laut ist.</p>
     </a>
-    <a class="tool" href="wortwolke/">
-      <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24;width:12px;height:12px;align-self:end"></i><i style="background:#f472b6;width:14px;height:14px"></i></span>
-      <strong>Wortwolke</strong>
-      <p>Klasse schickt per QR-Code Wörter, die Wolke wächst live.</p>
+    <a class="tool" href="timer/">
+      <span class="dots"><i style="background:#22c55e;width:44px;border-radius:9px"></i><i style="background:#2c333d;width:22px;border-radius:9px"></i></span>
+      <strong>Timer</strong>
+      <p>Große Uhr für Arbeitsphasen, mit Ton am Ende.</p>
     </a>
-    <a class="tool" href="abstimmung/">
-      <span class="dots"><i style="background:#4ade80;width:44px;border-radius:5px"></i><i style="background:#60a5fa;width:26px;border-radius:5px"></i><i style="background:#fbbf24;width:12px;border-radius:5px"></i></span>
-      <strong>Abstimmung</strong>
-      <p>Frage stellen, Klasse stimmt per QR-Code ab, Ergebnis live.</p>
+  </div>
+
+  <h2>Zufall &amp; Gruppen</h2>
+  <div class="grid">
+    <a class="tool" href="gluecksrad/">
+      <span class="dots"><i style="background:conic-gradient(#ef4444 0 25%,#3b82f6 0 50%,#facc15 0 75%,#22c55e 0);width:22px;height:22px"></i></span>
+      <strong>Glücksrad</strong>
+      <p>Namen oder Aufgaben eintragen, drehen, Ergebnis groß zeigen.</p>
     </a>
     <a class="tool" href="gruppen/">
       <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><i style="background:#f472b6"></i></span>
       <strong>Gruppen einteilen</strong>
       <p>Klasse scannt den QR-Code, jedes Handy bekommt zufällig eine Gruppe.</p>
     </a>
-    <a class="tool" href="timer/">
-      <span class="dots"><i style="background:#22c55e;width:44px;border-radius:9px"></i><i style="background:#2c333d;width:22px;border-radius:9px"></i></span>
-      <strong>Timer</strong>
-      <p>Große Uhr für Arbeitsphasen, mit Ton am Ende.</p>
+    <a class="tool" href="sitzplan/">
+      <span class="dots"><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#2a7a5c;width:12px;border-radius:4px"></i></span>
+      <strong>Sitzplan-Würfel</strong>
+      <p>Tische aufstellen, Sitzordnung würfeln, Streithähne trennen.</p>
     </a>
-    <a class="tool" href="gluecksrad/">
-      <span class="dots"><i style="background:conic-gradient(#ef4444 0 25%,#3b82f6 0 50%,#facc15 0 75%,#22c55e 0);width:22px;height:22px"></i></span>
-      <strong>Glücksrad</strong>
-      <p>Namen oder Aufgaben eintragen, drehen, Ergebnis groß zeigen.</p>
+  </div>
+
+  <h2>Mitmachen per Handy</h2>
+  <div class="grid">
+    <a class="tool" href="abstimmung/">
+      <span class="dots"><i style="background:#4ade80;width:44px;border-radius:5px"></i><i style="background:#60a5fa;width:26px;border-radius:5px"></i><i style="background:#fbbf24;width:12px;border-radius:5px"></i></span>
+      <strong>Abstimmung</strong>
+      <p>Frage stellen, Klasse stimmt per QR-Code ab, Ergebnis live.</p>
     </a>
+    <a class="tool" href="wortwolke/">
+      <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24;width:12px;height:12px;align-self:end"></i><i style="background:#f472b6;width:14px;height:14px"></i></span>
+      <strong>Wortwolke</strong>
+      <p>Klasse schickt per QR-Code Wörter, die Wolke wächst live.</p>
+    </a>
+  </div>
+
+  <h2>Spiele</h2>
+  <div class="grid">
     <a class="tool" href="mathefussball/">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
       <strong>Mathefußball</strong>
@@ -68,21 +103,8 @@ footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underl
       <strong>Vokabelfußball</strong>
       <p>Zwei Teams übersetzen um die Wette, mit eigenen Vokabellisten.</p>
     </a>
-    <a class="tool" href="sitzplan/">
-      <span class="dots"><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#2a7a5c;width:12px;border-radius:4px"></i></span>
-      <strong>Sitzplan-Würfel</strong>
-      <p>Tische aufstellen, Sitzordnung würfeln, Streithähne trennen.</p>
-    </a>
   </div>
-  <h2 style="margin:16px 0 0;font-size:28px">Lerneinheiten</h2>
-  <p>Zum Üben mit dem iPad, aufgebaut wie im Schulbuch.</p>
-  <div class="grid">
-    <a class="tool" href="lernen/quartile-boxplots/">
-      <span class="dots"><i style="background:#60a5fa;width:10px;border-radius:3px"></i><i style="background:#facc15;width:34px;border-radius:4px;box-shadow:inset 0 0 0 2px #f87171"></i><i style="background:#60a5fa;width:10px;border-radius:3px"></i></span>
-      <strong>Quartile und Boxplots</strong>
-      <p>Mathe Klasse 8: Rangliste, Median, Quartile und Boxplots üben.</p>
-    </a>
-  </div>
+
   <footer><a href="feedback/">Feedback</a><a href="impressum/">Impressum</a><a href="datenschutz/">Datenschutz</a></footer>
 </main>
 </body>
