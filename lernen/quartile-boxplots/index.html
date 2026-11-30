@@ -19,7 +19,8 @@
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; min-height: 100%; }
+body { min-height: 100vh; }
 body {
   margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -852,7 +853,14 @@ async function linkKopieren() {
 $('qrKopieren').onclick = linkKopieren;
 $('qrSenden').onclick = () => { navigator.share({ title: qrName, url: qrLink }).catch(() => {}); };
 $('qrZu').onclick = () => { $('qrOverlay').hidden = true; };
-$('qrOverlay').addEventListener('click', (e) => { if (e.target === $('qrOverlay')) $('qrOverlay').hidden = true; });
+// Tipp neben den QR-Code (nicht auf Code oder Knöpfe) schließt das Fenster.
+$('qrOverlay').addEventListener('click', (e) => { if (!e.target.closest('.qr, button, .url')) $('qrOverlay').hidden = true; });
+// Auf dem Ergebnis-Blatt: Tipp neben das Blatt führt zurück zum Unterkapitel.
+document.addEventListener('click', (e) => {
+  if (!location.hash.endsWith('/ergebnis') || !$('ergebnis')) return;
+  if (e.target.closest('#ergebnis, button, a, input, .overlay')) return;
+  location.hash = '#' + location.hash.slice(1).split('/')[0];
+});
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) zeigeQr(b.dataset.qr, b.dataset.titel); });
 
 // ---------- Navigation ----------
