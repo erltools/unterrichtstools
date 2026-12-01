@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="gemeinsam/thema.css">
 <script src="gemeinsam/thema.js"></script>
 <style>
-:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --lern:#1d3a5c; --lern-rand:#3b82f6; --lern-text:#c7d6e8; --leer:#2c333d; color-scheme:dark; }
-:root[data-thema="hell"] { --lern:#e3eefc; --lern-rand:#2563eb; --lern-text:#1e3a5f; --leer:#c4ccd5; }
+:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --lern:#1d3a5c; --lern-rand:#3b82f6; --lern-text:#c7d6e8; --leer:#2c333d; --haken:#60a5fa; color-scheme:dark; }
+:root[data-thema="hell"] { --lern:#e3eefc; --lern-rand:#2563eb; --lern-text:#1e3a5f; --leer:#c4ccd5; --haken:#2563eb; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:32px; }
 main { max-width:960px; margin:0 auto; display:grid; gap:20px; }
@@ -30,7 +30,11 @@ a.lernen .symbol { font-size:44px; line-height:1; }
 a.lernen strong { display:block; font-size:clamp(24px,4vw,32px); }
 a.lernen p { color:var(--lern-text); }
 a.lernen .pfeil { margin-left:auto; font-size:40px; color:var(--lern-text); }
-footer { display:flex; gap:20px; justify-content:center; padding-top:16px; font-size:15px; }
+footer { display:grid; gap:10px; justify-items:center; padding-top:24px; }
+.versprechen { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; justify-content:center; gap:6px 22px; color:var(--muted); font-size:16px; }
+.versprechen li { display:flex; align-items:center; gap:6px; }
+.versprechen svg { width:16px; height:16px; color:var(--haken); flex:none; }
+.fusslinks { display:flex; gap:20px; justify-content:center; font-size:15px; }
 footer a { color:var(--muted); text-decoration:none; padding:8px 4px; }
 footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underline; }
 /* Hell/Dunkel-Umschalter oben rechts */
@@ -126,7 +130,15 @@ h1 { padding-right:56px; }
     </a>
   </div>
 
-  <footer><a href="feedback/">Feedback</a><a href="impressum/">Impressum</a><a href="datenschutz/">Datenschutz</a></footer>
+  <footer>
+    <ul class="versprechen">
+      <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Ohne Konto</li>
+      <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Kein Tracking</li>
+      <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Keine Werbung</li>
+      <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Gehostet in Deutschland</li>
+    </ul>
+    <nav class="fusslinks"><a href="feedback/">Feedback</a><a href="impressum/">Impressum</a><a href="datenschutz/">Datenschutz</a></nav>
+  </footer>
 </main>
 <script>
 document.getElementById('thema').addEventListener('click', function () {

@@ -3,3 +3,5 @@
 /vokabelfussball/listen/index-*
 /gemeinsam/schutz/*.json
 /gemeinsam/schutz/salz.txt
+/feedback/daten/zaehler.json
+/feedback/daten/geheim.txt

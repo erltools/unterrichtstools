@@ -76,7 +76,10 @@ button:focus-visible { outline:3px solid var(--fokus); outline-offset:2px; }
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const start = Date.now();
+  // Zeitmarke vom Server holen (für die Prüfung, dass hier ein Mensch schreibt)
+  let marke = "";
+  const markeHolen = () => fetch("senden.php", { cache: "no-store" }).then((r) => r.json()).then((j) => { marke = j.marke || ""; }).catch(() => {});
+  markeHolen();
   // Bereich aus der Adresse übernehmen, z. B. feedback/?zu=Vokabelfußball
   const zu = new URLSearchParams(location.search).get("zu");
   if (zu) for (const o of $("bereich").options) if (o.text === zu) o.selected = true;
@@ -88,8 +91,9 @@ button:focus-visible { outline:3px solid var(--fokus); outline-offset:2px; }
     if (nachricht.length < 3) { meldung("Bitte schreiben Sie eine Nachricht.", true); $("nachricht").focus(); return; }
     $("senden").disabled = true; meldung("Wird gesendet …");
     try {
+      if (!marke) await markeHolen();
       const res = await fetch("senden.php", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nachricht, email: $("email").value.trim(), bereich: $("bereich").value, webseite: $("webseite").value, ms: Date.now() - start }) });
+        body: JSON.stringify({ nachricht, email: $("email").value.trim(), bereich: $("bereich").value, webseite: $("webseite").value, marke }) });
       let j = null; try { j = await res.json(); } catch (x) {}
       if (!j || !j.ok) throw new Error((j && j.error) || "Die Nachricht konnte gerade nicht verschickt werden. Bitte später noch einmal versuchen.");
       $("form").hidden = true; $("danke").hidden = false;
