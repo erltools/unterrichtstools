@@ -395,7 +395,9 @@ body.laeuft-timer .x { }
   const NAMEN = Object.fromEntries(BAUSTEINE.map(([k, n]) => [k, n]));
 
   // Uhr & Klingel
-  const STD_ZEITEN = "08:00–08:45\n08:45–09:30\n09:50–10:35\n10:35–11:20\n11:40–12:25\n12:25–13:10\n13:30–14:15\n14:15–15:00";
+  const STD_ZEITEN = "07:40–08:25\n08:25–09:15\n09:30–10:15\n10:20–11:05\n11:20–12:05\n12:10–12:55\n13:15–14:00\n14:00–14:45";
+  // Frühere Standardzeiten: gespeicherte Boards damit bekommen automatisch die neuen
+  const ALTE_ZEITEN = "08:00–08:45\n08:45–09:30\n09:50–10:35\n10:35–11:20\n11:40–12:25\n12:25–13:10\n13:30–14:15\n14:15–15:00";
   const WOCHENTAG = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
   const MONAT = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   function zeitenLesen(text) {
@@ -963,6 +965,8 @@ body.laeuft-timer .x { }
   // ---------- Start ----------
   if (!st || !Array.isArray(st.kacheln)) st = { kacheln: VORLAGEN[0][2](), bearbeiten: false, ton: true };
   st.kacheln = st.kacheln.filter((k) => ARTEN[k.typ]);
+  st.kacheln.forEach((k) => { if (k.typ === "uhr" && k.daten.zeiten === ALTE_ZEITEN) k.daten.zeiten = STD_ZEITEN; });
+  try { const m = lies(KEY_MEINE, null); if (m) { m.forEach((b) => b.kacheln.forEach((k) => { if (k.typ === "uhr" && k.daten.zeiten === ALTE_ZEITEN) k.daten.zeiten = STD_ZEITEN; })); schreib(KEY_MEINE, m); } } catch (e) {}
   boardMalen(); modusMalen();
 })();
 </script>
