@@ -57,14 +57,14 @@ canvas { display: block; border-radius: 18px; touch-action: none; }
 .dran-zeile { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; }
 .dran-zeile i { width: 22px; height: 22px; border-radius: 50%; display: block; border: 3px solid #0b0d10; flex-shrink: 0; }
 .dran-zeile small { color: var(--muted); font-size: 16px; font-weight: 400; margin-left: auto; white-space: nowrap; }
-.anzeige { display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); font-size: 50px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.anzeige { box-shadow: inset 0 2px 6px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); font-size: 50px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .anzeige.leer { color: var(--muted); }
 .tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tasten button, .fein button { min-height: 54px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); font-size: 26px; font-weight: 700; }
+.tasten button, .fein button { min-height: 54px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 26px; font-weight: 700; }
 .tasten button:active, .fein button:active { background: var(--panel2); }
 .fein { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fein button { font-size: 19px; min-height: 46px; }
-.los { min-height: 64px; border: 0; border-radius: 14px; background: var(--gruen); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.los { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
 .los:disabled { opacity: .4; cursor: default; }
 .meldung { min-height: 48px; font-size: 17px; line-height: 1.35; color: var(--muted); }
 .meldung b { color: var(--fg); }
@@ -117,6 +117,8 @@ canvas { display: block; border-radius: 18px; touch-action: none; }
 .schicht.halb { background: rgba(8, 10, 13, .72); align-items: center; padding-top: 16px; }
 .karte { width: 100%; max-width: 620px; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; box-sizing: border-box; display: grid; gap: 18px; }
 .karte h2 { margin: 0; font-size: 30px; }
+.titel { display: flex; align-items: center; gap: 12px; font-size: 36px !important; }
+.titel .logo { width: 56px; height: 56px; flex-shrink: 0; }
 .karte p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
 .gruppe { display: grid; gap: 8px; }
 .gruppe > span { font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -124,7 +126,7 @@ canvas { display: block; border-radius: 18px; touch-action: none; }
 .wahl button { min-height: 52px; min-width: 64px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
 .wahl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
 .wahl-info { font-size: 16px !important; }
-.start { min-height: 64px; border: 0; border-radius: 14px; background: var(--gruen); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.start { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
 .zweit { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
 .knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
 .knopfreihe > * { flex: 1; }
@@ -172,7 +174,7 @@ td.summe, th.summe { font-weight: 700; }
 
 <div class="schicht" id="einstellungen">
   <div class="karte">
-    <h2>Winkelputt</h2>
+    <h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M22 34a12 12 0 0 0-3.5-8.5" stroke="#facc15" stroke-width="3" fill="none"/><path d="M10 34L30 14" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="34" r="4" fill="#3b82f6" stroke="#0b0d10" stroke-width="1.5"/><path d="M33 26V8l9 3.5-9 3.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="33" cy="27" rx="4" ry="2" fill="#0b0d10"/></svg>Winkelputt</h2>
     <p>Gib den Winkel ein, in den der Ball rollen soll, und schlag ab. Gemessen wird ab der gestrichelten 0°-Linie nach rechts, gegen den Uhrzeigersinn. Wer die wenigsten Schläge braucht, gewinnt.</p>
     <div class="gruppe"><span>Schwierigkeit</span>
       <div class="wahl" id="wahlStufe">
@@ -255,6 +257,7 @@ td.summe, th.summe { font-weight: 700; }
   var eingabe = '';
   var anim = null;    // laufender Schlag
   var rueck = null;   // Rückmeldung nach dem letzten Schlag { von, loch, winkel }
+  var effekt = null;  // kurzer Effekt beim Einlochen bzw. im Wasser { x, y, art, t0 }
   var ergebnis = false; // nach dem Schlag: Auflösung zeigen, bis „Weiter“ gedrückt wird
 
   // ---------- Hilfsfunktionen ----------
@@ -304,7 +307,7 @@ td.summe, th.summe { font-weight: 700; }
       if (xmin > xmax || ymin > ymax) continue;
       var start = { x: rnd(xmin, xmax), y: rnd(ymin, ymax) };
       var loch = { x: start.x + dx, y: start.y + dy };
-      var bahn = { start: start, loch: loch, balken: [], wasser: [] };
+      var bahn = { start: start, loch: loch, balken: [], wasser: [], seed: 1 + Math.floor(Math.random() * 2147483000) };
       var ok = true;
       // Sperrbalken (nur schwer, nicht immer): quer auf der direkten Linie
       if (s.sperre && Math.random() < 0.5) {
@@ -337,7 +340,7 @@ td.summe, th.summe { font-weight: 700; }
       }
       return bahn;
     }
-    return { start: { x: W * 0.25, y: H * 0.7 }, loch: { x: W * 0.75, y: H * 0.3 }, balken: [], wasser: [] };
+    return { start: { x: W * 0.25, y: H * 0.7 }, loch: { x: W * 0.75, y: H * 0.3 }, balken: [], wasser: [], seed: 7 };
   }
 
   // ---------- Schlag simulieren ----------
@@ -385,40 +388,101 @@ td.summe, th.summe { font-weight: 700; }
     bahnZeichnen(); zeichnen();
   }
 
+  // kleiner Zufallsgenerator mit Startwert, damit die Deko einer Bahn beim Neuzeichnen gleich bleibt
+  function zufall(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
   function bahnZeichnen() {
     bahnLayer.width = cv.width; bahnLayer.height = cv.height;
     var g = bahnLayer.getContext('2d');
     g.setTransform(skala * dpr, 0, 0, skala * dpr, 0, 0);
-    // Bande
-    g.fillStyle = '#334155'; rundRechteck(g, 0, 0, W, H, 30); g.fill();
-    // Rasen
-    g.fillStyle = '#2e8b47'; rundRechteck(g, RAND, RAND, W - 2 * RAND, H - 2 * RAND, 16); g.fill();
-    // feines Punktraster als Struktur
-    g.fillStyle = 'rgba(255,255,255,0.06)';
-    for (var gx = RAND + 25; gx < W - RAND; gx += 50) for (var gy = RAND + 25; gy < H - RAND; gy += 50) { g.beginPath(); g.arc(gx, gy, 2, 0, Math.PI * 2); g.fill(); }
+    var iw = W - 2 * RAND, ih = H - 2 * RAND;
+    // Bande: Stein mit heller Oberkante
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#5b6b7f'); bg.addColorStop(1, '#2b3646');
+    g.fillStyle = bg; rundRechteck(g, 0, 0, W, H, 30); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; rundRechteck(g, 1.5, 1.5, W - 3, H - 3, 29); g.stroke();
+    // Rasen mit Schachbrett-Mähmuster
+    g.save(); rundRechteck(g, RAND, RAND, iw, ih, 16); g.clip();
+    g.fillStyle = '#2f8f4a'; g.fillRect(RAND, RAND, iw, ih);
+    var k = 70 * F;
+    g.fillStyle = 'rgba(255,255,255,.045)';
+    for (var cx = 0; cx * k < iw; cx++) for (var cy = 0; cy * k < ih; cy++) if ((cx + cy) % 2 === 0) g.fillRect(RAND + cx * k, RAND + cy * k, k, k);
+    // Grasbüschel und ein paar Blümchen
+    var rz = zufall(spiel && spiel.bahn ? spiel.bahn.seed : 7);
+    g.lineCap = 'round';
+    for (var i = 0; i < 90 * F * F + 20; i++) {
+      var gx = RAND + rz() * iw, gy = RAND + rz() * ih;
+      g.strokeStyle = rz() < 0.5 ? 'rgba(20,83,45,.45)' : 'rgba(134,239,172,.22)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(gx - 3, gy + 3); g.lineTo(gx - 4, gy - 3); g.moveTo(gx, gy + 3); g.lineTo(gx, gy - 5); g.moveTo(gx + 3, gy + 3); g.lineTo(gx + 4, gy - 3); g.stroke();
+    }
+    // Schatten der Bande auf dem Rasen
+    var sh = 14;
+    var sg = g.createLinearGradient(0, RAND, 0, RAND + sh); sg.addColorStop(0, 'rgba(0,0,0,.28)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.fillRect(RAND, RAND, iw, sh);
+    sg = g.createLinearGradient(RAND, 0, RAND + sh, 0); sg.addColorStop(0, 'rgba(0,0,0,.22)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.fillRect(RAND, RAND, sh, ih);
+    // leichte Abdunklung zum Rand hin
+    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.18)');
+    g.fillStyle = vg; g.fillRect(RAND, RAND, iw, ih);
+    if (spiel && spiel.bahn) {
+      for (var j = 0; j < 7; j++) {
+        var fx = RAND + 20 + rz() * (iw - 40), fy = RAND + 20 + rz() * (ih - 40);
+        if (Math.hypot(fx - spiel.bahn.loch.x, fy - spiel.bahn.loch.y) < 70 || Math.hypot(fx - spiel.bahn.start.x, fy - spiel.bahn.start.y) < 60) continue;
+        g.fillStyle = 'rgba(255,255,255,.75)';
+        for (var bl = 0; bl < 5; bl++) { var wa = bl / 5 * Math.PI * 2; g.beginPath(); g.arc(fx + Math.cos(wa) * 3.2, fy + Math.sin(wa) * 3.2, 2.2, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#facc15'; g.beginPath(); g.arc(fx, fy, 2, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
     if (!spiel) return;
     var b = spiel.bahn, s = STUFEN[einst.stufe];
-    // Wasser
+    // Wasser: Sandufer, Verlauf, Wellen
     b.wasser.forEach(function (c) {
-      g.fillStyle = '#1d4ed8'; g.beginPath(); g.arc(c.x, c.y, c.r, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#93c5fd'; g.lineWidth = 4; g.stroke();
-      g.strokeStyle = 'rgba(191,219,254,.5)'; g.lineWidth = 3;
-      g.beginPath(); g.arc(c.x - c.r * .25, c.y - c.r * .1, c.r * .35, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+      g.fillStyle = '#e8d6a6'; g.beginPath(); g.arc(c.x, c.y, c.r + 5, 0, Math.PI * 2); g.fill();
+      var wg = g.createRadialGradient(c.x - c.r * .3, c.y - c.r * .3, c.r * .1, c.x, c.y, c.r);
+      wg.addColorStop(0, '#4fb3f6'); wg.addColorStop(1, '#1e4fc2');
+      g.fillStyle = wg; g.beginPath(); g.arc(c.x, c.y, c.r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2.5; g.lineCap = 'round';
+      g.beginPath(); g.arc(c.x - c.r * .2, c.y - c.r * .15, c.r * .45, Math.PI * 1.15, Math.PI * 1.55); g.stroke();
+      g.beginPath(); g.arc(c.x + c.r * .15, c.y + c.r * .25, c.r * .3, Math.PI * 1.2, Math.PI * 1.6); g.stroke();
     });
-    // Balken
+    // Balken: Holz mit Schatten und Maserung
     b.balken.forEach(function (q) {
-      g.fillStyle = '#7c4a1e'; rundRechteck(g, q.x, q.y, q.w, q.h, 5); g.fill();
-      g.strokeStyle = '#b07a43'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'rgba(0,0,0,.3)'; rundRechteck(g, q.x + 4, q.y + 5, q.w, q.h, 6); g.fill();
+      var hg = q.w > q.h ? g.createLinearGradient(0, q.y, 0, q.y + q.h) : g.createLinearGradient(q.x, 0, q.x + q.w, 0);
+      hg.addColorStop(0, '#c08a52'); hg.addColorStop(1, '#7a4a20');
+      g.fillStyle = hg; rundRechteck(g, q.x, q.y, q.w, q.h, 6); g.fill();
+      g.strokeStyle = 'rgba(70,35,10,.45)'; g.lineWidth = 1.5;
+      for (var m = 1; m < 3; m++) {
+        g.beginPath();
+        if (q.w > q.h) { g.moveTo(q.x + 8, q.y + q.h * m / 3); g.lineTo(q.x + q.w - 8, q.y + q.h * m / 3); }
+        else { g.moveTo(q.x + q.w * m / 3, q.y + 8); g.lineTo(q.x + q.w * m / 3, q.y + q.h - 8); }
+        g.stroke();
+      }
+      g.strokeStyle = '#5a3414'; g.lineWidth = 2; rundRechteck(g, q.x, q.y, q.w, q.h, 6); g.stroke();
     });
     // Grün ums Loch (Fangbereich)
-    g.fillStyle = '#3fae5f'; g.beginPath(); g.arc(b.loch.x, b.loch.y, s.fang, 0, Math.PI * 2); g.fill();
-    // Loch
-    g.fillStyle = '#0b0f0c'; g.beginPath(); g.arc(b.loch.x, b.loch.y, LOCH_R, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#e5e7eb'; g.lineWidth = 2.5; g.stroke();
-    // Fahne
-    g.strokeStyle = '#f8fafc'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(b.loch.x, b.loch.y); g.lineTo(b.loch.x, b.loch.y - 48); g.stroke();
-    g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(b.loch.x, b.loch.y - 48); g.lineTo(b.loch.x + 26, b.loch.y - 40); g.lineTo(b.loch.x, b.loch.y - 32); g.closePath(); g.fill();
+    var gg = g.createRadialGradient(b.loch.x, b.loch.y, 0, b.loch.x, b.loch.y, s.fang);
+    gg.addColorStop(0, '#5cc97a'); gg.addColorStop(1, '#3ea95d');
+    g.fillStyle = gg; g.beginPath(); g.arc(b.loch.x, b.loch.y, s.fang, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.stroke();
+    // Loch mit Tiefe
+    var lg = g.createRadialGradient(b.loch.x, b.loch.y - 4, 2, b.loch.x, b.loch.y, LOCH_R);
+    lg.addColorStop(0, '#000'); lg.addColorStop(1, '#1f2a22');
+    g.fillStyle = lg; g.beginPath(); g.arc(b.loch.x, b.loch.y, LOCH_R, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#f1f5f9'; g.lineWidth = 2.5; g.stroke();
+    // Fahne mit Schatten und Bahnnummer
+    var fh = 52;
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(b.loch.x, b.loch.y); g.lineTo(b.loch.x + 22, b.loch.y - 16); g.stroke();
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 3.5;
+    g.beginPath(); g.moveTo(b.loch.x, b.loch.y - 2); g.lineTo(b.loch.x, b.loch.y - fh); g.stroke();
+    g.fillStyle = '#ef4444';
+    g.beginPath(); g.moveTo(b.loch.x + 1, b.loch.y - fh); g.quadraticCurveTo(b.loch.x + 18, b.loch.y - fh - 4, b.loch.x + 34, b.loch.y - fh + 6);
+    g.lineTo(b.loch.x + 34, b.loch.y - fh + 26); g.quadraticCurveTo(b.loch.x + 18, b.loch.y - fh + 18, b.loch.x + 1, b.loch.y - fh + 22); g.closePath(); g.fill();
+    g.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(spiel.bahnNr), b.loch.x + 17, b.loch.y - fh + 12);
   }
 
   function rundRechteck(g, x, y, w, h, r) {
@@ -499,23 +563,54 @@ td.summe, th.summe { font-weight: 700; }
 
     // Spur des laufenden Schlags
     if (anim) {
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath();
-      var pk = anim.sim.punkte; ctx.moveTo(pk[0].x, pk[0].y);
-      for (var i = 1; i <= anim.index; i += 3) ctx.lineTo(pk[i].x, pk[i].y);
-      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      var pk = anim.sim.punkte;
+      for (var i = 0; i <= anim.index; i += 9) { ctx.beginPath(); ctx.arc(pk[i].x, pk[i].y, 2.4, 0, Math.PI * 2); ctx.fill(); }
     }
 
     // Bälle (der aktive zuletzt)
     spiel.teams.forEach(function (tm, k) { if (k !== spiel.dran) ball(tm); });
     ball(team);
+    if (effekt) effektZeichnen();
+  }
+
+  function effektZeichnen() {
+    var t = Math.min(1, (performance.now() - effekt.t0) / 700), e = 1 - Math.pow(1 - t, 3);
+    var wasser = effekt.art === 'wasser';
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    for (var r = 0; r < 2; r++) {
+      ctx.strokeStyle = (wasser ? 'rgba(219,234,254,' : 'rgba(255,255,255,') + (0.9 * (1 - t)) + ')';
+      ctx.beginPath(); ctx.arc(effekt.x, effekt.y, 12 + e * (wasser ? 34 : 46) * (r ? 0.6 : 1), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (!wasser) {
+      for (var i = 0; i < 10; i++) {
+        var w = i / 10 * Math.PI * 2 + 0.3, d = 16 + e * 52;
+        ctx.fillStyle = ['#facc15', '#f97316', '#ffffff', '#ec4899', '#3b82f6'][i % 5];
+        ctx.globalAlpha = 1 - t;
+        ctx.beginPath(); ctx.arc(effekt.x + Math.cos(w) * d, effekt.y + Math.sin(w) * d, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function effektStarten(x, y, art) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    effekt = { x: x, y: y, art: art, t0: performance.now() };
+    (function lauf() {
+      if (!effekt) return;
+      zeichnen();
+      if (performance.now() - effekt.t0 < 700) requestAnimationFrame(lauf); else { effekt = null; zeichnen(); }
+    })();
   }
 
   function ball(tm) {
     if (tm.fertig && !(anim && anim.team === tm)) return;
     var p = (anim && anim.team === tm) ? anim.pos : tm.pos, r = BALL_R * ((anim && anim.team === tm) ? anim.groesse : 1);
-    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.arc(p.x + 2, p.y + 3, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = tm.farbe; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#0b0d10'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(p.x + 2.5, p.y + 3.5, r, 0, Math.PI * 2); ctx.fill();
+    var bg = ctx.createRadialGradient(p.x - r * .4, p.y - r * .45, r * .1, p.x, p.y, r);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, tm.farbe); bg.addColorStop(1, tm.farbe);
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(11,13,16,.85)'; ctx.lineWidth = 2; ctx.stroke();
     if (tm === spiel.teams[spiel.dran] && !anim) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, Math.PI * 2); ctx.stroke();
     }
@@ -637,12 +732,15 @@ td.summe, th.summe { font-weight: 700; }
     var GEHEIM = ' <span class="knapp">Der richtige Winkel wird verraten, wenn alle von hier abgeschlagen haben.</span>';
     if (a.sim.ende === 'drin') {
       team.fertig = true; team.pos = { x: spiel.bahn.loch.x, y: spiel.bahn.loch.y };
+      effektStarten(spiel.bahn.loch.x, spiel.bahn.loch.y, 'loch');
       meldung('<b>' + esc(name) + '</b><span class="gut">Eingelocht mit ' + nr + (nr === 1 ? ' Schlag!' : ' Schlägen!') + '</span>' +
         (abw > 0 && !geheim ? ' Genau wären ' + a.richtig + '° gewesen.' : ''));
       rueck = null;
     } else {
       if (a.sim.ende === 'wasser') {
         team.schlaege[spiel.bahnNr - 1]++;
+        var nassBei = a.sim.punkte[a.sim.punkte.length - 1];
+        effektStarten(nassBei.x, nassBei.y, 'wasser');
         team.pos = a.von;
         meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz.' + (geheim ? GEHEIM : ' Zum Loch wären es <b>' + a.richtig + '°</b> gewesen.'));
       } else {
