@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Klassenboard</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<style>
+/* Klassenboard: eine Beamer-Seite aus Kacheln. Dunkel, kontrastreich, kaum Animationen.
+   Alles (auch Namen) bleibt im localStorage dieses Geräts. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222832; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --green: #22c55e; --yellow: #facc15; --red: #ef4444; --blue: #60a5fa;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --kopf: 60px; --gap: 12px;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.knopf {
+  font-weight: 700; font-size: 17px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+  min-height: 44px; padding: 0 16px; color: var(--fg); white-space: nowrap;
+}
+.knopf:hover { border-color: #46505d; }
+.knopf.haupt { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.knopf:focus-visible, .chip:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.chip {
+  font-weight: 700; font-size: 15px; background: var(--panel2); border: 2px solid var(--line); border-radius: 999px;
+  min-height: 38px; padding: 0 14px; color: var(--fg); white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+/* Kopfzeile */
+.kopf {
+  height: var(--kopf); display: flex; align-items: center; gap: 10px;
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  border-bottom: 2px solid var(--line);
+}
+.kopf h1 { margin: 0; font-size: 22px; white-space: nowrap; }
+.kopf .rechts { margin-left: auto; display: flex; gap: 8px; }
+.kopf .knopf { min-height: 42px; font-size: 16px; padding: 0 14px; }
+body:not(.bearbeiten) .nur-b { display: none !important; }
+body.bearbeiten .nur-f { display: none !important; }
+
+/* Bereich: links Baukasten (nur Bearbeiten), rechts Board */
+.bereich { display: flex; min-height: calc(100vh - var(--kopf)); min-height: calc(100dvh - var(--kopf)); }
+.baukasten {
+  width: 290px; flex-shrink: 0; padding: var(--gap); border-right: 2px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+  position: sticky; top: 0; align-self: flex-start; max-height: calc(100dvh - var(--kopf)); overflow-y: auto;
+}
+.baukasten h2 { margin: 4px 0 0; font-size: 18px; }
+.baukasten p.hinweis { margin: 0 0 4px; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.baustein {
+  display: grid; grid-template-columns: 30px 1fr 34px; align-items: center; gap: 10px; text-align: left;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 10px 10px 10px 12px; color: var(--fg);
+}
+.baustein:hover { border-color: #46505d; }
+.baustein svg { width: 28px; height: 28px; color: var(--blue); }
+.baustein strong { display: block; font-size: 16px; }
+.baustein small { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; margin-top: 2px; }
+.baustein .plus { width: 34px; height: 34px; border-radius: 10px; background: var(--blue); color: #0b1a2c; font-size: 24px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.baukasten .trenner { height: 2px; background: var(--line); margin: 6px 0; }
+
+.board {
+  flex: 1; min-width: 0; padding: var(--gap);
+  padding-left: max(var(--gap), env(safe-area-inset-left, 0px)); padding-right: max(var(--gap), env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-content: start;
+  /* 3 Reihen passen genau auf den Bildschirm */
+  --reihe: max(150px, calc((100vh - var(--kopf) - 4 * var(--gap)) / 3));
+  grid-auto-rows: var(--reihe); grid-auto-flow: row dense;
+}
+@supports (height: 100dvh) { .board { --reihe: max(150px, calc((100dvh - var(--kopf) - 4 * var(--gap)) / 3)); } }
+.leer { grid-column: 1 / -1; grid-row: span 2; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 22px; border: 2px dashed var(--line); border-radius: 18px; padding: 20px; }
+
+/* Kachel */
+.kachel {
+  grid-column: span var(--b, 4); grid-row: span var(--h, 1);
+  background: var(--panel); border: 2px solid var(--line); border-radius: 18px;
+  display: flex; flex-direction: column; overflow: hidden; position: relative; min-width: 0;
+}
+body.bearbeiten .kachel { border-style: dashed; border-color: #4b5563; }
+.leiste {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel2); border-bottom: 2px solid var(--line);
+  font-size: 14px; flex-shrink: 0; flex-wrap: wrap;
+}
+.leiste .name { font-weight: 700; white-space: nowrap; margin-right: auto; padding-left: 4px; }
+.leiste select, .leiste button {
+  min-height: 36px; border-radius: 9px; border: 2px solid var(--line); background: var(--panel); color: var(--fg); font-weight: 700; font-size: 14px;
+}
+.leiste select { padding: 0 2px; max-width: 74px; }
+.leiste button { min-width: 36px; padding: 0 8px; }
+.leiste button.weg { color: #fca5a5; }
+.leiste button:disabled { opacity: .35; }
+.inhalt { flex: 1; min-height: 0; position: relative; container-type: size; display: flex; flex-direction: column; }
+
+/* Kleine Bildschirme: alles untereinander */
+@media (max-width: 760px) {
+  .bereich { flex-direction: column; }
+  .baukasten { width: auto; position: static; max-height: none; border-right: 0; border-bottom: 2px solid var(--line); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .baukasten h2, .baukasten p.hinweis, .baukasten .trenner, .baukasten .zeile { grid-column: 1 / -1; }
+  .board { grid-template-columns: 1fr; grid-auto-rows: minmax(230px, auto); }
+  .kachel { grid-column: auto; grid-row: span 1; min-height: 260px; }
+  .kachel[style*="--h: 2"], .kachel[style*="--h: 3"] { min-height: 380px; }
+  .kopf h1 { font-size: 18px; }
+  .kopf .knopf { padding: 0 10px; font-size: 15px; }
+  .kopf .breit-nur { display: none; }
+}
+
+/* ---------- Uhr ---------- */
+.uhr { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5cqh; padding: 4cqh 4cqw; text-align: center; }
+.uhr .zeit { font-weight: 700; line-height: 1; font-size: min(26cqw, 46cqh); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.uhr .datum { color: var(--muted); font-size: min(6cqw, 9cqh); }
+.uhr .stunde { font-size: min(6.5cqw, 10cqh); font-weight: 700; }
+.uhr .stunde b { color: var(--blue); margin-left: .3em; }
+.uhr .stunde b.knapp { color: var(--yellow); }
+.uhr .balken { width: min(100%, 520px); height: max(8px, 3cqh); background: var(--line); border-radius: 999px; overflow: hidden; }
+.uhr .balken i { display: block; height: 100%; background: var(--blue); width: 0; }
+@container (max-height: 200px) { .uhr .datum { display: none; } }
+
+/* ---------- Timer ---------- */
+.timer { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; min-height: 0; }
+.timer .ring { flex: 1; min-height: 0; width: 100%; position: relative; display: grid; place-items: center; }
+.timer .ring svg { height: 100%; max-width: 100%; aspect-ratio: 1; display: block; }
+.timer .ring circle { fill: none; stroke-width: 7; }
+.timer .ring .hinten { stroke: var(--line); }
+.timer .ring .vorn { stroke: var(--green); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 1s linear; }
+.timer .ring .vorn.sprung { transition: none; }
+.timer .ring .vorn.knapp { stroke: var(--yellow); }
+.timer .anzeige { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: min(17cqw, 20cqh); line-height: 1; pointer-events: none; }
+.timer .anzeige.lang { font-size: min(13cqw, 16cqh); }
+.timer .reihe { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.timer .reihe button { min-height: 42px; min-width: 46px; border-radius: 11px; border: 2px solid var(--line); background: var(--panel2); color: var(--fg); font-weight: 700; font-size: 17px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.timer .reihe button.start { background: var(--fg); color: var(--bg); border-color: var(--fg); min-width: 110px; }
+.timer .reihe button.an { border-color: var(--fg); }
+.kachel.aus { background: #7f1d1d; border-color: var(--red); }
+.kachel.aus .ring .hinten { stroke: #b91c1c; }
+.kachel.aus .anzeige { color: #fff; }
+@container (max-height: 300px) { .timer .vorwahl { display: none; } }
+@container (max-height: 190px) { .timer .ring { display: none; } .timer { justify-content: center; } .timer .anzeige { position: static; font-size: min(20cqw, 40cqh); } .timer .zahl { display: block; } }
+.timer .zahl { display: none; }
+body.laeuft-timer .x { }
+
+/* ---------- Arbeitsform ---------- */
+.form { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 10px; text-align: center; border: 0; background: transparent; width: 100%; }
+.form .bild { font-size: min(30cqw, 42cqh); line-height: 1; }
+.form .titel { font-weight: 700; font-size: min(10cqw, 15cqh); line-height: 1.1; }
+.form .unter { color: var(--muted); font-size: min(5cqw, 8cqh); line-height: 1.3; }
+.form .tipp { position: absolute; right: 10px; bottom: 8px; font-size: 13px; color: var(--muted); opacity: .7; }
+@container (max-height: 200px) { .form .unter { display: none; } .form { flex-direction: row; gap: 5cqw; } .form .bild { font-size: min(22cqw, 52cqh); } .form .titel { font-size: min(9cqw, 26cqh); } }
+.wahl { position: absolute; inset: 0; background: var(--panel); z-index: 2; padding: 8px; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); align-content: start; overflow-y: auto; }
+.wahl button { display: flex; align-items: center; gap: 8px; min-height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); color: var(--fg); font-weight: 700; font-size: 16px; padding: 0 12px; text-align: left; }
+.wahl button[aria-pressed="true"] { border-color: var(--fg); }
+.wahl button span { font-size: 24px; }
+
+/* ---------- Phasen-Ampel ---------- */
+.ampel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; padding: 10px; border: 0; background: transparent; width: 100%; }
+.ampel .kasten { background: #0a0c0f; border-radius: 9999px; padding: min(2.5cqw, 2.5cqh); display: flex; flex-direction: column; gap: min(2cqw, 2cqh); }
+.ampel .kasten i { display: block; width: min(16cqw, 17cqh); aspect-ratio: 1; border-radius: 50%; opacity: .18; }
+.ampel .kasten i.r { background: var(--red); } .ampel .kasten i.g { background: var(--yellow); } .ampel .kasten i.gr { background: var(--green); }
+.ampel .kasten i.an { opacity: 1; }
+.ampel .worte { text-align: center; }
+.ampel .titel { font-weight: 700; font-size: min(10cqw, 11cqh); line-height: 1.1; }
+.ampel .unter { color: var(--muted); font-size: min(5cqw, 6cqh); margin-top: .3em; }
+@container (min-aspect-ratio: 5/4) {
+  .ampel { flex-direction: row; gap: 5cqw; }
+  .ampel .kasten { flex-direction: row; }
+  .ampel .kasten i { width: min(12cqw, 26cqh); }
+  .ampel .titel { font-size: min(8cqw, 20cqh); } .ampel .unter { font-size: min(4cqw, 9cqh); }
+  .ampel .worte { text-align: left; }
+}
+
+/* ---------- Text ---------- */
+.text { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px 16px 12px; gap: 6px; }
+.text .ueber { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--yellow); font-size: min(5cqw, 9cqh, 34px); }
+.text .feld { flex: 1; min-height: 0; overflow: hidden; outline: none; font-weight: 700; line-height: 1.2; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; border-radius: 10px; padding: 2px 4px; }
+.text .feld:focus { background: rgba(255,255,255,.04); box-shadow: 0 0 0 2px var(--line); }
+.text .feld:empty::before { content: "Hier tippen und Text eingeben …"; color: #5b6573; }
+.text .ueberwahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.text .ueberwahl .chip { min-height: 34px; font-size: 14px; padding: 0 10px; }
+
+/* ---------- Zufallsname ---------- */
+.zufall { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 10px; text-align: center; min-height: 0; }
+.zufall .name { font-weight: 700; line-height: 1.05; font-size: min(14cqw, 26cqh); max-width: 100%; overflow-wrap: anywhere; }
+.zufall .name.still { color: var(--muted); font-size: min(7cqw, 12cqh); font-weight: 400; }
+.zufall .reihe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.zufall .info { color: var(--muted); font-size: 14px; }
+
+/* ---------- Würfel ---------- */
+.wuerfel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 10px; border: 0; background: transparent; width: 100%; }
+.wuerfel .reihe { display: flex; gap: 4cqw; }
+.wuerfel .w { width: min(26cqw, 50cqh); aspect-ratio: 1; background: #f8fafc; border-radius: 18%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 12%; gap: 4%; }
+.wuerfel.zwei .w { width: min(30cqw, 50cqh); } .wuerfel.drei .w { width: min(25cqw, 50cqh); } .wuerfel.eins .w { width: min(45cqw, 58cqh); }
+.wuerfel .w i { border-radius: 50%; background: #111827; visibility: hidden; }
+.wuerfel .w i.p { visibility: visible; }
+.wuerfel .summe { font-size: min(6cqw, 10cqh); color: var(--muted); font-weight: 700; }
+.wuerfel .summe b { color: var(--fg); }
+.anzahl { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; z-index: 1; }
+.anzahl .chip { min-height: 32px; min-width: 32px; padding: 0 8px; font-size: 14px; }
+
+/* ---------- QR ---------- */
+.qr { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5cqh; padding: 10px; border: 0; background: transparent; width: 100%; min-height: 0; color: var(--fg); }
+.qr .code { background: #fff; border-radius: 12px; padding: 6px; height: min(78cqh, 90cqw); aspect-ratio: 1; }
+.qr .code svg { width: 100%; height: 100%; display: block; }
+.qr .unter { font-size: min(5cqw, 8cqh, 22px); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr .unter b { color: var(--fg); }
+@container (max-height: 240px) { .qr .code { height: 86cqh; } .qr .unter { display: none; } }
+
+/* ---------- Lautstärke ---------- */
+.laut { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; padding: 14px; text-align: center; }
+.laut .titel { font-weight: 700; font-size: min(10cqw, 16cqh); line-height: 1.1; }
+.laut .skala { position: relative; width: 100%; max-width: 600px; height: max(18px, 12cqh); background: var(--line); border-radius: 999px; overflow: hidden; }
+.laut .skala i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left center; transform: scaleX(0); background: var(--green); }
+.laut .skala .grenze { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--fg); margin-left: -2px; }
+.laut .unter { color: var(--muted); font-size: 14px; }
+.kachel.laut-gelb { background: #3b3410; } .kachel.laut-gelb .skala i { background: var(--yellow); }
+.kachel.laut-rot { background: #4c1414; } .kachel.laut-rot .skala i { background: var(--red); }
+
+/* Überlagerungen: Dialog und großer QR-Code */
+.schleier { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.78); display: grid; place-items: center; padding: 16px; }
+.dialog { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px; display: grid; gap: 14px; }
+.dialog h2 { margin: 0; font-size: 22px; }
+.dialog p { margin: 0; color: var(--muted); line-height: 1.45; }
+.dialog label { display: grid; gap: 6px; font-weight: 700; }
+.dialog input[type=text], .dialog input[type=url], .dialog input[type=time], .dialog textarea, .dialog input:not([type]) {
+  background: var(--bg); border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 17px; color: var(--fg); width: 100%; font-weight: 400;
+}
+.dialog textarea { min-height: 180px; resize: vertical; line-height: 1.4; }
+.dialog .knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.dialog .liste { display: grid; gap: 8px; }
+.dialog .eintrag { display: flex; gap: 8px; align-items: center; }
+.dialog .eintrag .knopf:first-child { flex: 1; text-align: left; white-space: normal; padding: 8px 14px; }
+.dialog .eintrag small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
+.dialog .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dialog input[type=range] { width: 100%; }
+.gross-qr { background: #fff; border-radius: 20px; padding: 3vmin; width: min(86vmin, 100%); aspect-ratio: 1; }
+.gross-qr svg { width: 100%; height: 100%; display: block; }
+.gross-unter { color: #fff; font-size: clamp(18px, 3vw, 30px); font-weight: 700; text-align: center; margin-top: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+  <h1>Klassenboard</h1>
+  <div class="rechts">
+    <button type="button" class="knopf nur-b breit-nur" id="vorlagenBtn">Vorlagen</button>
+    <button type="button" class="knopf breit-nur" id="tonBtn" aria-pressed="true">Ton an</button>
+    <button type="button" class="knopf breit-nur" id="vollBtn" hidden>Vollbild</button>
+    <button type="button" class="knopf haupt" id="modusBtn">Bearbeiten</button>
+  </div>
+</header>
+<div class="bereich">
+  <aside class="baukasten nur-b" id="baukasten" aria-label="Kacheln hinzufügen">
+    <h2>Kacheln</h2>
+    <p class="hinweis">Tippe auf eine Kachel, um sie hinzuzufügen. Größe und Reihenfolge stellst du oben in jeder Kachel ein.</p>
+    <div id="bausteine" style="display:contents"></div>
+    <div class="trenner"></div>
+    <button type="button" class="knopf" id="vorlagenBtn2">Vorlagen &amp; meine Boards</button>
+    <button type="button" class="knopf haupt" id="fertigBtn2">Fertig</button>
+  </aside>
+  <main class="board" id="board" aria-label="Board"></main>
+</div>
+<div id="schicht"></div>
+
+<script src="../gemeinsam/qrcode.js?v=2"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kinder) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kinder) if (k != null) e.append(k);
+    return e;
+  };
+  const svgIcon = (pfad) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pfad}</svg>`; return t.content.firstChild; };
+  const zwei = (n) => String(n).padStart(2, "0");
+
+  // ---------- Speicher (nur dieses Gerät) ----------
+  const KEY = "klassenboard-v1", KEY_MEINE = "klassenboard-meine-v1";
+  const lies = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+  const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let st = lies(KEY, null);
+  let speicherZeit = 0;
+  const speichern = () => { clearTimeout(speicherZeit); speicherZeit = setTimeout(() => schreib(KEY, st), 300); };
+  const neueId = () => Math.random().toString(36).slice(2, 9);
+
+  // ---------- Dialog ----------
+  const schicht = $("schicht");
+  function dialog(titel, bauen, { ok = "Fertig", abbrechen = null, beiOk } = {}) {
+    const box = el("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": titel }, el("h2", { text: titel }));
+    const schleier = el("div", { class: "schleier" }, box);
+    const zu = () => { schleier.remove(); document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") zu(); };
+    bauen(box, zu);
+    const knoepfe = el("div", { class: "knoepfe" });
+    if (abbrechen) knoepfe.append(el("button", { type: "button", class: "knopf", text: abbrechen, onclick: zu }));
+    if (ok) knoepfe.append(el("button", { type: "button", class: "knopf haupt", text: ok, onclick: () => { if (beiOk && beiOk() === false) return; zu(); } }));
+    box.append(knoepfe);
+    schleier.addEventListener("pointerdown", (e) => { if (e.target === schleier) zu(); });
+    document.addEventListener("keydown", esc);
+    schicht.append(schleier);
+    const f = box.querySelector("textarea, input"); if (f && !("ontouchstart" in window)) f.focus();
+    return zu;
+  }
+  function frage(titel, text, jaText, beiJa) {
+    dialog(titel, (b) => b.append(el("p", { text })), { ok: jaText, abbrechen: "Abbrechen", beiOk: beiJa });
+  }
+
+  // ---------- Ton ----------
+  let ctx = null;
+  function tonFrei() {
+    if (!st || !st.ton) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx && AC) ctx = new AC();
+      if (ctx && ctx.state !== "running") ctx.resume();
+      if (ctx && !tonFrei.ok) { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .01); tonFrei.ok = true; }
+    } catch (e) {}
+  }
+  function gong() {
+    if (!st.ton || !ctx) return;
+    try {
+      if (ctx.state !== "running") ctx.resume();
+      const t0 = ctx.currentTime + .05;
+      [0, .9, 1.8].forEach((off) => [[660, .5], [990, .25], [1320, .12]].forEach(([f, v]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t0 + off); g.gain.exponentialRampToValueAtTime(v, t0 + off + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + off + 1.6);
+        o.connect(g).connect(ctx.destination); o.start(t0 + off); o.stop(t0 + off + 1.7);
+      }));
+    } catch (e) {}
+  }
+  document.addEventListener("pointerdown", () => { tonFrei(); wachHalten(); }, { capture: true });
+
+  // Bildschirm wach halten, solange das Board offen ist
+  let sperre = null;
+  async function wachHalten() { try { if ("wakeLock" in navigator && !sperre) { sperre = await navigator.wakeLock.request("screen"); sperre.addEventListener("release", () => { sperre = null; }); } } catch (e) {} }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wachHalten(); takt(true); } });
+
+  // ---------- Kachel-Arten ----------
+  const ICON = {
+    uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+    form: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
+    ampel: '<rect x="8" y="2" width="8" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/>',
+    text: '<path d="M4 6h16M4 11h16M4 16h10"/>',
+    zufall: '<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-7 7-7M16 15l2 2 3-4"/>',
+    wuerfel: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="16" r="1"/><circle cx="12" cy="12" r="1"/>',
+    qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
+    laut: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'
+  };
+  const ARTEN = {};
+  const BAUSTEINE = [
+    ["uhr", "Uhr & Klingel", "Uhrzeit, Datum und wie lange die Stunde noch dauert"],
+    ["timer", "Timer", "Countdown mit Gong am Ende, auch als Stoppuhr"],
+    ["form", "Arbeitsform", "Stillarbeit, Flüstern, Partner, Gruppe, Zuhören …"],
+    ["ampel", "Phasen-Ampel", "Rot: zuhören, Gelb: gleich geht's los, Grün: arbeiten"],
+    ["text", "Text & Aufgabe", "Aufgabe, Hausaufgabe, Stundenziel oder Notiz, Schrift passt sich an"],
+    ["zufall", "Zufallsname", "Zieht Namen ohne Wiederholung, Namen bleiben auf dem Gerät"],
+    ["wuerfel", "Würfel", "Ein bis drei Würfel, antippen zum Würfeln"],
+    ["qr", "QR-Code", "Link zum Scannen, antippen für groß"],
+    ["laut", "Lautstärke", "Mikrofon misst, wie laut es in der Klasse ist"]
+  ];
+  const NAMEN = Object.fromEntries(BAUSTEINE.map(([k, n]) => [k, n]));
+
+  // Uhr & Klingel
+  const STD_ZEITEN = "08:00–08:45\n08:45–09:30\n09:50–10:35\n10:35–11:20\n11:40–12:25\n12:25–13:10\n13:30–14:15\n14:15–15:00";
+  const WOCHENTAG = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  const MONAT = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function zeitenLesen(text) {
+    const out = [];
+    for (const z of String(text).split(/\n/)) {
+      const m = z.match(/(\d{1,2})[:.](\d{2})\s*[-–bis ]+\s*(\d{1,2})[:.](\d{2})/);
+      if (m) out.push([+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]]);
+    }
+    return out.filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  }
+  const hm = (min) => `${Math.floor(min / 60)}:${zwei(min % 60)}`;
+  ARTEN.uhr = {
+    neu: () => ({ modus: "einzel", zeiten: STD_ZEITEN, bis: "" }),
+    bauen(inhalt, k) {
+      const zeit = el("div", { class: "zeit" }), datum = el("div", { class: "datum" }),
+        stunde = el("div", { class: "stunde" }), balken = el("div", { class: "balken" }, el("i"));
+      inhalt.append(el("div", { class: "uhr" }, zeit, datum, stunde, balken));
+      return {
+        takt() {
+          const d = new Date(), d2 = k.daten;
+          zeit.textContent = `${d.getHours()}:${zwei(d.getMinutes())}`;
+          datum.textContent = `${WOCHENTAG[d.getDay()]}, ${d.getDate()}. ${MONAT[d.getMonth()]}`;
+          const jetzt = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+          let titel = "", ende = null, anfang = null;
+          if (d2.modus === "bis") {
+            const m = String(d2.bis || "").match(/(\d{1,2}):(\d{2})/);
+            if (m) { ende = +m[1] * 60 + +m[2]; titel = `Bis ${hm(ende)}`; anfang = null; }
+          } else {
+            let z = zeitenLesen(d2.zeiten);
+            let nummern = z.map((_, i) => `${i + 1}.`);
+            if (d2.modus === "doppel") {
+              const p = [];
+              for (let i = 0; i < z.length; i += 2) p.push([z[i][0], (z[i + 1] || z[i])[1]]);
+              nummern = p.map((_, i) => z[2 * i + 1] ? `${2 * i + 1}./${2 * i + 2}.` : `${2 * i + 1}.`);
+              z = p;
+            }
+            const i = z.findIndex(([a, b]) => jetzt >= a && jetzt < b);
+            if (i >= 0) { [anfang, ende] = z[i]; titel = `${nummern[i]} Stunde`; }
+            else {
+              const n = z.findIndex(([a]) => a > jetzt);
+              if (n > 0) { titel = `Pause · weiter um ${hm(z[n][0])}`; }
+            }
+          }
+          stunde.textContent = titel;
+          if (ende != null && ende > jetzt) {
+            const rest = (ende - jetzt) * 60;
+            const b = el("b", { text: rest >= 60 ? `noch ${Math.ceil(rest / 60 - 1e-9)} min` : `noch ${Math.ceil(rest)} s` });
+            if (rest <= 300) b.classList.add("knapp");
+            stunde.append(b);
+          } else if (d2.modus === "bis" && ende != null) {
+            stunde.append(el("b", { text: "vorbei", class: "knapp" }));
+          }
+          const zeigeBalken = anfang != null && ende != null;
+          balken.hidden = !zeigeBalken;
+          if (zeigeBalken) balken.firstChild.style.width = `${Math.min(100, Math.max(0, (jetzt - anfang) / (ende - anfang) * 100)).toFixed(1)}%`;
+          stunde.hidden = !titel;
+        }
+      };
+    },
+    einstellungen(box, k, neu) {
+      const d = k.daten;
+      const chips = el("div", { class: "chips" });
+      const bisFeld = el("input", { type: "time", value: d.bis || "", oninput: (e) => { d.bis = e.target.value; neu(); } });
+      const bisLabel = el("label", {}, "Bis wann?", bisFeld);
+      const zeitenFeld = el("textarea", { rows: 8, oninput: (e) => { d.zeiten = e.target.value; neu(); } });
+      zeitenFeld.value = d.zeiten;
+      const zeitenLabel = el("label", {}, "Stundenzeiten (eine Stunde pro Zeile)", zeitenFeld);
+      const malen = () => {
+        chips.replaceChildren(...[["einzel", "Einzelstunde"], ["doppel", "Doppelstunde"], ["bis", "Bis Uhrzeit"]].map(([w, t]) =>
+          el("button", { type: "button", class: "chip", "aria-pressed": String(d.modus === w), text: t, onclick: () => { d.modus = w; malen(); neu(); } })));
+        bisLabel.hidden = d.modus !== "bis"; zeitenLabel.hidden = d.modus === "bis";
+      };
+      malen();
+      box.append(el("p", { text: "Die Kachel zeigt, wie lange die Stunde noch dauert." }), chips, bisLabel, zeitenLabel);
+    }
+  };
+
+  // Timer
+  const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${zwei(m % 60)}:${zwei(s % 60)}` : `${m}:${zwei(s % 60)}`; };
+  ARTEN.timer = {
+    neu: () => ({ art: "timer", dauer: 5 * 60000, ende: null, rest: null, sw: 0, swStart: null }),
+    bauen(inhalt, k, kachel) {
+      const d = k.daten;
+      const U = 2 * Math.PI * 44;
+      const t = document.createElement("template");
+      t.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="hinten" cx="50" cy="50" r="44"/><circle class="vorn" cx="50" cy="50" r="44" stroke-dasharray="${U}" stroke-dashoffset="0"/></svg>`;
+      const svg = t.content.firstChild, vorn = svg.querySelector(".vorn");
+      const anzeige = el("div", { class: "anzeige", "aria-live": "off" });
+      const ring = el("div", { class: "ring" }, svg, anzeige);
+      const startBtn = el("button", { type: "button", class: "start" });
+      const minus = el("button", { type: "button", text: "−1", "aria-label": "eine Minute weniger" });
+      const plus = el("button", { type: "button", text: "+1", "aria-label": "eine Minute mehr" });
+      const zurueck = el("button", { type: "button", text: "↺", "aria-label": "zurücksetzen" });
+      const bedienung = el("div", { class: "reihe" }, startBtn, minus, plus, zurueck);
+      const vorwahl = el("div", { class: "reihe vorwahl" });
+      const artWahl = el("div", { class: "reihe nur-b" });
+      inhalt.append(el("div", { class: "timer" }, ring, bedienung, vorwahl, artWahl));
+
+      const laeuft = () => d.art === "timer" ? d.ende != null : d.swStart != null;
+      const restMs = () => d.ende != null ? d.ende - Date.now() : (d.rest != null ? d.rest : d.dauer);
+      const swMs = () => d.sw + (d.swStart != null ? Date.now() - d.swStart : 0);
+      let warAus = false, letzteSek = -1;
+      function vorwahlMalen() {
+        vorwahl.replaceChildren(...[[30, "30 s"], [60, "1"], [120, "2"], [180, "3"], [300, "5"], [600, "10"], [900, "15"], [1200, "20"], [1800, "30"]].map(([s, txt]) =>
+          el("button", { type: "button", text: txt, class: d.dauer === s * 1000 && d.rest == null && d.ende == null ? "an" : "", "aria-label": s < 60 ? "30 Sekunden" : `${s / 60} Minuten`, onclick: () => { d.dauer = s * 1000; d.ende = null; d.rest = null; malen(true); speichern(); } })));
+        artWahl.replaceChildren(...[["timer", "Timer"], ["stopp", "Stoppuhr"]].map(([w, txt]) =>
+          el("button", { type: "button", text: txt, class: d.art === w ? "an" : "", onclick: () => { d.art = w; d.ende = null; d.rest = null; d.sw = 0; d.swStart = null; malen(true); speichern(); } })));
+      }
+      function malen(sprung) {
+        const istTimer = d.art === "timer";
+        let ms, anteil;
+        if (istTimer) { ms = restMs(); anteil = d.dauer > 0 ? Math.max(0, Math.min(1, ms / d.dauer)) : 0; }
+        else { ms = swMs(); anteil = (ms % 60000) / 60000; }
+        const aus = istTimer && ms <= 0 && d.ende != null;
+        if (aus && !warAus && sprung !== "laden") gong();
+        warAus = aus;
+        kachel.classList.toggle("aus", aus);
+        const txt = aus ? "Zeit um!" : fmt(istTimer ? Math.ceil(ms / 1000) * 1000 : Math.floor(ms / 1000) * 1000);
+        const sek = Math.round(ms / 1000);
+        if (sek !== letzteSek || sprung) {
+          letzteSek = sek;
+          anzeige.textContent = txt; anzeige.classList.toggle("lang", txt.length > 5);
+          vorn.classList.toggle("sprung", !!sprung);
+          vorn.setAttribute("stroke-dashoffset", String(U * (1 - anteil)));
+          vorn.classList.toggle("knapp", istTimer && ms > 0 && ms <= 30000 && d.dauer > 60000);
+          if (sprung) requestAnimationFrame(() => vorn.classList.remove("sprung"));
+        }
+        startBtn.textContent = aus ? "Neu" : laeuft() ? "Pause" : (istTimer ? (d.rest != null ? "Weiter" : "Start") : (d.sw > 0 ? "Weiter" : "Start"));
+        minus.hidden = plus.hidden = !istTimer || aus;
+        zurueck.hidden = aus;
+        vorwahl.hidden = !istTimer || laeuft() || d.rest != null;
+        vorwahlMalen();
+      }
+      startBtn.onclick = () => {
+        if (d.art === "timer") {
+          if (d.ende != null && restMs() <= 0) { d.ende = null; d.rest = null; }
+          else if (d.ende != null) { d.rest = restMs(); d.ende = null; }
+          else { d.ende = Date.now() + (d.rest != null ? d.rest : d.dauer); d.rest = null; }
+        } else {
+          if (d.swStart != null) { d.sw += Date.now() - d.swStart; d.swStart = null; } else d.swStart = Date.now();
+        }
+        malen(true); speichern();
+      };
+      const verschieben = (ms) => {
+        if (d.ende != null) d.ende = Math.max(Date.now() + 1000, d.ende + ms);
+        else if (d.rest != null) d.rest = Math.max(1000, d.rest + ms);
+        else d.dauer = Math.max(60000, d.dauer + ms);
+        if (d.ende != null || d.rest != null) d.dauer = Math.max(d.dauer, restMs());
+        malen(true); speichern();
+      };
+      minus.onclick = () => verschieben(-60000); plus.onclick = () => verschieben(60000);
+      zurueck.onclick = () => { d.ende = null; d.rest = null; d.sw = 0; d.swStart = null; malen(true); speichern(); };
+      // Abgelaufener Timer beim Laden: ohne Gong anzeigen
+      malen("laden");
+      return { takt: () => malen(false), weg: () => kachel.classList.remove("aus") };
+    }
+  };
+
+  // Arbeitsform
+  const FORMEN = [
+    ["still", "🤫", "Stillarbeit", "Jeder arbeitet für sich, ganz leise."],
+    ["fluester", "🔉", "Flüstern", "Nur leise mit dem Nachbarn sprechen."],
+    ["partner", "👥", "Partnerarbeit", "Zu zweit arbeiten, leise sprechen."],
+    ["gruppe", "🧩", "Gruppenarbeit", "In der Gruppe arbeiten, Zimmerlautstärke."],
+    ["zuhoeren", "👂", "Zuhören", "Alle schauen nach vorne und hören zu."],
+    ["melden", "✋", "Melden", "Erst melden, dann sprechen."],
+    ["geraete", "📵", "Geräte aus", "Tablets und Handys zu und weg."],
+    ["aufraeumen", "🧹", "Aufräumen", "Platz aufräumen, Material zurück."]
+  ];
+  ARTEN.form = {
+    neu: () => ({ form: "still" }),
+    bauen(inhalt, k) {
+      const bild = el("div", { class: "bild", "aria-hidden": "true" }), titel = el("div", { class: "titel" }), unter = el("div", { class: "unter" });
+      const knopf = el("button", { type: "button", class: "form", "aria-label": "Arbeitsform ändern" }, bild, el("div", {}, titel, unter), el("span", { class: "tipp", text: "antippen zum Ändern" }));
+      inhalt.append(knopf);
+      const malen = () => { const f = FORMEN.find((x) => x[0] === k.daten.form) || FORMEN[0]; bild.textContent = f[1]; titel.textContent = f[2]; unter.textContent = f[3]; };
+      knopf.onclick = () => {
+        const wahl = el("div", { class: "wahl" }, ...FORMEN.map((f) => el("button", { type: "button", "aria-pressed": String(f[0] === k.daten.form), onclick: (e) => { e.stopPropagation(); k.daten.form = f[0]; wahl.remove(); malen(); speichern(); } }, el("span", { text: f[1], "aria-hidden": "true" }), f[2])));
+        inhalt.append(wahl);
+      };
+      malen();
+    }
+  };
+
+  // Phasen-Ampel
+  const PHASEN = [["r", "Stopp", "Alle hören zu."], ["g", "Gleich geht's los", "Material bereitlegen."], ["gr", "Los!", "Arbeitszeit."]];
+  ARTEN.ampel = {
+    neu: () => ({ phase: 0 }),
+    bauen(inhalt, k) {
+      const lichter = PHASEN.map((p) => el("i", { class: p[0] }));
+      const titel = el("div", { class: "titel" }), unter = el("div", { class: "unter" });
+      const knopf = el("button", { type: "button", class: "ampel", "aria-label": "Ampel weiterschalten" }, el("div", { class: "kasten" }, ...lichter), el("div", { class: "worte" }, titel, unter));
+      inhalt.append(knopf);
+      const malen = () => { const p = k.daten.phase % 3; lichter.forEach((l, i) => l.classList.toggle("an", i === p)); titel.textContent = PHASEN[p][1]; unter.textContent = PHASEN[p][2]; };
+      knopf.onclick = () => { k.daten.phase = (k.daten.phase + 1) % 3; malen(); speichern(); };
+      malen();
+    }
+  };
+
+  // Text & Aufgabe
+  const UEBER = ["Aufgabe", "Stundenziel", "Hausaufgabe", "Vertretung", "Notiz", ""];
+  function einpassen(feld) {
+    const h = feld.clientHeight, w = feld.clientWidth;
+    if (!h || !w) return;
+    let lo = 14, hi = Math.min(feld.textContent ? 220 : 40, h);
+    feld.style.fontSize = hi + "px";
+    if (feld.scrollHeight <= h + 1 && feld.scrollWidth <= w + 1) return;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      feld.style.fontSize = mid + "px";
+      if (feld.scrollHeight <= h + 1 && feld.scrollWidth <= w + 1) lo = mid; else hi = mid;
+    }
+    feld.style.fontSize = lo + "px";
+  }
+  ARTEN.text = {
+    neu: (vorgabe) => ({ ueber: "Aufgabe", text: "", ...vorgabe }),
+    bauen(inhalt, k) {
+      const d = k.daten;
+      const ueber = el("div", { class: "ueber" });
+      const feld = el("div", { class: "feld", role: "textbox", "aria-multiline": "true", "aria-label": "Text" });
+      try { feld.contentEditable = "plaintext-only"; } catch (e) {}
+      if (feld.contentEditable !== "plaintext-only") feld.contentEditable = "true";
+      feld.textContent = d.text;
+      const wahl = el("div", { class: "ueberwahl nur-b" });
+      inhalt.append(el("div", { class: "text" }, ueber, feld, wahl));
+      const malen = () => {
+        ueber.textContent = d.ueber; ueber.hidden = !d.ueber;
+        wahl.replaceChildren(...UEBER.map((u) => el("button", { type: "button", class: "chip", text: u || "Ohne Überschrift", "aria-pressed": String(d.ueber === u), onclick: () => { d.ueber = u; malen(); speichern(); } })));
+        requestAnimationFrame(() => einpassen(feld));
+      };
+      feld.addEventListener("input", () => { d.text = feld.innerText.replace(/\n$/, ""); if (!d.text.trim()) feld.textContent = ""; einpassen(feld); speichern(); });
+      feld.addEventListener("paste", (e) => { if (feld.contentEditable === "true") { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text")); } });
+      const ro = new ResizeObserver(() => einpassen(feld)); ro.observe(feld);
+      malen();
+      return { modus: malen, weg: () => ro.disconnect() };
+    }
+  };
+
+  // Zufallsname
+  function mischen(n) { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  ARTEN.zufall = {
+    neu: () => ({ rest: [], aktuell: "" }),
+    bauen(inhalt, k) {
+      const d = k.daten;
+      // Namen gelten für alle Zufallsname-Kacheln und bleiben auch beim Wechsel der Vorlage erhalten
+      Object.defineProperty(d, "namen", { get: () => st.namen || [], configurable: true, enumerable: false });
+      if (d.rest.some((i) => i >= d.namen.length)) d.rest = mischen(d.namen.length);
+      if (!d.rest.length && !d.aktuell) d.rest = mischen(d.namen.length);
+      const name = el("div", { class: "name", "aria-live": "polite" });
+      const ziehen = el("button", { type: "button", class: "knopf haupt", text: "Ziehen" });
+      const info = el("span", { class: "info" });
+      const neuBtn = el("button", { type: "button", class: "chip", text: "Neu mischen" });
+      const einrichten = el("button", { type: "button", class: "knopf", text: "Namen eintragen", onclick: () => einstellungenOeffnen(k) });
+      inhalt.append(el("div", { class: "zufall" }, name, el("div", { class: "reihe" }, ziehen, einrichten), el("div", { class: "reihe" }, info, neuBtn)));
+      const malen = () => {
+        const leer = !d.namen.length;
+        name.classList.toggle("still", leer || !d.aktuell);
+        name.textContent = leer ? "Noch keine Namen eingetragen." : (d.aktuell || "Wer ist dran?");
+        ziehen.hidden = leer; einrichten.hidden = !leer; neuBtn.hidden = leer || d.rest.length === d.namen.length;
+        info.textContent = leer ? "" : (d.rest.length ? `noch ${d.rest.length} von ${d.namen.length}` : "Alle waren dran.");
+        ziehen.textContent = d.rest.length ? "Ziehen" : "Neue Runde";
+      };
+      ziehen.onclick = () => {
+        if (!d.rest.length) { d.rest = mischen(d.namen.length); d.aktuell = ""; }
+        else { d.aktuell = d.namen[d.rest.pop()] || ""; }
+        malen(); speichern();
+      };
+      neuBtn.onclick = () => { d.rest = mischen(d.namen.length); d.aktuell = ""; malen(); speichern(); };
+      malen();
+      return { neu: malen };
+    },
+    einstellungen(box, k, neu) {
+      const d = k.daten;
+      const feld = el("textarea", { rows: 10, placeholder: "Ein Name pro Zeile" });
+      feld.value = (st.namen || []).join("\n");
+      feld.addEventListener("input", () => {
+        st.namen = feld.value.split(/\n|,|;/).map((s) => s.trim()).filter(Boolean).slice(0, 60);
+        for (const x of st.kacheln) if (x.typ === "zufall") { x.daten.rest = mischen(st.namen.length); x.daten.aktuell = ""; const r = laufend.get(x.id); r && r.api.neu && r.api.neu(); }
+        neu();
+      });
+      box.append(el("p", { text: "Die Namen bleiben nur auf diesem Gerät gespeichert und werden nirgendwohin geschickt. Vornamen reichen." }), el("label", {}, "Namen (einer pro Zeile)", feld));
+    }
+  };
+
+  // Würfel
+  const AUGEN = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  ARTEN.wuerfel = {
+    neu: () => ({ anzahl: 1, werte: [6, 6, 6] }),
+    bauen(inhalt, k) {
+      const d = k.daten;
+      const reihe = el("div", { class: "reihe" }), summe = el("div", { class: "summe" });
+      const knopf = el("button", { type: "button", class: "wuerfel", "aria-label": "Würfeln" }, reihe, summe);
+      const anzahl = el("div", { class: "anzahl nur-b" });
+      inhalt.append(knopf, anzahl);
+      let laeuft = false;
+      const malen = (werte = d.werte) => {
+        knopf.classList.remove("eins", "zwei", "drei"); knopf.classList.add(["eins", "zwei", "drei"][d.anzahl - 1]);
+        reihe.replaceChildren(...werte.slice(0, d.anzahl).map((w) => el("div", { class: "w", role: "img", "aria-label": String(w) }, ...[...Array(9).keys()].map((i) => el("i", { class: AUGEN[w].includes(i) ? "p" : "" })))));
+        summe.hidden = d.anzahl < 2;
+        summe.replaceChildren("Summe ", el("b", { text: String(werte.slice(0, d.anzahl).reduce((a, b) => a + b, 0)) }));
+        anzahl.replaceChildren(...[1, 2, 3].map((n) => el("button", { type: "button", class: "chip", text: String(n), "aria-label": `${n} Würfel`, "aria-pressed": String(d.anzahl === n), onclick: () => { d.anzahl = n; malen(); speichern(); } })));
+      };
+      const zufall = () => [1, 2, 3].map(() => 1 + Math.floor(Math.random() * 6));
+      knopf.onclick = () => {
+        if (laeuft) return; laeuft = true;
+        let n = 0;
+        const t = setInterval(() => {
+          if (++n < 6) { malen(zufall()); return; }
+          clearInterval(t); d.werte = zufall(); malen(); speichern(); laeuft = false;
+        }, 70);
+      };
+      malen();
+    }
+  };
+
+  // QR-Code
+  function qrSvg(text) {
+    const qr = qrcode(0, "M");
+    qr.addData(unescape(encodeURIComponent(text)), "Byte");
+    qr.make();
+    return qr.createSvgTag({ cellSize: 8, margin: 1, scalable: true });
+  }
+  const kurz = (u) => String(u).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  function qrGross(url, text) {
+    const t = document.createElement("div"); t.className = "gross-qr"; t.innerHTML = qrSvg(url);
+    const schleier = el("div", { class: "schleier", role: "dialog", "aria-label": "QR-Code groß" }, el("div", {}, t, el("div", { class: "gross-unter", text: text || kurz(url) })));
+    schleier.addEventListener("click", () => schleier.remove());
+    schicht.append(schleier);
+  }
+  ARTEN.qr = {
+    neu: () => ({ url: "", text: "" }),
+    bauen(inhalt, k) {
+      const d = k.daten;
+      const code = el("div", { class: "code" }), unter = el("div", { class: "unter" });
+      const knopf = el("button", { type: "button", class: "qr", "aria-label": "QR-Code groß zeigen" }, code, unter);
+      const einrichten = el("button", { type: "button", class: "knopf", text: "Link eintragen", onclick: () => einstellungenOeffnen(k) });
+      const leer = el("div", { class: "zufall" }, el("div", { class: "name still", text: "Noch kein Link eingetragen." }), einrichten);
+      inhalt.append(knopf, leer);
+      const malen = () => {
+        const hat = !!d.url;
+        knopf.hidden = !hat; leer.hidden = hat;
+        if (hat) { try { code.innerHTML = qrSvg(d.url); } catch (e) { code.textContent = "Link zu lang"; } unter.replaceChildren(d.text ? el("b", { text: d.text }) : kurz(d.url)); }
+      };
+      knopf.onclick = () => qrGross(d.url, d.text);
+      malen();
+      return { neu: malen };
+    },
+    einstellungen(box, k, neu) {
+      const d = k.daten;
+      const url = el("input", { type: "url", inputmode: "url", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "z. B. klassenkit.de/abstimmung" });
+      url.value = d.url;
+      const text = el("input", { type: "text", placeholder: "z. B. Arbeitsblatt Seite 42" });
+      text.value = d.text;
+      const setzen = () => {
+        let u = url.value.trim();
+        if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+        d.url = u.slice(0, 1500); d.text = text.value.trim().slice(0, 80); neu();
+      };
+      url.addEventListener("input", setzen); text.addEventListener("input", setzen);
+      box.append(el("label", {}, "Link", url), el("label", {}, "Beschriftung (freiwillig)", text));
+    }
+  };
+
+  // Lautstärke (Mikrofon). Es wird nichts aufgenommen oder verschickt, nur der Pegel gemessen.
+  let mikro = null; // { analyser, puffer, stream }
+  const lautKacheln = new Set();
+  async function mikroStart() {
+    if (mikro) return true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx) ctx = new AC();
+      if (ctx.state !== "running") await ctx.resume();
+      const quelle = ctx.createMediaStreamSource(stream), analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024; quelle.connect(analyser);
+      mikro = { analyser, puffer: new Float32Array(analyser.fftSize), stream, wert: 0 };
+      mikroSchleife();
+      return true;
+    } catch (e) { return false; }
+  }
+  function mikroSchleife() {
+    if (!mikro) return;
+    mikro.analyser.getFloatTimeDomainData(mikro.puffer);
+    let s = 0; for (const v of mikro.puffer) s += v * v;
+    const db = 20 * Math.log10(Math.sqrt(s / mikro.puffer.length) + 1e-8); // etwa −90 bis 0
+    const pegel = Math.max(0, Math.min(100, (db + 70) * 100 / 60));
+    mikro.wert = mikro.wert * .8 + pegel * .2;
+    lautKacheln.forEach((f) => f(mikro.wert));
+    setTimeout(mikroSchleife, 100); // 10-mal pro Sekunde reicht und schont das Spiegeln
+  }
+  ARTEN.laut = {
+    neu: () => ({ grenze: 60 }),
+    bauen(inhalt, k, kachel) {
+      const d = k.daten;
+      const titel = el("div", { class: "titel", text: "Lautstärke" });
+      const fuell = el("i"), grenze = el("span", { class: "grenze" });
+      const skala = el("div", { class: "skala", hidden: true }, fuell, grenze);
+      const unter = el("div", { class: "unter", text: "Das Mikrofon misst nur den Pegel. Es wird nichts aufgenommen." });
+      const start = el("button", { type: "button", class: "knopf haupt", text: "Mikrofon starten" });
+      inhalt.append(el("div", { class: "laut" }, titel, skala, start, unter));
+      let rotSeit = 0;
+      const zeigen = (w) => {
+        grenze.style.left = d.grenze + "%";
+        fuell.style.transform = `scaleX(${(w / 100).toFixed(3)})`;
+        let stufe = w >= d.grenze ? "rot" : w >= d.grenze * .75 ? "gelb" : "gruen";
+        if (stufe === "rot") rotSeit = Date.now(); else if (Date.now() - rotSeit < 1500) stufe = "rot"; // kurz rot halten, damit es nicht flackert
+        kachel.classList.toggle("laut-rot", stufe === "rot"); kachel.classList.toggle("laut-gelb", stufe === "gelb");
+        titel.textContent = stufe === "rot" ? "Zu laut!" : stufe === "gelb" ? "Etwas leiser" : "Gut so";
+      };
+      const an = () => { skala.hidden = false; start.hidden = true; unter.hidden = true; lautKacheln.add(zeigen); };
+      start.onclick = async () => { start.textContent = "Moment …"; if (await mikroStart()) an(); else { start.textContent = "Mikrofon starten"; unter.textContent = "Kein Zugriff aufs Mikrofon. Bitte im Browser erlauben."; } };
+      if (mikro) an();
+      return { weg: () => { lautKacheln.delete(zeigen); } };
+    },
+    einstellungen(box, k, neu) {
+      const d = k.daten;
+      const wert = el("b", { text: String(d.grenze) });
+      const r = el("input", { type: "range", min: 20, max: 95, step: 1, value: d.grenze, oninput: (e) => { d.grenze = +e.target.value; wert.textContent = String(d.grenze); neu(); } });
+      box.append(el("p", { text: "Ab dieser Grenze wird die Kachel rot. Links: empfindlich, rechts: erst bei viel Lärm." }), el("label", {}, el("span", {}, "Grenze: ", wert), r));
+    }
+  };
+
+  // ---------- Board ----------
+  const board = $("board");
+  const laufend = new Map(); // id -> { kachel, api }
+  const BREITEN = [[3, "¼"], [4, "⅓"], [6, "½"], [8, "⅔"], [12, "ganz"]];
+
+  function kachelNeu(typ, b, h, vorgabe) {
+    const daten = Object.assign(ARTEN[typ].neu(vorgabe), typ === "text" ? {} : vorgabe || {});
+    return { id: neueId(), typ, b, h, daten };
+  }
+
+  function einstellungenOeffnen(k) {
+    const art = ARTEN[k.typ]; if (!art.einstellungen) return;
+    const r = laufend.get(k.id);
+    dialog(NAMEN[k.typ], (box) => art.einstellungen(box, k, () => { speichern(); r && r.api && r.api.neu && r.api.neu(); r && r.api && r.api.takt && r.api.takt(); }));
+  }
+
+  function leisteBauen(k) {
+    const i = () => st.kacheln.findIndex((x) => x.id === k.id);
+    const breite = el("select", { "aria-label": "Breite" }, ...BREITEN.map(([w, t]) => el("option", { value: w, text: `↔ ${t}` })));
+    const hoehe = el("select", { "aria-label": "Höhe" }, ...[1, 2, 3].map((h) => el("option", { value: h, text: `↕ ${h}` })));
+    breite.value = k.b; hoehe.value = k.h;
+    breite.onchange = () => { k.b = +breite.value; groesse(k); speichern(); };
+    hoehe.onchange = () => { k.h = +hoehe.value; groesse(k); speichern(); };
+    const links = el("button", { type: "button", text: "◀", "aria-label": "nach vorne", onclick: () => schieben(i(), -1) });
+    const rechts = el("button", { type: "button", text: "▶", "aria-label": "nach hinten", onclick: () => schieben(i(), 1) });
+    const zahnrad = ARTEN[k.typ].einstellungen ? el("button", { type: "button", text: "⚙", "aria-label": "Einstellungen", onclick: () => einstellungenOeffnen(k) }) : null;
+    const weg = el("button", { type: "button", class: "weg", text: "✕", "aria-label": "Kachel entfernen", onclick: () => entfernen(k.id) });
+    return el("div", { class: "leiste nur-b" }, el("span", { class: "name", text: NAMEN[k.typ] }), zahnrad, breite, hoehe, links, rechts, weg);
+  }
+  function groesse(k) {
+    const r = laufend.get(k.id); if (!r) return;
+    r.kachel.style.setProperty("--b", k.b); r.kachel.style.setProperty("--h", k.h);
+  }
+  function kachelMontieren(k) {
+    const inhalt = el("div", { class: "inhalt" });
+    const kachel = el("section", { class: "kachel", "data-typ": k.typ, "aria-label": NAMEN[k.typ] }, leisteBauen(k), inhalt);
+    const eintrag = { kachel, api: null };
+    laufend.set(k.id, eintrag);
+    groesse(k);
+    eintrag.api = ARTEN[k.typ].bauen(inhalt, k, kachel) || {};
+    return kachel;
+  }
+  function boardMalen() {
+    // Vorhandene Kacheln bleiben erhalten (laufende Timer!), nur Reihenfolge und Neue werden angepasst.
+    const ids = new Set(st.kacheln.map((k) => k.id));
+    for (const [id, r] of laufend) if (!ids.has(id)) { r.api.weg && r.api.weg(); r.kachel.remove(); laufend.delete(id); }
+    const knoten = st.kacheln.map((k) => (laufend.get(k.id) || {}).kachel || kachelMontieren(k));
+    board.replaceChildren(...knoten);
+    if (!st.kacheln.length) board.append(el("div", { class: "leer", text: st.bearbeiten ? "Links eine Kachel antippen, um sie hinzuzufügen." : "Das Board ist leer. Tippe oben auf „Bearbeiten“." }));
+    st.kacheln.forEach((k, i) => { const l = laufend.get(k.id).kachel.querySelector(".leiste"); const b = l.querySelectorAll("button"); l.querySelector('[aria-label="nach vorne"]').disabled = i === 0; l.querySelector('[aria-label="nach hinten"]').disabled = i === st.kacheln.length - 1; });
+    takt(true);
+  }
+  function schieben(i, r) {
+    const j = i + r; if (j < 0 || j >= st.kacheln.length) return;
+    [st.kacheln[i], st.kacheln[j]] = [st.kacheln[j], st.kacheln[i]];
+    boardMalen(); speichern();
+  }
+  function entfernen(id) { st.kacheln = st.kacheln.filter((k) => k.id !== id); boardMalen(); speichern(); }
+  function hinzufuegen(typ) {
+    const groessen = { uhr: [4, 1], timer: [4, 2], form: [4, 1], ampel: [4, 1], text: [8, 1], zufall: [4, 1], wuerfel: [4, 1], qr: [3, 1], laut: [4, 1] };
+    const k = kachelNeu(typ, ...groessen[typ]);
+    st.kacheln.push(k); boardMalen(); speichern();
+    const knoten = laufend.get(k.id).kachel;
+    knoten.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (typ === "text") { const f = knoten.querySelector(".feld"); f && f.focus(); }
+  }
+
+  // ---------- Vorlagen ----------
+  const VORLAGEN = [
+    ["Stundenbeginn", "Stundenziel, Uhr, Timer, Arbeitsform und Ampel", () => [
+      kachelNeu("text", 8, 1, { ueber: "Stundenziel", text: "" }), kachelNeu("uhr", 4, 1),
+      kachelNeu("timer", 4, 2), kachelNeu("form", 4, 2, { form: "zuhoeren" }), kachelNeu("ampel", 4, 2)]],
+    ["Einzelarbeit", "Große Aufgabe, Timer, Stillarbeit, Uhr und Lautstärke", () => [
+      kachelNeu("text", 8, 2, { ueber: "Aufgabe", text: "" }), kachelNeu("timer", 4, 2),
+      kachelNeu("form", 4, 1, { form: "still" }), kachelNeu("uhr", 4, 1), kachelNeu("laut", 4, 1)]],
+    ["Gruppenarbeit", "Aufgabe, Timer, Gruppenarbeit, Zufallsname und Würfel", () => [
+      kachelNeu("text", 8, 2, { ueber: "Aufgabe", text: "" }), kachelNeu("timer", 4, 2),
+      kachelNeu("form", 4, 1, { form: "gruppe" }), kachelNeu("zufall", 4, 1), kachelNeu("wuerfel", 4, 1)]],
+    ["Hausaufgabe & Ende", "Hausaufgabe, Uhr und Aufräumen", () => [
+      kachelNeu("text", 8, 2, { ueber: "Hausaufgabe", text: "" }), kachelNeu("uhr", 4, 1), kachelNeu("form", 4, 1, { form: "aufraeumen" })]],
+    ["Leeres Board", "Ohne Kacheln, du stellst selbst zusammen", () => []]
+  ];
+  // Kopie eines Boards ohne laufende Zeiten (für Vorlagen/Speichern)
+  const kopie = (kacheln) => kacheln.map((k) => { const n = JSON.parse(JSON.stringify(k)); n.id = neueId(); if (n.typ === "timer") Object.assign(n.daten, { ende: null, rest: null, sw: 0, swStart: null }); return n; });
+  function laden(kacheln) { st.kacheln = kacheln; boardMalen(); speichern(); }
+  function vorlagenDialog() {
+    dialog("Vorlagen & meine Boards", (box, zu) => {
+      const meine = lies(KEY_MEINE, []);
+      const ersetzen = (titel, fn) => frage("Board ersetzen?", `Das aktuelle Board wird durch „${titel}“ ersetzt. Speichere es vorher unter „Meine Boards“, wenn du es behalten willst.`, "Ersetzen", () => { laden(fn()); });
+      box.append(el("p", { text: "Eine Vorlage ersetzt das aktuelle Board. Danach kannst du alles anpassen." }),
+        el("div", { class: "liste" }, ...VORLAGEN.map(([t, u, fn]) => el("div", { class: "eintrag" },
+          el("button", { type: "button", class: "knopf", onclick: () => { zu(); st.kacheln.length ? ersetzen(t, fn) : laden(fn()); } }, t, el("small", { text: u }))))));
+      box.append(el("h2", { text: "Meine Boards", style: "font-size:19px;margin-top:6px" }));
+      const liste = el("div", { class: "liste" });
+      const listeMalen = () => {
+        const m = lies(KEY_MEINE, []);
+        liste.replaceChildren(...(m.length ? m.map((b, i) => el("div", { class: "eintrag" },
+          el("button", { type: "button", class: "knopf", onclick: () => { zu(); ersetzen(b.name, () => kopie(b.kacheln)); } }, b.name, el("small", { text: `${b.kacheln.length} Kacheln` })),
+          el("button", { type: "button", class: "knopf", "aria-label": `${b.name} löschen`, text: "Löschen", onclick: () => { const x = lies(KEY_MEINE, []); x.splice(i, 1); schreib(KEY_MEINE, x); listeMalen(); } })))
+          : [el("p", { text: "Noch keine eigenen Boards gespeichert." })]));
+      };
+      listeMalen();
+      const name = el("input", { type: "text", placeholder: "Name, z. B. 7b Englisch", maxlength: 40 });
+      const sichern = el("button", { type: "button", class: "knopf", text: "Speichern", onclick: () => {
+        const n = name.value.trim() || `Board ${new Date().toLocaleDateString("de-DE")}`;
+        const m = lies(KEY_MEINE, []).filter((b) => b.name !== n);
+        m.unshift({ name: n, kacheln: kopie(st.kacheln) }); schreib(KEY_MEINE, m.slice(0, 30)); name.value = ""; listeMalen();
+      } });
+      box.append(liste, el("label", {}, "Aktuelles Board speichern als", el("div", { class: "eintrag" }, name, sichern)),
+        el("p", { text: "Boards werden nur auf diesem Gerät gespeichert.", style: "font-size:14px" }));
+    }, { ok: "Schließen" });
+  }
+
+  // ---------- Kopfzeile ----------
+  function modusMalen() {
+    document.body.classList.toggle("bearbeiten", st.bearbeiten);
+    $("modusBtn").textContent = st.bearbeiten ? "Fertig" : "Bearbeiten";
+    $("tonBtn").textContent = st.ton ? "Ton an" : "Ton aus";
+    $("tonBtn").setAttribute("aria-pressed", String(st.ton));
+    if (!st.kacheln.length) boardMalen();
+    for (const r of laufend.values()) r.api.modus && r.api.modus();
+  }
+  const umschalten = () => { st.bearbeiten = !st.bearbeiten; if (document.activeElement) document.activeElement.blur(); modusMalen(); speichern(); };
+  $("modusBtn").onclick = umschalten; $("fertigBtn2").onclick = umschalten;
+  $("vorlagenBtn").onclick = vorlagenDialog; $("vorlagenBtn2").onclick = vorlagenDialog;
+  $("tonBtn").onclick = () => { st.ton = !st.ton; speichern(); modusMalen(); if (st.ton) { tonFrei(); gong(); } };
+  const vollFn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+  if (vollFn) {
+    $("vollBtn").hidden = false;
+    $("vollBtn").onclick = () => {
+      const istVoll = document.fullscreenElement || document.webkitFullscreenElement;
+      if (istVoll) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { try { const p = vollFn.call(document.documentElement); p && p.catch && p.catch(() => {}); } catch (e) {} }
+    };
+  }
+  $("bausteine").append(...BAUSTEINE.map(([typ, name, text]) => el("button", { type: "button", class: "baustein", onclick: () => hinzufuegen(typ) },
+    svgIcon(ICON[typ]), el("span", {}, el("strong", { text: name }), el("small", { text })), el("span", { class: "plus", "aria-hidden": "true", text: "+" }))));
+
+  // ---------- Takt: eine Uhr für alle Kacheln ----------
+  function takt() { for (const r of laufend.values()) r.api.takt && r.api.takt(); }
+  setInterval(takt, 250);
+
+  // ---------- Start ----------
+  if (!st || !Array.isArray(st.kacheln)) st = { kacheln: VORLAGEN[0][2](), bearbeiten: false, ton: true };
+  st.kacheln = st.kacheln.filter((k) => ARTEN[k.typ]);
+  boardMalen(); modusMalen();
+})();
+</script>
+</body>
+</html>
