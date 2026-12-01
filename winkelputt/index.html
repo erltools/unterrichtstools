@@ -254,6 +254,7 @@ td.summe, th.summe { font-weight: 700; }
   var eingabe = '';
   var anim = null;    // laufender Schlag
   var rueck = null;   // Rückmeldung nach dem letzten Schlag { von, loch, winkel }
+  var ergebnis = false; // nach dem Schlag: Auflösung zeigen, bis „Weiter“ gedrückt wird
 
   // ---------- Hilfsfunktionen ----------
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -281,7 +282,7 @@ td.summe, th.summe { font-weight: 700; }
   // Bahnform passend zum freien Platz: Hochformat-Handy bekommt eine hohe Bahn,
   // kleine Bildschirme eine kleinere Bahn (Ball, Loch und Schrift wirken dadurch größer).
   function bahnFormWaehlen() {
-    var feld = $('feld'), bw = feld.clientWidth || 1000, bh = feld.clientHeight || 600;
+    var pl = platz(), bw = pl.bw || 1000, bh = pl.bh || 600;
     var a = Math.max(0.55, Math.min(1.8, bw / bh));
     var flaeche = Math.min(bw, bh) < 520 ? 220000 : 600000;
     W = Math.round(Math.sqrt(flaeche * a)); H = Math.round(flaeche / W);
@@ -365,8 +366,15 @@ td.summe, th.summe { font-weight: 700; }
   }
 
   // ---------- Zeichnen ----------
+  function platz() {
+    var feld = $('feld'), app = $('app'), cs = getComputedStyle(document.documentElement);
+    var rand = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var frei = window.innerHeight - rand - (app.offsetHeight - feld.clientHeight);
+    return { bw: feld.clientWidth, bh: Math.max(160, Math.min(frei, Math.max(feld.clientHeight, frei))) };
+  }
+
   function groesse() {
-    var feld = $('feld'), bw = feld.clientWidth, bh = feld.clientHeight;
+    var pl = platz(), bw = pl.bw, bh = pl.bh;
     if (!bw || !bh) return;
     var cw = Math.min(bw, bh * W / H), ch = cw * H / W;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -440,14 +448,14 @@ td.summe, th.summe { font-weight: 700; }
     var ruht = !anim && !team.fertig;
 
     // Rückmeldung zum letzten Schlag: richtige Richtung zum Loch
-    if (rueck && ruht) {
+    if (rueck && !anim) {
       ctx.save(); ctx.setLineDash([10, 9]); ctx.strokeStyle = 'rgba(250,204,21,.9)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(rueck.von.x, rueck.von.y); ctx.lineTo(rueck.loch.x, rueck.loch.y); ctx.stroke(); ctx.restore();
       var mitte = { x: (rueck.von.x + rueck.loch.x) / 2, y: (rueck.von.y + rueck.loch.y) / 2 };
       etikett(ctx, 'richtig: ' + rueck.winkel + '°', mitte.x, mitte.y - 24, '#facc15', '#111');
     }
 
-    if (ruht) {
+    if (ruht && !ergebnis) {
       // Winkelmesser
       var hilfe = spiel.hilfeAn ? s.hilfe : 'aus';
       if (spiel.hilfeZwang) hilfe = 'voll';
@@ -527,7 +535,7 @@ td.summe, th.summe { font-weight: 700; }
     spiel.bahn = neueBahn();
     spiel.teams.forEach(function (t) { t.pos = { x: spiel.bahn.start.x, y: spiel.bahn.start.y }; t.fertig = false; t.schlaege.push(0); });
     spiel.dran = (spiel.bahnNr - 1) % spiel.teams.length;
-    eingabe = ''; rueck = null;
+    eingabe = ''; rueck = null; ergebnis = false;
     $('bahnEnde').hidden = true;
     meldung(spiel.teams.length > 1 ? 'Alle starten am selben Punkt. Es wird abwechselnd geschlagen.' : 'Ziel: mit möglichst wenigen Schlägen einlochen.');
     groesse(); oberflaeche();
@@ -539,13 +547,14 @@ td.summe, th.summe { font-weight: 700; }
     $('bahnText').textContent = spiel.bahnNr + '/' + einst.bahnen;
     var t = spiel.teams[spiel.dran];
     $('dranFarbe').style.background = t.farbe;
-    $('dranName').textContent = (spiel.teams.length > 1 ? t.name + ' ist dran' : 'Du bist dran');
+    $('dranName').textContent = spiel.teams.length > 1 ? (ergebnis ? 'Als Nächstes: ' + t.name : t.name + ' ist dran') : (ergebnis ? 'Gleich geht’s weiter' : 'Du bist dran');
     $('dranName').title = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
     $('dranSchlag').textContent = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
     var a = $('anzeige');
     a.textContent = (eingabe === '' ? '?' : eingabe) + '°';
     a.classList.toggle('leer', eingabe === '');
-    $('los').disabled = eingabe === '' || !!anim;
+    $('los').textContent = ergebnis ? 'Weiter' : 'Abschlagen';
+    $('los').disabled = !!anim || (!ergebnis && eingabe === '');
     var pk = $('punkte'); pk.innerHTML = '';
     if (spiel.teams.length > 1) spiel.teams.forEach(function (tm, k) {
       var sp = document.createElement('span'); if (k === spiel.dran) sp.className = 'dran';
@@ -567,18 +576,25 @@ td.summe, th.summe { font-weight: 700; }
       if (neu.length > 3 || parseInt(neu, 10) > 359) return;
       eingabe = neu;
     }
-    rueck = null; oberflaeche(); zeichnen();
+    if (ergebnis) ergebnisWeg();
+    oberflaeche(); zeichnen();
   }
 
   function fein(d) {
     if (anim || !spiel) return;
     var w = eingabe === '' ? 0 : parseInt(eingabe, 10);
     w = ((w + d) % 360 + 360) % 360;
-    eingabe = String(w); rueck = null; oberflaeche(); zeichnen();
+    if (ergebnis) ergebnisWeg();
+    eingabe = String(w); oberflaeche(); zeichnen();
   }
 
+  function ergebnisWeg() { ergebnis = false; rueck = null; meldung(''); }
+  function weiter() { ergebnisWeg(); oberflaeche(); zeichnen(); }
+
   function abschlagen() {
-    if (anim || !spiel || eingabe === '') return;
+    if (anim || !spiel) return;
+    if (ergebnis) { weiter(); return; }
+    if (eingabe === '') return;
     var team = spiel.teams[spiel.dran], winkel = parseInt(eingabe, 10);
     var von = { x: team.pos.x, y: team.pos.y };
     var richtig = Math.round(winkelVon(von, spiel.bahn.loch));
@@ -592,13 +608,13 @@ td.summe, th.summe { font-weight: 700; }
 
   function schritt(jetzt) {
     var a = anim, n = a.sim.punkte.length - 1;
-    var t = Math.min(1, (jetzt - a.start) / a.dauer);
+    var t = Math.max(0, Math.min(1, (jetzt - a.start) / a.dauer));
     var e = 1 - Math.pow(1 - t, 2.2);   // rollt aus
     a.index = Math.round(e * n);
     a.pos = a.sim.punkte[a.index];
     if (t >= 1 && a.sim.ende === 'drin') {
       // in das Loch hineinziehen
-      var tt = Math.min(1, (jetzt - a.start - a.dauer) / 260), l = spiel.bahn.loch, q = a.sim.punkte[n];
+      var tt = Math.max(0, Math.min(1, (jetzt - a.start - a.dauer) / 260)), l = spiel.bahn.loch, q = a.sim.punkte[n];
       a.pos = { x: q.x + (l.x - q.x) * tt, y: q.y + (l.y - q.y) * tt }; a.groesse = 1 - tt * 0.45;
       zeichnen();
       if (tt < 1) { requestAnimationFrame(schritt); return; }
@@ -640,7 +656,7 @@ td.summe, th.summe { font-weight: 700; }
         rueck = null;
       }
     }
-    eingabe = '';
+    eingabe = ''; ergebnis = true;
     var offen = spiel.teams.filter(function (t) { return !t.fertig; });
     if (!offen.length) { oberflaeche(); zeichnen(); setTimeout(bahnFertig, 900); return; }
     // nächstes Team, das noch nicht eingelocht hat
