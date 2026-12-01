@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../gemeinsam/thema.css">
 <script src="../../gemeinsam/thema.js"></script>
 <style>
-/* Lerneinheit Informatik Klasse 6, Kapitel 4: Informatiksysteme gestalten (Scratch).
+/* Lerneinheit Informatik Klasse 6, Scratch.
    Gliederung wie im Schulbuch, Texte und Aufgaben sind eigene. Die Blöcke sind selbst gezeichnet (nur die Farben erinnern an Scratch).
    Alle Aufgaben werden zufällig erzeugt. Nichts geht an einen Server, nur Häkchen und Zähler liegen im Browser (localStorage). */
 :root {
@@ -359,13 +359,13 @@ function initBuehnen() { app.querySelectorAll('.buehne').forEach((el) => zeigeFi
 
 // ---------- Struktur der Einheit ----------
 const EINHEIT = {
-  titel: 'Informatiksysteme gestalten: Scratch',
-  klasse: 'Informatik · Klasse 6 · Kapitel 4',
+  titel: 'Scratch',
+  klasse: 'Informatik · Klasse 6',
   kapitel: [
-    { nr: '4.1', titel: 'Scratch – Los geht’s!', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
-    { nr: '4.2', titel: 'Bühne frei – Informatik-Theater', text: 'Kostüme, Bühnenbilder, zeigen und verstecken, Nachrichten.', aktiv: false },
-    { nr: '4.3', titel: 'Kontrolliert abtauchen', text: 'Warten und Wiederholungen.', aktiv: false },
-    { nr: '4.4', titel: 'Dein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
+    { nr: '1', titel: 'Erste Schritte', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
+    { nr: '2', titel: 'Figuren spielen Theater', text: 'Kostüme, Bühnenbilder, zeigen und verstecken, Nachrichten.', aktiv: false },
+    { nr: '3', titel: 'Wiederholungen', text: 'Warten und Wiederholungen.', aktiv: false },
+    { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
   ]
 };
 const STUFEN = ['leicht', 'mittel', 'schwer'];
@@ -691,7 +691,7 @@ const AUFTRAEGE_41 = [
   }
 ];
 const KAPITEL = {
-  '4.1': { titel: 'Scratch – Los geht’s!', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 }
+  '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -716,15 +716,15 @@ function zeigeUebersicht() {
     h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
     h += k.aktiv ? `<a class="titel" href="#${k.nr}">${k.titel}</a>` : `<span class="titel">${k.titel}</span>`;
     h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
-    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${k.nr}" data-titel="${k.nr} ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${k.nr}">Öffnen</a>` : ''}</div></div>`;
+    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${k.nr}" data-titel="Scratch: ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${k.nr}">Öffnen</a>` : ''}</div></div>`;
   });
   app.innerHTML = h + '</div>';
 }
 const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
-  document.title = `${kap} ${K.titel}`;
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ Scratch</a><h1>${kap} ${K.titel}</h1>
+  document.title = `${K.titel}`;
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ Scratch</a><h1>${K.titel}</h1>
     <p class="muted">Jeder Auftrag hat drei Schritte: <b>ausprobieren</b> im echten Scratch, <b>verstehen</b> mit einem kurzen Merkkasten und <b>prüfen</b> mit einem Kurz-Check.</p></header>
   <div class="stationen">`;
   K.auftraege.forEach((a, i) => {
@@ -734,7 +734,7 @@ function zeigeKapitel(kap) {
   });
   h += `</div>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Zum Nachlesen</strong><span class="muted klein">Alles aus den Aufträgen auf einen Blick, mit Skript zum Abspielen.</span></div><span style="font-size:28px">›</span></a>
-  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div>`;
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="Scratch: ${K.titel}">Teilen</button></div>`;
   app.innerHTML = h;
 }
 function zeigeAuftrag(kap, a) {
@@ -744,7 +744,7 @@ function zeigeAuftrag(kap, a) {
   const spicken = a.spicken ? spielerHtml('sp' + a.id, a.spicken)
     : `<div class="skripte">${a.spickenMehr.map((bl, i) => skriptHtml(bl, a.spickenTitel[i])).join('')}</div>`;
   const naechster = K.auftraege[nr];
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
   <section class="karte">
     <span class="marke">1 · Ausprobieren</span>
     <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
@@ -768,8 +768,8 @@ function zeigeAuftrag(kap, a) {
 }
 const MERK_SKRIPT = [{ t: 'flagge' }, { t: 'sage', text: 'Hallo!', sek: 2 }, { t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }, { t: 'naechstes' }, { t: 'klang', name: 'Pop' }, { t: 'sage', text: 'Tschüss!', sek: 2 }];
 function zeigeMerk41() {
-  document.title = '4.1 Zum Nachlesen';
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#4.1" style="text-decoration:none">‹ 4.1 Scratch – Los geht’s!</a><h1>Zum Nachlesen</h1></header>
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#1" style="text-decoration:none">‹ Erste Schritte</a><h1>Zum Nachlesen</h1></header>
   <div class="merk">
     <h3>Die wichtigsten Begriffe</h3>
     <ul>
@@ -785,7 +785,7 @@ function zeigeMerk41() {
     <p class="muted klein">Klicke auf die grüne Flagge. Der Block, der gerade dran ist, leuchtet gelb.</p>
     <div id="merkSpieler"></div>
   </div>
-  <a class="btn primaer" href="#4.1">Zurück zu den Aufträgen</a>`;
+  <a class="btn primaer" href="#1">Zurück zu den Aufträgen</a>`;
   const fuelle = (bl) => { laufNr++; $('merkSpieler').innerHTML = spielerHtml('merk', bl); initBuehnen(); };
   $('merkNeu').onclick = () => fuelle([{ t: 'flagge' }, ...neueAktionen(5)]);
   fuelle(MERK_SKRIPT);
@@ -1000,7 +1000,7 @@ function geraetecode() {
 }
 function zeigeErgebnis(kap) {
   const K = KAPITEL[kap];
-  document.title = `Ergebnis ${kap} ${K.titel}`;
+  document.title = `Ergebnis: ${K.titel}`;
   let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
   const zeilen = K.stationen.map((s, i) => {
     const st = stStand(kap, s.id);
@@ -1011,9 +1011,9 @@ function zeigeErgebnis(kap) {
   }).join('');
   const jetzt = new Date();
   const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${K.titel}</a></header>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a></header>
   <section class="ergebnis" id="ergebnis">
-    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis ${kap} ${K.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis: ${K.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
       <div><b>${K.auftraege.filter((a) => istGebaut(kap, a.id)).length}/${K.auftraege.length}</b>gebaut</div>
@@ -1073,7 +1073,7 @@ function route() {
   laufNr++;
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
-  const m = h.match(/^(\d+\.\d+)(?:\/(.+))?$/);
+  const m = h.match(/^(\d+)(?:\/(.+))?$/);
   if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
   else {
     const kap = m[1], rest = m[2];
