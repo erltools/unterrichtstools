@@ -71,6 +71,14 @@ canvas { display: block; border-radius: 18px; touch-action: none; }
 :root[data-thema="hell"] .meldung .gut { color: #15803d; }
 .meldung .knapp { color: var(--gelb); }
 
+@media (max-width: 520px) {
+  .kopf { gap: 8px; }
+  .kopf h1 { display: none; }
+  .kopf .bahn { font-size: 16px; }
+  .kopf-knopf { min-height: 36px; padding: 0 9px; font-size: 14px; }
+  .punkte span { padding: 2px 8px; font-size: 15px; }
+  .app { gap: 8px; }
+}
 /* Querformat mit wenig Höhe (z. B. Handy quer): Ziffernblock enger */
 @media (max-height: 640px) and (min-aspect-ratio: 5/4) {
   .anzeige { height: 54px; font-size: 38px; }
@@ -213,7 +221,7 @@ td.summe, th.summe { font-weight: 700; }
 <script>
 (function () {
   'use strict';
-  var W = 1000, H = 600, RAND = 26, BALL_R = 10, LOCH_R = 13;
+  var W = 1000, H = 600, F = 1, RAND = 26, BALL_R = 10, LOCH_R = 13;
   var FARBEN = [
     { name: 'Blau', f: '#3b82f6' }, { name: 'Orange', f: '#f97316' },
     { name: 'Pink', f: '#ec4899' }, { name: 'Gelb', f: '#facc15' }
@@ -261,11 +269,23 @@ td.summe, th.summe { font-weight: 700; }
   }
 
   // ---------- Bahn erzeugen ----------
+  // Bahnform passend zum freien Platz: Hochformat-Handy bekommt eine hohe Bahn,
+  // kleine Bildschirme eine kleinere Bahn (Ball, Loch und Schrift wirken dadurch größer).
+  function bahnFormWaehlen() {
+    var feld = $('feld'), bw = feld.clientWidth || 1000, bh = feld.clientHeight || 600;
+    var a = Math.max(0.55, Math.min(1.8, bw / bh));
+    var flaeche = Math.min(bw, bh) < 520 ? 300000 : 600000;
+    W = Math.round(Math.sqrt(flaeche * a)); H = Math.round(flaeche / W);
+    F = Math.sqrt(flaeche / 600000);
+    RAND = Math.round(26 * F);
+  }
+
   function neueBahn() {
     var s = STUFEN[einst.stufe];
+    bahnFormWaehlen();
     for (var versuch = 0; versuch < 400; versuch++) {
       var w = Math.floor(Math.random() * 360 / s.raster) * s.raster;
-      var d = rnd(330, 640);
+      var d = rnd(0.33, 0.64) * Math.max(W, H);
       var m = RAND + 50;
       var dx = Math.cos(rad(w)) * d, dy = -Math.sin(rad(w)) * d;
       var xmin = Math.max(m, m - dx), xmax = Math.min(W - m, W - m - dx);
@@ -279,7 +299,7 @@ td.summe, th.summe { font-weight: 700; }
       if (s.sperre && Math.random() < 0.5) {
         var mx = (start.x + loch.x) / 2, my = (start.y + loch.y) / 2;
         var steil = Math.abs(dy) < Math.abs(dx);
-        var lang = rnd(120, 170);
+        var lang = rnd(120, 170) * F;
         var q = steil ? { x: mx - 11, y: my - lang / 2, w: 22, h: lang } : { x: mx - lang / 2, y: my - 11, w: lang, h: 22 };
         if (q.x < RAND + 30 || q.y < RAND + 30 || q.x + q.w > W - RAND - 30 || q.y + q.h > H - RAND - 30) ok = false;
         else bahn.balken.push(q);
@@ -287,7 +307,7 @@ td.summe, th.summe { font-weight: 700; }
       if (!ok) continue;
       var zuSetzen = s.hindernisse, tries = 0;
       while (zuSetzen > 0 && tries++ < 200) {
-        var quer = Math.random() < 0.5, l2 = rnd(90, 180);
+        var quer = Math.random() < 0.5, l2 = rnd(90, 180) * F;
         var q2 = quer ? { x: rnd(RAND + 20, W - RAND - 20 - l2), y: rnd(RAND + 20, H - RAND - 42), w: l2, h: 22 }
                       : { x: rnd(RAND + 20, W - RAND - 42), y: rnd(RAND + 20, H - RAND - 20 - l2), w: 22, h: l2 };
         if (kreisRechteck(start.x, start.y, 60, q2) || kreisRechteck(loch.x, loch.y, 70, q2)) continue;
@@ -297,7 +317,7 @@ td.summe, th.summe { font-weight: 700; }
       }
       zuSetzen = s.wasser; tries = 0;
       while (zuSetzen > 0 && tries++ < 200) {
-        var r = rnd(42, 66);
+        var r = rnd(42, 66) * F;
         var c = { x: rnd(RAND + r + 10, W - RAND - r - 10), y: rnd(RAND + r + 10, H - RAND - r - 10), r: r };
         if (dist(c, start) < r + 60 || dist(c, loch) < r + 70) continue;
         if (abstandPunktStrecke(c, start, loch) < r + 40) continue;
@@ -306,7 +326,7 @@ td.summe, th.summe { font-weight: 700; }
       }
       return bahn;
     }
-    return { start: { x: 200, y: 400 }, loch: { x: 750, y: 200 }, balken: [], wasser: [] };
+    return { start: { x: W * 0.25, y: H * 0.7 }, loch: { x: W * 0.75, y: H * 0.3 }, balken: [], wasser: [] };
   }
 
   // ---------- Schlag simulieren ----------
@@ -500,7 +520,7 @@ td.summe, th.summe { font-weight: 700; }
     eingabe = ''; rueck = null;
     $('bahnEnde').hidden = true;
     meldung(spiel.teams.length > 1 ? 'Alle starten am selben Punkt. Es wird abwechselnd geschlagen.' : 'Ziel: mit möglichst wenigen Schlägen einlochen.');
-    bahnZeichnen(); oberflaeche(); zeichnen();
+    groesse(); oberflaeche();
   }
 
   function meldung(html) { $('meldung').innerHTML = html; }
