@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Scratch</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<script src="../../gemeinsam/thema.js"></script>
+<style>
+/* Lerneinheit Informatik Klasse 6, Scratch.
+   Gliederung wie im Schulbuch, Texte und Aufgaben sind eigene. Die Blöcke sind selbst gezeichnet (nur die Farben erinnern an Scratch).
+   Alle Aufgaben werden zufällig erzeugt. Nichts geht an einen Server, nur Häkchen und Zähler liegen im Browser (localStorage). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --ok: #22c55e; --err: #ef4444; --gelb: #facc15;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --merk: #13263d; --merk-rand: #3b6ea5; --auf-gruen: #06210f; --gelb-bg: rgba(250,204,21,.22);
+  /* Blockfarben (in beiden Modi gleich) */
+  --b-ereignis: #ffbf00; --b-bewegung: #4c97ff; --b-aussehen: #9966ff; --b-klang: #cf63cf; --b-steuerung: #ffab19;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207;
+  --merk: #e3eefc; --merk-rand: #2563eb; --auf-gruen: #ffffff; --gelb-bg: rgba(250,204,21,.35);
+}
+:root[data-thema="hell"] .fortschritt i.halb { background: #facc15; border-color: #a16207; }
+:root[data-thema="hell"] .ergebnis { border: 2px solid var(--line); }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; min-height: 100%; }
+body {
+  min-height: 100vh; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
+main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
+h3 { margin: 0; font-size: 21px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.klein { font-size: 16px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+@media (max-width: 480px) { .karte { padding: 14px; } }
+.kopfzeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kopfzeile .platz { flex: 1; }
+.marke { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+button.btn, a.btn {
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: 14px; min-height: 52px; padding: 0 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center;
+}
+button.btn:focus-visible, a.btn:focus-visible, input:focus-visible, button.chip:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+button.btn:disabled { opacity: .35; cursor: default; }
+.btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.gruen { background: var(--ok); color: var(--auf-gruen); border-color: var(--ok); }
+.btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Übersicht der Einheit */
+.kapitel { display: grid; gap: 12px; }
+.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
+.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
+.kap a.titel:hover { text-decoration: underline; }
+.kap.bald { opacity: .5; }
+.kap.bald .nr { color: var(--muted); }
+.kap .knopfreihe { justify-content: flex-end; }
+@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Unterkapitel */
+.stationen { display: grid; gap: 12px; }
+.station { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--fg); text-decoration: none; }
+.station:hover, .station:focus-visible { border-color: var(--fg); outline: none; }
+.station strong { font-size: 21px; display: block; }
+.stufen { display: flex; gap: 6px; }
+.stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
+.stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 600px) { .station { grid-template-columns: 1fr; } }
+
+/* Merkwissen */
+.merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.schritte-liste { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+.schritte-liste .blk { vertical-align: middle; margin: 2px 0; }
+details.spicken { background: var(--panel2); border-radius: 12px; padding: 12px 14px; }
+details.spicken > summary { cursor: pointer; font-weight: 700; }
+details.spicken[open] > summary { margin-bottom: 12px; }
+details.verstehen > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
+details.verstehen > summary::-webkit-details-marker { display: none; }
+details.verstehen > summary b { font-size: 21px; }
+details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
+details.verstehen[open] > summary b::after { content: " ⌄"; }
+details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
+.zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+
+/* Aufgabe */
+.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.fortschritt i.jetzt { border-color: var(--fg); }
+.fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
+.fortschritt i.halb { background: var(--gelb); border-color: var(--gelb); }
+.fortschritt i.nein { background: var(--err); border-color: var(--err); }
+.stufenwahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.stufenwahl .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.aufgabentext { font-size: 21px; }
+.felder { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.feld { display: grid; gap: 4px; }
+.feld label { font-size: 17px; font-weight: 700; }
+input.zahl {
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--fg); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; font-variant-numeric: tabular-nums;
+}
+input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
+input.zahl.falsch { border-color: var(--err); }
+.feld .loes { font-size: 15px; color: var(--gelb); }
+.tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
+.meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
+.meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
+.loesung { background: var(--panel2); border-radius: 12px; padding: 12px 16px; display: grid; gap: 10px; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; }
+.aktionen .btn { flex: 1 1 160px; }
+.hinweis-klein { font-size: 16px; color: var(--muted); }
+.wahlen { display: flex; flex-wrap: wrap; gap: 10px; }
+.wahlen.spalte { display: grid; }
+.wahlen.spalte .btn { justify-content: flex-start; text-align: left; font-weight: 400; padding: 10px 16px; }
+.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: var(--auf-gruen); }
+.btn.wahl.falsch { border-color: var(--err); opacity: .55; }
+.btn.wahl.block-wahl { background: var(--panel2); padding: 10px; justify-content: flex-start; }
+.btn.wahl.block-wahl.richtig { background: var(--panel2); box-shadow: 0 0 0 3px var(--ok); }
+.ablauf { margin: 0; padding-left: 26px; display: grid; gap: 4px; }
+
+/* Scratch-Blöcke (eigene Zeichnung) */
+.skripte { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.skript-box { display: grid; gap: 6px; }
+.skript { display: inline-grid; justify-items: start; gap: 0; padding: 4px 0; }
+.blk { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px 12px; color: #fff; font-weight: 700; font-size: 17px; line-height: 1.2;
+  border-radius: 6px; border: 1px solid rgba(0,0,0,.18); position: relative; max-width: 100%; }
+.skript .blk + .blk { margin-top: -1px; }
+.blk.hat { border-radius: 22px 22px 6px 6px; padding-top: 12px; min-width: 200px; }
+.blk.ereignis { background: var(--b-ereignis); color: #2a1d00; }
+.blk.bewegung { background: var(--b-bewegung); }
+.blk.aussehen { background: var(--b-aussehen); }
+.blk.klang { background: var(--b-klang); }
+.blk.steuerung { background: var(--b-steuerung); color: #2a1700; }
+.blk .ein { background: #fff; color: #1f2937; border-radius: 999px; padding: 1px 10px; font-weight: 700; min-width: 28px; text-align: center; }
+.blk .ein.wahl::after { content: " ▾"; font-size: .8em; }
+.flagge { width: 22px; height: 22px; display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.blk.aktiv { outline: 4px solid var(--gelb); outline-offset: 1px; z-index: 1; }
+.skript-titel { font-size: 15px; font-weight: 700; color: var(--muted); }
+@media (max-width: 480px) { .blk { font-size: 15px; min-height: 38px; padding: 5px 10px; } .blk.hat { min-width: 0; } }
+
+/* Blöcke antippen (puzzeln / ordnen) */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; min-height: 52px; align-items: flex-start; }
+button.chip { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; border-radius: 8px; }
+button.chip.weg { visibility: hidden; }
+button.chip.falsch { animation: wackeln .35s; outline: 3px solid var(--err); }
+button.chip.tipp { outline: 3px dashed var(--gelb); outline-offset: 2px; }
+button.chip.text { background: var(--panel2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 18px; color: var(--fg); }
+@keyframes wackeln { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.ablage { min-height: 64px; padding: 10px; border: 2px dashed var(--line); border-radius: 14px; display: grid; gap: 6px; align-content: start; }
+.ablage .leer { color: var(--muted); font-size: 17px; }
+.ablage ol { margin: 0; padding-left: 26px; display: grid; gap: 4px; color: var(--ok); font-weight: 700; }
+
+/* Scratch-Oberfläche zum Antippen */
+.oberflaeche { background: var(--panel2); border-radius: 14px; padding: 6px; }
+.oberflaeche svg { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+.oberflaeche svg text { font-family: var(--font); }
+.oberflaeche [data-b] { cursor: pointer; }
+.oberflaeche .rahmen { fill: transparent; stroke: transparent; stroke-width: 4; }
+.oberflaeche .hl > .rahmen { stroke: var(--gelb); stroke-dasharray: 9 6; }
+.oberflaeche .ok > .rahmen { stroke: var(--ok); stroke-width: 6; }
+.oberflaeche .daneben > .rahmen { stroke: var(--err); stroke-width: 5; }
+
+/* Bühne mit Figur */
+.buehne { position: relative; width: 100%; max-width: 400px; aspect-ratio: 4 / 3; background: linear-gradient(#dbeafe, #eff6ff 70%, #d9f99d 70%); border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
+.buehne .figur { position: absolute; width: 18%; transform: translate(-50%, -50%); transition: left .45s ease, top .45s ease; }
+.buehne .figur svg { display: block; width: 100%; height: auto; transition: transform .35s ease; }
+.buehne .blase { position: absolute; bottom: 100%; left: 50%; margin-bottom: 6px; background: #fff; color: #111; border: 2px solid #94a3b8; border-radius: 14px; padding: 4px 10px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.buehne .blase::after { content: ""; position: absolute; left: 14px; bottom: -9px; border: 8px solid transparent; border-top-color: #94a3b8; border-bottom: 0; }
+.buehne .blase.ton { background: #fae8ff; border-color: #c026d3; }
+.spieler { display: grid; gap: 16px; align-items: start; }
+.spieler.mit-skript { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.spieler .buehne-spalte { display: grid; gap: 10px; justify-items: start; }
+@media (prefers-reduced-motion: reduce) { .buehne .figur, .buehne .figur svg { transition: none; } button.chip.falsch { animation: none; } }
+
+/* Ergebnis: kompakt, passt als Screenshot auch auf einen Handybildschirm */
+.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 18px; padding: 16px 18px; display: grid; gap: 12px; width: 100%; max-width: 440px; justify-self: center; }
+.ergebnis .marke { color: #475569; font-size: 13px; }
+.ergebnis h2 { font-size: 26px; }
+.ergebnis .zeit { font-size: 15px; color: #475569; }
+.pruefcode { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 14px; }
+.pruefcode span { font-size: 14px; color: #cbd5e1; }
+.pruefcode b { font-size: 28px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.summe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.summe div { background: #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.2; }
+.summe b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.e-zeilen { display: grid; gap: 0; }
+.e-zeile { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 2px solid #e2e8f0; font-size: 15px; }
+.e-zeile:last-child { border-bottom: 0; }
+.e-zeile .name { flex: 1; font-weight: 700; min-width: 0; }
+.e-stufen { display: flex; gap: 4px; }
+.e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
+.e-legende { font-size: 13px; color: #475569; }
+/* QR-Overlay */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
+.overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; color: #f3f5f7; }
+.overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
+.overlay .qr svg { width: 100%; height: auto; display: block; }
+.overlay .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../" aria-label="Zurück zu den Lerneinheiten">‹ Lerneinheiten</a>
+<main id="app"></main>
+<div class="overlay" id="qrOverlay" hidden>
+  <div class="inhalt">
+    <h2 id="qrTitel"></h2>
+    <div class="qr" id="qrBild"></div>
+    <div class="url" id="qrUrl"></div>
+    <div class="knopfreihe" style="justify-content:center">
+      <button class="btn primaer" type="button" id="qrKopieren">Link kopieren</button>
+      <button class="btn" type="button" id="qrSenden" hidden>Senden …</button>
+      <button class="btn" type="button" id="qrZu">Schließen</button>
+    </div>
+  </div>
+</div>
+<script src="../../gemeinsam/qrcode.js"></script>
+<script>
+'use strict';
+// ---------- Hilfen ----------
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ziehe = (arr, n) => shuffle(arr).slice(0, n);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function parseZahl(s) { const t = String(s).trim().replace(',', '.'); if (!/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Blöcke ----------
+// Ein Block ist ein Objekt { t: Art, ... }. blockHtml zeichnet ihn, beschreibe sagt in Worten, was er tut.
+const FLAGGE = '<svg class="flagge" viewBox="0 0 24 24" aria-label="grüne Flagge"><path d="M5 3v19" stroke="#166534" stroke-width="2.5"/><path d="M6 4c4-2 7 2 13 0v9c-6 2-9-2-13 0z" fill="#22c55e" stroke="#166534" stroke-width="1.5"/></svg>';
+const ein = (v, wahl) => `<span class="ein${wahl ? ' wahl' : ''}">${esc(v)}</span>`;
+function blockHtml(b) {
+  switch (b.t) {
+    case 'flagge': return `<div class="blk ereignis hat">Wenn ${FLAGGE} angeklickt wird</div>`;
+    case 'klick': return '<div class="blk ereignis hat">Wenn diese Figur angeklickt wird</div>';
+    case 'sage': return `<div class="blk aussehen">sage ${ein(b.text)}${b.sek ? ` für ${ein(b.sek)} Sekunden` : ''}</div>`;
+    case 'gehe': return `<div class="blk bewegung">gehe ${ein(b.n)} er Schritt</div>`;
+    case 'drehe': return `<div class="blk bewegung">drehe dich ${b.r ? '↻' : '↺'} um ${ein(b.g)} Grad</div>`;
+    case 'warte': return `<div class="blk steuerung">warte ${ein(b.n)} Sekunden</div>`;
+    case 'klang': return `<div class="blk klang">spiele Klang ${ein(b.name, true)}</div>`;
+    case 'kostuem': return `<div class="blk aussehen">wechsle zu Kostüm ${ein(b.name, true)}</div>`;
+    case 'naechstes': return '<div class="blk aussehen">wechsle zum nächsten Kostüm</div>';
+  }
+  return '';
+}
+function beschreibe(b) {
+  switch (b.t) {
+    case 'flagge': return 'Start mit der grünen Flagge';
+    case 'klick': return 'Start, wenn man die Figur anklickt';
+    case 'sage': return `sagt „${b.text}“${b.sek ? ` (${b.sek} Sekunde${b.sek === 1 ? '' : 'n'} lang)` : ''}`;
+    case 'gehe': return `geht ${b.n} Schritte`;
+    case 'drehe': return `dreht sich um ${b.g} Grad nach ${b.r ? 'rechts' : 'links'}`;
+    case 'warte': return `wartet ${b.n} Sekunde${b.n === 1 ? '' : 'n'}`;
+    case 'klang': return `spielt den Klang „${b.name}“`;
+    case 'kostuem': return `wechselt zum Kostüm „${b.name}“`;
+    case 'naechstes': return 'wechselt zum nächsten Kostüm';
+  }
+  return '';
+}
+const skriptHtml = (bl, titel) => `<div class="skript-box">${titel ? `<span class="skript-titel">${titel}</span>` : ''}<div class="skript">${bl.map(blockHtml).join('')}</div></div>`;
+
+const SAETZE = ['Hallo!', 'Wie geht es dir?', 'Herzlichen Glückwunsch!', 'Ich bin Robo.', 'Los geht’s!', 'Tschüss!', 'Schau mal!', 'Hurra!', 'Guten Morgen!', 'Juhu!'];
+const KLAENGE = ['Pop', 'Trommel', 'Birthday', 'Klingel', 'Hupe'];
+const AKTION = {
+  sage: () => ({ t: 'sage', text: pick(SAETZE), sek: pick([1, 2, 2, 3]) }),
+  gehe: () => ({ t: 'gehe', n: pick([5, 10, 20, 30, 40, 50]) }),
+  drehe: () => ({ t: 'drehe', r: Math.random() < 0.5, g: pick([15, 30, 45, 90]) }),
+  warte: () => ({ t: 'warte', n: pick([1, 2, 3]) }),
+  klang: () => ({ t: 'klang', name: pick(KLAENGE) }),
+  kostuem: () => ({ t: 'kostuem', name: pick(['Robo-a', 'Robo-b']) }),
+  naechstes: () => ({ t: 'naechstes' })
+};
+// n verschiedene Aktionen, nie zweimal dieselbe Art hintereinander, alle Beschreibungen verschieden
+function neueAktionen(n, arten = Object.keys(AKTION)) {
+  for (;;) {
+    const out = []; let letzte = '';
+    while (out.length < n) { const art = pick(arten.filter((a) => a !== letzte)); out.push(AKTION[art]()); letzte = art; }
+    if (new Set(out.map(beschreibe)).size === n) return out;
+  }
+}
+
+// ---------- Bühne mit Figur „Robo“ (eigene Zeichnung) ----------
+function roboSvg(k) {
+  const b = k === 'Robo-b';
+  return `<svg viewBox="0 0 60 70" aria-hidden="true"><line x1="30" y1="4" x2="30" y2="14" stroke="#334155" stroke-width="3"/><circle cx="30" cy="5" r="4" fill="${b ? '#ef4444' : '#facc15'}"/>
+    <rect x="8" y="14" width="44" height="34" rx="10" fill="${b ? '#22c55e' : '#f59e0b'}" stroke="#334155" stroke-width="2.5"/>
+    <circle cx="22" cy="29" r="5" fill="#fff" stroke="#334155" stroke-width="2"/><circle cx="38" cy="29" r="5" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <circle cx="${b ? 23 : 22}" cy="29" r="2.2" fill="#111"/><circle cx="${b ? 39 : 38}" cy="29" r="2.2" fill="#111"/>
+    ${b ? '<path d="M21 39 q9 7 18 0" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>' : '<rect x="22" y="38" width="16" height="4" rx="2" fill="#334155"/>'}
+    <rect x="16" y="49" width="28" height="15" rx="4" fill="#94a3b8" stroke="#334155" stroke-width="2.5"/><rect x="14" y="63" width="10" height="6" rx="2" fill="#334155"/><rect x="36" y="63" width="10" height="6" rx="2" fill="#334155"/></svg>`;
+}
+const START = { x: -120, y: -30, dir: 90, kostuem: 'Robo-a' };
+const buehneHtml = (id) => `<div class="buehne" id="${id}"><div class="figur"><div class="blase" hidden></div>${roboSvg('Robo-a')}</div></div>`;
+function zeigeFigur(el, z) {
+  const f = el.querySelector('.figur');
+  f.style.left = ((z.x + 240) / 480 * 100) + '%'; f.style.top = ((180 - z.y) / 360 * 100) + '%';
+  const svg = f.querySelector('svg'); const neu = document.createElement('div'); neu.innerHTML = roboSvg(z.kostuem);
+  if (f.dataset.k !== z.kostuem) { svg.replaceWith(neu.firstChild); f.dataset.k = z.kostuem; }
+  f.querySelector('svg').style.transform = `rotate(${z.dir - 90}deg)`;
+}
+function blase(el, text, ton) { const b = el.querySelector('.blase'); if (text === null) { b.hidden = true; return; } b.textContent = text; b.className = 'blase' + (ton ? ' ton' : ''); b.hidden = false; }
+let laufNr = 0;
+async function abspielen(bl, buehneEl, skriptEl) {
+  const nr = ++laufNr; const z = Object.assign({}, START);
+  blase(buehneEl, null); zeigeFigur(buehneEl, z); await pause(300);
+  const bloecke = skriptEl ? skriptEl.querySelectorAll('.blk') : [];
+  for (let i = 0; i < bl.length; i++) {
+    if (nr !== laufNr || !buehneEl.isConnected) return;
+    bloecke.forEach((x, j) => x.classList.toggle('aktiv', j === i));
+    const b = bl[i];
+    if (b.t === 'sage') { blase(buehneEl, b.text); await pause(b.sek ? b.sek * 1000 : 700); if (b.sek) blase(buehneEl, null); }
+    else if (b.t === 'gehe') { const r = z.dir * Math.PI / 180; z.x = Math.max(-215, Math.min(215, z.x + b.n * 2 * Math.sin(r))); z.y = Math.max(-150, Math.min(150, z.y + b.n * 2 * Math.cos(r))); zeigeFigur(buehneEl, z); await pause(600); }
+    else if (b.t === 'drehe') { z.dir += b.r ? b.g : -b.g; zeigeFigur(buehneEl, z); await pause(600); }
+    else if (b.t === 'warte') { await pause(b.n * 1000); }
+    else if (b.t === 'klang') { blase(buehneEl, '♪ ' + b.name, true); await pause(800); blase(buehneEl, null); }
+    else if (b.t === 'kostuem') { z.kostuem = b.name; zeigeFigur(buehneEl, z); await pause(500); }
+    else if (b.t === 'naechstes') { z.kostuem = z.kostuem === 'Robo-a' ? 'Robo-b' : 'Robo-a'; zeigeFigur(buehneEl, z); await pause(500); }
+    else await pause(400);
+  }
+  await pause(300);
+  if (nr === laufNr) bloecke.forEach((x) => x.classList.remove('aktiv'));
+}
+// Abspielen-Knopf: data-spiel="id der Bühne", Skript liegt in spielSkripte[id]
+const spielSkripte = {};
+function spielerHtml(id, bl, mitSkript = true) {
+  spielSkripte[id] = bl;
+  return `<div class="spieler${mitSkript ? ' mit-skript' : ''}">${mitSkript ? `<div id="${id}-skript">${skriptHtml(bl)}</div>` : ''}<div class="buehne-spalte">${buehneHtml(id)}<button class="btn klein" type="button" data-spiel="${id}">${bl[0] && bl[0].t === 'klick' ? 'Figur anklicken' : `${FLAGGE} Grüne Flagge`}</button></div></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-spiel]'); if (!b) return;
+  const id = b.dataset.spiel; const sk = $(id + '-skript');
+  abspielen(spielSkripte[id], $(id), sk ? sk.querySelector('.skript') : null);
+});
+function initBuehnen() { app.querySelectorAll('.buehne').forEach((el) => zeigeFigur(el, START)); }
+
+// ---------- Struktur der Einheit ----------
+const EINHEIT = {
+  titel: 'Scratch',
+  klasse: 'Informatik · Klasse 6',
+  kapitel: [
+    { nr: '1', titel: 'Erste Schritte', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
+    { nr: '2', titel: 'Figuren spielen Theater', text: 'Kostüme, Bühnenbilder, zeigen und verstecken, Nachrichten.', aktiv: false },
+    { nr: '3', titel: 'Wiederholungen', text: 'Warten und Wiederholungen.', aktiv: false },
+    { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
+  ]
+};
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+const RUNDE = 3;      // Aufgaben pro Runde
+const GESCHAFFT = 2;  // so viele ohne Lösung gelöst = Stufe geschafft
+
+// ---------- Station 1: Begriffe ----------
+// Nachgebaute, vereinfachte Oberfläche als SVG. data-b markiert die Bereiche zum Antippen.
+const BEREICH = {
+  palette: ['die Blockpalette', 'Links liegen alle Blöcke, sortiert nach Farben. Von dort zieht man sie in die Mitte.'],
+  block: ['ein Block', 'Ein Block ist ein einzelner Baustein mit einer Anweisung, zum Beispiel „gehe 10er Schritt“.'],
+  skriptbereich: ['der Programmierbereich', 'In der Mitte baut man aus Blöcken die Skripte zusammen.'],
+  skript: ['ein Skript', 'Ein Skript sind mehrere Blöcke, die zusammengesteckt sind und mit einem Startblock beginnen.'],
+  buehne: ['die Bühne', 'Rechts oben ist die Bühne. Dort sieht man, was die Figuren tun.'],
+  figur: ['die Figur auf der Bühne', 'Die Figur steht auf der Bühne und führt die Skripte aus.'],
+  figurenliste: ['die Figurenliste', 'Rechts unten stehen alle Figuren des Projekts. Hier kann man auch neue Figuren hinzufügen.'],
+  kostueme: ['der Reiter „Kostüme“', 'Oben über dem Programmierbereich gibt es Reiter. Unter „Kostüme“ ändert man das Aussehen der Figur.'],
+  klaenge: ['der Reiter „Klänge“', 'Unter „Klänge“ findet man die Töne einer Figur.'],
+  flagge: ['die grüne Flagge', 'Über der Bühne ist die grüne Flagge. Ein Klick darauf startet das Programm.'],
+  stopp: ['der Stopp-Knopf', 'Der rote Knopf neben der Flagge hält alles an.']
+};
+function oberflaecheSvg(kl = {}) {
+  const k = (id) => (kl[id] ? ' ' + kl[id] : '');
+  const r = (x, y, w, h, rx = 6) => `<rect class="rahmen" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
+  const blk = (x, y, w, farbe, text, dunkel) => `<rect x="${x}" y="${y}" width="${w}" height="24" rx="4" fill="${farbe}"/><text x="${x + 8}" y="${y + 16}" font-size="12" font-weight="700" fill="${dunkel ? '#2a1d00' : '#fff'}">${text}</text>`;
+  let s = '<svg viewBox="0 0 640 410" role="img" aria-label="Oberfläche von Scratch">';
+  s += '<rect x="0" y="0" width="640" height="30" rx="6" fill="#4c97ff"/><text x="12" y="20" font-size="14" font-weight="700" fill="#fff">Scratch-Editor</text>';
+  // Reiter
+  s += `<rect x="4" y="34" width="70" height="24" rx="5" fill="var(--panel)"/><text x="16" y="50" font-size="12" font-weight="700" fill="var(--fg)">Skripte</text>`;
+  s += `<g data-b="kostueme" class="${k('kostueme')}">${r(78, 33, 74, 26)}<text x="90" y="50" font-size="12" fill="var(--muted)">Kostüme</text></g>`;
+  s += `<g data-b="klaenge" class="${k('klaenge')}">${r(156, 33, 66, 26)}<text x="170" y="50" font-size="12" fill="var(--muted)">Klänge</text></g>`;
+  // Flagge und Stopp
+  s += `<g data-b="flagge" class="${k('flagge')}">${r(380, 33, 30, 26)}<path d="M389 37v19" stroke="#166534" stroke-width="2"/><path d="M390 38c4-2 7 2 13 0v9c-6 2-9-2-13 0z" fill="#22c55e"/></g>`;
+  s += `<g data-b="stopp" class="${k('stopp')}">${r(414, 33, 30, 26)}<polygon points="424,38 434,38 439,43 439,51 434,56 424,56 419,51 419,43" fill="#ef4444"/></g>`;
+  // Blockpalette
+  s += `<g data-b="palette" class="${k('palette')}"><rect x="2" y="62" width="150" height="344" fill="var(--panel)"/>${r(2, 62, 150, 344, 4)}`;
+  ['#4c97ff', '#9966ff', '#cf63cf', '#ffbf00', '#ffab19'].forEach((c, i) => { s += `<circle cx="18" cy="${86 + i * 34}" r="9" fill="${c}"/>`; });
+  s += `<g data-b="block" class="${k('block')}">${r(36, 74, 112, 30, 5)}${blk(39, 77, 106, '#4c97ff', 'gehe 10er Schritt')}</g>`;
+  s += blk(39, 112, 106, '#4c97ff', 'drehe dich um 15') + blk(39, 147, 106, '#9966ff', 'sage Hallo!') + blk(39, 182, 106, '#9966ff', 'nächstes Kostüm') + blk(39, 217, 106, '#cf63cf', 'spiele Klang') + blk(39, 252, 106, '#ffbf00', 'Wenn Flagge …', true) + blk(39, 287, 106, '#ffab19', 'warte 1 Sek.', true);
+  s += '</g>';
+  // Programmierbereich mit Skript
+  s += `<g data-b="skriptbereich" class="${k('skriptbereich')}"><rect x="156" y="62" width="218" height="344" fill="var(--bg)"/>${r(156, 62, 218, 344, 4)}`;
+  s += `<g data-b="skript" class="${k('skript')}">${r(166, 96, 170, 112, 6)}<path d="M172 128 v-14 q0 -12 26 -12 q26 0 32 8 h88 v18 z" fill="#ffbf00"/><text x="180" y="122" font-size="12" font-weight="700" fill="#2a1d00">Wenn Flagge angeklickt</text>`;
+  s += blk(172, 129, 140, '#4c97ff', 'gehe 10er Schritt') + blk(172, 154, 140, '#9966ff', 'sage Hallo!') + blk(172, 179, 140, '#cf63cf', 'spiele Klang Pop') + '</g></g>';
+  // Bühne
+  s += `<g data-b="buehne" class="${k('buehne')}"><rect x="378" y="62" width="258" height="194" rx="4" fill="#dbeafe"/><rect x="378" y="196" width="258" height="60" fill="#d9f99d"/>${r(378, 62, 258, 194, 4)}`;
+  s += `<g data-b="figur" class="${k('figur')}">${r(470, 130, 66, 76, 8)}<g transform="translate(473 133) scale(1)">${roboSvg('Robo-a').replace(/<\/?svg[^>]*>/g, '')}</g></g></g>`;
+  // Figurenliste
+  s += `<g data-b="figurenliste" class="${k('figurenliste')}"><rect x="378" y="262" width="258" height="144" rx="4" fill="var(--panel)"/>${r(378, 262, 258, 144, 4)}<text x="390" y="282" font-size="12" font-weight="700" fill="var(--muted)">Figuren</text>`;
+  s += '<rect x="390" y="292" width="64" height="64" rx="8" fill="var(--panel2)" stroke="#4c97ff" stroke-width="3"/><g transform="translate(400 296) scale(.75)">' + roboSvg('Robo-a').replace(/<\/?svg[^>]*>/g, '') + '</g><text x="422" y="372" text-anchor="middle" font-size="11" fill="var(--fg)">Robo</text>';
+  s += '<rect x="462" y="292" width="64" height="64" rx="8" fill="var(--panel2)"/><rect x="476" y="310" width="36" height="26" rx="5" fill="#64748b"/><circle cx="488" cy="323" r="7" fill="#e2e8f0"/><text x="494" y="372" text-anchor="middle" font-size="11" fill="var(--fg)">Radio</text>';
+  s += '<rect x="534" y="292" width="64" height="64" rx="8" fill="var(--panel2)"/><ellipse cx="566" cy="318" rx="14" ry="17" fill="#60a5fa"/><path d="M566 335 q-4 8 2 16" stroke="#94a3b8" fill="none"/><text x="566" y="372" text-anchor="middle" font-size="11" fill="var(--fg)">Ballon</text>';
+  s += '</g></svg>';
+  return s;
+}
+const BEGRIFFE = {
+  Block: 'Ein einzelner Baustein, der der Figur eine Anweisung gibt, zum Beispiel „gehe 10er Schritt“.',
+  Skript: 'Mehrere Blöcke, die wie ein Puzzle zusammengesteckt sind. Die Figur arbeitet sie nacheinander ab.',
+  Bühne: 'Der Bereich, auf dem man sieht, was die Figuren tun.',
+  Figur: 'Sie bekommt Skripte und führt die Anweisungen aus, zum Beispiel ein Roboter oder eine Katze.',
+  Kostüm: 'Ein Aussehen einer Figur. Eine Figur kann mehrere davon haben und zwischen ihnen wechseln.',
+  Startblock: 'Damit beginnt jedes Skript, zum Beispiel „Wenn die grüne Flagge angeklickt wird“.'
+};
+const AUSSAGEN = [
+  ['Ein Skript besteht aus Blöcken.', true, 'Ein Skript sind zusammengesteckte Blöcke.'],
+  ['Die Blöcke in einem Skript werden alle gleichzeitig ausgeführt.', false, 'Die Figur arbeitet die Blöcke nacheinander ab, von oben nach unten.'],
+  ['Jedes Skript hat einen Anfang, zum Beispiel die grüne Flagge.', true, 'Ganz oben steht immer ein Startblock.'],
+  ['Eine Figur kann immer nur ein einziges Kostüm haben.', false, 'Eine Figur kann mehrere Kostüme haben und zwischen ihnen wechseln.'],
+  ['Jede Figur kann ihre eigenen Skripte haben.', true, 'Die Skripte gehören immer zu einer Figur.'],
+  ['Auf der Bühne sieht man, was die Figuren tun.', true, 'Die Bühne zeigt das laufende Programm.'],
+  ['Blöcke ohne Startblock darüber laufen los, wenn man die grüne Flagge anklickt.', false, 'Ohne Startblock weiß Scratch nicht, wann das Skript beginnen soll.'],
+  ['„Wenn diese Figur angeklickt wird“ startet ein Skript, sobald man auf diese Figur klickt.', true, 'Das ist der zweite Startblock, den du kennst.'],
+  ['Mit einem Kostümwechsel ändert eine Figur ihr Aussehen.', true, 'Ein anderes Kostüm ist ein anderes Aussehen.'],
+  ['Die Reihenfolge der Blöcke in einem Skript ist egal.', false, 'Die Blöcke werden von oben nach unten abgearbeitet. Eine andere Reihenfolge ergibt einen anderen Ablauf.']
+];
+function neuBegriffe(stufe) {
+  if (stufe !== 'schwer') {
+    const ziel = pick(stufe === 'leicht' ? ['buehne', 'skriptbereich', 'palette', 'figurenliste'] : ['block', 'skript', 'figur', 'kostueme', 'flagge']);
+    return {
+      art: 'oberflaeche', ziel, text: `Tippe auf <b>${BEREICH[ziel][0]}</b>.`,
+      tipps: [BEREICH[ziel][1], `${BEREICH[ziel][0].charAt(0).toUpperCase() + BEREICH[ziel][0].slice(1)} ist jetzt gelb gestrichelt.`],
+      loesung: `${BEREICH[ziel][0].charAt(0).toUpperCase() + BEREICH[ziel][0].slice(1)} ist grün markiert. ${BEREICH[ziel][1]}`
+    };
+  }
+  if (Math.random() < 0.5) {
+    const w = pick(Object.keys(BEGRIFFE));
+    return {
+      art: 'auswahl', text: `Welcher Begriff passt?<br><b>„${BEGRIFFE[w]}“</b>`,
+      optionen: shuffle([w, ...ziehe(Object.keys(BEGRIFFE).filter((x) => x !== w), 3)]).map((x) => ({ html: x, ok: x === w })),
+      tipps: ['Die Begriffe aus dem Wortspeicher: Block, Skript, Bühne, Figur, Kostüm, Startblock.', `Der Anfangsbuchstabe ist „${w[0]}“.`],
+      loesung: `<b>${w}</b>: ${BEGRIFFE[w]}`
+    };
+  }
+  const [satz, wahr, grund] = pick(AUSSAGEN);
+  return {
+    art: 'auswahl', text: `Stimmt das?<br><b>„${satz}“</b>`,
+    optionen: [{ html: 'Stimmt', ok: wahr }, { html: 'Stimmt nicht', ok: !wahr }],
+    tipps: ['Denk an das Merkwissen: Skripte bestehen aus Blöcken, beginnen mit einem Startblock und laufen von oben nach unten.', grund],
+    loesung: `<b>${wahr ? 'Stimmt.' : 'Stimmt nicht.'}</b> ${grund}`
+  };
+}
+
+// ---------- Station 2: Skript lesen ----------
+function neuLesen(stufe) {
+  const hat = { t: pick(['flagge', 'flagge', 'klick']) };
+  const id = 'b' + Date.now();
+  if (stufe === 'leicht') {
+    const ak = neueAktionen(3); const bl = [hat, ...ak]; const erst = Math.random() < 0.6;
+    const ziel = erst ? ak[0] : ak[ak.length - 1];
+    return {
+      art: 'auswahl', spalte: true, darst: skriptHtml(bl), skript: bl,
+      text: `Was macht die Figur ${erst ? 'als Erstes' : 'als Letztes'}?`,
+      optionen: shuffle(ak).map((b) => ({ html: 'Die Figur ' + beschreibe(b) + '.', ok: b === ziel })),
+      tipps: ['Die Figur arbeitet die Blöcke von oben nach unten ab. Der gelbe Startblock oben ist nur der Anfang, er macht selbst nichts.', `Schau dir den ${erst ? 'Block direkt unter dem Startblock' : 'untersten Block'} an.`],
+      loesung: `Die Figur ${beschreibe(ziel)}.`, loesungBild: spielerHtml(id, bl, false)
+    };
+  }
+  if (stufe === 'mittel') {
+    const ak = neueAktionen(4); const bl = [hat, ...ak];
+    return {
+      art: 'reihe', anzeige: 'liste', darst: skriptHtml(bl), skript: bl,
+      text: 'In welcher Reihenfolge passiert das? Tippe die Sätze der Reihe nach an.',
+      teile: ak.map((b) => ({ html: 'Die Figur ' + beschreibe(b) + '.' })),
+      tipps: ['Lies das Skript von oben nach unten. Jeder Block ist ein Schritt.', 'Der nächste passende Satz ist gelb gestrichelt.'],
+      loesung: '<ol class="ablauf">' + ak.map((b) => `<li>Die Figur ${beschreibe(b)}.</li>`).join('') + '</ol>', loesungBild: spielerHtml(id, bl, false)
+    };
+  }
+  // schwer: rechnen
+  const frage = pick(['schritte', 'zeit', 'drehung']);
+  let bl, ans, text, t1, t2, l;
+  if (frage === 'schritte') {
+    const ak = neueAktionen(3, ['sage', 'drehe', 'warte', 'klang', 'kostuem']); const g = [AKTION.gehe(), AKTION.gehe()];
+    const all = shuffle([...ak, ...g]); bl = [hat, ...all]; ans = g[0].n + g[1].n;
+    text = 'Wie viele Schritte geht die Figur insgesamt?';
+    t1 = 'Suche alle blauen Blöcke „gehe … er Schritt“. Die anderen Blöcke bewegen die Figur nicht vorwärts.'; t2 = `Es gibt zwei solche Blöcke. Rechne ${g[0].n} + ${g[1].n}.`;
+    l = `${g[0].n} + ${g[1].n} = <b>${ans}</b> Schritte.`;
+  } else if (frage === 'zeit') {
+    const z = [AKTION.sage(), AKTION.warte(), pick([AKTION.sage, AKTION.warte])()];
+    const ak = neueAktionen(2, ['gehe', 'drehe', 'klang', 'naechstes']);
+    let all; do { all = shuffle([...z, ...ak]); } while (all.some((b, i) => i && b.t === all[i - 1].t));
+    bl = [hat, ...all]; const zeiten = all.filter((b) => b.t === 'sage' || b.t === 'warte').map((b) => (b.t === 'sage' ? b.sek : b.n)); ans = zeiten.reduce((a, b) => a + b, 0);
+    text = 'Wie viele Sekunden dauert das Skript ungefähr? Zähle nur die Blöcke, die eine Zeit angeben.';
+    t1 = 'Nur „sage … für … Sekunden“ und „warte … Sekunden“ dauern eine bestimmte Zeit. Gehen, Drehen, Klang und Kostüm gehen ganz schnell.'; t2 = `Die Zeiten sind ${zeiten.join(', ')}. Zähle sie zusammen.`;
+    l = `${zeiten.join(' + ')} = <b>${ans}</b> Sekunden.`;
+  } else {
+    let d; do { d = [AKTION.drehe(), AKTION.drehe(), AKTION.drehe()]; } while (d.filter((x) => x.r).length < 2 || d.every((x) => x.r));
+    const netto = d.reduce((a, x) => a + (x.r ? x.g : -x.g), 0); if (netto <= 0) return neuLesen(stufe);
+    const ak = neueAktionen(2, ['sage', 'gehe', 'warte', 'klang']);
+    bl = [hat, d[0], ak[0], d[1], ak[1], d[2]]; ans = netto;
+    text = 'Um wie viel Grad ist die Figur am Ende nach <b>rechts</b> gedreht?';
+    t1 = '↻ dreht nach rechts, ↺ dreht nach links. Eine Drehung nach links macht eine Drehung nach rechts wieder ein Stück rückgängig.';
+    t2 = `Rechne: ${d.map((x) => (x.r ? '+ ' : '− ') + x.g).join(' ').replace(/^\+ /, '')}.`;
+    l = `${d.map((x) => (x.r ? '+ ' : '− ') + x.g).join(' ').replace(/^\+ /, '')} = <b>${ans}</b> Grad nach rechts.`;
+  }
+  return { art: 'felder', darst: skriptHtml(bl), skript: bl, text, felder: [{ label: 'Antwort', ans }], tipps: [t1, t2], loesung: l, loesungBild: spielerHtml(id, bl, false) };
+}
+
+// ---------- Station 3: Skript puzzeln ----------
+function auftrag(b) { // was die Figur tun soll, als Infinitiv
+  switch (b.t) {
+    case 'sage': return `„${b.text}“ sagen${b.sek ? ` (${b.sek} Sekunde${b.sek === 1 ? '' : 'n'} lang)` : ''}`;
+    case 'gehe': return `${b.n} Schritte gehen`;
+    case 'drehe': return `sich um ${b.g} Grad nach ${b.r ? 'rechts' : 'links'} drehen`;
+    case 'warte': return `${b.n} Sekunde${b.n === 1 ? '' : 'n'} warten`;
+    case 'klang': return `den Klang „${b.name}“ spielen`;
+    case 'kostuem': return `zum Kostüm „${b.name}“ wechseln`;
+    case 'naechstes': return 'zum nächsten Kostüm wechseln';
+  }
+  return '';
+}
+const satzAus = (bl) => `${bl[0].t === 'flagge' ? 'Wenn die grüne Flagge angeklickt wird' : 'Wenn man auf die Figur klickt'}, soll die Figur nacheinander:<ol class="ablauf">${bl.slice(1).map((b) => `<li>${auftrag(b)}</li>`).join('')}</ol>`;
+function aehnlich(b) {
+  switch (b.t) {
+    case 'gehe': return { t: 'gehe', n: pick([5, 10, 20, 30, 40, 50].filter((x) => x !== b.n)) };
+    case 'drehe': return Math.random() < 0.5 ? { t: 'drehe', r: !b.r, g: b.g } : { t: 'drehe', r: b.r, g: pick([15, 30, 45, 90].filter((x) => x !== b.g)) };
+    case 'sage': return { t: 'sage', text: b.text, sek: pick([1, 2, 3].filter((x) => x !== b.sek)) };
+    case 'warte': return { t: 'warte', n: pick([1, 2, 3].filter((x) => x !== b.n)) };
+    case 'klang': return { t: 'klang', name: pick(KLAENGE.filter((x) => x !== b.name)) };
+    case 'kostuem': return { t: 'kostuem', name: b.name === 'Robo-a' ? 'Robo-b' : 'Robo-a' };
+    default: return AKTION.gehe();
+  }
+}
+function neuPuzzeln(stufe) {
+  const hat = { t: pick(['flagge', 'flagge', 'klick']) };
+  const n = stufe === 'leicht' ? 2 : stufe === 'mittel' ? rnd(3, 4) : 4;
+  const ak = neueAktionen(n); const bl = [hat, ...ak];
+  const extra = [];
+  if (stufe === 'schwer') {
+    extra.push({ t: hat.t === 'flagge' ? 'klick' : 'flagge' });
+    const kandidaten = shuffle(ak.filter((b) => b.t !== 'naechstes'));
+    for (const b of kandidaten) { const a = aehnlich(b); if (!bl.concat(extra).some((x) => beschreibe(x) === beschreibe(a))) { extra.push(a); break; } }
+  }
+  const id = 'b' + Date.now();
+  return {
+    art: 'reihe', anzeige: 'skript', skript: bl,
+    text: `Baue das Skript zusammen. Tippe die Blöcke in der richtigen Reihenfolge an.<br>${satzAus(bl)}${stufe === 'schwer' ? '<br><span class="hinweis-klein">Achtung: Zwei Blöcke brauchst du nicht.</span>' : ''}`,
+    teile: bl.map((b) => ({ html: blockHtml(b), block: b })), extra: extra.map((b) => ({ html: blockHtml(b), block: b })),
+    tipps: ['Jedes Skript beginnt mit einem gelben Startblock. Danach kommen die Blöcke in der Reihenfolge, in der die Figur etwas tun soll.' + (stufe === 'schwer' ? ' Achte genau auf Zahlen und Richtungen.' : ''), 'Der nächste passende Block ist gelb gestrichelt.'],
+    loesung: 'So sieht das fertige Skript aus. Probier es aus:', loesungBild: spielerHtml(id, bl)
+  };
+}
+
+// ---------- Station 4: Startblock ----------
+const SITUATIONEN = [
+  ['Wenn man auf den Ballon tippt, soll er seine Farbe ändern.', 'klick'],
+  ['Zu Beginn soll das Radio sein Kostüm „Radio-a“ tragen.', 'flagge'],
+  ['Wenn das Programm startet, soll sich Robo vorstellen.', 'flagge'],
+  ['Das Radio soll Musik spielen, sobald man es anklickt.', 'klick'],
+  ['Robo soll „Autsch!“ sagen, wenn man ihn anklickt.', 'klick'],
+  ['Am Anfang soll Robo an seinen Startplatz gehen.', 'flagge'],
+  ['Beim Start der Geburtstagskarte soll „Herzlichen Glückwunsch!“ erscheinen.', 'flagge'],
+  ['Erst wenn man die Torte anklickt, sollen die Kerzen angehen.', 'klick'],
+  ['Robo soll tanzen, aber erst, wenn man auf ihn klickt.', 'klick'],
+  ['Sobald man das Spiel mit der Flagge startet, soll Musik laufen.', 'flagge']
+];
+const STARTWANN = { flagge: 'Wenn man auf die grüne Flagge klickt.', klick: 'Wenn man auf diese Figur klickt.' };
+const BALLON = ['Ballon-blau', 'Ballon-gelb', 'Ballon-lila'];
+function neuStart(stufe) {
+  if (stufe === 'leicht') {
+    const [satz, t] = pick(SITUATIONEN);
+    return {
+      art: 'auswahl', blockWahl: true, text: `${satz}<br>Mit welchem Startblock beginnt das Skript?`,
+      optionen: shuffle(['flagge', 'klick']).map((x) => ({ html: blockHtml({ t: x }), ok: x === t })),
+      tipps: ['Es gibt zwei Startblöcke: Die grüne Flagge startet das ganze Programm. „Wenn diese Figur angeklickt wird“ startet erst, wenn man auf die Figur klickt.', t === 'flagge' ? 'Hier geht es um den Anfang des Programms.' : 'Hier soll erst etwas passieren, wenn man auf eine Figur klickt.'],
+      loesung: t === 'flagge' ? 'Die <b>grüne Flagge</b>: Es geht um den Start des Programms.' : '<b>„Wenn diese Figur angeklickt wird“</b>: Es passiert erst beim Klick auf die Figur.'
+    };
+  }
+  if (stufe === 'mittel') {
+    const hat = { t: pick(['flagge', 'klick']) }; const bl = [hat, ...neueAktionen(2)];
+    const falsch = ['Sofort, ohne dass man etwas anklickt.', 'Wenn man auf irgendeine Stelle der Bühne klickt.', 'Erst nachdem alle anderen Skripte fertig sind.'];
+    return {
+      art: 'auswahl', spalte: true, darst: skriptHtml(bl), text: 'Wann startet dieses Skript?',
+      optionen: shuffle([STARTWANN.flagge, STARTWANN.klick, pick(falsch)]).map((x) => ({ html: x, ok: x === STARTWANN[hat.t] })),
+      tipps: ['Das Skript startet mit dem gelben Block ganz oben. Lies ihn genau.', hat.t === 'flagge' ? 'Oben ist eine grüne Flagge zu sehen.' : 'Oben steht „diese Figur angeklickt“.'],
+      loesung: `<b>${STARTWANN[hat.t]}</b>`
+    };
+  }
+  // schwer: Was ist nach mehreren Klicks zu sehen?
+  if (Math.random() < 0.5) {
+    const schritte = ['flagge']; const n = rnd(2, 3);
+    for (let i = 0; i < n; i++) schritte.push(Math.random() < 0.7 ? 'radio' : 'flagge');
+    const ende = schritte[schritte.length - 1] === 'radio' ? 'Radio-b' : 'Radio-a';
+    return {
+      art: 'auswahl', text: 'Das sind die Skripte des Radios. Du klickst nacheinander:<ol class="ablauf">' + schritte.map((s) => `<li>${s === 'flagge' ? 'auf die grüne Flagge' : 'auf das Radio'}</li>`).join('') + '</ol>Welches Kostüm trägt das Radio jetzt?',
+      darst: `<div class="skripte">${skriptHtml([{ t: 'flagge' }, { t: 'kostuem', name: 'Radio-a' }])}${skriptHtml([{ t: 'klick' }, { t: 'kostuem', name: 'Radio-b' }, { t: 'klang', name: 'Birthday' }])}</div>`,
+      optionen: ['Radio-a', 'Radio-b'].map((x) => ({ html: x, ok: x === ende })),
+      tipps: ['Die grüne Flagge startet das linke Skript, ein Klick auf das Radio das rechte. Es zählt, was zuletzt passiert ist.', `Dein letzter Klick war ${schritte[schritte.length - 1] === 'flagge' ? 'auf die grüne Flagge' : 'auf das Radio'}.`],
+      loesung: `<b>${ende}</b>. Der letzte Klick ${schritte[schritte.length - 1] === 'flagge' ? 'auf die Flagge setzt das Kostüm auf Radio-a.' : 'auf das Radio wechselt zu Radio-b.'}`
+    };
+  }
+  let k = 0; const schritte = ['flagge']; const n = rnd(2, 4);
+  for (let i = 0; i < n; i++) schritte.push(Math.random() < 0.8 ? 'ballon' : 'flagge');
+  schritte.forEach((s) => { k = s === 'flagge' ? 0 : (k + 1) % 3; });
+  const klicks = schritte.length - 1 - schritte.lastIndexOf('flagge');
+  return {
+    art: 'auswahl', text: `Der Ballon hat drei Kostüme in dieser Reihenfolge: ${BALLON.join(', ')}. Nach dem letzten Kostüm geht es wieder von vorne los. Du klickst nacheinander:<ol class="ablauf">` + schritte.map((s) => `<li>${s === 'flagge' ? 'auf die grüne Flagge' : 'auf den Ballon'}</li>`).join('') + '</ol>Welches Kostüm trägt der Ballon jetzt?',
+    darst: `<div class="skripte">${skriptHtml([{ t: 'flagge' }, { t: 'kostuem', name: 'Ballon-blau' }])}${skriptHtml([{ t: 'klick' }, { t: 'naechstes' }])}</div>`,
+    optionen: BALLON.map((x) => ({ html: x, ok: x === BALLON[k] })),
+    tipps: ['Die grüne Flagge setzt den Ballon auf „Ballon-blau“ zurück. Jeder Klick auf den Ballon geht ein Kostüm weiter.', `Nach dem letzten Klick auf die Flagge hast du noch ${klicks}-mal auf den Ballon geklickt. Zähle von „Ballon-blau“ aus weiter.`],
+    loesung: `<b>${BALLON[k]}</b>. Ab „Ballon-blau“ ${klicks}-mal weiter: ${[0, 1, 2, 3, 4].slice(0, klicks + 1).map((i) => BALLON[i % 3]).join(' → ')}.`
+  };
+}
+
+const STATIONEN_41 = [
+  { id: 's1', titel: 'Begriffe', text: 'Bühne, Block, Skript, Figur und Kostüm erkennen.', neu: neuBegriffe },
+  { id: 's2', titel: 'Skript lesen', text: 'Was macht die Figur, und in welcher Reihenfolge?', neu: neuLesen },
+  { id: 's3', titel: 'Skript puzzeln', text: 'Blöcke in die richtige Reihenfolge bringen.', neu: neuPuzzeln },
+  { id: 's4', titel: 'Startblock wählen', text: 'Grüne Flagge oder „Wenn diese Figur angeklickt wird“?', neu: neuStart }
+];
+// Aufbau: erst in Scratch ausprobieren, dann verstehen (Merkkasten), dann kurz prüfen (Stationen).
+const SCRATCH_URL = 'https://scratch.mit.edu/projects/editor/';
+const AUFTRAEGE_41 = [
+  {
+    id: 'a1', titel: 'Dein erstes Skript', kurz: 'Die Figur bewegt sich, macht ein Geräusch und spricht.',
+    schritte: [
+      `Öffne Scratch und klicke auf <b>Entwickeln</b>. Du siehst eine Figur auf der Bühne.`,
+      `Klicke links auf <b>Ereignisse</b> (gelb) und ziehe ${blockHtml({ t: 'flagge' })} in die Mitte.`,
+      `Hänge darunter: ${blockHtml({ t: 'gehe', n: 10 })} (Bewegung), dann ${blockHtml({ t: 'klang', name: 'Miau' })} (Klang), dann ${blockHtml({ t: 'sage', text: 'Hallo!' })} (Aussehen).`,
+      'Klicke auf die <b>grüne Flagge</b> über der Bühne. Was passiert?',
+      '<b>Extra:</b> Ändere die Zahl bei „gehe“ auf 100 und setze den Sprech-Block ganz nach oben. Was ändert sich?'
+    ],
+    spicken: [{ t: 'flagge' }, { t: 'gehe', n: 10 }, { t: 'klang', name: 'Miau' }, { t: 'sage', text: 'Hallo!' }],
+    merk: `<ul>
+      <li>Jeder <b>Block</b> ist eine <b>Anweisung</b> an die Figur. Die Farbe zeigt die Art: blau = Bewegung, lila = Aussehen, pink = Klang, gelb = Start.</li>
+      <li>Zusammengesteckte Blöcke bilden ein <b>Skript</b> (eine <b>Sequenz</b>). Die Figur arbeitet sie <b>nacheinander von oben nach unten</b> ab. Deshalb ändert sich etwas, wenn du die Reihenfolge änderst.</li>
+      <li>Jedes Skript braucht einen <b>Startblock</b> ganz oben. Ohne ihn weiß Scratch nicht, wann es losgehen soll.</li>
+    </ul>`,
+    checks: ['s2', 's3']
+  },
+  {
+    id: 'a2', titel: 'Klick mich!', kurz: 'Die Figur reagiert, wenn man sie anklickt.',
+    schritte: [
+      `Nimm aus <b>Ereignisse</b> den Block ${blockHtml({ t: 'klick' })}.`,
+      `Hänge darunter: ${blockHtml({ t: 'sage', text: 'Autsch!', sek: 2 })}, ${blockHtml({ t: 'drehe', r: true, g: 15 })}, ${blockHtml({ t: 'warte', n: 1 })} (Steuerung) und ${blockHtml({ t: 'drehe', r: false, g: 15 })}.`,
+      'Klicke die <b>Figur auf der Bühne</b> an. Was passiert?',
+      'Klicke jetzt auf die <b>grüne Flagge</b>. Startet dieses Skript auch? Warum?'
+    ],
+    spicken: [{ t: 'klick' }, { t: 'sage', text: 'Autsch!', sek: 2 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }],
+    merk: `<ul>
+      <li>Es gibt verschiedene <b>Startblöcke</b>. ${blockHtml({ t: 'flagge' })} startet, wenn man auf die grüne Flagge klickt.</li>
+      <li>${blockHtml({ t: 'klick' })} startet erst, wenn man <b>diese Figur</b> anklickt. Die grüne Flagge startet dieses Skript nicht.</li>
+      <li>Mit <b>warte</b> macht die Figur eine Pause. Ohne Pause würde sie sich so schnell zurückdrehen, dass man nichts sieht.</li>
+    </ul>`,
+    checks: ['s4']
+  },
+  {
+    id: 'a3', titel: 'Partykarte', kurz: 'Hintergrund, zweite Figur und Kostüme.',
+    schritte: [
+      'Wähle unten rechts unter <b>Bühnenbild wählen</b> einen Hintergrund, zum Beispiel ein Zimmer.',
+      'Füge mit <b>Figur wählen</b> eine zweite Figur hinzu, zum Beispiel einen Ballon. Beide stehen jetzt in der <b>Figurenliste</b>.',
+      'Klicke den Ballon in der Figurenliste an und öffne oben den Reiter <b>Kostüme</b>. Wie viele Kostüme hat er?',
+      `Gib dem Ballon dieses Skript: ${blockHtml({ t: 'klick' })} und darunter ${blockHtml({ t: 'naechstes' })}.`,
+      `Gib der ersten Figur ein Skript mit der grünen Flagge, das „Herzlichen Glückwunsch!“ sagt. Teste alles: erst die Flagge, dann mehrmals den Ballon.`
+    ],
+    spickenMehr: [[{ t: 'klick' }, { t: 'naechstes' }], [{ t: 'flagge' }, { t: 'sage', text: 'Herzlichen Glückwunsch!', sek: 2 }]],
+    spickenTitel: ['Skript des Ballons', 'Skript der ersten Figur'],
+    merk: `<ul>
+      <li>Auf der <b>Bühne</b> sieht man alle Figuren und den Hintergrund. In der <b>Figurenliste</b> darunter stehen alle Figuren des Projekts.</li>
+      <li><b>Jede Figur hat ihre eigenen Skripte.</b> Klickst du eine Figur in der Liste an, siehst du nur ihre Skripte.</li>
+      <li>Eine Figur kann mehrere <b>Kostüme</b> haben, also verschiedene Aussehen. „wechsle zum nächsten Kostüm“ geht eins weiter, nach dem letzten wieder zum ersten.</li>
+    </ul>`,
+    checks: ['s1']
+  }
+];
+const KAPITEL = {
+  '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 }
+};
+const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
+
+// ---------- Fortschritt (nur auf diesem Gerät) ----------
+const SPEICHER = 'lernen-scratch-v1';
+let stand = store.get(SPEICHER, {});
+function stStand(kap, sid) {
+  stand[kap] = stand[kap] || {};
+  stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
+  return stand[kap][sid];
+}
+const istGebaut = (kap, aid) => !!(stand[kap] && stand[kap].gebaut && stand[kap].gebaut[aid]);
+function setzeGebaut(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].gebaut = stand[kap].gebaut || {}; stand[kap].gebaut[aid] = wert; sichern(); }
+const sichern = () => store.set(SPEICHER, stand);
+
+// ---------- Ansichten ----------
+function zeigeUebersicht() {
+  document.title = 'Scratch';
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><h1>${EINHEIT.titel}</h1>
+    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel.</p></header><div class="kapitel">`;
+  EINHEIT.kapitel.forEach((k) => {
+    h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
+    h += k.aktiv ? `<a class="titel" href="#${k.nr}">${k.titel}</a>` : `<span class="titel">${k.titel}</span>`;
+    h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
+    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${k.nr}" data-titel="Scratch: ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${k.nr}">Öffnen</a>` : ''}</div></div>`;
+  });
+  app.innerHTML = h + '</div>';
+}
+const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
+function zeigeKapitel(kap) {
+  const K = KAPITEL[kap];
+  document.title = `${K.titel}`;
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ Scratch</a><h1>${K.titel}</h1>
+    <p class="muted">Jeder Auftrag hat drei Schritte: <b>ausprobieren</b> im echten Scratch, <b>verstehen</b> mit einem kurzen Merkkasten und <b>prüfen</b> mit einem Kurz-Check.</p></header>
+  <div class="stationen">`;
+  K.auftraege.forEach((a, i) => {
+    const gebaut = istGebaut(kap, a.id);
+    h += `<a class="station" href="#${kap}/${a.id}"><div><strong>Auftrag ${i + 1}: ${a.titel}</strong><span class="muted klein">${a.kurz}</span></div>
+      <div class="stufen"><span class="stufe-punkt${gebaut ? ' fertig' : ''}">${gebaut ? '✓ gebaut' : 'noch nicht gebaut'}</span></div></a>`;
+  });
+  h += `</div>
+  <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Zum Nachlesen</strong><span class="muted klein">Alles aus den Aufträgen auf einen Blick, mit Skript zum Abspielen.</span></div><span style="font-size:28px">›</span></a>
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="Scratch: ${K.titel}">Teilen</button></div>`;
+  app.innerHTML = h;
+}
+function zeigeAuftrag(kap, a) {
+  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const gebaut = istGebaut(kap, a.id);
+  document.title = `Auftrag ${nr}: ${a.titel}`;
+  laufNr++;
+  const spicken = a.spicken ? spielerHtml('sp' + a.id, a.spicken)
+    : `<div class="skripte">${a.spickenMehr.map((bl, i) => skriptHtml(bl, a.spickenTitel[i])).join('')}</div>`;
+  const naechster = K.auftraege[nr];
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
+  <section class="karte">
+    <span class="marke">1 · Ausprobieren</span>
+    <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
+    <div class="knopfreihe"><a class="btn primaer" href="${SCRATCH_URL}" target="_blank" rel="noopener">Scratch öffnen ↗</a></div>
+    <details class="spicken"><summary>Spicken: So kann dein Skript aussehen</summary>${spicken}</details>
+    <button class="btn${gebaut ? ' gruen' : ''}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
+  </section>
+  <details class="merk verstehen" id="verstehen"${gebaut ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
+  <section class="karte">
+    <span class="marke">3 · Prüfen</span>
+    <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
+    <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
+  </section>
+  <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
+  initBuehnen();
+  $('gebautBtn').onclick = () => {
+    const neu = !istGebaut(kap, a.id); setzeGebaut(kap, a.id, neu);
+    const b = $('gebautBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!';
+    if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+}
+const MERK_SKRIPT = [{ t: 'flagge' }, { t: 'sage', text: 'Hallo!', sek: 2 }, { t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }, { t: 'naechstes' }, { t: 'klang', name: 'Pop' }, { t: 'sage', text: 'Tschüss!', sek: 2 }];
+function zeigeMerk41() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#1" style="text-decoration:none">‹ Erste Schritte</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Die wichtigsten Begriffe</h3>
+    <ul>
+      <li>Eine <b>Figur</b> steht auf der <b>Bühne</b>. Dort sieht man, was sie tut. Alle Figuren stehen in der <b>Figurenliste</b>.</li>
+      <li>Ein <b>Block</b> gibt der Figur eine <b>Anweisung</b>, zum Beispiel „gehe 10er Schritt“. Die Farbe zeigt die Art: blau = Bewegung, lila = Aussehen, pink = Klang, gelb = Start, orange = Steuerung.</li>
+      <li>Mehrere Blöcke steckst du wie ein Puzzle zu einem <b>Skript</b> zusammen. Das nennt man auch eine <b>Sequenz</b>. Die Figur arbeitet die Blöcke <b>nacheinander von oben nach unten</b> ab.</li>
+      <li>Jedes Skript hat einen <b>Anfang</b>: <b>„Wenn die grüne Flagge angeklickt wird“</b> startet beim Programmstart, <b>„Wenn diese Figur angeklickt wird“</b> erst beim Klick auf die Figur.</li>
+      <li>Jede Figur hat eigene Skripte und kann mehrere <b>Kostüme</b> haben. Mit einem Kostümwechsel ändert sie ihr Aussehen.</li>
+    </ul>
+  </div>
+  <div class="karte">
+    <div class="kopfzeile"><h3 class="platz">Skript abspielen</h3><button class="btn klein" type="button" id="merkNeu">Anderes Skript</button></div>
+    <p class="muted klein">Klicke auf die grüne Flagge. Der Block, der gerade dran ist, leuchtet gelb.</p>
+    <div id="merkSpieler"></div>
+  </div>
+  <a class="btn primaer" href="#1">Zurück zu den Aufträgen</a>`;
+  const fuelle = (bl) => { laufNr++; $('merkSpieler').innerHTML = spielerHtml('merk', bl); initBuehnen(); };
+  $('merkNeu').onclick = () => fuelle([{ t: 'flagge' }, ...neueAktionen(5)]);
+  fuelle(MERK_SKRIPT);
+}
+
+// ---------- Station spielen ----------
+let lauf = null;
+function startStation(kap, station, stufe) {
+  const st = stStand(kap, station.id);
+  if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [] };
+  neueAufgabe();
+}
+function neueAufgabe() {
+  laufNr++;
+  lauf.aufgabe = lauf.station.neu(lauf.stufe);
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.fertig = false; lauf.gelegt = [];
+  zeigeAufgabe();
+}
+function kopfStation() {
+  const s = lauf.station; const auf = auftragVon(lauf.kap, s.id); const anr = KAPITEL[lauf.kap].auftraege.indexOf(auf) + 1;
+  const punkte = Array.from({ length: RUNDE }, (_, j) => {
+    const e = lauf.ergebnisse[j];
+    const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}/${auf.id}" style="text-decoration:none">‹ Auftrag ${anr}: ${auf.titel}</a>
+    <h2>Kurz-Check: ${s.titel}</h2>
+    <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
+    <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
+}
+function zeigeAufgabe() {
+  const a = lauf.aufgabe;
+  let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
+  if (a.darst) h += `<div id="darst">${a.darst}</div>`;
+  if (a.art === 'oberflaeche') h += '<div class="oberflaeche" id="ui"></div>';
+  if (a.art === 'felder') {
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+  } else if (a.art === 'auswahl') {
+    const spalte = a.spalte || a.blockWahl;
+    h += `<div class="wahlen${spalte ? ' spalte' : ''}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl${a.blockWahl ? ' block-wahl' : ''}" data-w="${i}">${o.html}</button>`).join('')}</div>`;
+  } else if (a.art === 'reihe') {
+    // Reihenfolge der Kärtchen gemischt; die richtigen Teile haben Index 0..n-1, Zusatzteile danach
+    const alle = a.teile.map((t, i) => Object.assign({ i, ok: true }, t)).concat((a.extra || []).map((t, j) => Object.assign({ i: a.teile.length + j, ok: false }, t)));
+    lauf.chips = shuffle(alle);
+    h += `<div class="chips" id="chips"></div><div class="marke">${a.anzeige === 'skript' ? 'Dein Skript' : 'Deine Reihenfolge'}</div><div class="ablage" id="ablage"></div>`;
+  }
+  h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
+    <div class="aktionen">
+      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      ${a.art === 'felder' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
+    </div></div>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) startStation(lauf.kap, lauf.station, b.dataset.stufe); }; });
+  $('tippBtn').onclick = tippGeben;
+  $('weiterBtn').onclick = weiter;
+  if (a.art === 'auswahl') initAuswahl();
+  if (a.art === 'reihe') zeichneReihe();
+  if (a.art === 'oberflaeche') { lauf.uiKl = {}; zeichneUi(); $('ui').addEventListener('click', uiTippen); }
+  if (a.art === 'felder') {
+    $('pruefBtn').onclick = pruefeFelder;
+    app.querySelectorAll('input.zahl').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefeFelder(); } });
+      inp.addEventListener('input', () => inp.classList.remove('falsch'));
+    });
+  }
+}
+function initAuswahl() {
+  app.querySelectorAll('[data-w]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig || b.disabled) return;
+      if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
+    };
+  });
+}
+// Oberfläche antippen
+function zeichneUi() { $('ui').innerHTML = oberflaecheSvg(lauf.uiKl); }
+function uiTippen(e) {
+  if (lauf.fertig) return;
+  const g = e.target.closest('[data-b]'); if (!g) return;
+  const kette = []; let x = g; while (x && x !== $('ui')) { if (x.dataset && x.dataset.b) kette.push(x.dataset.b); x = x.parentNode; }
+  const ziel = lauf.aufgabe.ziel;
+  if (kette.includes(ziel)) { lauf.uiKl = { [ziel]: 'ok' }; zeichneUi(); aufgabeGeloest(); return; }
+  lauf.fehler++;
+  lauf.uiKl = Object.assign({}, lauf.tippStufe >= 2 ? { [ziel]: 'hl' } : {}, { [kette[0]]: 'daneben' }); zeichneUi();
+  meldung(`Das ist ${BEREICH[kette[0]][0]}. Versuch es nochmal.`, 'err');
+}
+// Reihenfolge antippen (Sätze ordnen oder Skript puzzeln)
+function zeichneReihe() {
+  const a = lauf.aufgabe; const naechster = lauf.gelegt.length;
+  $('chips').innerHTML = lauf.chips.map((c, k) => `<button type="button" class="chip${a.anzeige === 'liste' ? ' text' : ''}${c.ok && c.i < naechster ? ' weg' : ''}${lauf.tippStufe >= 2 && c.i === naechster ? ' tipp' : ''}" data-k="${k}">${c.html}</button>`).join('');
+  const gelegt = lauf.gelegt.map((i) => a.teile[i]);
+  $('ablage').innerHTML = !gelegt.length ? `<span class="leer">${a.anzeige === 'skript' ? 'Tippe oben den ersten Block an.' : 'Tippe oben an, was zuerst passiert.'}</span>`
+    : a.anzeige === 'skript' ? `<div class="skript">${gelegt.map((t) => t.html).join('')}</div>` : `<ol>${gelegt.map((t) => `<li>${t.html}</li>`).join('')}</ol>`;
+  $('chips').querySelectorAll('.chip').forEach((b) => { b.onclick = () => chipTippen(+b.dataset.k, b); });
+}
+function chipTippen(k, el) {
+  if (lauf.fertig) return;
+  const c = lauf.chips[k]; const a = lauf.aufgabe;
+  if (c.ok && c.i === lauf.gelegt.length) {
+    lauf.gelegt.push(c.i); zeichneReihe(); meldung('', '');
+    if (lauf.gelegt.length === a.teile.length) { $('chips').hidden = true; abschliessen(); }
+    return;
+  }
+  lauf.fehler++; el.classList.add('falsch'); setTimeout(() => el.classList.remove('falsch'), 600);
+  if (!c.ok) meldung('Diesen Block brauchst du hier nicht.', 'err');
+  else if (a.anzeige === 'skript' && lauf.gelegt.length === 0) meldung('Ein Skript beginnt immer mit einem gelben Startblock.', 'err');
+  else meldung('Der ist noch nicht dran.', 'err');
+}
+function pruefeFelder() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe; let alle = true;
+  a.felder.forEach((f, i) => {
+    const inp = $('f' + i); const ok = parseZahl(inp.value) === f.ans;
+    inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
+    if (!ok) alle = false;
+  });
+  if (alle) { aufgabeGeloest(); return; }
+  if (!app.querySelector('input.zahl.falsch')) { meldung('Gib eine Zahl ein.', ''); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Schau nochmal genau hin.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
+}
+function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
+function tippGeben() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  lauf.tippBenutzt = true; lauf.tippStufe++;
+  if (lauf.tippStufe > 2) { zeigeLoesung(); return; }
+  zeigeTipp(a.tipps[lauf.tippStufe - 1]);
+  if (lauf.tippStufe === 2) {
+    if (a.art === 'reihe') zeichneReihe();
+    if (a.art === 'oberflaeche') { lauf.uiKl = { [a.ziel]: 'hl' }; zeichneUi(); }
+  }
+  stStand(lauf.kap, lauf.station.id).tipps++; sichern();
+  $('tippBtn').textContent = lauf.tippStufe >= 2 ? 'Lösung zeigen' : 'Noch ein Tipp';
+}
+function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
+function zeigeLoesung() {
+  const a = lauf.aufgabe; lauf.loesung = true;
+  if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
+  if (a.art === 'oberflaeche') { lauf.uiKl = { [a.ziel]: 'ok' }; zeichneUi(); }
+  if (a.art === 'reihe') { lauf.gelegt = a.teile.map((_, i) => i); zeichneReihe(); $('chips').hidden = true; }
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (parseZahl(inp.value) !== f.ans) { $('l' + i).textContent = 'richtig: ' + f.ans; inp.classList.add('falsch'); } inp.readOnly = true; });
+  $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  initBuehnen();
+  abschliessen();
+}
+function aufgabeGeloest() {
+  const a = lauf.aufgabe;
+  app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
+  if (a.art !== 'oberflaeche') $('loesungBox').innerHTML = `<div class="loesung"><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  initBuehnen();
+  abschliessen();
+}
+function abschliessen() {
+  lauf.fertig = true;
+  const a = lauf.aufgabe;
+  if (a.art === 'reihe' && !lauf.loesung && !$('loesungBox').innerHTML) $('loesungBox').innerHTML = `<div class="loesung"><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  initBuehnen();
+  const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
+  lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
+  const st = stStand(lauf.kap, lauf.station.id);
+  st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
+  if (lauf.loesung) meldung('Schau dir die Lösung genau an.', '');
+  else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function weiter() {
+  lauf.nr++;
+  if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
+  zeigeRundenende();
+}
+function zeigeRundenende() {
+  laufNr++;
+  const geloest = lauf.ergebnisse.filter((e) => !e.loesung).length;
+  const anhieb = lauf.ergebnisse.filter((e) => e.anhieb).length;
+  const geschafft = geloest >= GESCHAFFT;
+  const st = stStand(lauf.kap, lauf.station.id);
+  if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
+  const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
+  const auf = auftragVon(lauf.kap, lauf.station.id);
+  app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
+    <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
+    <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    <div class="knopfreihe" style="justify-content:center">
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
+      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      <a class="btn" href="#${lauf.kap}/${auf.id}">Zurück zum Auftrag</a>
+    </div></div>`;
+  if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
+  $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => startStation(lauf.kap, lauf.station, b.dataset.stufe); });
+}
+
+// ---------- Ergebnisbildschirm ----------
+// Prüfcode: einmal pro Gerät zufällig erzeugt (gleicher Schlüssel wie in den anderen Lerneinheiten).
+function geraetecode() {
+  let c = store.get('lernen-geraetecode', '');
+  if (!/^[A-Z]{3}-\d{3}$/.test(c)) {
+    const B = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+    const r = crypto.getRandomValues(new Uint32Array(4));
+    c = B[r[0] % B.length] + B[r[1] % B.length] + B[r[2] % B.length] + '-' + String(r[3] % 900 + 100);
+    store.set('lernen-geraetecode', c);
+  }
+  return c;
+}
+function zeigeErgebnis(kap) {
+  const K = KAPITEL[kap];
+  document.title = `Ergebnis: ${K.titel}`;
+  let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
+  const zeilen = K.stationen.map((s, i) => {
+    const st = stStand(kap, s.id);
+    sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
+    STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
+    return `<div class="e-zeile"><span class="name">${s.titel}</span>
+      <span class="e-stufen">${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}" title="${x}">${st.stufen[x] ? '✓' : x[0].toUpperCase()}</span>`).join('')}</span></div>`;
+  }).join('');
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis: ${K.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe">
+      <div><b>${K.auftraege.filter((a) => istGebaut(kap, a.id)).length}/${K.auftraege.length}</b>gebaut</div>
+      <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
+      <div><b>${sumG}/${sumA}</b>gelöst</div>
+      <div><b>${sumT}</b>Tipps</div>
+    </div>
+    <div class="e-zeilen">${zeilen}</div>
+    <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    delete stand[kap]; sichern(); zeigeErgebnis(kap);
+  };
+}
+
+// ---------- QR-Code ----------
+let qrLink = '', qrName = '';
+function zeigeQr(id, titel) {
+  const url = location.href.split('#')[0] + '#' + id;
+  let svg = '';
+  try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(url)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
+  $('qrTitel').textContent = titel;
+  $('qrBild').innerHTML = svg;
+  $('qrUrl').textContent = url.replace(/^https?:\/\//, '');
+  qrLink = url; qrName = titel;
+  $('qrKopieren').textContent = 'Link kopieren';
+  $('qrSenden').hidden = !navigator.share;
+  $('qrOverlay').hidden = false;
+}
+async function linkKopieren() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(qrLink); ok = true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = qrLink; t.setAttribute('readonly', '');
+    t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t);
+    t.select(); t.setSelectionRange(0, qrLink.length);
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    t.remove();
+  }
+  $('qrKopieren').textContent = ok ? 'Kopiert ✓' : 'Kopieren ging nicht';
+}
+$('qrKopieren').onclick = linkKopieren;
+$('qrSenden').onclick = () => { navigator.share({ title: qrName, url: qrLink }).catch(() => {}); };
+$('qrZu').onclick = () => { $('qrOverlay').hidden = true; };
+$('qrOverlay').addEventListener('click', (e) => { if (!e.target.closest('.qr, button, .url')) $('qrOverlay').hidden = true; });
+document.addEventListener('click', (e) => {
+  if (!location.hash.endsWith('/ergebnis') || !$('ergebnis')) return;
+  if (e.target.closest('#ergebnis, button, a, input, .overlay')) return;
+  location.hash = '#' + location.hash.slice(1).split('/')[0];
+});
+app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) zeigeQr(b.dataset.qr, b.dataset.titel); });
+
+// ---------- Navigation ----------
+function route() {
+  laufNr++;
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  $('qrOverlay').hidden = true;
+  const m = h.match(/^(\d+)(?:\/(.+))?$/);
+  if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
+  else {
+    const kap = m[1], rest = m[2];
+    if (!rest) zeigeKapitel(kap);
+    else if (rest === 'merk') KAPITEL[kap].merk();
+    else if (rest === 'ergebnis') zeigeErgebnis(kap);
+    else if (KAPITEL[kap].auftraege.some((a) => a.id === rest)) zeigeAuftrag(kap, KAPITEL[kap].auftraege.find((a) => a.id === rest));
+    else {
+      const s = KAPITEL[kap].stationen.find((x) => x.id === rest);
+      if (s) startStation(kap, s); else zeigeKapitel(kap);
+    }
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
