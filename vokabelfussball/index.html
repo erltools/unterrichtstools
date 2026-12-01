@@ -7,6 +7,8 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 <style>
 /* Wie Mathefußball, nur mit Vokabeln: Kopfzeile mit Spielstand, großes Spielfeld, daneben (quer) bzw. darunter (hoch) das Wort.
    Dunkel und kontrastreich für Beamer. Bewegt wird nur der Ball (transform), sonst keine Animationen.
@@ -145,6 +147,11 @@ textarea { min-height: 240px; resize: vertical; line-height: 1.45; font-size: 17
 input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; text-align: center; }
 @media (max-width: 520px) { .teams, .zwei { grid-template-columns: 1fr; } .kopf .rechts .btn { padding: 0 10px; font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .bahn { transition: none; } }
+/* Hellmodus (Umschalter auf der Startseite) */
+:root[data-thema="hell"] .uebersetzung.offen { color: #a16207; }
+:root[data-thema="hell"] input[type=text]:focus, :root[data-thema="hell"] textarea:focus { border-color: #a16207; }
+:root[data-thema="hell"] button.btn.warn { color: #b91c1c; border-color: #dc2626; }
+:root[data-thema="hell"] .fehler { color: #b91c1c; }
 </style>
 
 <div class="app">

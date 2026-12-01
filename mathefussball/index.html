@@ -7,6 +7,8 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 <style>
 /* Eine Bildschirmseite: Kopfzeile mit Spielstand, großes Spielfeld, daneben (quer) bzw. darunter (hoch) die Aufgabe.
    Dunkel und kontrastreich für Beamer. Bewegt wird nur der Ball (transform), sonst keine Animationen. */
@@ -125,6 +127,9 @@ button.btn.gross { font-size: clamp(22px, 2.6vw, 30px); min-height: 72px; width:
 .fuss { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
 @media (max-width: 520px) { .teams { grid-template-columns: 1fr; } .kopf .rechts .btn { padding: 0 10px; font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .bahn { transition: none; } }
+/* Hellmodus (Umschalter auf der Startseite) */
+:root[data-thema="hell"] .ergebnis.offen { color: #a16207; }
+:root[data-thema="hell"] .stand .name, :root[data-thema="hell"] .teamlabel { box-shadow: 0 0 0 2px rgba(0,0,0,.08); }
 </style>
 
 <div class="app">

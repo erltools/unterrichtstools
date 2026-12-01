@@ -83,3 +83,15 @@ body.noqr .side .qrbox, body.noqr .side .codebox { display: none; }
 #student .big { font-size: 22px; padding: 16px; width: 100%; }
 .ok { font-size: 20px; font-weight: 700; color: #86efac; min-height: 1.4em; margin: 0; }
 #codeIn { font-size: 36px; text-align: center; letter-spacing: .2em; }
+
+/* ---------- Hellmodus (Umschalter auf der Startseite, siehe thema.js) ---------- */
+:root[data-thema="hell"] { --danger:#b91c1c; }
+:root[data-thema="hell"] input[type=text] { background:#ffffff; }
+:root[data-thema="hell"] button.danger { background:#fee2e2; border-color:#dc2626; color:#991b1b; }
+:root[data-thema="hell"] .note { background:#fef9c3; border-color:#ca8a04; color:#713f12; }
+:root[data-thema="hell"] .state-closed { color:#b45309; }
+:root[data-thema="hell"] .overlay { background:rgba(243,245,247,.96); }
+:root[data-thema="hell"] .qrbox, :root[data-thema="hell"] .bigqr { box-shadow:0 0 0 2px var(--line); }
+:root[data-thema="hell"] .ok { color:#15803d; }
+.akzent-link { color: var(--accent); }
+:root[data-thema="hell"] .akzent-link { color: var(--fg); }
