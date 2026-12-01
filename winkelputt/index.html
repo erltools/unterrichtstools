@@ -615,22 +615,25 @@ td.summe, th.summe { font-weight: 700; }
     var name = spiel.teams.length > 1 ? team.name + ': ' : '';
     var nr = team.schlaege[spiel.bahnNr - 1];
     anim = null;
+    // Gegen Abgucken: Der richtige Winkel bleibt geheim, solange ein anderes Team noch vom selben Punkt abschlägt.
+    var geheim = spiel.teams.some(function (t) { return t !== team && !t.fertig && dist(t.pos, a.von) < 1; });
+    var GEHEIM = ' <span class="knapp">Der richtige Winkel wird verraten, wenn alle von hier abgeschlagen haben.</span>';
     if (a.sim.ende === 'drin') {
       team.fertig = true; team.pos = { x: spiel.bahn.loch.x, y: spiel.bahn.loch.y };
       meldung('<b>' + esc(name) + '</b><span class="gut">Eingelocht mit ' + nr + (nr === 1 ? ' Schlag!' : ' Schlägen!') + '</span>' +
-        (abw > 0 ? ' Genau wären ' + a.richtig + '° gewesen.' : ''));
+        (abw > 0 && !geheim ? ' Genau wären ' + a.richtig + '° gewesen.' : ''));
       rueck = null;
     } else {
       if (a.sim.ende === 'wasser') {
         team.schlaege[spiel.bahnNr - 1]++;
         team.pos = a.von;
-        meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz. Zum Loch wären es <b>' + a.richtig + '°</b> gewesen.');
+        meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz.' + (geheim ? GEHEIM : ' Zum Loch wären es <b>' + a.richtig + '°</b> gewesen.'));
       } else {
         team.pos = a.sim.punkte[a.sim.punkte.length - 1];
         var txt = abw <= 5 ? '<span class="knapp">Ganz knapp!</span>' : abw <= 15 ? '<span class="knapp">Nicht schlecht.</span>' : 'Daneben.';
-        meldung('<b>' + esc(name) + '</b>' + txt + (spiel.teams.length > 1 ? ' Ihr hattet ' : ' Du hattest ') + a.winkel + '°, zum Loch wären es <b>' + a.richtig + '°</b> gewesen (' + abw + '° daneben).');
+        meldung('<b>' + esc(name) + '</b>' + txt + (spiel.teams.length > 1 ? ' Ihr hattet ' : ' Du hattest ') + a.winkel + '°' + (geheim ? '.' + GEHEIM : ', zum Loch wären es <b>' + a.richtig + '°</b> gewesen (' + abw + '° daneben).'));
       }
-      rueck = { von: a.von, loch: spiel.bahn.loch, winkel: a.richtig };
+      rueck = geheim ? null : { von: a.von, loch: spiel.bahn.loch, winkel: a.richtig };
       if (team.schlaege[spiel.bahnNr - 1] >= s.max) {
         team.schlaege[spiel.bahnNr - 1] = s.max; team.fertig = true;
         meldung($('meldung').innerHTML + ' Höchstzahl von ' + s.max + ' Schlägen erreicht.');
