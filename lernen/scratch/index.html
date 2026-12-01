@@ -86,6 +86,17 @@ button.btn:disabled { opacity: .35; cursor: default; }
 /* Merkwissen */
 .merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
 .merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.schritte-liste { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+.schritte-liste .blk { vertical-align: middle; margin: 2px 0; }
+details.spicken { background: var(--panel2); border-radius: 12px; padding: 12px 14px; }
+details.spicken > summary { cursor: pointer; font-weight: 700; }
+details.spicken[open] > summary { margin-bottom: 12px; }
+details.verstehen > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
+details.verstehen > summary::-webkit-details-marker { display: none; }
+details.verstehen > summary b { font-size: 21px; }
+details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
+details.verstehen[open] > summary b::after { content: " ⌄"; }
+details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
 .zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 
 /* Aufgabe */
@@ -186,7 +197,7 @@ button.chip.text { background: var(--panel2); border: 2px solid var(--line); bor
 .pruefcode { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 14px; }
 .pruefcode span { font-size: 14px; color: #cbd5e1; }
 .pruefcode b { font-size: 28px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
-.summe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.summe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .summe div { background: #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.2; }
 .summe b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .e-zeilen { display: grid; gap: 0; }
@@ -624,9 +635,65 @@ const STATIONEN_41 = [
   { id: 's3', titel: 'Skript puzzeln', text: 'Blöcke in die richtige Reihenfolge bringen.', neu: neuPuzzeln },
   { id: 's4', titel: 'Startblock wählen', text: 'Grüne Flagge oder „Wenn diese Figur angeklickt wird“?', neu: neuStart }
 ];
+// Aufbau: erst in Scratch ausprobieren, dann verstehen (Merkkasten), dann kurz prüfen (Stationen).
+const SCRATCH_URL = 'https://scratch.mit.edu/projects/editor/';
+const AUFTRAEGE_41 = [
+  {
+    id: 'a1', titel: 'Dein erstes Skript', kurz: 'Die Figur bewegt sich, macht ein Geräusch und spricht.',
+    schritte: [
+      `Öffne Scratch und klicke auf <b>Entwickeln</b>. Du siehst eine Figur auf der Bühne.`,
+      `Klicke links auf <b>Ereignisse</b> (gelb) und ziehe ${blockHtml({ t: 'flagge' })} in die Mitte.`,
+      `Hänge darunter: ${blockHtml({ t: 'gehe', n: 10 })} (Bewegung), dann ${blockHtml({ t: 'klang', name: 'Miau' })} (Klang), dann ${blockHtml({ t: 'sage', text: 'Hallo!' })} (Aussehen).`,
+      'Klicke auf die <b>grüne Flagge</b> über der Bühne. Was passiert?',
+      '<b>Extra:</b> Ändere die Zahl bei „gehe“ auf 100 und setze den Sprech-Block ganz nach oben. Was ändert sich?'
+    ],
+    spicken: [{ t: 'flagge' }, { t: 'gehe', n: 10 }, { t: 'klang', name: 'Miau' }, { t: 'sage', text: 'Hallo!' }],
+    merk: `<ul>
+      <li>Jeder <b>Block</b> ist eine <b>Anweisung</b> an die Figur. Die Farbe zeigt die Art: blau = Bewegung, lila = Aussehen, pink = Klang, gelb = Start.</li>
+      <li>Zusammengesteckte Blöcke bilden ein <b>Skript</b> (eine <b>Sequenz</b>). Die Figur arbeitet sie <b>nacheinander von oben nach unten</b> ab. Deshalb ändert sich etwas, wenn du die Reihenfolge änderst.</li>
+      <li>Jedes Skript braucht einen <b>Startblock</b> ganz oben. Ohne ihn weiß Scratch nicht, wann es losgehen soll.</li>
+    </ul>`,
+    checks: ['s2', 's3']
+  },
+  {
+    id: 'a2', titel: 'Klick mich!', kurz: 'Die Figur reagiert, wenn man sie anklickt.',
+    schritte: [
+      `Nimm aus <b>Ereignisse</b> den Block ${blockHtml({ t: 'klick' })}.`,
+      `Hänge darunter: ${blockHtml({ t: 'sage', text: 'Autsch!', sek: 2 })}, ${blockHtml({ t: 'drehe', r: true, g: 15 })}, ${blockHtml({ t: 'warte', n: 1 })} (Steuerung) und ${blockHtml({ t: 'drehe', r: false, g: 15 })}.`,
+      'Klicke die <b>Figur auf der Bühne</b> an. Was passiert?',
+      'Klicke jetzt auf die <b>grüne Flagge</b>. Startet dieses Skript auch? Warum?'
+    ],
+    spicken: [{ t: 'klick' }, { t: 'sage', text: 'Autsch!', sek: 2 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }],
+    merk: `<ul>
+      <li>Es gibt verschiedene <b>Startblöcke</b>. ${blockHtml({ t: 'flagge' })} startet, wenn man auf die grüne Flagge klickt.</li>
+      <li>${blockHtml({ t: 'klick' })} startet erst, wenn man <b>diese Figur</b> anklickt. Die grüne Flagge startet dieses Skript nicht.</li>
+      <li>Mit <b>warte</b> macht die Figur eine Pause. Ohne Pause würde sie sich so schnell zurückdrehen, dass man nichts sieht.</li>
+    </ul>`,
+    checks: ['s4']
+  },
+  {
+    id: 'a3', titel: 'Partykarte', kurz: 'Hintergrund, zweite Figur und Kostüme.',
+    schritte: [
+      'Wähle unten rechts unter <b>Bühnenbild wählen</b> einen Hintergrund, zum Beispiel ein Zimmer.',
+      'Füge mit <b>Figur wählen</b> eine zweite Figur hinzu, zum Beispiel einen Ballon. Beide stehen jetzt in der <b>Figurenliste</b>.',
+      'Klicke den Ballon in der Figurenliste an und öffne oben den Reiter <b>Kostüme</b>. Wie viele Kostüme hat er?',
+      `Gib dem Ballon dieses Skript: ${blockHtml({ t: 'klick' })} und darunter ${blockHtml({ t: 'naechstes' })}.`,
+      `Gib der ersten Figur ein Skript mit der grünen Flagge, das „Herzlichen Glückwunsch!“ sagt. Teste alles: erst die Flagge, dann mehrmals den Ballon.`
+    ],
+    spickenMehr: [[{ t: 'klick' }, { t: 'naechstes' }], [{ t: 'flagge' }, { t: 'sage', text: 'Herzlichen Glückwunsch!', sek: 2 }]],
+    spickenTitel: ['Skript des Ballons', 'Skript der ersten Figur'],
+    merk: `<ul>
+      <li>Auf der <b>Bühne</b> sieht man alle Figuren und den Hintergrund. In der <b>Figurenliste</b> darunter stehen alle Figuren des Projekts.</li>
+      <li><b>Jede Figur hat ihre eigenen Skripte.</b> Klickst du eine Figur in der Liste an, siehst du nur ihre Skripte.</li>
+      <li>Eine Figur kann mehrere <b>Kostüme</b> haben, also verschiedene Aussehen. „wechsle zum nächsten Kostüm“ geht eins weiter, nach dem letzten wieder zum ersten.</li>
+    </ul>`,
+    checks: ['s1']
+  }
+];
 const KAPITEL = {
-  '4.1': { titel: 'Scratch – Los geht’s!', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Mit Skript zum Abspielen.' }
+  '4.1': { titel: 'Scratch – Los geht’s!', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 }
 };
+const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
 const SPEICHER = 'lernen-scratch-v1';
@@ -636,6 +703,8 @@ function stStand(kap, sid) {
   stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
   return stand[kap][sid];
 }
+const istGebaut = (kap, aid) => !!(stand[kap] && stand[kap].gebaut && stand[kap].gebaut[aid]);
+function setzeGebaut(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].gebaut = stand[kap].gebaut || {}; stand[kap].gebaut[aid] = wert; sichern(); }
 const sichern = () => store.set(SPEICHER, stand);
 
 // ---------- Ansichten ----------
@@ -651,40 +720,72 @@ function zeigeUebersicht() {
   });
   app.innerHTML = h + '</div>';
 }
+const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ Scratch</a><h1>${kap} ${K.titel}</h1></header>
-  <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ Scratch</a><h1>${kap} ${K.titel}</h1>
+    <p class="muted">Jeder Auftrag hat drei Schritte: <b>ausprobieren</b> im echten Scratch, <b>verstehen</b> mit einem kurzen Merkkasten und <b>prüfen</b> mit einem Kurz-Check.</p></header>
   <div class="stationen">`;
-  K.stationen.forEach((s, i) => {
-    const st = stStand(kap, s.id);
-    h += `<a class="station" href="#${kap}/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
-      <div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div></a>`;
+  K.auftraege.forEach((a, i) => {
+    const gebaut = istGebaut(kap, a.id);
+    h += `<a class="station" href="#${kap}/${a.id}"><div><strong>Auftrag ${i + 1}: ${a.titel}</strong><span class="muted klein">${a.kurz}</span></div>
+      <div class="stufen"><span class="stufe-punkt${gebaut ? ' fertig' : ''}">${gebaut ? '✓ gebaut' : 'noch nicht gebaut'}</span></div></a>`;
   });
-  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div>`;
+  h += `</div>
+  <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Zum Nachlesen</strong><span class="muted klein">Alles aus den Aufträgen auf einen Blick, mit Skript zum Abspielen.</span></div><span style="font-size:28px">›</span></a>
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div>`;
   app.innerHTML = h;
+}
+function zeigeAuftrag(kap, a) {
+  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const gebaut = istGebaut(kap, a.id);
+  document.title = `Auftrag ${nr}: ${a.titel}`;
+  laufNr++;
+  const spicken = a.spicken ? spielerHtml('sp' + a.id, a.spicken)
+    : `<div class="skripte">${a.spickenMehr.map((bl, i) => skriptHtml(bl, a.spickenTitel[i])).join('')}</div>`;
+  const naechster = K.auftraege[nr];
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
+  <section class="karte">
+    <span class="marke">1 · Ausprobieren</span>
+    <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
+    <div class="knopfreihe"><a class="btn primaer" href="${SCRATCH_URL}" target="_blank" rel="noopener">Scratch öffnen ↗</a></div>
+    <details class="spicken"><summary>Spicken: So kann dein Skript aussehen</summary>${spicken}</details>
+    <button class="btn${gebaut ? ' gruen' : ''}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
+  </section>
+  <details class="merk verstehen" id="verstehen"${gebaut ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
+  <section class="karte">
+    <span class="marke">3 · Prüfen</span>
+    <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
+    <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
+  </section>
+  <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
+  initBuehnen();
+  $('gebautBtn').onclick = () => {
+    const neu = !istGebaut(kap, a.id); setzeGebaut(kap, a.id, neu);
+    const b = $('gebautBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!';
+    if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
 }
 const MERK_SKRIPT = [{ t: 'flagge' }, { t: 'sage', text: 'Hallo!', sek: 2 }, { t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }, { t: 'naechstes' }, { t: 'klang', name: 'Pop' }, { t: 'sage', text: 'Tschüss!', sek: 2 }];
 function zeigeMerk41() {
-  document.title = '4.1 Merkwissen';
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#4.1" style="text-decoration:none">‹ 4.1 Scratch – Los geht’s!</a><h1>Merkwissen: Scratch</h1></header>
+  document.title = '4.1 Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#4.1" style="text-decoration:none">‹ 4.1 Scratch – Los geht’s!</a><h1>Zum Nachlesen</h1></header>
   <div class="merk">
     <h3>Die wichtigsten Begriffe</h3>
     <ul>
-      <li>Eine <b>Figur</b> steht auf der <b>Bühne</b>. Dort sieht man, was sie tut.</li>
+      <li>Eine <b>Figur</b> steht auf der <b>Bühne</b>. Dort sieht man, was sie tut. Alle Figuren stehen in der <b>Figurenliste</b>.</li>
       <li>Ein <b>Block</b> gibt der Figur eine <b>Anweisung</b>, zum Beispiel „gehe 10er Schritt“. Die Farbe zeigt die Art: blau = Bewegung, lila = Aussehen, pink = Klang, gelb = Start, orange = Steuerung.</li>
       <li>Mehrere Blöcke steckst du wie ein Puzzle zu einem <b>Skript</b> zusammen. Das nennt man auch eine <b>Sequenz</b>. Die Figur arbeitet die Blöcke <b>nacheinander von oben nach unten</b> ab.</li>
       <li>Jedes Skript hat einen <b>Anfang</b>: <b>„Wenn die grüne Flagge angeklickt wird“</b> startet beim Programmstart, <b>„Wenn diese Figur angeklickt wird“</b> erst beim Klick auf die Figur.</li>
-      <li>Jede Figur kann eigene Skripte und mehrere <b>Kostüme</b> haben. Mit einem Kostümwechsel ändert sie ihr Aussehen.</li>
+      <li>Jede Figur hat eigene Skripte und kann mehrere <b>Kostüme</b> haben. Mit einem Kostümwechsel ändert sie ihr Aussehen.</li>
     </ul>
   </div>
   <div class="karte">
-    <div class="kopfzeile"><h3 class="platz">Probier es aus</h3><button class="btn klein" type="button" id="merkNeu">Anderes Skript</button></div>
+    <div class="kopfzeile"><h3 class="platz">Skript abspielen</h3><button class="btn klein" type="button" id="merkNeu">Anderes Skript</button></div>
     <p class="muted klein">Klicke auf die grüne Flagge. Der Block, der gerade dran ist, leuchtet gelb.</p>
     <div id="merkSpieler"></div>
   </div>
-  <a class="btn primaer" href="#4.1">Zu den Stationen</a>`;
+  <a class="btn primaer" href="#4.1">Zurück zu den Aufträgen</a>`;
   const fuelle = (bl) => { laufNr++; $('merkSpieler').innerHTML = spielerHtml('merk', bl); initBuehnen(); };
   $('merkNeu').onclick = () => fuelle([{ t: 'flagge' }, ...neueAktionen(5)]);
   fuelle(MERK_SKRIPT);
@@ -705,14 +806,14 @@ function neueAufgabe() {
   zeigeAufgabe();
 }
 function kopfStation() {
-  const s = lauf.station; const i = KAPITEL[lauf.kap].stationen.indexOf(s) + 1;
+  const s = lauf.station; const auf = auftragVon(lauf.kap, s.id); const anr = KAPITEL[lauf.kap].auftraege.indexOf(auf) + 1;
   const punkte = Array.from({ length: RUNDE }, (_, j) => {
     const e = lauf.ergebnisse[j];
     const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
     return `<i class="${cls}"></i>`;
   }).join('');
-  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${lauf.kap} ${KAPITEL[lauf.kap].titel}</a>
-    <h2>Station ${i}: ${s.titel}</h2>
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}/${auf.id}" style="text-decoration:none">‹ Auftrag ${anr}: ${auf.titel}</a>
+    <h2>Kurz-Check: ${s.titel}</h2>
     <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
     <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
 }
@@ -870,8 +971,7 @@ function zeigeRundenende() {
   const st = stStand(lauf.kap, lauf.station.id);
   if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
-  const idx = KAPITEL[lauf.kap].stationen.indexOf(lauf.station);
-  const naechsteStation = KAPITEL[lauf.kap].stationen[idx + 1];
+  const auf = auftragVon(lauf.kap, lauf.station.id);
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
@@ -879,8 +979,7 @@ function zeigeRundenende() {
     <div class="knopfreihe" style="justify-content:center">
       ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
       <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
-      ${naechsteStation ? `<a class="btn" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station</a>` : ''}
-      <a class="btn" href="#${lauf.kap}">Zur Übersicht</a>
+      <a class="btn" href="#${lauf.kap}/${auf.id}">Zurück zum Auftrag</a>
     </div></div>`;
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
   $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
@@ -907,7 +1006,7 @@ function zeigeErgebnis(kap) {
     const st = stStand(kap, s.id);
     sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
     STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
-    return `<div class="e-zeile"><span class="name">${i + 1}. ${s.titel}</span>
+    return `<div class="e-zeile"><span class="name">${s.titel}</span>
       <span class="e-stufen">${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}" title="${x}">${st.stufen[x] ? '✓' : x[0].toUpperCase()}</span>`).join('')}</span></div>`;
   }).join('');
   const jetzt = new Date();
@@ -917,6 +1016,7 @@ function zeigeErgebnis(kap) {
     <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis ${kap} ${K.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
+      <div><b>${K.auftraege.filter((a) => istGebaut(kap, a.id)).length}/${K.auftraege.length}</b>gebaut</div>
       <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
       <div><b>${sumG}/${sumA}</b>gelöst</div>
       <div><b>${sumT}</b>Tipps</div>
@@ -980,6 +1080,7 @@ function route() {
     if (!rest) zeigeKapitel(kap);
     else if (rest === 'merk') KAPITEL[kap].merk();
     else if (rest === 'ergebnis') zeigeErgebnis(kap);
+    else if (KAPITEL[kap].auftraege.some((a) => a.id === rest)) zeigeAuftrag(kap, KAPITEL[kap].auftraege.find((a) => a.id === rest));
     else {
       const s = KAPITEL[kap].stationen.find((x) => x.id === rest);
       if (s) startStation(kap, s); else zeigeKapitel(kap);
