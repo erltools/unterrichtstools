@@ -6,11 +6,14 @@
 <title>Lerneinheiten</title>
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 <style>
 /* Übersicht der Lerneinheiten: Fach → Klasse (zum Aufklappen) → Kapitel.
    Neue Einheit: unter dem passenden Fach ein details.klasse mit Kapitel-Karten (div.kapitel) ergänzen,
    Klassen in aufsteigender Reihenfolge, Anzahl der Themen im <small> anpassen. */
-:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --blau:#3b82f6; color-scheme:dark; }
+:root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --blau:#3b82f6; --unter:#13263d; --unter-rand:#3b6ea5; color-scheme:dark; }
+:root[data-thema="hell"] { --unter:#e3eefc; --unter-rand:#2563eb; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:64px 32px; }
 main { max-width:960px; margin:0 auto; display:grid; gap:20px; }
@@ -33,7 +36,7 @@ details.klasse > summary::-webkit-details-marker { display:none; }
 details.klasse > summary::before { content:"›"; font-size:30px; color:var(--muted); width:16px; transition:transform .15s; }
 details.klasse[open] > summary::before { transform:rotate(90deg); }
 details.klasse > summary small { margin-left:auto; font-size:16px; font-weight:400; color:var(--muted); }
-details.klasse > summary:hover, details.klasse > summary:focus-visible { color:#fff; }
+details.klasse > summary:hover, details.klasse > summary:focus-visible { color:var(--fg); }
 details.klasse > .grid { padding:0 16px 16px; }
 .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
 .kapitel { display:grid; gap:10px; padding:20px; background:var(--panel); border:2px solid var(--line); border-radius:16px; }
@@ -43,7 +46,7 @@ details.klasse > .grid { padding:0 16px 16px; }
 .kapitel:has(> a:hover), .kapitel:has(> a:focus-visible) { border-color:var(--fg); }
 .unter { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
 .unter a, .unter span { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:10px; font-size:16px; }
-.unter a { color:var(--fg); text-decoration:none; background:#13263d; border:2px solid #3b6ea5; font-weight:700; }
+.unter a { color:var(--fg); text-decoration:none; background:var(--unter); border:2px solid var(--unter-rand); font-weight:700; }
 .unter a:hover, .unter a:focus-visible { border-color:var(--fg); }
 .unter span { color:var(--muted); border:2px dashed var(--line); }
 .dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }

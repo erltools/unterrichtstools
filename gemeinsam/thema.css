@@ -1,0 +1,9 @@
+/* Grundfarben für den Hellmodus (siehe thema.js). Gilt nur, wenn <html data-thema="hell"> gesetzt ist.
+   Kontrastreich, damit es auch per Beamer gut lesbar bleibt. */
+:root[data-thema="hell"] {
+  --bg: #f3f5f7; --panel: #ffffff; --panel2: #e9edf1; --line: #c4ccd5; --fg: #11161c; --muted: #4b5563;
+  color-scheme: light;
+}
+:root[data-thema="hell"] .zurueck { color: #4b5563; opacity: .8; }
+:root[data-thema="hell"] .zurueck:hover, :root[data-thema="hell"] .zurueck:focus-visible { color: #11161c; background: rgba(0,0,0,.06); opacity: 1; }
+:root[data-thema="hell"] .zurueck:focus-visible { outline-color: #11161c; }
