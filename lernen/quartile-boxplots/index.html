@@ -7,6 +7,8 @@
 <title>Quartile und Boxplots</title>
 <link rel="stylesheet" href="../../schrift/schrift.css">
 <link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<script src="../../gemeinsam/thema.js"></script>
 <style>
 /* Lerneinheit Klasse 8: Daten, Quartile und Boxplots.
    Aufbau wie im Schulbuch (3.1, 3.2, 3.3, Abschluss). Alle Aufgaben werden zufällig erzeugt.
@@ -15,8 +17,16 @@
   --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
   --minmax: #60a5fa; --quartil: #c084fc; --median: #f87171; --ok: #22c55e; --err: #ef4444; --gelb: #facc15;
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --merk: #13263d; --merk-rand: #3b6ea5; --tipp-kopf: #2a2a1e; --auf-gruen: #06210f;
   color-scheme: dark;
 }
+:root[data-thema="hell"] {
+  --minmax: #1d4ed8; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --err: #dc2626; --gelb: #a16207;
+  --merk: #e3eefc; --merk-rand: #2563eb; --tipp-kopf: #f7efd2; --auf-gruen: #ffffff;
+}
+:root[data-thema="hell"] .kw-wahl .btn[aria-pressed="true"] { background: #facc15; border-color: #a16207; }
+:root[data-thema="hell"] .fortschritt i.halb { background: #facc15; border-color: #a16207; }
+:root[data-thema="hell"] .ergebnis { border: 2px solid var(--line); }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; min-height: 100%; }
@@ -28,7 +38,7 @@ body {
 }
 main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
 main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
-.tipp table.rang th { background: #2a2a1e; }
+.tipp table.rang th { background: var(--tipp-kopf); }
 h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
 h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
 h3 { margin: 0; font-size: 21px; }
@@ -48,7 +58,7 @@ button.btn, a.btn {
 button.btn:focus-visible, a.btn:focus-visible, input:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
 button.btn:disabled { opacity: .35; cursor: default; }
 .btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.btn.gruen { background: var(--ok); color: #06210f; border-color: var(--ok); }
+.btn.gruen { background: var(--ok); color: var(--auf-gruen); border-color: var(--ok); }
 .btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
 .knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
 
@@ -94,7 +104,7 @@ table.rang tr.marker td { font-size: 15px; font-weight: 700; border-left-color: 
 sub { font-size: .65em; line-height: 0; }
 
 /* Merkwissen */
-.merk { background: #13263d; border: 2px dashed #3b6ea5; border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
 .merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 .schrittinfo { min-height: 3.2em; font-size: 20px; }
 .rechnung { font-variant-numeric: tabular-nums; background: var(--panel2); border-radius: 12px; padding: 10px 14px; }
@@ -182,7 +192,7 @@ input.zahl.falsch { border-color: var(--err); }
 .bp-zeichnen { touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .bp-tippen { cursor: pointer; -webkit-user-select: none; user-select: none; }
 .wahlen { display: flex; flex-wrap: wrap; gap: 10px; }
-.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: #06210f; }
+.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: var(--auf-gruen); }
 .btn.wahl.falsch { border-color: var(--err); opacity: .55; }
 .bp-wahl { display: grid; gap: 10px; }
 .wahl-bp { font: inherit; color: var(--fg); background: var(--panel2); border: 2px solid var(--line); border-radius: 14px; padding: 6px 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px; cursor: pointer; text-align: left; }
@@ -487,7 +497,12 @@ function neuSach(stufe) {
 // Auf schmalen Bildschirmen (Handy) wird die Zeichenfläche schmaler, damit Schrift und Striche größer bleiben.
 const BP = { W: Math.min(window.innerWidth, window.innerHeight) < 600 ? 420 : 640, H: 204, ML: 32, MR: 32, B1: 78, B2: 126, AX: 162 };
 const KEYS = ['min', 'qu', 'med', 'qo', 'max'];
-const BPF = { min: '#60a5fa', qu: '#c084fc', med: '#f87171', qo: '#c084fc', max: '#60a5fa' };
+// Farben der Zeichnungen passend zu hell/dunkel (Umschalter auf der Startseite)
+const HELL = document.documentElement.getAttribute('data-thema') === 'hell';
+const SV = HELL ? { fg: '#11161c', achse: '#334155', gitter: '#d5dbe2', boxfill: 'rgba(17,22,28,.06)', markbg: '#ffffff' }
+                : { fg: '#f3f5f7', achse: '#cbd5e1', gitter: '#2c333d', boxfill: 'rgba(243,245,247,.1)', markbg: '#0f1216' };
+const BPF = HELL ? { min: '#1d4ed8', qu: '#7e22ce', med: '#dc2626', qo: '#7e22ce', max: '#1d4ed8' }
+                 : { min: '#60a5fa', qu: '#c084fc', med: '#f87171', qo: '#c084fc', max: '#60a5fa' };
 const KW_KURZ = { min: XMIN, qu: QU, med: MED, qo: QO, max: XMAX };
 const KW_NAME = { min: 'Minimum ' + XMIN, qu: 'unteres Quartil ' + QU, med: 'Median ' + MED, qo: 'oberes Quartil ' + QO, max: 'Maximum ' + XMAX };
 const TEIL_NAME = { min: 'das Minimum', qu: 'das untere Quartil', med: 'der Median', qo: 'das obere Quartil', max: 'das Maximum', box: 'die Box', antenneL: 'die linke Antenne', antenneR: 'die rechte Antenne' };
@@ -508,14 +523,14 @@ function bpInhalt(s, kw, o = {}) {
   let h = `<rect x="0" y="0" width="${BP.W}" height="${BP.H}" fill="transparent"/>`;
   if (o.ziel !== undefined && o.ziel !== null) h += `<rect x="${X(o.ziel) - 8}" y="${BP.AX - 18}" width="16" height="36" rx="5" fill="rgba(250,204,21,.5)"/>`;
   // Skala
-  h += `<line x1="${BP.ML - 12}" y1="${BP.AX}" x2="${BP.W - BP.MR + 12}" y2="${BP.AX}" stroke="#cbd5e1" stroke-width="2"/>`;
+  h += `<line x1="${BP.ML - 12}" y1="${BP.AX}" x2="${BP.W - BP.MR + 12}" y2="${BP.AX}" stroke="${SV.achse}" stroke-width="2"/>`;
   const n = Math.round((s.hi - s.lo) / s.step);
   // Schmale Fläche und dreistellige Zahlen: nur jede zweite Beschriftung, sonst stoßen sie aneinander.
   const lj = s.labelJede * (BP.W < 600 && n / s.labelJede > 6 && Array.from({ length: n + 1 }, (_, i) => fmt(s.lo + i * s.step).length).some((l) => l >= 3) ? 2 : 1);
   for (let i = 0; i <= n; i++) {
     const v = rund(s.lo + i * s.step), x = X(v), g = i % lj === 0;
-    h += `<line x1="${x}" y1="${BP.AX - (g ? 10 : 6)}" x2="${x}" y2="${BP.AX + (g ? 10 : 6)}" stroke="#cbd5e1" stroke-width="${g ? 2 : 1.3}"/>`;
-    if (g) h += `<text x="${x}" y="${BP.AX + 34}" text-anchor="middle" font-size="19" fill="#cbd5e1">${fmt(v)}</text>`;
+    h += `<line x1="${x}" y1="${BP.AX - (g ? 10 : 6)}" x2="${x}" y2="${BP.AX + (g ? 10 : 6)}" stroke="${SV.achse}" stroke-width="${g ? 2 : 1.3}"/>`;
+    if (g) h += `<text x="${x}" y="${BP.AX + 34}" text-anchor="middle" font-size="19" fill="${SV.achse}">${fmt(v)}</text>`;
   }
   // Hervorhebung (Lösung, Merkwissen)
   const gelb = 'rgba(250,204,21,.55)';
@@ -523,7 +538,7 @@ function bpInhalt(s, kw, o = {}) {
   if (o.hl === 'box') h += `<rect x="${X(kw.qu) - 7}" y="${BP.B1 - 7}" width="${X(kw.qo) - X(kw.qu) + 14}" height="${BP.B2 - BP.B1 + 14}" rx="6" fill="${gelb}"/>`;
   if (o.hl === 'antenneL') h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
   if (o.hl === 'antenneR') h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
-  const c = '#f3f5f7';
+  const c = SV.fg;
   if (o.antennen && KEYS.every(hat)) {
     h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
     h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
@@ -531,7 +546,7 @@ function bpInhalt(s, kw, o = {}) {
     h += `<line x1="${X(kw.max)}" y1="${M - 14}" x2="${X(kw.max)}" y2="${M + 14}" stroke="${c}" stroke-width="3"/>`;
   }
   if (o.box && hat('qu') && hat('qo')) {
-    h += `<rect x="${X(kw.qu)}" y="${BP.B1}" width="${Math.max(0, X(kw.qo) - X(kw.qu))}" height="${BP.B2 - BP.B1}" fill="rgba(243,245,247,.1)" stroke="${c}" stroke-width="3"/>`;
+    h += `<rect x="${X(kw.qu)}" y="${BP.B1}" width="${Math.max(0, X(kw.qo) - X(kw.qu))}" height="${BP.B2 - BP.B1}" fill="${SV.boxfill}" stroke="${c}" stroke-width="3"/>`;
     if (hat('med')) h += `<line x1="${X(kw.med)}" y1="${BP.B1}" x2="${X(kw.med)}" y2="${BP.B2}" stroke="${c}" stroke-width="5"/>`;
   }
   if (o.marker) KEYS.forEach((k) => {
@@ -539,7 +554,7 @@ function bpInhalt(s, kw, o = {}) {
     const x = X(kw[k]); const y = (k === 'qu' || k === 'qo') ? 62 : 30;
     const f = o.falsch && o.falsch.has(k) ? '#ef4444' : BPF[k]; const sel = o.sel === k;
     h += `<line x1="${x}" y1="${y + 8}" x2="${x}" y2="${BP.AX}" stroke="${f}" stroke-width="3" stroke-dasharray="6 5"/>`;
-    h += `<rect x="${x - 25}" y="${y - 23}" width="50" height="31" rx="9" fill="${sel ? '#facc15' : '#0f1216'}" stroke="${f}" stroke-width="3"/>`;
+    h += `<rect x="${x - 25}" y="${y - 23}" width="50" height="31" rx="9" fill="${sel ? '#facc15' : SV.markbg}" stroke="${f}" stroke-width="3"/>`;
     h += svgKurz(k, x, y, sel ? '#0f1216' : f);
   });
   return h;
@@ -787,13 +802,13 @@ function saeulenSvg(h) {
   const W = 420, H = 230, L = 40, B = 190, max = Math.max(...h) <= 8 ? 8 : 10, dy = (B - 20) / max, bw = (W - L - 20) / 6;
   const farben = ['#22c55e', '#84cc16', '#60a5fa', '#facc15', '#c084fc', '#f87171'];
   let g = '';
-  for (let y = 0; y <= max; y += 2) g += `<line x1="${L}" y1="${B - y * dy}" x2="${W - 10}" y2="${B - y * dy}" stroke="#2c333d"/><text x="${L - 8}" y="${B - y * dy + 6}" text-anchor="end" font-size="16" fill="#cbd5e1">${y}</text>`;
+  for (let y = 0; y <= max; y += 2) g += `<line x1="${L}" y1="${B - y * dy}" x2="${W - 10}" y2="${B - y * dy}" stroke="${SV.gitter}"/><text x="${L - 8}" y="${B - y * dy + 6}" text-anchor="end" font-size="16" fill="${SV.achse}">${y}</text>`;
   h.forEach((c, i) => {
     const x = L + 10 + i * bw;
     g += `<rect x="${x + 8}" y="${B - c * dy}" width="${bw - 16}" height="${c * dy}" rx="3" fill="${farben[i]}"/>`;
-    g += `<text x="${x + bw / 2}" y="${B + 24}" text-anchor="middle" font-size="18" font-weight="700" fill="#f3f5f7">${i + 1}</text>`;
+    g += `<text x="${x + bw / 2}" y="${B + 24}" text-anchor="middle" font-size="18" font-weight="700" fill="${SV.fg}">${i + 1}</text>`;
   });
-  g += `<line x1="${L}" y1="${B}" x2="${W - 10}" y2="${B}" stroke="#cbd5e1" stroke-width="2"/><line x1="${L}" y1="10" x2="${L}" y2="${B}" stroke="#cbd5e1" stroke-width="2"/>`;
+  g += `<line x1="${L}" y1="${B}" x2="${W - 10}" y2="${B}" stroke="${SV.achse}" stroke-width="2"/><line x1="${L}" y1="10" x2="${L}" y2="${B}" stroke="${SV.achse}" stroke-width="2"/>`;
   return `<div class="bp" style="max-width:520px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Säulendiagramm: Anzahl je Note ${h.join(', ')}">${g}</svg><p class="muted klein" style="padding:0 10px 6px">Note (waagerecht) und Anzahl der Jugendlichen (senkrecht)</p></div>`;
 }
 
@@ -1146,7 +1161,7 @@ function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
   let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>${kap} ${K.titel}</h1></header>
-  <a class="station" href="#${kap}/merk" style="background:#13263d;border-color:#3b6ea5"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {
     const st = stStand(kap, s.id);

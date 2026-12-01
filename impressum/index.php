@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/textseite.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 </head>
 <body>
 <a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>

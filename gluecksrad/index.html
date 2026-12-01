@@ -7,6 +7,8 @@
 <title>Glücksrad</title>
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 <style>
 /* Rad links, Einträge rechts (ausblendbar). Das Rad wird einmal auf ein Canvas gemalt
    und beim Drehen nur per CSS-Transform gedreht: flüssig auch beim AirPlay-Spiegeln. */
@@ -18,8 +20,11 @@
   --muted: #9aa4b1;
   --yellow: #facc15;
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --warn-text: #fecaca;
+  --abdeckung: rgba(15, 18, 22, .92);
   color-scheme: dark;
 }
+:root[data-thema="hell"] { --warn-text: #b91c1c; --abdeckung: rgba(243, 245, 247, .94); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
@@ -42,7 +47,7 @@ body {
 .pointer {
   position: absolute; left: 50%; top: -6px; width: 0; height: 0; transform: translateX(-50%);
   border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 44px solid var(--fg);
-  filter: drop-shadow(0 2px 0 #000);
+  filter: drop-shadow(0 2px 0 var(--bg));
 }
 .hub {
   position: absolute; left: 50%; top: 50%; width: 15%; height: 15%; transform: translate(-50%, -50%);
@@ -61,7 +66,7 @@ button.btn[aria-pressed="true"] { border-color: var(--fg); }
 button.btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 button.btn:disabled { opacity: .4; }
 button.btn.small { font-size: 17px; min-height: 48px; padding: 0 14px; }
-button.btn.warn { border-color: #ef4444; color: #fecaca; }
+button.btn.warn { border-color: #ef4444; color: var(--warn-text); }
 
 /* Einträge-Spalte */
 .side {
@@ -86,7 +91,7 @@ label.check input { width: 26px; height: 26px; accent-color: var(--fg); }
 /* Ergebnis groß über allem */
 .result {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 4vh; background: rgba(15, 18, 22, .92); padding: 24px; text-align: center;
+  gap: 4vh; background: var(--abdeckung); padding: 24px; text-align: center;
 }
 .result .name {
   font-weight: 700; line-height: 1.05; margin: 0; max-width: 100%; overflow-wrap: anywhere;
@@ -226,7 +231,7 @@ body.spinning .wheel { cursor: default; }
       ctx.restore();
     }
     ctx.beginPath(); ctx.arc(r, r, r - 2, 0, 2 * Math.PI);
-    ctx.lineWidth = 4; ctx.strokeStyle = "#f3f5f7"; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() || "#f3f5f7"; ctx.stroke();
     wheel._colorOf = colorOf;
   }
 

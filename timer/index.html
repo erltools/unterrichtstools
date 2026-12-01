@@ -4,6 +4,8 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 <style>
 /* Eine Bildschirmseite: große Restzeit, darunter Balken und Bedienung. Dunkel für Beamer, keine Dauer-Animationen. */
 :root {
@@ -17,8 +19,11 @@
   --red: #ef4444;
   --off: #252b33;
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gelb-text: #facc15;
+  --gewaehlt: #2a313b;
   color-scheme: dark;
 }
+:root[data-thema="hell"] { --off: #dde2e8; --gelb-text: #a16207; --gewaehlt: #e2e7ed; }
 html, body { height: 100%; }
 body {
   background: var(--bg); color: var(--fg); font-family: var(--font);
@@ -44,7 +49,7 @@ body.done { background: var(--red); }
 /* Jede Ziffer gleich breit, damit nichts springt */
 .time span { display: inline-block; width: .6em; text-align: center; }
 .time span.c { width: .3em; }
-.time[data-s="last"] { color: var(--yellow); }
+.time[data-s="last"] { color: var(--gelb-text); }
 body.done .time { color: #fff; font-size: min(15vw, 26vh); }
 .over { color: var(--muted); font-size: clamp(18px, 3vw, 34px); font-variant-numeric: tabular-nums; margin: 0; min-height: 1.2em; }
 body.done .over { color: #fff; }
@@ -71,7 +76,7 @@ button.btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 button.btn:disabled { opacity: .4; }
 body.done button.btn { background: #fff; color: #7f1d1d; border-color: #fff; }
 
-.presets button.btn.sel { border-color: var(--fg); background: #2a313b; }
+.presets button.btn.sel { border-color: var(--fg); background: var(--gewaehlt); }
 .adjust { align-items: center; }
 .adjust .lbl { color: var(--muted); font-size: 18px; padding: 0 4px; }
 /* Während der Timer läuft: nur das Nötigste zeigen */

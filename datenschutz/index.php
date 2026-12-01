@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/textseite.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
 </head>
 <body>
 <a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
@@ -48,6 +50,7 @@
   <h2>3. Speicherung auf Ihrem Gerät</h2>
   <p>Einige Werkzeuge merken sich Einstellungen und Listen im lokalen Speicher Ihres Browsers (localStorage), zum Beispiel:</p>
   <ul>
+    <li>Startseite: ob die Seite hell oder dunkel angezeigt wird</li>
     <li>Lautstärke-Ampel und Timer: Einstellungen</li>
     <li>Glücksrad: eingetragene Namen oder Aufgaben</li>
     <li>Sitzplan-Würfel: Klassen, Namen und Sitzpläne</li>
