@@ -201,10 +201,14 @@ body.laeuft-timer .x { }
 
 /* ---------- Würfel ---------- */
 .wuerfel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 10px; border: 0; background: transparent; width: 100%; }
-.wuerfel .reihe { display: flex; gap: 4cqw; }
-.wuerfel .w { width: min(26cqw, 50cqh); aspect-ratio: 1; background: #f8fafc; border-radius: 18%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 12%; gap: 4%; }
-.wuerfel.zwei .w { width: min(30cqw, 50cqh); } .wuerfel.drei .w { width: min(25cqw, 50cqh); } .wuerfel.eins .w { width: min(45cqw, 58cqh); }
-.wuerfel .w i { border-radius: 50%; background: #111827; visibility: hidden; }
+.wuerfel .reihe { display: flex; gap: 3cqw; justify-content: center; }
+.wuerfel .w { width: min(30cqw, 62cqh); max-width: 100%; aspect-ratio: 1; background: #f8fafc; border-radius: 18%; position: relative; }
+.wuerfel.zwei .w { width: min(44cqw, 66cqh); } .wuerfel.drei .w { width: min(29cqw, 62cqh); } .wuerfel.eins .w { width: min(60cqw, 70cqh); }
+/* Hohe, schmale Kachel: drei Würfel in zwei Reihen, damit sie groß bleiben */
+@container (max-aspect-ratio: 4/5) { .wuerfel .reihe { flex-wrap: wrap; } .wuerfel.drei .w { width: min(44cqw, 32cqh); } .wuerfel.zwei .w { width: min(60cqw, 34cqh); } }
+@container (max-height: 260px) { .wuerfel .summe { display: none; } .wuerfel.drei .w { width: min(29cqw, 80cqh); } .wuerfel.zwei .w { width: min(44cqw, 80cqh); } .wuerfel.eins .w { width: min(60cqw, 82cqh); } }
+.wuerfel .w i { position: absolute; width: 22%; height: 22%; border-radius: 50%; background: #111827; visibility: hidden; }
+.wuerfel .w i:nth-child(1) { left: 13%; top: 13%; } .wuerfel .w i:nth-child(2) { left: 39%; top: 13%; } .wuerfel .w i:nth-child(3) { left: 65%; top: 13%; } .wuerfel .w i:nth-child(4) { left: 13%; top: 39%; } .wuerfel .w i:nth-child(5) { left: 39%; top: 39%; } .wuerfel .w i:nth-child(6) { left: 65%; top: 39%; } .wuerfel .w i:nth-child(7) { left: 13%; top: 65%; } .wuerfel .w i:nth-child(8) { left: 39%; top: 65%; } .wuerfel .w i:nth-child(9) { left: 65%; top: 65%; }
 .wuerfel .w i.p { visibility: visible; }
 .wuerfel .summe { font-size: min(6cqw, 10cqh); color: var(--muted); font-weight: 700; }
 .wuerfel .summe b { color: var(--fg); }
