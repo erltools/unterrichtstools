@@ -94,13 +94,22 @@ canvas { display: block; border-radius: 18px; touch-action: none; }
   .meldung { min-height: 0; }
   .tasten button { min-height: 48px; }
 }
-@media (max-aspect-ratio: 5/4) and (max-width: 520px) {
-  .anzeige { height: 56px; font-size: 38px; }
-  .tasten button { min-height: 44px; font-size: 22px; }
-  .los { min-height: 54px; font-size: 20px; }
-  .fein button { min-height: 40px; font-size: 17px; }
-}
 .links, .rechts { display: grid; gap: 10px; }
+.punkte-klein { display: none; }
+/* Handy hochkant: Eingabe ganz kompakt, damit die Wiese möglichst groß wird */
+@media (max-aspect-ratio: 5/4) and (max-width: 520px) {
+  .kopf .punkte, .kopf .bahn-lang, #dranSchlag, .fein { display: none; }
+  .punkte-klein { display: flex; margin-left: auto; }
+  .panel { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "meld meld" "dran dran" "anz los" "tast tast"; gap: 8px; }
+  .links, .rechts { display: contents; }
+  .meldung { grid-area: meld; font-size: 15px; height: 3.9em; min-height: 0; overflow: hidden; }
+  .dran-zeile { grid-area: dran; font-size: 17px; }
+  .dran-zeile i { width: 18px; height: 18px; }
+  .anzeige { grid-area: anz; height: 50px; font-size: 32px; }
+  .los { grid-area: los; min-height: 50px; padding: 0 22px; font-size: 19px; box-shadow: 0 3px 0 var(--gruen-dunkel); }
+  .tasten { grid-area: tast; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .tasten button { min-height: 44px; font-size: 21px; }
+}
 
 /* Einstellungen, Bahn-Ende, Auswertung */
 .schicht { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 32px; box-sizing: border-box; }
@@ -132,7 +141,7 @@ td.summe, th.summe { font-weight: 700; }
   <header class="kopf">
     <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
     <h1>Winkelputt</h1>
-    <span class="bahn" id="bahnText"></span>
+    <span class="bahn"><span class="bahn-lang">Bahn </span><span id="bahnText"></span></span>
     <span class="leer"></span>
     <div class="punkte" id="punkte"></div>
     <button class="kopf-knopf" id="hilfeKnopf" aria-pressed="true">Winkelmesser</button>
@@ -140,7 +149,7 @@ td.summe, th.summe { font-weight: 700; }
   </header>
   <div class="feld" id="feld"><canvas id="cv" aria-label="Minigolf-Bahn"></canvas></div>
   <section class="panel" id="panel">
-    <div class="dran-zeile"><i id="dranFarbe"></i><span id="dranName"></span><small id="dranSchlag"></small></div>
+    <div class="dran-zeile"><i id="dranFarbe"></i><span id="dranName"></span><small id="dranSchlag"></small><span class="punkte punkte-klein" id="punkteKlein"></span></div>
     <div class="links">
       <div class="anzeige leer" id="anzeige">?°</div>
       <div class="tasten" id="tasten">
@@ -274,7 +283,7 @@ td.summe, th.summe { font-weight: 700; }
   function bahnFormWaehlen() {
     var feld = $('feld'), bw = feld.clientWidth || 1000, bh = feld.clientHeight || 600;
     var a = Math.max(0.55, Math.min(1.8, bw / bh));
-    var flaeche = Math.min(bw, bh) < 520 ? 300000 : 600000;
+    var flaeche = Math.min(bw, bh) < 520 ? 220000 : 600000;
     W = Math.round(Math.sqrt(flaeche * a)); H = Math.round(flaeche / W);
     F = Math.sqrt(flaeche / 600000);
     RAND = Math.round(26 * F);
@@ -460,9 +469,10 @@ td.summe, th.summe { font-weight: 700; }
       }
       // 0°-Linie mit Drehrichtung
       ctx.save(); ctx.setLineDash([9, 7]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 120, p.y); ctx.stroke(); ctx.restore();
+      var strahl = Math.max(50, Math.min(120, W - p.x - 40));
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + strahl, p.y); ctx.stroke(); ctx.restore();
       ctx.font = '700 17px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle = '#fff';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('0°', Math.min(p.x + 126, W - 30), p.y);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('0°', p.x + strahl + 5, p.y);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, -rad(40), true); ctx.stroke();
       var ax = p.x + Math.cos(rad(40)) * 34, ay = p.y - Math.sin(rad(40)) * 34;
@@ -526,10 +536,11 @@ td.summe, th.summe { font-weight: 700; }
   function meldung(html) { $('meldung').innerHTML = html; }
 
   function oberflaeche() {
-    $('bahnText').textContent = 'Bahn ' + spiel.bahnNr + ' von ' + einst.bahnen;
+    $('bahnText').textContent = spiel.bahnNr + '/' + einst.bahnen;
     var t = spiel.teams[spiel.dran];
     $('dranFarbe').style.background = t.farbe;
-    $('dranName').textContent = spiel.teams.length > 1 ? t.name + ' ist dran' : 'Du bist dran';
+    $('dranName').textContent = (spiel.teams.length > 1 ? t.name + ' ist dran' : 'Du bist dran');
+    $('dranName').title = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
     $('dranSchlag').textContent = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
     var a = $('anzeige');
     a.textContent = (eingabe === '' ? '?' : eingabe) + '°';
@@ -542,6 +553,7 @@ td.summe, th.summe { font-weight: 700; }
       sp.appendChild(document.createTextNode(String(summe(tm))));
       sp.title = tm.name + ': ' + summe(tm) + ' Schläge'; pk.appendChild(sp);
     });
+    $('punkteKlein').innerHTML = pk.innerHTML;
   }
 
   function summe(t) { return t.schlaege.reduce(function (a, b) { return a + b; }, 0); }
