@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Winkelputt</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Winkelputt: Winkel eingeben, abschlagen, einlochen.
+   Winkel wie im Matheunterricht: 0° zeigt nach rechts, gemessen gegen den Uhrzeigersinn.
+   Gezeichnet wird nur bei Bedarf; animiert wird nur der rollende Ball. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --gruen: #16a34a; --gruen-dunkel: #15803d; --gelb: #facc15; --rot: #ef4444;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --gelb: #a16207; --rot: #dc2626; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+html { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 12px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "kopf" "feld" "panel";
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld panel"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 14px; min-height: 44px; flex-wrap: wrap; }
+.kopf h1 { margin: 0; font-size: 22px; }
+.kopf .bahn { color: var(--muted); font-weight: 700; font-size: 18px; }
+.kopf .leer { flex: 1; }
+.punkte { display: flex; gap: 8px; flex-wrap: wrap; }
+.punkte span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 16px; }
+.punkte span.dran { border-color: var(--fg); }
+.punkte i { width: 14px; height: 14px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.kopf-knopf { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 15px; }
+.kopf-knopf[aria-pressed="true"] { border-color: var(--fg); }
+
+.feld { grid-area: feld; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; border-radius: 18px; touch-action: none; }
+
+.panel { grid-area: panel; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.dran-zeile { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; }
+.dran-zeile i { width: 22px; height: 22px; border-radius: 50%; display: block; border: 3px solid #0b0d10; flex-shrink: 0; }
+.dran-zeile small { color: var(--muted); font-size: 16px; font-weight: 400; margin-left: auto; white-space: nowrap; }
+.anzeige { box-shadow: inset 0 2px 6px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); font-size: 50px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.anzeige.leer { color: var(--muted); }
+.tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tasten button, .fein button { min-height: 54px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 26px; font-weight: 700; }
+.tasten button:active, .fein button:active { background: var(--panel2); }
+.fein { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fein button { font-size: 19px; min-height: 46px; }
+.los { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.los:disabled { opacity: .4; cursor: default; }
+.meldung { min-height: 48px; font-size: 17px; line-height: 1.35; color: var(--muted); }
+.meldung b { color: var(--fg); }
+.meldung .gut { color: #4ade80; }
+:root[data-thema="hell"] .meldung .gut { color: #15803d; }
+.meldung .knapp { color: var(--gelb); }
+
+@media (max-width: 520px) {
+  .kopf { gap: 8px; }
+  .kopf h1 { display: none; }
+  .kopf .bahn { font-size: 16px; }
+  .kopf-knopf { min-height: 36px; padding: 0 9px; font-size: 14px; }
+  .punkte span { padding: 2px 8px; font-size: 15px; }
+  .app { gap: 8px; }
+}
+/* Querformat mit wenig Höhe (z. B. Handy quer): Ziffernblock enger */
+@media (max-height: 640px) and (min-aspect-ratio: 5/4) {
+  .anzeige { height: 54px; font-size: 38px; }
+  .tasten button { min-height: 42px; font-size: 22px; }
+  .fein button { min-height: 38px; }
+  .los { min-height: 50px; font-size: 20px; }
+}
+/* Hochformat: Ziffernblock und Feinknöpfe nebeneinander */
+@media (max-aspect-ratio: 5/4) {
+  .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .dran-zeile, .meldung { grid-column: 1 / -1; }
+  .links, .rechts { display: grid; gap: 8px; }
+  .meldung { min-height: 0; }
+  .tasten button { min-height: 48px; }
+}
+.links, .rechts { display: grid; gap: 10px; }
+.punkte-klein { display: none; }
+/* Handy hochkant: Eingabe ganz kompakt, damit die Wiese möglichst groß wird */
+@media (max-aspect-ratio: 5/4) and (max-width: 520px) {
+  .kopf .punkte, .kopf .bahn-lang, #dranSchlag, .fein { display: none; }
+  .punkte-klein { display: flex; margin-left: auto; }
+  .panel { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "meld meld" "dran dran" "anz los" "tast tast"; gap: 8px; }
+  .links, .rechts { display: contents; }
+  .meldung { grid-area: meld; font-size: 15px; height: 3.9em; min-height: 0; overflow: hidden; }
+  .dran-zeile { grid-area: dran; font-size: 17px; }
+  .dran-zeile i { width: 18px; height: 18px; }
+  .anzeige { grid-area: anz; height: 50px; font-size: 32px; }
+  .los { grid-area: los; min-height: 50px; padding: 0 22px; font-size: 19px; box-shadow: 0 3px 0 var(--gruen-dunkel); }
+  .tasten { grid-area: tast; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .tasten button { min-height: 44px; font-size: 21px; }
+}
+
+/* Einstellungen, Bahn-Ende, Auswertung */
+.schicht { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 32px; box-sizing: border-box; }
+.schicht.halb { background: rgba(8, 10, 13, .72); align-items: center; padding-top: 16px; }
+.karte { width: 100%; max-width: 620px; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; box-sizing: border-box; display: grid; gap: 18px; }
+.karte h2 { margin: 0; font-size: 30px; }
+.titel { display: flex; align-items: center; gap: 12px; font-size: 36px !important; }
+.titel .logo { width: 56px; height: 56px; flex-shrink: 0; }
+.karte p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.wahl button { min-height: 52px; min-width: 64px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
+.wahl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.wahl-info { font-size: 16px !important; }
+.start { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.zweit { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+.knopfreihe > * { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+td.summe, th.summe { font-weight: 700; }
+.teamname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.teamname i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.tabelle-scroll { overflow-x: auto; }
+.sieger { font-size: 24px !important; color: var(--fg) !important; font-weight: 700; }
+</style>
+
+<div class="app" id="app">
+  <header class="kopf">
+    <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+    <h1>Winkelputt</h1>
+    <span class="bahn"><span class="bahn-lang">Bahn </span><span id="bahnText"></span></span>
+    <span class="leer"></span>
+    <div class="punkte" id="punkte"></div>
+    <button class="kopf-knopf" id="hilfeKnopf" aria-pressed="true">Winkelmesser</button>
+    <button class="kopf-knopf" id="neuKnopf">Neu</button>
+  </header>
+  <div class="feld" id="feld"><canvas id="cv" aria-label="Minigolf-Bahn"></canvas></div>
+  <section class="panel" id="panel">
+    <div class="dran-zeile"><i id="dranFarbe"></i><span id="dranName"></span><small id="dranSchlag"></small><span class="punkte punkte-klein" id="punkteKlein"></span></div>
+    <div class="links">
+      <div class="anzeige leer" id="anzeige">?°</div>
+      <div class="tasten" id="tasten">
+        <button data-z="1">1</button><button data-z="2">2</button><button data-z="3">3</button>
+        <button data-z="4">4</button><button data-z="5">5</button><button data-z="6">6</button>
+        <button data-z="7">7</button><button data-z="8">8</button><button data-z="9">9</button>
+        <button data-z="c" aria-label="Löschen">C</button><button data-z="0">0</button><button data-z="b" aria-label="Letzte Ziffer löschen">⌫</button>
+      </div>
+    </div>
+    <div class="rechts">
+      <div class="fein" id="fein">
+        <button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button>
+      </div>
+      <button class="los" id="los" disabled>Abschlagen</button>
+      <div class="meldung" id="meldung"></div>
+    </div>
+  </section>
+</div>
+
+<div class="schicht" id="einstellungen">
+  <div class="karte">
+    <h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M22 34a12 12 0 0 0-3.5-8.5" stroke="#facc15" stroke-width="3" fill="none"/><path d="M10 34L30 14" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="34" r="4" fill="#3b82f6" stroke="#0b0d10" stroke-width="1.5"/><path d="M33 26V8l9 3.5-9 3.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="33" cy="27" rx="4" ry="2" fill="#0b0d10"/></svg>Winkelputt</h2>
+    <p>Gib den Winkel ein, in den der Ball rollen soll, und schlag ab. Gemessen wird ab der gestrichelten 0°-Linie nach rechts, gegen den Uhrzeigersinn. Wer die wenigsten Schläge braucht, gewinnt.</p>
+    <div class="gruppe"><span>Schwierigkeit</span>
+      <div class="wahl" id="wahlStufe">
+        <button data-v="leicht" aria-pressed="true">Leicht</button>
+        <button data-v="mittel" aria-pressed="false">Mittel</button>
+        <button data-v="schwer" aria-pressed="false">Schwer</button>
+      </div>
+      <p class="wahl-info" id="stufeInfo"></p>
+    </div>
+    <div class="gruppe"><span>Teams</span>
+      <div class="wahl" id="wahlTeams">
+        <button data-v="1" aria-pressed="false">1</button>
+        <button data-v="2" aria-pressed="true">2</button>
+        <button data-v="3" aria-pressed="false">3</button>
+        <button data-v="4" aria-pressed="false">4</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Bahnen</span>
+      <div class="wahl" id="wahlBahnen">
+        <button data-v="3" aria-pressed="false">3</button>
+        <button data-v="6" aria-pressed="true">6</button>
+        <button data-v="9" aria-pressed="false">9</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Üben</span>
+      <div class="wahl" id="wahlZiel">
+        <button data-v="aus" aria-pressed="true">Ohne Ziellinie</button>
+        <button data-v="an" aria-pressed="false">Ziellinie beim Eingeben zeigen</button>
+      </div>
+    </div>
+    <button class="start" id="startKnopf">Los geht’s</button>
+  </div>
+</div>
+
+<div class="schicht halb" id="bahnEnde" hidden>
+  <div class="karte">
+    <h2 id="bahnEndeTitel">Bahn geschafft</h2>
+    <div class="tabelle-scroll" id="bahnEndeTabelle"></div>
+    <button class="start" id="weiterKnopf">Nächste Bahn</button>
+  </div>
+</div>
+
+<div class="schicht" id="auswertung" hidden>
+  <div class="karte">
+    <h2>Auswertung</h2>
+    <p class="sieger" id="sieger"></p>
+    <div class="tabelle-scroll" id="auswertungTabelle"></div>
+    <p id="auswertungInfo"></p>
+    <div class="knopfreihe">
+      <button class="start" id="nochmalKnopf">Nochmal mit neuen Bahnen</button>
+      <button class="zweit" id="einstellKnopf">Einstellungen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var W = 1000, H = 600, F = 1, RAND = 26, BALL_R = 10, LOCH_R = 13;
+  var FARBEN = [
+    { name: 'Blau', f: '#3b82f6' }, { name: 'Orange', f: '#f97316' },
+    { name: 'Pink', f: '#ec4899' }, { name: 'Gelb', f: '#facc15' }
+  ];
+  var STUFEN = {
+    leicht: { fang: 36, hindernisse: 1, wasser: 0, sperre: false, raster: 5, hilfe: 'voll', max: 8,
+      info: 'Großes Loch, Winkelmesser mit Beschriftung, Ziel-Winkel sind 5er-Zahlen.' },
+    mittel: { fang: 27, hindernisse: 2, wasser: 1, sperre: false, raster: 1, hilfe: 'striche', max: 8,
+      info: 'Mittleres Loch, Winkelmesser nur mit Strichen, Balken und Wasser.' },
+    schwer: { fang: 20, hindernisse: 3, wasser: 1, sperre: true, raster: 1, hilfe: 'aus', max: 8,
+      info: 'Kleines Loch, kein Winkelmesser, manchmal steht ein Balken im Weg.' }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('cv'), ctx = cv.getContext('2d');
+  var bahnLayer = document.createElement('canvas');
+  var skala = 1, dpr = 1;
+
+  var einst = { stufe: 'leicht', teams: 2, bahnen: 6, ziel: 'aus' };
+  var spiel = null;   // { bahnNr, bahn, teams[], dran, hilfeAn }
+  var eingabe = '';
+  var anim = null;    // laufender Schlag
+  var rueck = null;   // Rückmeldung nach dem letzten Schlag { von, loch, winkel }
+  var effekt = null;  // kurzer Effekt beim Einlochen bzw. im Wasser { x, y, art, t0 }
+  var ergebnis = false; // nach dem Schlag: Auflösung zeigen, bis „Weiter“ gedrückt wird
+
+  // ---------- Hilfsfunktionen ----------
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function winkelVon(a, b) { var w = Math.atan2(-(b.y - a.y), b.x - a.x) * 180 / Math.PI; return (w + 360) % 360; }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function rad(w) { return w * Math.PI / 180; }
+  function kreisRechteck(x, y, r, q) {
+    var cx = Math.max(q.x, Math.min(x, q.x + q.w)), cy = Math.max(q.y, Math.min(y, q.y + q.h));
+    return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
+  }
+  function abstandPunktStrecke(p, a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+    var t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function streckeTrifftRechteck(a, b, q, abstand) {
+    for (var i = 0; i <= 40; i++) {
+      var t = i / 40, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      if (kreisRechteck(x, y, abstand, q)) return true;
+    }
+    return false;
+  }
+
+  // ---------- Bahn erzeugen ----------
+  // Bahnform passend zum freien Platz: Hochformat-Handy bekommt eine hohe Bahn,
+  // kleine Bildschirme eine kleinere Bahn (Ball, Loch und Schrift wirken dadurch größer).
+  function bahnFormWaehlen() {
+    var pl = platz(), bw = pl.bw || 1000, bh = pl.bh || 600;
+    var a = Math.max(0.55, Math.min(1.8, bw / bh));
+    var flaeche = Math.min(bw, bh) < 520 ? 220000 : 600000;
+    W = Math.round(Math.sqrt(flaeche * a)); H = Math.round(flaeche / W);
+    F = Math.sqrt(flaeche / 600000);
+    RAND = Math.round(26 * F);
+  }
+
+  function neueBahn() {
+    var s = STUFEN[einst.stufe];
+    bahnFormWaehlen();
+    for (var versuch = 0; versuch < 400; versuch++) {
+      var w = Math.floor(Math.random() * 360 / s.raster) * s.raster;
+      var d = rnd(0.33, 0.64) * Math.max(W, H);
+      var m = RAND + 50;
+      var dx = Math.cos(rad(w)) * d, dy = -Math.sin(rad(w)) * d;
+      var xmin = Math.max(m, m - dx), xmax = Math.min(W - m, W - m - dx);
+      var ymin = Math.max(m, m - dy), ymax = Math.min(H - m, H - m - dy);
+      if (xmin > xmax || ymin > ymax) continue;
+      var start = { x: rnd(xmin, xmax), y: rnd(ymin, ymax) };
+      var loch = { x: start.x + dx, y: start.y + dy };
+      var bahn = { start: start, loch: loch, balken: [], wasser: [], seed: 1 + Math.floor(Math.random() * 2147483000) };
+      var ok = true;
+      // Sperrbalken (nur schwer, nicht immer): quer auf der direkten Linie
+      if (s.sperre && Math.random() < 0.5) {
+        var mx = (start.x + loch.x) / 2, my = (start.y + loch.y) / 2;
+        var steil = Math.abs(dy) < Math.abs(dx);
+        var lang = rnd(120, 170) * F;
+        var q = steil ? { x: mx - 11, y: my - lang / 2, w: 22, h: lang } : { x: mx - lang / 2, y: my - 11, w: lang, h: 22 };
+        if (q.x < RAND + 30 || q.y < RAND + 30 || q.x + q.w > W - RAND - 30 || q.y + q.h > H - RAND - 30) ok = false;
+        else bahn.balken.push(q);
+      }
+      if (!ok) continue;
+      var zuSetzen = s.hindernisse, tries = 0;
+      while (zuSetzen > 0 && tries++ < 200) {
+        var quer = Math.random() < 0.5, l2 = rnd(90, 180) * F;
+        var q2 = quer ? { x: rnd(RAND + 20, W - RAND - 20 - l2), y: rnd(RAND + 20, H - RAND - 42), w: l2, h: 22 }
+                      : { x: rnd(RAND + 20, W - RAND - 42), y: rnd(RAND + 20, H - RAND - 20 - l2), w: 22, h: l2 };
+        if (kreisRechteck(start.x, start.y, 60, q2) || kreisRechteck(loch.x, loch.y, 70, q2)) continue;
+        if (streckeTrifftRechteck(start, loch, q2, 40)) continue;
+        if (bahn.balken.some(function (o) { return !(q2.x > o.x + o.w + 40 || q2.x + q2.w < o.x - 40 || q2.y > o.y + o.h + 40 || q2.y + q2.h < o.y - 40); })) continue;
+        bahn.balken.push(q2); zuSetzen--;
+      }
+      zuSetzen = s.wasser; tries = 0;
+      while (zuSetzen > 0 && tries++ < 200) {
+        var r = rnd(42, 66) * F;
+        var c = { x: rnd(RAND + r + 10, W - RAND - r - 10), y: rnd(RAND + r + 10, H - RAND - r - 10), r: r };
+        if (dist(c, start) < r + 60 || dist(c, loch) < r + 70) continue;
+        if (abstandPunktStrecke(c, start, loch) < r + 40) continue;
+        if (bahn.balken.some(function (o) { return kreisRechteck(c.x, c.y, r + 30, o); })) continue;
+        bahn.wasser.push(c); zuSetzen--;
+      }
+      return bahn;
+    }
+    return { start: { x: W * 0.25, y: H * 0.7 }, loch: { x: W * 0.75, y: H * 0.3 }, balken: [], wasser: [], seed: 7 };
+  }
+
+  // ---------- Schlag simulieren ----------
+  function simuliere(von, winkel) {
+    var s = STUFEN[einst.stufe], b = spiel.bahn;
+    var laenge = dist(von, b.loch) + 12;
+    var vx = Math.cos(rad(winkel)), vy = -Math.sin(rad(winkel));
+    var x = von.x, y = von.y, schritt = 2, weg = 0;
+    var punkte = [{ x: x, y: y }], ende = 'liegt';
+    function stoesst(px, py) {
+      if (px < RAND + BALL_R || px > W - RAND - BALL_R || py < RAND + BALL_R || py > H - RAND - BALL_R) return true;
+      for (var i = 0; i < b.balken.length; i++) if (kreisRechteck(px, py, BALL_R, b.balken[i])) return true;
+      return false;
+    }
+    while (weg < laenge) {
+      var nx = x + vx * schritt;
+      if (stoesst(nx, y)) vx = -vx; else x = nx;
+      var ny = y + vy * schritt;
+      if (stoesst(x, ny)) vy = -vy; else y = ny;
+      weg += schritt;
+      punkte.push({ x: x, y: y });
+      if (Math.hypot(x - b.loch.x, y - b.loch.y) < s.fang) { ende = 'drin'; break; }
+      var nass = b.wasser.some(function (c) { return Math.hypot(x - c.x, y - c.y) < c.r - 4; });
+      if (nass) { ende = 'wasser'; break; }
+    }
+    return { punkte: punkte, ende: ende };
+  }
+
+  // ---------- Zeichnen ----------
+  function platz() {
+    var feld = $('feld'), app = $('app'), cs = getComputedStyle(document.documentElement);
+    var rand = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var frei = window.innerHeight - rand - (app.offsetHeight - feld.clientHeight);
+    return { bw: feld.clientWidth, bh: Math.max(160, Math.min(frei, Math.max(feld.clientHeight, frei))) };
+  }
+
+  function groesse() {
+    var pl = platz(), bw = pl.bw, bh = pl.bh;
+    if (!bw || !bh) return;
+    var cw = Math.min(bw, bh * W / H), ch = cw * H / W;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    skala = cw / W;
+    bahnZeichnen(); zeichnen();
+  }
+
+  // kleiner Zufallsgenerator mit Startwert, damit die Deko einer Bahn beim Neuzeichnen gleich bleibt
+  function zufall(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
+  function bahnZeichnen() {
+    bahnLayer.width = cv.width; bahnLayer.height = cv.height;
+    var g = bahnLayer.getContext('2d');
+    g.setTransform(skala * dpr, 0, 0, skala * dpr, 0, 0);
+    var iw = W - 2 * RAND, ih = H - 2 * RAND;
+    // Bande: Stein mit heller Oberkante
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#5b6b7f'); bg.addColorStop(1, '#2b3646');
+    g.fillStyle = bg; rundRechteck(g, 0, 0, W, H, 30); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; rundRechteck(g, 1.5, 1.5, W - 3, H - 3, 29); g.stroke();
+    // Rasen mit Schachbrett-Mähmuster
+    g.save(); rundRechteck(g, RAND, RAND, iw, ih, 16); g.clip();
+    g.fillStyle = '#2f8f4a'; g.fillRect(RAND, RAND, iw, ih);
+    var k = 70 * F;
+    g.fillStyle = 'rgba(255,255,255,.045)';
+    for (var cx = 0; cx * k < iw; cx++) for (var cy = 0; cy * k < ih; cy++) if ((cx + cy) % 2 === 0) g.fillRect(RAND + cx * k, RAND + cy * k, k, k);
+    // Grasbüschel und ein paar Blümchen
+    var rz = zufall(spiel && spiel.bahn ? spiel.bahn.seed : 7);
+    g.lineCap = 'round';
+    for (var i = 0; i < 90 * F * F + 20; i++) {
+      var gx = RAND + rz() * iw, gy = RAND + rz() * ih;
+      g.strokeStyle = rz() < 0.5 ? 'rgba(20,83,45,.45)' : 'rgba(134,239,172,.22)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(gx - 3, gy + 3); g.lineTo(gx - 4, gy - 3); g.moveTo(gx, gy + 3); g.lineTo(gx, gy - 5); g.moveTo(gx + 3, gy + 3); g.lineTo(gx + 4, gy - 3); g.stroke();
+    }
+    // Schatten der Bande auf dem Rasen
+    var sh = 14;
+    var sg = g.createLinearGradient(0, RAND, 0, RAND + sh); sg.addColorStop(0, 'rgba(0,0,0,.28)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.fillRect(RAND, RAND, iw, sh);
+    sg = g.createLinearGradient(RAND, 0, RAND + sh, 0); sg.addColorStop(0, 'rgba(0,0,0,.22)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.fillRect(RAND, RAND, sh, ih);
+    // leichte Abdunklung zum Rand hin
+    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.18)');
+    g.fillStyle = vg; g.fillRect(RAND, RAND, iw, ih);
+    if (spiel && spiel.bahn) {
+      for (var j = 0; j < 7; j++) {
+        var fx = RAND + 20 + rz() * (iw - 40), fy = RAND + 20 + rz() * (ih - 40);
+        if (Math.hypot(fx - spiel.bahn.loch.x, fy - spiel.bahn.loch.y) < 70 || Math.hypot(fx - spiel.bahn.start.x, fy - spiel.bahn.start.y) < 60) continue;
+        g.fillStyle = 'rgba(255,255,255,.75)';
+        for (var bl = 0; bl < 5; bl++) { var wa = bl / 5 * Math.PI * 2; g.beginPath(); g.arc(fx + Math.cos(wa) * 3.2, fy + Math.sin(wa) * 3.2, 2.2, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#facc15'; g.beginPath(); g.arc(fx, fy, 2, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
+    if (!spiel) return;
+    var b = spiel.bahn, s = STUFEN[einst.stufe];
+    // Wasser: Sandufer, Verlauf, Wellen
+    b.wasser.forEach(function (c) {
+      g.fillStyle = '#e8d6a6'; g.beginPath(); g.arc(c.x, c.y, c.r + 5, 0, Math.PI * 2); g.fill();
+      var wg = g.createRadialGradient(c.x - c.r * .3, c.y - c.r * .3, c.r * .1, c.x, c.y, c.r);
+      wg.addColorStop(0, '#4fb3f6'); wg.addColorStop(1, '#1e4fc2');
+      g.fillStyle = wg; g.beginPath(); g.arc(c.x, c.y, c.r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2.5; g.lineCap = 'round';
+      g.beginPath(); g.arc(c.x - c.r * .2, c.y - c.r * .15, c.r * .45, Math.PI * 1.15, Math.PI * 1.55); g.stroke();
+      g.beginPath(); g.arc(c.x + c.r * .15, c.y + c.r * .25, c.r * .3, Math.PI * 1.2, Math.PI * 1.6); g.stroke();
+    });
+    // Balken: Holz mit Schatten und Maserung
+    b.balken.forEach(function (q) {
+      g.fillStyle = 'rgba(0,0,0,.3)'; rundRechteck(g, q.x + 4, q.y + 5, q.w, q.h, 6); g.fill();
+      var hg = q.w > q.h ? g.createLinearGradient(0, q.y, 0, q.y + q.h) : g.createLinearGradient(q.x, 0, q.x + q.w, 0);
+      hg.addColorStop(0, '#c08a52'); hg.addColorStop(1, '#7a4a20');
+      g.fillStyle = hg; rundRechteck(g, q.x, q.y, q.w, q.h, 6); g.fill();
+      g.strokeStyle = 'rgba(70,35,10,.45)'; g.lineWidth = 1.5;
+      for (var m = 1; m < 3; m++) {
+        g.beginPath();
+        if (q.w > q.h) { g.moveTo(q.x + 8, q.y + q.h * m / 3); g.lineTo(q.x + q.w - 8, q.y + q.h * m / 3); }
+        else { g.moveTo(q.x + q.w * m / 3, q.y + 8); g.lineTo(q.x + q.w * m / 3, q.y + q.h - 8); }
+        g.stroke();
+      }
+      g.strokeStyle = '#5a3414'; g.lineWidth = 2; rundRechteck(g, q.x, q.y, q.w, q.h, 6); g.stroke();
+    });
+    // Grün ums Loch (Fangbereich)
+    var gg = g.createRadialGradient(b.loch.x, b.loch.y, 0, b.loch.x, b.loch.y, s.fang);
+    gg.addColorStop(0, '#5cc97a'); gg.addColorStop(1, '#3ea95d');
+    g.fillStyle = gg; g.beginPath(); g.arc(b.loch.x, b.loch.y, s.fang, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.stroke();
+    // Loch mit Tiefe
+    var lg = g.createRadialGradient(b.loch.x, b.loch.y - 4, 2, b.loch.x, b.loch.y, LOCH_R);
+    lg.addColorStop(0, '#000'); lg.addColorStop(1, '#1f2a22');
+    g.fillStyle = lg; g.beginPath(); g.arc(b.loch.x, b.loch.y, LOCH_R, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#f1f5f9'; g.lineWidth = 2.5; g.stroke();
+    // Fahne mit Schatten und Bahnnummer
+    var fh = 52;
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(b.loch.x, b.loch.y); g.lineTo(b.loch.x + 22, b.loch.y - 16); g.stroke();
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 3.5;
+    g.beginPath(); g.moveTo(b.loch.x, b.loch.y - 2); g.lineTo(b.loch.x, b.loch.y - fh); g.stroke();
+    g.fillStyle = '#ef4444';
+    g.beginPath(); g.moveTo(b.loch.x + 1, b.loch.y - fh); g.quadraticCurveTo(b.loch.x + 18, b.loch.y - fh - 4, b.loch.x + 34, b.loch.y - fh + 6);
+    g.lineTo(b.loch.x + 34, b.loch.y - fh + 26); g.quadraticCurveTo(b.loch.x + 18, b.loch.y - fh + 18, b.loch.x + 1, b.loch.y - fh + 22); g.closePath(); g.fill();
+    g.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(spiel.bahnNr), b.loch.x + 17, b.loch.y - fh + 12);
+  }
+
+  function rundRechteck(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  function etikett(g, text, x, y, hinter, vorn) {
+    g.font = '700 22px "Atkinson Hyperlegible", system-ui, sans-serif';
+    var tw = g.measureText(text).width, bw = tw + 16, bh = 30;
+    x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, x)); y = Math.max(bh / 2 + 4, Math.min(H - bh / 2 - 4, y));
+    g.fillStyle = hinter; rundRechteck(g, x - bw / 2, y - bh / 2, bw, bh, 8); g.fill();
+    g.fillStyle = vorn; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1);
+  }
+
+  function winkelBogen(g, p, w, r, farbe) {
+    g.strokeStyle = farbe; g.lineWidth = 3;
+    g.beginPath(); g.arc(p.x, p.y, r, 0, -rad(w), true); g.stroke();
+  }
+
+  function zeichnen() {
+    if (!cv.width) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bahnLayer, 0, 0);
+    if (!spiel) return;
+    ctx.setTransform(skala * dpr, 0, 0, skala * dpr, 0, 0);
+    var team = spiel.teams[spiel.dran], p = team.pos, s = STUFEN[einst.stufe];
+    var ruht = !anim && !team.fertig;
+
+    // Rückmeldung zum letzten Schlag: richtige Richtung zum Loch
+    if (rueck && !anim) {
+      ctx.save(); ctx.setLineDash([10, 9]); ctx.strokeStyle = 'rgba(250,204,21,.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(rueck.von.x, rueck.von.y); ctx.lineTo(rueck.loch.x, rueck.loch.y); ctx.stroke(); ctx.restore();
+      var mitte = { x: (rueck.von.x + rueck.loch.x) / 2, y: (rueck.von.y + rueck.loch.y) / 2 };
+      etikett(ctx, 'richtig: ' + rueck.winkel + '°', mitte.x, mitte.y - 24, '#facc15', '#111');
+    }
+
+    if (ruht && !ergebnis) {
+      // Winkelmesser
+      var hilfe = spiel.hilfeAn ? s.hilfe : 'aus';
+      if (spiel.hilfeZwang) hilfe = 'voll';
+      if (hilfe !== 'aus') {
+        var R = 78;
+        ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke();
+        for (var t = 0; t < 360; t += (hilfe === 'voll' ? 10 : 45)) {
+          var lang = t % 90 === 0 ? 16 : (t % 30 === 0 || hilfe === 'striche' ? 11 : 6);
+          var c = Math.cos(rad(t)), sn = -Math.sin(rad(t));
+          ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = t % 90 === 0 ? 3 : 2;
+          ctx.beginPath(); ctx.moveTo(p.x + c * (R - lang), p.y + sn * (R - lang)); ctx.lineTo(p.x + c * R, p.y + sn * R); ctx.stroke();
+          if (hilfe === 'voll' && t % 30 === 0 && t !== 0) {
+            ctx.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif';
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(String(t), p.x + c * (R + 17), p.y + sn * (R + 17));
+          }
+        }
+      }
+      // 0°-Linie mit Drehrichtung
+      ctx.save(); ctx.setLineDash([9, 7]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      var strahl = Math.max(50, Math.min(120, W - p.x - 40));
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + strahl, p.y); ctx.stroke(); ctx.restore();
+      ctx.font = '700 17px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle = '#fff';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('0°', p.x + strahl + 5, p.y);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, -rad(40), true); ctx.stroke();
+      var ax = p.x + Math.cos(rad(40)) * 34, ay = p.y - Math.sin(rad(40)) * 34;
+      ctx.fillStyle = '#fff'; ctx.beginPath();
+      ctx.moveTo(ax - 9, ay - 1); ctx.lineTo(ax + 2, ay + 9); ctx.lineTo(ax + 3, ay - 6); ctx.closePath(); ctx.fill();
+
+      // Ziellinie beim Eingeben (Übungsmodus)
+      if (einst.ziel === 'an' && eingabe !== '') {
+        var w = parseInt(eingabe, 10);
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(rad(w)) * 170, p.y - Math.sin(rad(w)) * 170); ctx.stroke();
+        winkelBogen(ctx, p, w, 52, team.farbe);
+      }
+    }
+
+    // Spur des laufenden Schlags
+    if (anim) {
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      var pk = anim.sim.punkte;
+      for (var i = 0; i <= anim.index; i += 9) { ctx.beginPath(); ctx.arc(pk[i].x, pk[i].y, 2.4, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    // Bälle (der aktive zuletzt)
+    spiel.teams.forEach(function (tm, k) { if (k !== spiel.dran) ball(tm); });
+    ball(team);
+    if (effekt) effektZeichnen();
+  }
+
+  function effektZeichnen() {
+    var t = Math.min(1, (performance.now() - effekt.t0) / 700), e = 1 - Math.pow(1 - t, 3);
+    var wasser = effekt.art === 'wasser';
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    for (var r = 0; r < 2; r++) {
+      ctx.strokeStyle = (wasser ? 'rgba(219,234,254,' : 'rgba(255,255,255,') + (0.9 * (1 - t)) + ')';
+      ctx.beginPath(); ctx.arc(effekt.x, effekt.y, 12 + e * (wasser ? 34 : 46) * (r ? 0.6 : 1), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (!wasser) {
+      for (var i = 0; i < 10; i++) {
+        var w = i / 10 * Math.PI * 2 + 0.3, d = 16 + e * 52;
+        ctx.fillStyle = ['#facc15', '#f97316', '#ffffff', '#ec4899', '#3b82f6'][i % 5];
+        ctx.globalAlpha = 1 - t;
+        ctx.beginPath(); ctx.arc(effekt.x + Math.cos(w) * d, effekt.y + Math.sin(w) * d, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function effektStarten(x, y, art) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    effekt = { x: x, y: y, art: art, t0: performance.now() };
+    (function lauf() {
+      if (!effekt) return;
+      zeichnen();
+      if (performance.now() - effekt.t0 < 700) requestAnimationFrame(lauf); else { effekt = null; zeichnen(); }
+    })();
+  }
+
+  function ball(tm) {
+    if (tm.fertig && !(anim && anim.team === tm)) return;
+    var p = (anim && anim.team === tm) ? anim.pos : tm.pos, r = BALL_R * ((anim && anim.team === tm) ? anim.groesse : 1);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(p.x + 2.5, p.y + 3.5, r, 0, Math.PI * 2); ctx.fill();
+    var bg = ctx.createRadialGradient(p.x - r * .4, p.y - r * .45, r * .1, p.x, p.y, r);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, tm.farbe); bg.addColorStop(1, tm.farbe);
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(11,13,16,.85)'; ctx.lineWidth = 2; ctx.stroke();
+    if (tm === spiel.teams[spiel.dran] && !anim) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // ---------- Spielablauf ----------
+  function spielStarten() {
+    var teams = [];
+    for (var i = 0; i < einst.teams; i++) teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + FARBEN[i].name, farbe: FARBEN[i].f, schlaege: [], pos: null, fertig: false });
+    spiel = { bahnNr: 0, bahn: null, teams: teams, dran: 0, hilfeAn: STUFEN[einst.stufe].hilfe !== 'aus', hilfeZwang: false };
+    $('hilfeKnopf').setAttribute('aria-pressed', String(spiel.hilfeAn));
+    $('einstellungen').hidden = true; $('auswertung').hidden = true;
+    naechsteBahn();
+  }
+
+  function naechsteBahn() {
+    spiel.bahnNr++;
+    spiel.bahn = neueBahn();
+    spiel.teams.forEach(function (t) { t.pos = { x: spiel.bahn.start.x, y: spiel.bahn.start.y }; t.fertig = false; t.schlaege.push(0); });
+    spiel.dran = (spiel.bahnNr - 1) % spiel.teams.length;
+    eingabe = ''; rueck = null; ergebnis = false;
+    $('bahnEnde').hidden = true;
+    meldung(spiel.teams.length > 1 ? 'Alle starten am selben Punkt. Es wird abwechselnd geschlagen.' : 'Ziel: mit möglichst wenigen Schlägen einlochen.');
+    groesse(); oberflaeche();
+  }
+
+  function meldung(html) { $('meldung').innerHTML = html; }
+
+  function oberflaeche() {
+    $('bahnText').textContent = spiel.bahnNr + '/' + einst.bahnen;
+    var t = spiel.teams[spiel.dran];
+    $('dranFarbe').style.background = t.farbe;
+    $('dranName').textContent = spiel.teams.length > 1 ? (ergebnis ? 'Als Nächstes: ' + t.name : t.name + ' ist dran') : (ergebnis ? 'Gleich geht’s weiter' : 'Du bist dran');
+    $('dranName').title = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
+    $('dranSchlag').textContent = 'Schlag ' + (t.schlaege[spiel.bahnNr - 1] + 1);
+    var a = $('anzeige');
+    a.textContent = (eingabe === '' ? '?' : eingabe) + '°';
+    a.classList.toggle('leer', eingabe === '');
+    $('los').textContent = ergebnis ? 'Weiter' : 'Abschlagen';
+    $('los').disabled = !!anim || (!ergebnis && eingabe === '');
+    var pk = $('punkte'); pk.innerHTML = '';
+    if (spiel.teams.length > 1) spiel.teams.forEach(function (tm, k) {
+      var sp = document.createElement('span'); if (k === spiel.dran) sp.className = 'dran';
+      var i = document.createElement('i'); i.style.background = tm.farbe; sp.appendChild(i);
+      sp.appendChild(document.createTextNode(String(summe(tm))));
+      sp.title = tm.name + ': ' + summe(tm) + ' Schläge'; pk.appendChild(sp);
+    });
+    $('punkteKlein').innerHTML = pk.innerHTML;
+  }
+
+  function summe(t) { return t.schlaege.reduce(function (a, b) { return a + b; }, 0); }
+
+  function taste(z) {
+    if (anim || !spiel) return;
+    if (z === 'c') eingabe = '';
+    else if (z === 'b') eingabe = eingabe.slice(0, -1);
+    else {
+      var neu = (eingabe === '0' ? '' : eingabe) + z;
+      if (neu.length > 3 || parseInt(neu, 10) > 359) return;
+      eingabe = neu;
+    }
+    if (ergebnis) ergebnisWeg();
+    oberflaeche(); zeichnen();
+  }
+
+  function fein(d) {
+    if (anim || !spiel) return;
+    var w = eingabe === '' ? 0 : parseInt(eingabe, 10);
+    w = ((w + d) % 360 + 360) % 360;
+    if (ergebnis) ergebnisWeg();
+    eingabe = String(w); oberflaeche(); zeichnen();
+  }
+
+  function ergebnisWeg() { ergebnis = false; rueck = null; meldung(''); }
+  function weiter() { ergebnisWeg(); oberflaeche(); zeichnen(); }
+
+  function abschlagen() {
+    if (anim || !spiel) return;
+    if (ergebnis) { weiter(); return; }
+    if (eingabe === '') return;
+    var team = spiel.teams[spiel.dran], winkel = parseInt(eingabe, 10);
+    var von = { x: team.pos.x, y: team.pos.y };
+    var richtig = Math.round(winkelVon(von, spiel.bahn.loch));
+    var sim = simuliere(von, winkel);
+    team.schlaege[spiel.bahnNr - 1]++;
+    anim = { team: team, sim: sim, index: 0, pos: { x: von.x, y: von.y }, groesse: 1, start: performance.now(), von: von, winkel: winkel, richtig: richtig };
+    anim.dauer = Math.min(1700, 500 + sim.punkte.length * 3.2);
+    $('los').disabled = true;
+    requestAnimationFrame(schritt);
+  }
+
+  function schritt(jetzt) {
+    var a = anim, n = a.sim.punkte.length - 1;
+    var t = Math.max(0, Math.min(1, (jetzt - a.start) / a.dauer));
+    var e = 1 - Math.pow(1 - t, 2.2);   // rollt aus
+    a.index = Math.round(e * n);
+    a.pos = a.sim.punkte[a.index];
+    if (t >= 1 && a.sim.ende === 'drin') {
+      // in das Loch hineinziehen
+      var tt = Math.max(0, Math.min(1, (jetzt - a.start - a.dauer) / 260)), l = spiel.bahn.loch, q = a.sim.punkte[n];
+      a.pos = { x: q.x + (l.x - q.x) * tt, y: q.y + (l.y - q.y) * tt }; a.groesse = 1 - tt * 0.45;
+      zeichnen();
+      if (tt < 1) { requestAnimationFrame(schritt); return; }
+    } else {
+      zeichnen();
+      if (t < 1) { requestAnimationFrame(schritt); return; }
+    }
+    schlagFertig();
+  }
+
+  function schlagFertig() {
+    var a = anim, team = a.team, s = STUFEN[einst.stufe];
+    var abw = Math.abs(((a.winkel - a.richtig) % 360 + 540) % 360 - 180);
+    var name = spiel.teams.length > 1 ? team.name + ': ' : '';
+    var nr = team.schlaege[spiel.bahnNr - 1];
+    anim = null;
+    // Gegen Abgucken: Der richtige Winkel bleibt geheim, solange ein anderes Team noch vom selben Punkt abschlägt.
+    var geheim = spiel.teams.some(function (t) { return t !== team && !t.fertig && dist(t.pos, a.von) < 1; });
+    var GEHEIM = ' <span class="knapp">Der richtige Winkel wird verraten, wenn alle von hier abgeschlagen haben.</span>';
+    if (a.sim.ende === 'drin') {
+      team.fertig = true; team.pos = { x: spiel.bahn.loch.x, y: spiel.bahn.loch.y };
+      effektStarten(spiel.bahn.loch.x, spiel.bahn.loch.y, 'loch');
+      meldung('<b>' + esc(name) + '</b><span class="gut">Eingelocht mit ' + nr + (nr === 1 ? ' Schlag!' : ' Schlägen!') + '</span>' +
+        (abw > 0 && !geheim ? ' Genau wären ' + a.richtig + '° gewesen.' : ''));
+      rueck = null;
+    } else {
+      if (a.sim.ende === 'wasser') {
+        team.schlaege[spiel.bahnNr - 1]++;
+        var nassBei = a.sim.punkte[a.sim.punkte.length - 1];
+        effektStarten(nassBei.x, nassBei.y, 'wasser');
+        team.pos = a.von;
+        meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz.' + (geheim ? GEHEIM : ' Zum Loch wären es <b>' + a.richtig + '°</b> gewesen.'));
+      } else {
+        team.pos = a.sim.punkte[a.sim.punkte.length - 1];
+        var txt = abw <= 5 ? '<span class="knapp">Ganz knapp!</span>' : abw <= 15 ? '<span class="knapp">Nicht schlecht.</span>' : 'Daneben.';
+        meldung('<b>' + esc(name) + '</b>' + txt + (spiel.teams.length > 1 ? ' Ihr hattet ' : ' Du hattest ') + a.winkel + '°' + (geheim ? '.' + GEHEIM : ', zum Loch wären es <b>' + a.richtig + '°</b> gewesen (' + abw + '° daneben).'));
+      }
+      rueck = geheim ? null : { von: a.von, loch: spiel.bahn.loch, winkel: a.richtig };
+      if (team.schlaege[spiel.bahnNr - 1] >= s.max) {
+        team.schlaege[spiel.bahnNr - 1] = s.max; team.fertig = true;
+        meldung($('meldung').innerHTML + ' Höchstzahl von ' + s.max + ' Schlägen erreicht.');
+        rueck = null;
+      }
+    }
+    eingabe = ''; ergebnis = true;
+    var offen = spiel.teams.filter(function (t) { return !t.fertig; });
+    if (!offen.length) { oberflaeche(); zeichnen(); setTimeout(bahnFertig, 900); return; }
+    // nächstes Team, das noch nicht eingelocht hat
+    var k = spiel.dran;
+    do { k = (k + 1) % spiel.teams.length; } while (spiel.teams[k].fertig);
+    spiel.dran = k;
+    oberflaeche(); zeichnen();
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function tabelle(bisBahn) {
+    var h = '<table><thead><tr><th></th>';
+    for (var i = 1; i <= bisBahn; i++) h += '<th>' + i + '</th>';
+    h += '<th class="summe">Summe</th></tr></thead><tbody>';
+    spiel.teams.forEach(function (t) {
+      h += '<tr><td><span class="teamname"><i style="background:' + t.farbe + '"></i>' + esc(t.name) + '</span></td>';
+      for (var i = 0; i < bisBahn; i++) h += '<td>' + t.schlaege[i] + '</td>';
+      h += '<td class="summe">' + summe(t) + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
+  function bahnFertig() {
+    if (spiel.bahnNr >= einst.bahnen) { auswertung(); return; }
+    $('bahnEndeTitel').textContent = 'Bahn ' + spiel.bahnNr + ' geschafft';
+    $('bahnEndeTabelle').innerHTML = tabelle(spiel.bahnNr);
+    $('bahnEnde').hidden = false;
+    $('weiterKnopf').focus();
+  }
+
+  function auswertung() {
+    $('bahnEnde').hidden = true;
+    var sortiert = spiel.teams.slice().sort(function (a, b) { return summe(a) - summe(b); });
+    var best = summe(sortiert[0]);
+    var sieger = sortiert.filter(function (t) { return summe(t) === best; });
+    var text;
+    if (spiel.teams.length === 1) text = 'Geschafft: ' + best + ' Schläge auf ' + einst.bahnen + ' Bahnen.';
+    else if (sieger.length > 1) text = 'Unentschieden mit je ' + best + ' Schlägen!';
+    else text = sieger[0].name + ' gewinnt mit ' + best + ' Schlägen!';
+    $('sieger').textContent = text;
+    $('auswertungTabelle').innerHTML = tabelle(einst.bahnen);
+    var schnitt = (spiel.teams.reduce(function (a, t) { return a + summe(t); }, 0) / spiel.teams.length / einst.bahnen).toFixed(1).replace('.', ',');
+    $('auswertungInfo').textContent = 'Im Schnitt ' + schnitt + ' Schläge pro Bahn. Stufe: ' + einst.stufe.charAt(0).toUpperCase() + einst.stufe.slice(1) + '.';
+    $('auswertung').hidden = false;
+  }
+
+  // ---------- Einstellungen ----------
+  function wahl(id, key, zahl) {
+    var box = $(id);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      box.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      einst[key] = zahl ? parseInt(b.dataset.v, 10) : b.dataset.v;
+      if (key === 'stufe') $('stufeInfo').textContent = STUFEN[einst.stufe].info;
+    });
+  }
+  wahl('wahlStufe', 'stufe'); wahl('wahlTeams', 'teams', true); wahl('wahlBahnen', 'bahnen', true); wahl('wahlZiel', 'ziel');
+  $('stufeInfo').textContent = STUFEN.leicht.info;
+
+  $('startKnopf').addEventListener('click', spielStarten);
+  $('nochmalKnopf').addEventListener('click', spielStarten);
+  $('einstellKnopf').addEventListener('click', function () { $('auswertung').hidden = true; $('einstellungen').hidden = false; });
+  $('neuKnopf').addEventListener('click', function () { if (anim) return; $('bahnEnde').hidden = true; $('einstellungen').hidden = false; });
+  $('weiterKnopf').addEventListener('click', naechsteBahn);
+  $('hilfeKnopf').addEventListener('click', function () {
+    if (!spiel) return;
+    var s = STUFEN[einst.stufe];
+    if (s.hilfe === 'aus') { spiel.hilfeZwang = !spiel.hilfeZwang; spiel.hilfeAn = spiel.hilfeZwang; }
+    else spiel.hilfeAn = !spiel.hilfeAn;
+    this.setAttribute('aria-pressed', String(spiel.hilfeAn));
+    zeichnen();
+  });
+  $('tasten').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) taste(b.dataset.z); });
+  $('fein').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) fein(parseInt(b.dataset.d, 10)); });
+  $('los').addEventListener('click', abschlagen);
+  document.addEventListener('keydown', function (e) {
+    if (!$('einstellungen').hidden || !$('auswertung').hidden) return;
+    if (!$('bahnEnde').hidden) { if (e.key === 'Enter') { e.preventDefault(); naechsteBahn(); } return; }
+    if (/^[0-9]$/.test(e.key)) taste(e.key);
+    else if (e.key === 'Backspace') { e.preventDefault(); taste('b'); }
+    else if (e.key === 'Escape') taste('c');
+    else if (e.key === 'Enter') { e.preventDefault(); abschlagen(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); fein(e.shiftKey ? 5 : 1); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); fein(e.shiftKey ? -5 : -1); }
+  });
+  document.addEventListener('themawechsel', zeichnen);
+  if (window.ResizeObserver) new ResizeObserver(groesse).observe($('feld'));
+  window.addEventListener('resize', groesse);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { zeichnen(); });
+  groesse();
+})();
+</script>
+</html>
