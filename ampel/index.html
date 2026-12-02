@@ -1087,14 +1087,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         const f = objs[k], o = f.o, isPlanet = o.k === "planet";
         if ((pass === 0) !== isPlanet) continue;
         const s = ssprites[f.key], L = s.L;
-        const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : .7);
+        const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : isPlanet ? .35 : .5);   // gemächlich, Planeten besonders langsam
         f.x += f.dir * v * dt;
         let vy = 0;
         if (!f.leaving) {
           if (f.x > W - L * .6 && f.dir > 0 && f.x < W + L * .2) f.dir = -1;
           else if (f.x < L * .6 && f.dir < 0 && f.x > -L * .2) f.dir = 1;
           if (Math.abs(f.y - f.ty) < 4) f.ty = H * (.1 + Math.random() * .65);
-          vy = Math.sign(f.ty - f.y) * Math.min(Math.abs(f.ty - f.y), H * (isPlanet ? .006 : .025) * dt);
+          vy = Math.sign(f.ty - f.y) * Math.min(Math.abs(f.ty - f.y), H * (isPlanet ? .004 : .018) * dt);
           f.y += vy;
         } else if (f.x < -L * 1.5 || f.x > W + L * 1.5) { objs.splice(k, 1); continue; }
         let sx = 1, ang = 0, y = f.y;
@@ -1103,10 +1103,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           f.tilt += ((vy / Math.max(dt, .001)) / (H * .025) * .15 - f.tilt) * Math.min(1, dt * 2); ang = f.tilt * f.dir;
           y += Math.sin(t * 1.2 + f.ph) * H * .006;
         } else if (o.k === "ufo" || o.k === "mother") {
-          y += Math.sin(t * 1.6 + f.ph) * H * .015; ang = Math.sin(t * 1.1 + f.ph) * .08 + f.dir * (f.leaving ? .25 : .06);
+          y += Math.sin(t * 1.2 + f.ph) * H * .015; ang = Math.sin(t * .8 + f.ph) * .08 + f.dir * (f.leaving ? .25 : .06);
         } else if (o.k === "sat" || o.k === "astro") {
-          f.rot += dt * .35 * f.dir; ang = f.rot; y += Math.sin(t * .7 + f.ph) * H * .01;
-        } else { y += Math.sin(t * .4 + f.ph) * H * .006; }
+          f.rot += dt * .2 * f.dir; ang = f.rot; y += Math.sin(t * .5 + f.ph) * H * .01;
+        } else { y += Math.sin(t * .3 + f.ph) * H * .006; }
         const cs = Math.cos(ang), sn = Math.sin(ang);
         // Flamme der Rakete (flackert, wird pro Bild gezeichnet)
         if (o.k === "rocket") {
@@ -1511,7 +1511,20 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   // Sitzplätze für Vögel oben auf den Kronen
   const PERCH = [-.12, .02, .13];
   const perchPt = (id) => { const tr = trees[Math.floor(id / 3)], dx = PERCH[id % 3]; return { x: tr.x + dx * B * tr.s, y: groundY - tr.ah - B * tr.s * (.02 + .035 * Math.sqrt(1 - (dx / .2) ** 2)) + 1 }; };
+  // Rücken großer Tiere, auf denen Vögel landen und picken (x, y relativ zu L)
+  const BACK = { rhino: [-.05, -.57], elephant: [-.08, -.74], hippo: [-.02, -.53], giraffe: [-.12, -.84], zebra: [-.06, -.65] };
+  function backPt(h) {
+    const s = fsprites[h.key], sc = scAt(h.y), L = s.L * sc, b = BACK[h.o.k];
+    return { x: h.x + h.turn * b[0] * L, y: h.y + b[1] * L, sc };
+  }
+  const hostOk = (h) => animals.includes(h) && !h.leaving && (h.mode === "walk" || h.mode === "drink" || h.mode === "toWater");
   function birdNext(a) {
+    a.host = null;
+    if (Math.random() < .4) {
+      const busy = animals.filter((b) => b.o.k === "bird" && b.host).map((b) => b.host);
+      const hosts = animals.filter((h) => BACK[h.o.k] && hostOk(h) && !busy.includes(h) && h.x > 0 && h.x < W);
+      if (hosts.length) { a.host = hosts[Math.floor(Math.random() * hosts.length)]; a.spot = null; a.mode = "fly"; return; }
+    }
     const used = animals.filter((b) => b !== a && b.o.k === "bird" && b.spot != null).map((b) => b.spot);
     const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((id) => !used.includes(id) && id !== a.spot);
     if (free.length && Math.random() < .7) a.spot = free[Math.floor(Math.random() * free.length)];
@@ -1519,18 +1532,25 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     a.mode = "fly";
   }
   function updBird(a, dt) {
-    if (a.leaving && !a.gone) { a.gone = true; a.spot = null; a.mode = "fly"; a.tx = a.dir > 0 ? W + 80 : -80; a.tyy = -60; }
-    if (a.mode === "perch") {
+    if (a.leaving && !a.gone) { a.gone = true; a.spot = null; a.host = null; a.mode = "fly"; a.tx = a.dir > 0 ? W + 80 : -80; a.tyy = -60; }
+    if (a.host && !hostOk(a.host)) birdNext(a);        // Tier läuft weg: Vogel fliegt auf
+    if (a.mode === "ride") {
+      const bp = backPt(a.host); a.x = bp.x; a.y = bp.y; a.dir = a.host.dir;
+      if ((a.timer -= dt) <= 0) birdNext(a);
+    } else if (a.mode === "perch") {
       const pp = perchPt(a.spot); a.x = pp.x; a.y = pp.y;
       a.timer -= dt; if (Math.random() < dt * .25) a.dir = -a.dir;
       if (a.timer <= 0) birdNext(a);
     } else {
       if (a.spot != null) { const pp = perchPt(a.spot); a.tx = pp.x; a.tyy = pp.y; }
+      else if (a.host) { const bp = backPt(a.host); a.tx = bp.x; a.tyy = bp.y; }
       const dx = a.tx - a.x, dy = a.tyy - a.y, d = Math.hypot(dx, dy), sp = B * (a.gone ? .7 : .3) * dt;
       if (d <= sp) {
         a.x = a.tx; a.y = a.tyy;
         if (a.gone) return true;
-        if (a.spot != null) { a.mode = "perch"; a.timer = 6 + Math.random() * 10; } else birdNext(a);
+        if (a.spot != null) { a.mode = "perch"; a.timer = 6 + Math.random() * 10; }
+        else if (a.host) { a.mode = "ride"; a.timer = 7 + Math.random() * 8; }
+        else birdNext(a);
       } else { a.x += dx / d * sp; a.y += dy / d * sp; if (Math.abs(dx) > 2) a.dir = Math.sign(dx); }
     }
     a.turn += (a.dir - a.turn) * Math.min(1, dt * 6);
@@ -1574,6 +1594,22 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function rebuildSafari() { animals = []; for (let i = 0; i < aq.n; i++) animals.push(makeSafariAnimal(i, false)); drinkIn = 6; }
 
+  function drawBird(a, t) {
+    const s = fsprites[a.key], ride = a.mode === "ride", sc = ride ? .8 * scAt(a.host.y) : .7, L = s.L * sc, fly = a.mode === "fly";
+    const yy = a.y + (fly ? Math.sin(t * 3 + a.ph) * 3 : 0), f = Math.sin(t * 14 + a.ph);
+    const peck = ride ? Math.max(0, Math.sin(t * 5 + a.ph)) ** 3 * .5 : 0;   // pickt ab und zu
+    if (fly) {
+      g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
+      g.fillStyle = "#1e3a8a"; g.beginPath(); g.moveTo(L * .12, -L * .4); g.lineTo(-L * .1, -L * .4 - L * .55 * Math.sin(t * 14 + a.ph - .5)); g.lineTo(-L * .12, -L * .36); g.closePath(); g.fill();
+    }
+    g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, yy * DPR);
+    if (peck) g.rotate(peck);
+    g.drawImage(s.c, -s.cx, -s.cy);
+    if (fly) {
+      g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
+      g.fillStyle = "#2563eb"; g.beginPath(); g.moveTo(L * .08, -L * .4); g.lineTo(-L * .18, -L * .4 - L * .6 * f); g.lineTo(-L * .2, -L * .36); g.closePath(); g.fill();
+    }
+    }
   function drawSafari(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(fbg, 0, 0);
@@ -1648,21 +1684,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       g.setTransform(sc, 0, 0, sc, p.x * DPR, p.y * DPR); g.rotate(sw);
       g.drawImage(hangSprite.c, -hangSprite.ax, -hangSprite.ay);
     }
-    for (const a of animals) {
-      if (a.o.k !== "bird") continue;
-      const s = fsprites[a.key], sc = .7, L = s.L * sc, fly = a.mode === "fly";
-      const yy = a.y + (fly ? Math.sin(t * 3 + a.ph) * 3 : 0), f = Math.sin(t * 14 + a.ph);
-      if (fly) {
-        g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
-        g.fillStyle = "#1e3a8a"; g.beginPath(); g.moveTo(L * .12, -L * .4); g.lineTo(-L * .1, -L * .4 - L * .55 * Math.sin(t * 14 + a.ph - .5)); g.lineTo(-L * .12, -L * .36); g.closePath(); g.fill();
-      }
-      g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, yy * DPR);
-      g.drawImage(s.c, -s.cx, -s.cy);
-      if (fly) {
-        g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
-        g.fillStyle = "#2563eb"; g.beginPath(); g.moveTo(L * .08, -L * .4); g.lineTo(-L * .18, -L * .4 - L * .6 * f); g.lineTo(-L * .2, -L * .36); g.closePath(); g.fill();
-      }
-    }
+    for (const a of animals) if (a.o.k === "bird" && a.mode !== "ride") drawBird(a, t);
     const order = animals.filter((a) => a.o.k !== "bird" && !TREE_MODES[a.mode]).sort((p, q) => p.y - q.y);
     for (const a of order) {
       const s = fsprites[a.key], sc = scAt(a.y), L = s.L * sc;
@@ -1707,6 +1729,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         g.translate(qx, qy); g.rotate(a.tilt); g.translate(-qx, -qy);
       }
       g.drawImage(s.c, -s.cx, -s.cy);
+      for (const b of animals) if (b.host === a && b.mode === "ride") drawBird(b, t);   // Vogel auf dem Rücken
     }
     // hohes Gras im Vordergrund, wiegt leicht
     for (const p of grassFront) {
