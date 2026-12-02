@@ -1405,13 +1405,6 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
             const gs = L * .55; g.drawImage(glowV, -gs / 2, L * .02, gs, gs * .6);
             g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
           }
-          // Lichter leuchten ruhig (kein Blinken)
-          for (let q = 0; q < n; q++) {
-            const lx = -w + (2 * w) * q / (n - 1), lr = Math.max(2, L * .018) * 1.2;
-            g.globalCompositeOperation = "lighter"; g.globalAlpha = .6; g.drawImage(glowY, lx - lr * 3.5, hh - lr * 3.5, lr * 7, lr * 7); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
-            g.fillStyle = q % 3 === 0 ? "#fef08a" : (q % 2 ? "#fca5a5" : "#93c5fd");
-            g.beginPath(); g.arc(lx, hh, lr, 0, 6.3); g.fill();
-          }
           if (o.k === "ufo") {
             const hg = L * .24, a = -1.1 + Math.sin(t * 7 + f.ph) * .5, ax = hg * .35, ay = -hg * .8, al = hg * .55;
             g.strokeStyle = "#4ade80"; g.lineCap = "round"; g.lineWidth = Math.max(2, hg * .13);
