@@ -205,7 +205,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       <div class="hud-next" id="aqNext">Nächster Fisch: –</div>
       <div class="hud-bar"><div id="aqBar"></div></div>
     </div>
-    <div class="credit" id="aqCredit" hidden>Fotos: NASA, ESA, CSA, STScI (Webb) · NASA/JPL/Space Science Institute · NASA Goddard</div>
+    <div class="credit" id="aqCredit" hidden>Fotos: NASA, ESA, CSA, STScI (Webb) · NASA/JPL/Space Science Institute · NASA Goddard · NASA/JSC · NASA/JPL-Caltech/UCLA/MPS/DLR/IDA</div>
     <div class="tank-msg" id="aqMsg">Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.</div>
     <div class="tank-pop" id="aqPop" hidden></div>
   </div>
@@ -826,21 +826,21 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   // Auch hier wird alles vorgezeichnet; pro Bild nur Bilder verschieben plus Flammen und Blinklichter.
   const SPACE = [
     [ // klein
-      { k: "sat", L: .1, sp: .045 },
-      { k: "ufo", L: .085, sp: .075, col: "#f472b6", glass: "#a5f3fc" },
-      { k: "astro", L: .075, sp: .04 }
+      { k: "sat", L: .11, sp: .045, photo: "hubble" },
+      { k: "astro", L: .075, sp: .04, photo: "astronaut" },
+      { k: "sat", L: .1, sp: .05, photo: "sojus" }
     ],
     [ // mittel
-      { k: "rocket", L: .16, sp: .1, col: "#ef4444" },
-      { k: "ufo", L: .15, sp: .065, col: "#22c55e", glass: "#bbf7d0" },
-      { k: "rocket", L: .15, sp: .1, col: "#3b82f6" }
+      { k: "rocket", L: .17, sp: .1, col: "#ef4444", photo: "rakete" },
+      { k: "sat", L: .15, sp: .045, photo: "sojus" },
+      { k: "rocket", L: .15, sp: .1, col: "#3b82f6", photo: "rakete" }
     ],
     [ // groß
       { k: "planet", L: .2, sp: .018, col: "#fbbf24", col2: "#b45309", ring: "#fde68a", bands: true, photo: "saturn" },
       { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true, photo: "erde" }
     ],
     [ // sehr groß
-      { k: "mother", L: .17, sp: .03, col: "#7c3aed" },
+      { k: "station", L: .26, sp: .025, photo: "iss" },
       { k: "planet", L: .27, sp: .014, col: "#e7c9a0", col2: "#8a5a3b", bands: true, map: "jupiter-karte" }
     ]
   ];
@@ -849,27 +849,6 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   let world = ["space", "safari"].includes(aq.world) ? aq.world : "aqua";
   let objs = [], sbg = null, ssprites = {}, twinkles = [], starImg = null, streakImg = null, shoot = null, shootIn = 4;
 
-  function drawUfo(x, L, o, big) {
-    const w = L / 2, hgt = L * (big ? .2 : .24);
-    // Glaskuppel
-    const dg = x.createRadialGradient(-w * .2, -hgt * 1.4, 1, 0, -hgt * .8, w * .6);
-    dg.addColorStop(0, "#ffffff"); dg.addColorStop(.4, o.glass || "#c4b5fd"); dg.addColorStop(1, "rgba(120,140,200,.6)");
-    x.fillStyle = dg; x.beginPath(); x.ellipse(0, -hgt * .45, w * (big ? .34 : .45), hgt * (big ? 1.2 : 1.5), 0, Math.PI, 0); x.fill();
-    if (!big) { // kleines Wesen in der Kuppel
-      x.fillStyle = "#4ade80"; x.beginPath(); x.arc(0, -hgt * .9, hgt * .45, 0, 6.3); x.fill();
-      x.fillStyle = "#111"; x.beginPath(); x.arc(-hgt * .16, -hgt * .95, hgt * .1, 0, 6.3); x.arc(hgt * .16, -hgt * .95, hgt * .1, 0, 6.3); x.fill();
-    }
-    // Untertasse
-    const sg = x.createLinearGradient(0, -hgt, 0, hgt);
-    sg.addColorStop(0, "#e5e7eb"); sg.addColorStop(.5, "#9ca3af"); sg.addColorStop(1, "#4b5563");
-    x.fillStyle = sg; x.beginPath(); x.ellipse(0, 0, w, hgt * .7, 0, 0, 6.3); x.fill();
-    x.fillStyle = o.col; x.beginPath(); x.ellipse(0, hgt * .05, w * .98, hgt * .22, 0, 0, 6.3); x.fill();
-    x.fillStyle = "#374151"; x.beginPath(); x.ellipse(0, hgt * .55, w * .45, hgt * .25, 0, 0, 6.3); x.fill();
-    if (big) { // Fensterreihe am Mutterschiff
-      x.fillStyle = "#fde047";
-      for (let k = -3; k <= 3; k++) { x.beginPath(); x.ellipse(k * w * .2, -hgt * .3, w * .05, hgt * .12, 0, 0, 6.3); x.fill(); }
-    }
-  }
   function drawRocket(x, L, o) {
     const h = L * .3;
     // Flossen
@@ -936,16 +915,18 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   // --- Planeten: Oberfläche als Streifen, der sich langsam dreht; Licht, Schatten und Ringe vorgezeichnet ---
   // Echte Fotos von NASA (gemeinfrei, Bildnachweis unten im Weltall)
-  const IMG = {}, IMG_NAMES = ["weltraum-nebel", "erde", "saturn", "jupiter-karte", "mond-karte"];
+  const IMG = {}, IMG_FILES = ["weltraum-nebel.jpg", "erde.jpg", "saturn.png", "jupiter-karte.jpg", "mond-karte.jpg",
+    "hubble.png", "astronaut.png", "sojus.png", "rakete.png", "iss.png", "asteroid.png"];
+  const IMG_NAMES = IMG_FILES.map((f) => f.replace(/\.\w+$/, ""));
   let imgLoad = 0, mapPix = {};
   function loadSpaceImages() {
     if (imgLoad) return; imgLoad = 1;
     let left = IMG_NAMES.length;
-    IMG_NAMES.forEach((n) => {
-      const im = new Image();
+    IMG_FILES.forEach((file, q) => {
+      const im = new Image(), n = IMG_NAMES[q];
       im.onload = () => { IMG[n] = im; if (--left === 0 && world === "space" && tankOn) resizeSpace(); };
       im.onerror = () => { --left; };
-      im.src = "bilder/" + n + ".jpg";
+      im.src = "bilder/" + file;
     });
   }
   const imgsOk = () => IMG_NAMES.every((n) => IMG[n]);
@@ -976,15 +957,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function makePhotoPlanet(o) {
     const L = o.L * B, w = L * 1.5, h = L * 1.25, im = IMG[o.photo];
     const [c, x] = mk(w, h); x.translate(w / 2, h / 2);
-    if (o.photo === "saturn") {
-      // schwarzer Hintergrund des Fotos wird durchsichtig
-      const t = document.createElement("canvas"); t.width = im.naturalWidth; t.height = im.naturalHeight;
-      const tx = t.getContext("2d"); tx.drawImage(im, 0, 0);
-      const id = tx.getImageData(0, 0, t.width, t.height), d = id.data;
-      for (let k = 0; k < d.length; k += 4) { const l = Math.max(d[k], d[k + 1], d[k + 2]); d[k + 3] = Math.max(0, Math.min(255, (l - 10) * 9)); }
-      tx.putImageData(id, 0, 0);
-      const dw = L * 1.45, dh = dw * t.height / t.width;
-      x.drawImage(t, -dw / 2, -dh / 2, dw, dh);
+    if (o.photo === "saturn") {   // freigestelltes Foto (PNG mit echter Transparenz)
+      const dw = L * 1.45, dh = dw * im.naturalHeight / im.naturalWidth;
+      x.drawImage(im, -dw / 2, -dh / 2, dw, dh);
       return { photo: true, c, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r: dh * .45 };
     }
     // Erde: Foto als Kugel mit Leuchten der Lufthülle
@@ -1119,11 +1094,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     const L = o.L * B, w = L * 1.5, h = L * 1.25;
     const [c, x] = mk(w, h);
     x.translate(w / 2, h / 2);
+    if (o.photo && imgsOk()) {   // echtes Foto, freigestellt; längste Seite = L
+      const im = IMG[o.photo], iw = im.naturalWidth, ih = im.naturalHeight, f = L / Math.max(iw, ih);
+      x.drawImage(im, -iw * f / 2, -ih * f / 2, iw * f, ih * f);
+      return { c, cx: w / 2 * DPR, cy: h / 2 * DPR, L, photo: true, hh: ih * f / 2 };
+    }
     if (o.k === "rocket") drawRocket(x, L, o);
-    else if (o.k === "ufo") drawUfo(x, L, o, false);
-    else if (o.k === "mother") drawUfo(x, L, o, true);
-    else if (o.k === "sat") drawSat(x, L);
     else if (o.k === "astro") drawAstro(x, L);
+    else drawSat(x, L);
     return { c, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
   }
   function drawPlanetFrame(s, f, x, y, k, t) {
@@ -1285,22 +1263,31 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return c;
   }
   function makeComet() {
-    const len = B * .55, hh = B * .05, [c, x] = mk(len, hh);
-    const tg = x.createLinearGradient(0, 0, len, 0);
-    tg.addColorStop(0, "rgba(125,211,252,0)"); tg.addColorStop(.7, "rgba(186,230,253,.35)"); tg.addColorStop(1, "rgba(255,255,255,.9)");
-    x.fillStyle = tg; x.beginPath(); x.moveTo(0, hh * .5); x.quadraticCurveTo(len * .6, hh * .05, len - hh * .3, hh * .25); x.lineTo(len - hh * .3, hh * .75); x.quadraticCurveTo(len * .6, hh * .95, 0, hh * .5); x.fill();
-    const hg = x.createRadialGradient(len - hh * .5, hh / 2, 0, len - hh * .5, hh / 2, hh * .5);
-    hg.addColorStop(0, "#fff"); hg.addColorStop(.4, "rgba(224,242,254,.8)"); hg.addColorStop(1, "rgba(224,242,254,0)");
-    x.fillStyle = hg; x.fillRect(len - hh, 0, hh, hh);
+    // wie ein echter Komet: heller Kern mit Hülle (Koma), breiter, leicht gebogener Staubschweif
+    // und ein schmaler, gerader bläulicher Gasschweif
+    const len = B * .7, hh = B * .16, [c, x] = mk(len, hh), cy = hh * .5, hx = len - hh * .18;
+    x.globalCompositeOperation = "lighter";
+    for (let q = 0; q < 26; q++) {   // Staubschweif aus vielen weichen Schichten
+      const p = q / 25, spread = hh * (.06 + p * .3), bend = hh * .1 * p;
+      const tg = x.createLinearGradient(0, 0, hx, 0);
+      tg.addColorStop(0, "rgba(255,244,214,0)"); tg.addColorStop(.55, "rgba(255,244,214," + (.035 * (1 - p * .6)).toFixed(3) + ")"); tg.addColorStop(1, "rgba(255,250,235," + (.12 * (1 - p * .7)).toFixed(3) + ")");
+      x.fillStyle = tg; x.beginPath(); x.moveTo(hx, cy);
+      x.quadraticCurveTo(len * .45, cy - spread * .5 + bend, 0, cy - spread + bend * 2);
+      x.lineTo(0, cy + spread * .6 + bend * 2.6);
+      x.quadraticCurveTo(len * .45, cy + spread * .35 + bend, hx, cy);
+      x.fill();
+    }
+    for (let q = 0; q < 8; q++) {   // Gasschweif: gerade, bläulich, mit feinen Strähnen
+      const off = (q - 3.5) * hh * .012, tg = x.createLinearGradient(0, 0, hx, 0);
+      tg.addColorStop(0, "rgba(96,165,250,0)"); tg.addColorStop(.6, "rgba(125,211,252,.07)"); tg.addColorStop(1, "rgba(186,230,253,.22)");
+      x.strokeStyle = tg; x.lineWidth = hh * (.008 + (q % 3) * .006); x.beginPath(); x.moveTo(hx, cy); x.lineTo(0, cy - hh * .14 + off * 2.5); x.stroke();
+    }
+    const hg = x.createRadialGradient(hx, cy, 0, hx, cy, hh * .26);   // Koma
+    hg.addColorStop(0, "rgba(255,255,255,1)"); hg.addColorStop(.12, "rgba(240,253,250,.9)"); hg.addColorStop(.4, "rgba(167,243,208,.25)"); hg.addColorStop(1, "rgba(167,243,208,0)");
+    x.fillStyle = hg; x.fillRect(hx - hh * .26, cy - hh * .26, hh * .52, hh * .52);
+    x.globalCompositeOperation = "source-over";
     return c;
   }
-  function makeBeam() {
-    const [c, x] = mk(64, 96), bg2 = x.createLinearGradient(0, 0, 0, 96);
-    bg2.addColorStop(0, "rgba(254,249,195,.55)"); bg2.addColorStop(1, "rgba(254,249,195,0)");
-    x.fillStyle = bg2; x.beginPath(); x.moveTo(22, 0); x.lineTo(42, 0); x.lineTo(64, 96); x.lineTo(0, 96); x.closePath(); x.fill();
-    return c;
-  }
-
   function makeRays() {
     const s2 = B * .7, [c, x] = mk(s2, s2); x.translate(s2 / 2, s2 / 2);
     for (let q = 0; q < 14; q++) {
@@ -1319,6 +1306,12 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
     return c;
   }
+  function photoRock(f) {   // Asteroid Vesta (Foto), in fester Größe vorgezeichnet
+    const sz = B * f, im = IMG.asteroid, [c, x] = mk(sz * 2.4, sz * 2.4), w2 = sz * 2.2, h2 = w2 * im.naturalHeight / im.naturalWidth;
+    x.drawImage(im, sz * 1.2 - w2 / 2, sz * 1.2 - h2 / 2, w2, h2);
+    x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(20,14,10,.35)"; x.fillRect(0, 0, sz * 2.4, sz * 2.4);   // etwas dunkler: Vordergrund
+    return { c, h: sz * 1.2 * DPR };
+  }
   function makeRock(sz, sd) {
     const [c, x] = mk(sz * 2.4, sz * 2.4); x.translate(sz * 1.2, sz * 1.2); seed = sd;
     x.beginPath();
@@ -1334,8 +1327,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return { c, h: sz * 1.2 * DPR };
   }
 
-  let sunRays = null, nebLayer = null, rocks = [], asteroids = [], glowY = null, glowO = null, glowV = null;
-  let starLayers = [], galaxy = null, sparkImg = null, flashImg = null, cometImg = null, beamImg = null, comet = null, cometIn = 8;
+  let sunRays = null, nebLayer = null, rocks = [], asteroids = [], glowY = null, glowO = null;
+  let starLayers = [], galaxy = null, sparkImg = null, flashImg = null, cometImg = null, comet = null, cometIn = 8;
   function resizeSpace() {
     const r = tank.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -1359,12 +1352,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     galaxy = makeGalaxy();
     sparkImg = makeGlow(24, "rgba(255,247,200,1)", "rgba(251,146,60,.55)");
     flashImg = makeGlow(128, "rgba(255,255,255,1)", "rgba(125,211,252,.45)");
-    cometImg = makeComet(); beamImg = makeBeam();
+    cometImg = makeComet();
     sunRays = makeRays(); nebLayer = makeNebLayer();
     glowY = makeGlow(32, "rgba(254,249,195,1)", "rgba(250,204,21,.4)");
     glowO = makeGlow(64, "rgba(255,237,213,1)", "rgba(249,115,22,.45)");
-    glowV = makeGlow(64, "rgba(233,213,255,1)", "rgba(168,85,247,.45)");
-    rocks = [makeRock(B * .03, 3), makeRock(B * .045, 8), makeRock(B * .022, 15), makeRock(B * .06, 21)];
+    rocks = imgsOk() ? [.022, .032, .017, .042].map(photoRock) : [makeRock(B * .03, 3), makeRock(B * .045, 8), makeRock(B * .022, 15), makeRock(B * .06, 21)];
     asteroids = Array.from({ length: 6 }, (_, q) => ({ r: rocks[q % 4], x: Math.random() * W, y: H * (.1 + Math.random() * .8), v: 10 + Math.random() * 14, vy: (Math.random() - .5) * 4, a: Math.random() * 6, va: (Math.random() - .5) * .5 }));
     // drei Sternschichten: hinten viele kleine und langsame, vorne wenige große und schnellere
     starLayers = [[170, 1, .45, 3, "#e0e7ff"], [70, 1.6, .7, 7, "#ffffff"], [24, 2.4, .9, 13, "#fde68a"]].map(([n, sz, a, v, col]) => ({
@@ -1463,7 +1455,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           g.beginPath(); g.ellipse(f.x, f.y, L * (.2 + p * .9), L * (.2 + p * .9) * .45, 0, 0, 6.3); g.stroke();
           g.globalAlpha = 1;
         }
-        const fast = o.k === "rocket" || o.k === "ufo";      // Raketen und Ufos etwas flotter, alles andere schwebt ganz langsam
+        const fast = o.k === "rocket";      // Raketen etwas flotter, alles andere schwebt ganz langsam
         const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : isPlanet ? .15 : fast ? .4 : .22) * (f.app < 1 ? 0 : 1);
         f.x += f.dir * v * dt;
         let vy = 0;
@@ -1480,8 +1472,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           f.turn += (f.dir - f.turn) * Math.min(1, dt * 3); sx = f.turn;
           f.tilt += ((vy / Math.max(dt, .001)) / (H * .025) * .15 - f.tilt) * Math.min(1, dt * 2); ang = f.tilt * f.dir;
           y += Math.sin(t * 1.2 + f.ph) * H * .006;
-        } else if (o.k === "ufo" || o.k === "mother") {
-          y += Math.sin(t * 1.2 + f.ph) * H * .015; ang = Math.sin(t * .8 + f.ph) * .08 + f.dir * (f.leaving ? .25 : .06);
+        } else if (o.k === "station") {   // Raumstation: ruhig, kaum geneigt
+          ang = Math.sin(t * .12 + f.ph) * .12; y += Math.sin(t * .3 + f.ph) * H * .008;
+        } else if (o.k === "sat" && s.photo) {   // Satellit (Foto): schwenkt nur sanft hin und her
+          ang = Math.sin(t * .1 + f.ph) * .35; y += Math.sin(t * .35 + f.ph) * H * .01;
         } else if (o.k === "sat" || o.k === "astro") {
           f.rot += dt * .1 * f.dir; ang = f.rot; y += Math.sin(t * .35 + f.ph) * H * .01;
         }
@@ -1500,44 +1494,19 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
           // Flamme (flackert)
           g.setTransform(DPR * sx * cs, DPR * sx * sn, -DPR * sn, DPR * cs, f.x * DPR, y * DPR);
-          const fl = L * (.22 + .07 * Math.sin(t * 31 + f.ph) + (f.leaving ? .25 : 0)), h = L * .3;
-          g.fillStyle = "#fb923c"; g.beginPath(); g.moveTo(-L * .47, -h * .28); g.lineTo(-L * .47 - fl, 0); g.lineTo(-L * .47, h * .28); g.closePath(); g.fill();
-          g.fillStyle = "#fde047"; g.beginPath(); g.moveTo(-L * .47, -h * .16); g.lineTo(-L * .47 - fl * .6, 0); g.lineTo(-L * .47, h * .16); g.closePath(); g.fill();
+          const fl = L * (.22 + .07 * Math.sin(t * 31 + f.ph) + (f.leaving ? .25 : 0)) * (s.photo ? .55 : 1), h = s.photo ? s.hh * 1.3 : L * .3, nz = s.photo ? -L * .49 : -L * .47;
+          g.fillStyle = "#fb923c"; g.beginPath(); g.moveTo(nz, -h * .28); g.lineTo(nz - fl, 0); g.lineTo(nz, h * .28); g.closePath(); g.fill();
+          g.fillStyle = "#fde047"; g.beginPath(); g.moveTo(nz, -h * .16); g.lineTo(nz - fl * .6, 0); g.lineTo(nz, h * .16); g.closePath(); g.fill();
           g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter";
           g.globalAlpha = .75 + .25 * Math.sin(t * 23 + f.ph); const gs = L * (f.leaving ? 1.1 : .75) * kk * DPR;
           g.drawImage(glowO, (f.x - sx * cs * L * .6) * DPR - gs / 2, (y - sx * sn * L * .6) * DPR - gs / 2, gs, gs);
           g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
         }
-        if ((o.k === "ufo" || o.k === "mother") && !f.leaving) {
-          // Lichtkegel, der ab und zu angeht
-          const on = Math.sin(t * .45 + f.ph);
-          if (on > 0) {
-            g.setTransform(cs, sn, -sn, cs, f.x * DPR, y * DPR);
-            g.globalAlpha = Math.min(1, on * 1.5) * .85;
-            const bw = L * .75 * DPR, bh = L * .85 * DPR; g.drawImage(beamImg, -bw / 2, L * .06 * DPR, bw, bh);
-            g.globalAlpha = 1;
-          }
-        }
         g.setTransform(sx * cs, sx * sn, -sn, cs, f.x * DPR, y * DPR);
         g.drawImage(s.c, -s.cx, -s.cy);
-        if (o.k === "sat") {   // Solarzellen blitzen ab und zu in der Sonne auf
+        if (o.k === "sat" && !s.photo) {   // Solarzellen blitzen ab und zu in der Sonne auf
           const gl = Math.pow(Math.max(0, Math.sin(t * .9 + f.ph)), 12);
           if (gl > .02) { g.globalCompositeOperation = "lighter"; g.globalAlpha = gl; const gs = L * .5 * DPR; g.drawImage(glowY, -L * .32 * DPR - gs / 2, -gs / 2, gs, gs); g.drawImage(glowY, L * .32 * DPR - gs / 2, -gs / 2, gs, gs); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
-        }
-        // Blinklichter der Ufos und das Wesen in der Kuppel winkt
-        if (o.k === "ufo" || o.k === "mother") {
-          g.setTransform(DPR * cs, DPR * sn, -DPR * sn, DPR * cs, f.x * DPR, y * DPR);
-          const n = o.k === "mother" ? 9 : 5, w = L / 2 * .8, hh = L * (o.k === "mother" ? .2 : .24) * .2;
-          if (o.k === "mother") {   // pulsierender Kern an der Unterseite
-            g.globalCompositeOperation = "lighter"; g.globalAlpha = .7 + .15 * Math.sin(t * .8 + f.ph);
-            const gs = L * .55; g.drawImage(glowV, -gs / 2, L * .02, gs, gs * .6);
-            g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
-          }
-          if (o.k === "ufo") {
-            const hg = L * .24, a = -1.1 + Math.sin(t * 7 + f.ph) * .5, ax = hg * .35, ay = -hg * .8, al = hg * .55;
-            g.strokeStyle = "#4ade80"; g.lineCap = "round"; g.lineWidth = Math.max(2, hg * .13);
-            g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.cos(a) * al, ay + Math.sin(a) * al); g.stroke();
-          }
         }
       }
     }
@@ -2169,7 +2138,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     aqua: { one: "1 Fisch", many: " Fische", next: "Nächster Fisch", full: "Aquarium voll", fullPop: "Das Aquarium ist voll. Super!", newPop: "Ein neuer Fisch!", gone: "Zu laut! Ein Fisch schwimmt weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.", label: "Aquarium. Ist die Klasse leise, kommen neue Fische dazu." },
     space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
-      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Ufos und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Ufos und Planeten dazu." },
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Raumstationen und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Raumstationen und Planeten dazu." },
     safari: { one: "1 Tier", many: " Tiere", next: "Nächstes Tier", full: "Safari voll", fullPop: "Die Safari ist voll. Super!", newPop: "Ein neues Tier!", gone: "Zu laut! Ein Tier läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." }
   };
