@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>QR-Code</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* QR-Code-Generator: Link oder Text eingeben, QR-Code groß zeigen, im Vollbild für den Beamer
+   oder als Bild speichern. Alles passiert im Browser, nichts geht an einen Server.
+   Der Code selbst ist immer schwarz auf weiß (so scannen alle Handys zuverlässig). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --warn: #fbbf24;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --akzent: #1d4ed8; --warn: #b45309; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 18px;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  box-sizing: border-box; max-width: 1200px; margin: 0 auto; display: grid; gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+}
+h1 { margin: 0 0 4px; font-size: clamp(28px, 4vw, 40px); }
+.unter { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.45; }
+
+.eingabe { display: grid; gap: 14px; align-content: start; }
+label.titel { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+textarea {
+  box-sizing: border-box; width: 100%; min-height: 140px; resize: vertical; padding: 14px 16px;
+  font: inherit; font-size: 20px; line-height: 1.4; color: var(--fg); background: var(--panel);
+  border: 2px solid var(--line); border-radius: 14px; outline: none;
+}
+textarea:focus { border-color: var(--akzent); }
+.zeile { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.zeile .leer { flex: 1; }
+.zaehler { color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.knopf {
+  min-height: 50px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 18px; font-weight: 700;
+}
+.knopf:active { background: var(--panel2); }
+.knopf:disabled { opacity: .45; cursor: default; }
+.knopf.haupt { min-height: 60px; padding: 0 26px; font-size: 21px; background: var(--fg); color: var(--bg); border-color: var(--fg); box-shadow: none; }
+.knopf.haupt:active { opacity: .85; }
+.knopf.klein { min-height: 44px; padding: 0 14px; font-size: 16px; }
+.hinweis { margin: 0; font-size: 16px; line-height: 1.4; color: var(--muted); }
+.hinweis.warn { color: var(--warn); }
+.hinweis .knopf { margin-left: 6px; vertical-align: middle; }
+
+.zuletzt { display: grid; gap: 8px; }
+.zuletzt ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.zuletzt li { display: flex; gap: 6px; }
+.zuletzt li button.text {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; text-align: left; border-radius: 10px;
+  border: 2px solid var(--line); background: var(--panel); font-size: 16px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.zuletzt li button.weg { width: 44px; min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: none; color: var(--muted); font-size: 20px; }
+
+.ergebnis {
+  display: grid; gap: 14px; justify-items: center; padding: 20px; background: var(--panel);
+  border: 2px solid var(--line); border-radius: 18px; min-height: 280px; align-content: center;
+}
+.leerhinweis { color: var(--muted); text-align: center; font-size: 18px; line-height: 1.5; max-width: 26em; }
+.qr-box { background: #fff; border-radius: 12px; padding: 0; width: min(100%, 560px); line-height: 0; }
+.qr-box svg { width: 100%; height: auto; display: block; }
+.beschriftung { margin: 0; max-width: 100%; text-align: center; font-size: clamp(18px, 2.4vw, 26px); font-weight: 700; word-break: break-word; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+/* Vollbild: weiße Fläche, Code so groß wie möglich */
+.vollbild {
+  position: fixed; inset: 0; z-index: 50; background: #fff; color: #000;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box; cursor: pointer;
+}
+.vollbild .gross { height: 100%; width: 100%; display: grid; place-items: center; min-height: 0; }
+.vollbild .gross svg { height: 100%; width: 100%; max-height: 100%; display: block; }
+.vollbild .unten { font-size: clamp(22px, 3.4vw, 44px); font-weight: 700; text-align: center; max-width: 92vw; word-break: break-word; padding-top: 8px; }
+.vollbild .schliessen {
+  position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid #c4ccd5; background: #fff; color: #11161c;
+  font-size: 18px; font-weight: 700; opacity: .6;
+}
+.vollbild .schliessen:hover, .vollbild .schliessen:focus-visible { opacity: 1; }
+body.voll { overflow: hidden; }
+body.voll .zurueck { display: none; }
+
+.meldung {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60;
+  background: var(--fg); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 17px;
+}
+</style>
+
+<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+
+<div class="app">
+  <section class="eingabe">
+    <div>
+      <h1>QR-Code</h1>
+      <p class="unter">Link oder Text einfügen, QR-Code erzeugen und groß an die Wand bringen.</p>
+    </div>
+    <label class="titel" for="text">Link oder Text</label>
+    <textarea id="text" maxlength="1200" placeholder="z. B. https://klassenkit.de/abstimmung/" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <p class="hinweis warn" id="linkHinweis" hidden>Das sieht nach einer Internetadresse aus. Mit „https://“ davor öffnet das Handy sie direkt.<button class="knopf klein" id="httpsDazu" type="button">https:// ergänzen</button></p>
+    <div class="zeile">
+      <button class="knopf haupt" id="erzeugen" type="button">QR-Code generieren</button>
+      <span class="leer"></span>
+      <button class="knopf klein" id="leeren" type="button">Feld leeren</button>
+    </div>
+    <div class="zeile">
+      <label class="zeile" style="gap:8px;font-size:17px;cursor:pointer"><input type="checkbox" id="mitText" checked style="width:22px;height:22px"> Text unter dem Code zeigen</label>
+      <span class="leer"></span>
+      <span class="zaehler" id="zaehler">0 / 1200</span>
+    </div>
+    <p class="hinweis" id="fehler" hidden></p>
+
+    <div class="zuletzt" id="zuletztBox" hidden>
+      <span class="titel" style="font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Zuletzt erzeugt (nur auf diesem Gerät)</span>
+      <ul id="zuletzt"></ul>
+    </div>
+  </section>
+
+  <section class="ergebnis" id="ergebnis" aria-live="polite">
+    <p class="leerhinweis" id="leerhinweis">Hier erscheint der QR-Code.<br>Die Klasse scannt ihn mit der Handy-Kamera.</p>
+    <div class="qr-box" id="qrBox" hidden></div>
+    <p class="beschriftung" id="beschriftung" hidden></p>
+    <div class="aktionen" id="aktionen" hidden>
+      <button class="knopf" id="vollAn" type="button">⛶ Vollbild</button>
+      <button class="knopf" id="speichern" type="button">⇩ Als Bild speichern</button>
+      <button class="knopf" id="kopieren" type="button">Text kopieren</button>
+    </div>
+  </section>
+</div>
+
+<div class="vollbild" id="vollbild" hidden role="dialog" aria-label="QR-Code im Vollbild">
+  <button class="schliessen" id="vollAus" type="button">✕ Schließen</button>
+  <div class="gross" id="vollQr"></div>
+  <div class="unten" id="vollText"></div>
+</div>
+
+<div class="meldung" id="meldung" hidden></div>
+
+<script src="../gemeinsam/qrcode.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+  var MAX = 1200, KEY = 'klassenkit-qr-zuletzt';
+  var $ = function (id) { return document.getElementById(id); };
+  var feld = $('text'), aktuell = null; // { text, svg, n, matrix }
+
+  function laden() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+  function sichern(liste) { try { localStorage.setItem(KEY, JSON.stringify(liste)); } catch (e) {} }
+
+  // QR-Matrix berechnen (Fehlerkorrektur M, Größe automatisch, UTF-8 für Umlaute)
+  function matrix(text) {
+    var qr = qrcode(0, 'M');
+    qr.addData(unescape(encodeURIComponent(text)), 'Byte');
+    qr.make();
+    var n = qr.getModuleCount(), m = [];
+    for (var r = 0; r < n; r++) { m.push([]); for (var c = 0; c < n; c++) m[r].push(qr.isDark(r, c)); }
+    return m;
+  }
+  // Scharfes SVG: ein Pfad, 4 Module Ruhezone drumherum
+  function svg(m) {
+    var n = m.length, rand = 4, g = n + 2 * rand, d = '';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (!m[r][c]) continue;
+        var s = c; while (c + 1 < n && m[r][c + 1]) c++;
+        d += 'M' + (s + rand) + ' ' + (r + rand) + 'h' + (c - s + 1) + 'v1h-' + (c - s + 1) + 'z';
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g + ' ' + g + '" shape-rendering="crispEdges" role="img" aria-label="QR-Code">' +
+      '<rect width="' + g + '" height="' + g + '" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
+  }
+
+  function sieht(text) { return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text) && !/^https?:\/\//i.test(text); }
+  function pruefeLink() { $('linkHinweis').hidden = !sieht(feld.value.trim()); }
+  function zaehlen() { $('zaehler').textContent = feld.value.length + ' / ' + MAX; }
+
+  function zeigeFehler(t) { var f = $('fehler'); f.textContent = t || ''; f.hidden = !t; f.className = 'hinweis warn'; }
+
+  function erzeugen(textArg) {
+    var text = (textArg != null ? textArg : feld.value).trim();
+    if (textArg != null) { feld.value = text; zaehlen(); pruefeLink(); }
+    if (!text) { zeigeFehler('Bitte zuerst einen Link oder Text eingeben.'); feld.focus(); return; }
+    var m;
+    try { m = matrix(text); } catch (e) { zeigeFehler('Der Text ist zu lang für einen QR-Code. Bitte kürzen.'); return; }
+    zeigeFehler('');
+    aktuell = { text: text, m: m, svg: svg(m) };
+    $('leerhinweis').hidden = true;
+    $('qrBox').innerHTML = aktuell.svg; $('qrBox').hidden = false;
+    $('aktionen').hidden = false;
+    beschriften();
+    merken(text);
+    if (window.matchMedia('(max-aspect-ratio: 5/4), (max-width: 819px)').matches) {
+      $('ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  function kurz(t) { t = t.replace(/^https?:\/\//i, '').replace(/\/$/, ''); return t.length > 120 ? t.slice(0, 117) + '…' : t; }
+  function beschriften() {
+    var zeigen = aktuell && $('mitText').checked;
+    $('beschriftung').hidden = !zeigen;
+    if (aktuell) { $('beschriftung').textContent = kurz(aktuell.text); }
+  }
+
+  // Zuletzt erzeugt: höchstens 6 Einträge, nur im Browser dieses Geräts
+  function merken(text) {
+    var l = laden().filter(function (t) { return t !== text; });
+    l.unshift(text); sichern(l.slice(0, 6)); liste();
+  }
+  function liste() {
+    var l = laden(), ul = $('zuletzt');
+    ul.innerHTML = '';
+    l.forEach(function (t, i) {
+      var li = document.createElement('li');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'text'; b.textContent = t; b.title = t;
+      b.addEventListener('click', function () { erzeugen(t); });
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'weg'; x.textContent = '×'; x.setAttribute('aria-label', 'Aus der Liste entfernen');
+      x.addEventListener('click', function () { var n = laden(); n.splice(i, 1); sichern(n); liste(); });
+      li.appendChild(b); li.appendChild(x); ul.appendChild(li);
+    });
+    $('zuletztBox').hidden = !l.length;
+  }
+
+  // Vollbild
+  function vollAn() {
+    if (!aktuell) return;
+    $('vollQr').innerHTML = aktuell.svg;
+    var zeigen = $('mitText').checked;
+    $('vollText').textContent = zeigen ? kurz(aktuell.text) : '';
+    $('vollText').hidden = !zeigen;
+    $('vollbild').hidden = false; document.body.classList.add('voll');
+    var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f) { try { var p = f.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  }
+  function vollAus() {
+    $('vollbild').hidden = true; document.body.classList.remove('voll');
+    var fe = document.fullscreenElement || document.webkitFullscreenElement;
+    var x = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fe && x) { try { var p = x.call(document); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  }
+
+  // Als Bild: PNG mit weißem Rand, optional mit Text darunter
+  function bildBlob(cb) {
+    var m = aktuell.m, n = m.length, rand = 4, zelle = Math.max(8, Math.floor(1200 / (n + 2 * rand)));
+    var seite = (n + 2 * rand) * zelle, text = $('mitText').checked ? kurz(aktuell.text) : '';
+    var schrift = Math.round(seite / 22), zeilen = [];
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    if (text) {
+      ctx.font = '700 ' + schrift + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
+      var w = '', breite = seite - 2 * rand * zelle;
+      // Zeichenweise umbrechen (Links haben oft keine Leerzeichen)
+      Array.from(text).forEach(function (z) {
+        if (ctx.measureText(w + z).width > breite && w) { zeilen.push(w.trim()); w = z === ' ' ? '' : z; } else w += z;
+      });
+      if (w.trim()) zeilen.push(w.trim());
+      zeilen = zeilen.slice(0, 3);
+    }
+    cv.width = seite; cv.height = seite + (zeilen.length ? zeilen.length * schrift * 1.3 + rand * zelle * 0.5 : 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (m[r][c]) ctx.fillRect((c + rand) * zelle, (r + rand) * zelle, zelle, zelle);
+    if (zeilen.length) {
+      ctx.font = '700 ' + schrift + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      zeilen.forEach(function (z, i) { ctx.fillText(z, seite / 2, seite - rand * zelle * 0.5 + i * schrift * 1.3); });
+    }
+    cv.toBlob(cb, 'image/png');
+  }
+  function speichern() {
+    if (!aktuell) return;
+    bildBlob(function (blob) {
+      if (!blob) { melde('Bild konnte nicht erstellt werden.'); return; }
+      var datei = new File([blob], 'qr-code.png', { type: 'image/png' });
+      var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      // Auf iPad/iPhone öffnet „Teilen“ das Menü mit „Bild sichern“ (landet in Fotos)
+      if (iOS && navigator.canShare && navigator.canShare({ files: [datei] })) {
+        navigator.share({ files: [datei] }).catch(function () {});
+        return;
+      }
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'qr-code.png'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      melde('Bild gespeichert (qr-code.png)');
+    });
+  }
+  function kopieren() {
+    if (!aktuell) return;
+    var t = aktuell.text;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { melde('Text kopiert'); }, function () { melde('Kopieren ging nicht'); });
+    } else melde('Kopieren geht in diesem Browser nicht');
+  }
+  var meldeTimer;
+  function melde(t) { var e = $('meldung'); e.textContent = t; e.hidden = false; clearTimeout(meldeTimer); meldeTimer = setTimeout(function () { e.hidden = true; }, 2200); }
+
+  $('erzeugen').addEventListener('click', function () { erzeugen(); });
+  feld.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); erzeugen(); } });
+  feld.addEventListener('input', function () { zaehlen(); pruefeLink(); zeigeFehler(''); });
+  $('httpsDazu').addEventListener('click', function () { feld.value = 'https://' + feld.value.trim(); zaehlen(); pruefeLink(); feld.focus(); });
+  $('leeren').addEventListener('click', function () { feld.value = ''; zaehlen(); pruefeLink(); zeigeFehler(''); feld.focus(); });
+  $('mitText').addEventListener('change', beschriften);
+  $('vollAn').addEventListener('click', vollAn);
+  $('vollbild').addEventListener('click', vollAus);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('vollbild').hidden) vollAus(); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !$('vollbild').hidden) vollAus(); });
+  document.addEventListener('webkitfullscreenchange', function () { if (!document.webkitFullscreenElement && !$('vollbild').hidden) vollAus(); });
+  $('speichern').addEventListener('click', speichern);
+  $('kopieren').addEventListener('click', kopieren);
+
+  // Link direkt mitgeben: /qr-code/?t=https://...
+  var start = new URLSearchParams(location.search).get('t');
+  zaehlen(); liste();
+  if (start) erzeugen(start);
+})();
+</script>
+</html>
