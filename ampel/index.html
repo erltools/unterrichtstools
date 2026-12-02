@@ -1237,14 +1237,15 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           g.beginPath(); g.ellipse(f.x, f.y, L * (.2 + p * .9), L * (.2 + p * .9) * .45, 0, 0, 6.3); g.stroke();
           g.globalAlpha = 1;
         }
-        const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : isPlanet ? .35 : .5) * (f.app < 1 ? 0 : 1);   // gemächlich, Planeten besonders langsam
+        const fast = o.k === "rocket" || o.k === "ufo";      // Raketen und Ufos etwas flotter, alles andere schwebt ganz langsam
+        const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : isPlanet ? .15 : fast ? .4 : .22) * (f.app < 1 ? 0 : 1);
         f.x += f.dir * v * dt;
         let vy = 0;
         if (!f.leaving) {
           if (f.x > W - L * .6 && f.dir > 0 && f.x < W + L * .2) f.dir = -1;
           else if (f.x < L * .6 && f.dir < 0 && f.x > -L * .2) f.dir = 1;
           if (Math.abs(f.y - f.ty) < 4) f.ty = H * (.1 + Math.random() * .65);
-          vy = Math.sign(f.ty - f.y) * Math.min(Math.abs(f.ty - f.y), H * (isPlanet ? .004 : .018) * dt);
+          vy = Math.sign(f.ty - f.y) * Math.min(Math.abs(f.ty - f.y), H * (isPlanet ? .002 : fast ? .014 : .008) * dt);
           if (f.app >= 1) f.y += vy;
         } else if (f.x < -L * 1.5 || f.x > W + L * 1.5) { objs.splice(k, 1); continue; }
         let sx = 1, ang = 0, y = f.y;
@@ -1256,7 +1257,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         } else if (o.k === "ufo" || o.k === "mother") {
           y += Math.sin(t * 1.2 + f.ph) * H * .015; ang = Math.sin(t * .8 + f.ph) * .08 + f.dir * (f.leaving ? .25 : .06);
         } else if (o.k === "sat" || o.k === "astro") {
-          f.rot += dt * .2 * f.dir; ang = f.rot; y += Math.sin(t * .5 + f.ph) * H * .01;
+          f.rot += dt * .1 * f.dir; ang = f.rot; y += Math.sin(t * .35 + f.ph) * H * .01;
         }
         const cs = Math.cos(ang) * kk, sn = Math.sin(ang) * kk;
         if (o.k === "rocket") {
