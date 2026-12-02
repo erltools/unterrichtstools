@@ -205,7 +205,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       <div class="hud-next" id="aqNext">Nächster Fisch: –</div>
       <div class="hud-bar"><div id="aqBar"></div></div>
     </div>
-    <div class="credit" id="aqCredit" hidden>Fotos: NASA, ESA, CSA, STScI (Webb) · NASA/JPL/Space Science Institute · NASA Goddard · NASA/JSC · NASA/JPL-Caltech/UCLA/MPS/DLR/IDA</div>
+    <div class="credit" id="aqCredit" hidden>Fotos: NASA, ESA (Hubble) · NASA/JPL · NASA/JPL/Space Science Institute · NASA Goddard · NASA/JSC · NASA/JPL-Caltech/UCLA/MPS/DLR/IDA</div>
     <div class="tank-msg" id="aqMsg">Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.</div>
     <div class="tank-pop" id="aqPop" hidden></div>
   </div>
@@ -835,16 +835,25 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       { k: "sat", L: .15, sp: .045, photo: "sojus" },
       { k: "rocket", L: .15, sp: .1, col: "#3b82f6", photo: "rakete" }
     ],
-    [ // groß
+    [ // groß (jeder Planet kommt nur einmal)
       { k: "planet", L: .2, sp: .018, col: "#fbbf24", col2: "#b45309", ring: "#fde68a", bands: true, photo: "saturn" },
-      { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true, photo: "erde" }
+      { k: "sat", L: .15, sp: .04, photo: "hubble" },
+      { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true, photo: "erde", atm: "125,211,252" },
+      { k: "planet", L: .13, sp: .022, col: "#f97316", col2: "#7c2d12", photo: "mars", atm: "251,146,60" },
+      { k: "rocket", L: .19, sp: .09, col: "#ef4444", photo: "rakete" }
     ],
     [ // sehr groß
+      { k: "planet", L: .27, sp: .014, col: "#e7c9a0", col2: "#8a5a3b", bands: true, map: "jupiter-karte" },
       { k: "station", L: .26, sp: .025, photo: "iss" },
-      { k: "planet", L: .27, sp: .014, col: "#e7c9a0", col2: "#8a5a3b", bands: true, map: "jupiter-karte" }
+      { k: "planet", L: .19, sp: .016, col: "#3b82f6", col2: "#1e3a8a", photo: "neptun", atm: "147,197,253" },
+      { k: "sat", L: .19, sp: .035, photo: "sojus" },
+      { k: "station", L: .22, sp: .028, photo: "iss" }
     ]
   ];
-  const spaceFor = (i) => { const t = SPACE[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
+  const spaceFor = (i) => {   // große Plätze der Reihe nach füllen, damit jeder Planet nur einmal kommt
+    const ti = tierOf(i), t = SPACE[ti];
+    return [ti, ti < 2 ? (i * 7 + 3) % t.length : (i - (ti === 2 ? 15 : 20)) % t.length];
+  };
 
   let world = ["space", "safari"].includes(aq.world) ? aq.world : "aqua";
   let objs = [], sbg = null, ssprites = {}, twinkles = [], starImg = null, streakImg = null, shoot = null, shootIn = 4;
@@ -915,7 +924,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   // --- Planeten: Oberfläche als Streifen, der sich langsam dreht; Licht, Schatten und Ringe vorgezeichnet ---
   // Echte Fotos von NASA (gemeinfrei, Bildnachweis unten im Weltall)
-  const IMG = {}, IMG_FILES = ["weltraum-nebel.jpg", "erde.jpg", "saturn.png", "jupiter-karte.jpg", "mond-karte.jpg",
+  const IMG = {}, IMG_FILES = ["weltraum-tiefe.jpg", "erde.jpg", "mars.jpg", "neptun.jpg", "saturn.png", "jupiter-karte.jpg", "mond-karte.jpg",
     "hubble.png", "astronaut.png", "sojus.png", "rakete.png", "iss.png", "asteroid.png"];
   const IMG_NAMES = IMG_FILES.map((f) => f.replace(/\.\w+$/, ""));
   let imgLoad = 0, mapPix = {};
@@ -962,10 +971,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       x.drawImage(im, -dw / 2, -dh / 2, dw, dh);
       return { photo: true, c, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r: dh * .45 };
     }
-    // Erde: Foto als Kugel mit Leuchten der Lufthülle
-    const r = L * .48;
+    // Erde, Mars, Neptun: Foto als Kugel mit Leuchten der Lufthülle
+    const r = L * .48, atm = o.atm || "125,211,252";
     const ag = x.createRadialGradient(0, 0, r * .92, 0, 0, r * 1.3);
-    ag.addColorStop(0, "rgba(125,211,252,.5)"); ag.addColorStop(1, "rgba(125,211,252,0)");
+    ag.addColorStop(0, "rgba(" + atm + "," + (o.earth ? .5 : .3) + ")"); ag.addColorStop(1, "rgba(" + atm + ",0)");
     x.fillStyle = ag; x.beginPath(); x.arc(0, 0, r * 1.3, 0, 6.3); x.fill();
     x.save(); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.clip();
     x.drawImage(im, -r * 1.005, -r * 1.005, r * 2.01, r * 2.01);
@@ -973,6 +982,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     dk.addColorStop(0, "rgba(2,4,20,0)"); dk.addColorStop(.55, "rgba(2,4,20,0)"); dk.addColorStop(1, "rgba(2,4,20,.75)");
     x.fillStyle = dk; x.fillRect(-r, -r, r * 2, r * 2);
     x.restore();
+    if (!o.earth) return { photo: true, c, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r };
     const mr = Math.max(4, Math.round(r * .22 * DPR));
     const moon = { c: renderSphere("mond-karte", mr, 0, -mr, -mr, mr * 2, mr * 2), h: mr };
     return { photo: true, c, moon, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r };
@@ -1217,11 +1227,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return c;
   }
   function makePhotoBackground() {
-    const [c, x] = mk(W, H), im = IMG["weltraum-nebel"];
+    const [c, x] = mk(W, H), im = IMG["weltraum-tiefe"];
     const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
     x.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
     // etwas abdunkeln, damit die Besucher davor gut zu sehen sind
-    const dg = x.createLinearGradient(0, 0, 0, H); dg.addColorStop(0, "rgba(2,3,15,.25)"); dg.addColorStop(1, "rgba(2,3,15,.45)");
+    const dg = x.createLinearGradient(0, 0, 0, H); dg.addColorStop(0, "rgba(2,3,15,.4)"); dg.addColorStop(1, "rgba(2,3,15,.55)");
     x.fillStyle = dg; x.fillRect(0, 0, W, H);
     // Mond unten rechts aus der echten Mondkarte (Lunar Reconnaissance Orbiter)
     const mx = W * .93, my = H * .98, mr = B * .36, Rp = Math.round(mr * DPR);
