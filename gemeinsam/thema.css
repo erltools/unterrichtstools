@@ -7,3 +7,15 @@
 :root[data-thema="hell"] .zurueck { color: #4b5563; opacity: .8; }
 :root[data-thema="hell"] .zurueck:hover, :root[data-thema="hell"] .zurueck:focus-visible { color: #11161c; background: rgba(0,0,0,.06); opacity: 1; }
 :root[data-thema="hell"] .zurueck:focus-visible { outline-color: #11161c; }
+
+/* Hell/Dunkel-Knopf oben rechts (Startseite und Lerneinheiten). Einbinden:
+   <button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"> Sonne- und Mond-SVG </button>
+   Er scrollt mit der Seite und liegt im oberen Rand, damit er nichts verdeckt. Klick-Logik steckt in thema.js. */
+.thema { position:absolute; z-index:20; top:calc(12px + env(safe-area-inset-top,0px)); right:max(12px,env(safe-area-inset-right,0px));
+  width:48px; height:48px; display:grid; place-items:center; padding:0; cursor:pointer; color:var(--muted);
+  background:var(--panel); border:2px solid var(--line); border-radius:50%; -webkit-tap-highlight-color:transparent; }
+.thema:hover, .thema:focus-visible { color:var(--fg); border-color:var(--fg); }
+.thema:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+.thema svg { width:24px; height:24px; }
+.thema .mond { display:none; } [data-thema="hell"] .thema .sonne { display:none; } [data-thema="hell"] .thema .mond { display:block; }
+@media print { .thema { display:none; } }
