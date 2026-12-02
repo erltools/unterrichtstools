@@ -148,6 +148,18 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 }
 .tank-pop.bad { background: var(--red); color: #fff; }
 #fishIn { accent-color: #7dd3fc; }
+.worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.world {
+  font: inherit; font-size: 22px; font-weight: 700; color: var(--fg); cursor: pointer;
+  background: var(--bg); border: 3px solid var(--line); border-radius: 18px; padding: 10px 10px 14px;
+  display: grid; gap: 10px; text-align: center;
+}
+.world[aria-pressed="true"] { border-color: var(--fg); }
+.world:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.wv { display: block; height: 110px; border-radius: 12px; }
+.wv.aqua { background: radial-gradient(circle at 30% 45%, #fb923c 0 9%, transparent 10%), radial-gradient(circle at 68% 35%, #38bdf8 0 6%, transparent 7%), linear-gradient(#22a3c4, #0a4469 75%, #c9a96e 76%); }
+.wv.space { background: radial-gradient(circle at 75% 40%, #fbbf24 0 12%, transparent 13%), radial-gradient(circle at 30% 60%, rgba(236,72,153,.6), transparent 40%), radial-gradient(circle at 20% 25%, #fff 0 1%, transparent 2%), radial-gradient(circle at 55% 75%, #fff 0 1%, transparent 2%), linear-gradient(135deg, #04061a, #1e1145); }
+.world-hint { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.4; }
 
 @media (orientation: portrait) {
   .stage { flex-direction: column; gap: 20px; }
@@ -183,7 +195,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     </div>
   </main>
   <div class="tank" id="tank" hidden>
-    <canvas id="tankCv" aria-label="Aquarium. Ist die Klasse leise, kommen neue Fische dazu."></canvas>
+    <canvas id="tankCv" aria-label="Belohnungswelt. Ist die Klasse leise, kommt etwas Neues dazu."></canvas>
     <div class="hud">
       <div class="hud-top"><span id="aqCount">0 Fische</span></div>
       <div class="hud-label">Lautstärke</div>
@@ -197,10 +209,20 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   <nav class="bar">
     <button class="btn primary" id="startBtn">Start</button>
     <button class="btn" id="setBtn" aria-expanded="false" aria-controls="sheet">Einstellungen</button>
-    <button class="btn" id="viewBtn">Aquarium</button>
+    <button class="btn" id="viewBtn" aria-controls="worldSheet">Welten</button>
     <button class="btn" id="fsBtn">Vollbild</button>
   </nav>
 </div>
+
+<section class="sheet" id="worldSheet" hidden>
+  <h2>Welt wählen</h2>
+  <p class="world-hint">Ist die Klasse leise, kommt nach und nach etwas Neues dazu. Bei Rot verschwindet wieder etwas. Beide Welten teilen sich denselben Stand.</p>
+  <div class="worlds">
+    <button class="world" data-w="aqua"><span class="wv aqua"></span>Aquarium</button>
+    <button class="world" data-w="space"><span class="wv space"></span>Weltall</button>
+  </div>
+  <div class="bar"><button class="btn" id="worldClose">Abbrechen</button></div>
+</section>
 
 <section class="sheet" id="sheet" hidden>
   <h2>Einstellungen</h2>
@@ -219,14 +241,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     <p>So lange bleibt Gelb oder Rot mindestens stehen, damit die Ampel nicht flackert.</p>
   </div>
   <div class="row">
-    <label for="fishIn">Aquarium: neuer Fisch nach <span id="fishVal"></span></label>
+    <label for="fishIn">Welten: etwas Neues nach <span id="fishVal"></span></label>
     <input type="range" id="fishIn" min="1" max="15" step="1">
     <p>So lange muss die Ampel auf Grün stehen, bis ein neuer Fisch kommt. Bei Gelb hält die Zeit an. Bei Rot schwimmt der zuletzt gekommene Fisch weg, bei anhaltendem Rot alle 10 Sekunden ein weiterer.</p>
   </div>
   <div class="bar">
     <button class="btn" id="resetBtn">Standardwerte</button>
     <button class="btn" id="cntReset">Zähler auf 0</button>
-    <button class="btn" id="aqReset">Aquarium leeren</button>
+    <button class="btn" id="aqReset">Welt leeren</button>
     <button class="btn primary" id="closeBtn">Fertig</button>
   </div>
 </section>
@@ -291,7 +313,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function toggleSheet(open) {
     sheet.hidden = !open; setBtn.setAttribute("aria-expanded", String(open));
   }
-  setBtn.addEventListener("click", () => toggleSheet(sheet.hidden));
+  setBtn.addEventListener("click", () => { const w = document.getElementById("worldSheet"); if (w) w.hidden = true; toggleSheet(sheet.hidden); });
   $("closeBtn").addEventListener("click", () => toggleSheet(false));
 
   // Ampel von Hand
@@ -671,7 +693,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return c;
   }
 
-  function resize() {
+  function resizeAqua() {
     const r = tank.getBoundingClientRect();
     if (!r.width || !r.height) return;
     DPR = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -744,11 +766,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
   }
 
-  function frame(now) {
-    raf = requestAnimationFrame(frame);
-    if (now - lastT < 31) return;                 // ca. 30 Bilder pro Sekunde reichen und schonen das Spiegeln
-    const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
-    const t = now / 1000;
+  function drawAqua(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(bg, 0, 0);
     // Lichtstrahlen, die langsam wandern und atmen
@@ -798,14 +816,357 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     drawPlants(plantsFront, t);
   }
 
+  // ===== Weltall =====
+  // Gleiche Regeln wie das Aquarium (gleicher Zähler), nur andere Bewohner und Kulisse.
+  // Auch hier wird alles vorgezeichnet; pro Bild nur Bilder verschieben plus Flammen und Blinklichter.
+  const SPACE = [
+    [ // klein
+      { k: "sat", L: .1, sp: .045 },
+      { k: "ufo", L: .085, sp: .075, col: "#f472b6", glass: "#a5f3fc" },
+      { k: "astro", L: .11, sp: .04 }
+    ],
+    [ // mittel
+      { k: "rocket", L: .16, sp: .1, col: "#ef4444" },
+      { k: "ufo", L: .15, sp: .065, col: "#22c55e", glass: "#bbf7d0" },
+      { k: "rocket", L: .15, sp: .1, col: "#3b82f6" }
+    ],
+    [ // groß
+      { k: "planet", L: .17, sp: .018, col: "#fbbf24", col2: "#b45309", ring: "#fde68a", bands: true },
+      { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true }
+    ],
+    [ // sehr groß
+      { k: "mother", L: .32, sp: .03, col: "#7c3aed" },
+      { k: "planet", L: .25, sp: .014, col: "#c084fc", col2: "#581c87", ring: "#f0abfc", bands: true }
+    ]
+  ];
+  const spaceFor = (i) => { const t = SPACE[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
+
+  let world = aq.world === "space" ? "space" : "aqua";
+  let objs = [], sbg = null, ssprites = {}, twinkles = [], starImg = null, streakImg = null, shoot = null, shootIn = 4;
+
+  function drawUfo(x, L, o, big) {
+    const w = L / 2, hgt = L * (big ? .2 : .24);
+    // Glaskuppel
+    const dg = x.createRadialGradient(-w * .2, -hgt * 1.4, 1, 0, -hgt * .8, w * .6);
+    dg.addColorStop(0, "#ffffff"); dg.addColorStop(.4, o.glass || "#c4b5fd"); dg.addColorStop(1, "rgba(120,140,200,.6)");
+    x.fillStyle = dg; x.beginPath(); x.ellipse(0, -hgt * .45, w * (big ? .34 : .45), hgt * (big ? 1.2 : 1.5), 0, Math.PI, 0); x.fill();
+    if (!big) { // kleines Wesen in der Kuppel
+      x.fillStyle = "#4ade80"; x.beginPath(); x.arc(0, -hgt * .9, hgt * .45, 0, 6.3); x.fill();
+      x.fillStyle = "#111"; x.beginPath(); x.arc(-hgt * .16, -hgt * .95, hgt * .1, 0, 6.3); x.arc(hgt * .16, -hgt * .95, hgt * .1, 0, 6.3); x.fill();
+    }
+    // Untertasse
+    const sg = x.createLinearGradient(0, -hgt, 0, hgt);
+    sg.addColorStop(0, "#e5e7eb"); sg.addColorStop(.5, "#9ca3af"); sg.addColorStop(1, "#4b5563");
+    x.fillStyle = sg; x.beginPath(); x.ellipse(0, 0, w, hgt * .7, 0, 0, 6.3); x.fill();
+    x.fillStyle = o.col; x.beginPath(); x.ellipse(0, hgt * .05, w * .98, hgt * .22, 0, 0, 6.3); x.fill();
+    x.fillStyle = "#374151"; x.beginPath(); x.ellipse(0, hgt * .55, w * .45, hgt * .25, 0, 0, 6.3); x.fill();
+    if (big) { // Fensterreihe am Mutterschiff
+      x.fillStyle = "#fde047";
+      for (let k = -3; k <= 3; k++) { x.beginPath(); x.ellipse(k * w * .2, -hgt * .3, w * .05, hgt * .12, 0, 0, 6.3); x.fill(); }
+    }
+  }
+  function drawRocket(x, L, o) {
+    const h = L * .3;
+    // Flossen
+    x.fillStyle = o.col;
+    x.beginPath(); x.moveTo(-L * .2, -h * .45); x.lineTo(-L * .45, -h * 1.15); x.lineTo(-L * .42, -h * .3); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(-L * .2, h * .45); x.lineTo(-L * .45, h * 1.15); x.lineTo(-L * .42, h * .3); x.closePath(); x.fill();
+    // Düse
+    x.fillStyle = "#6b7280"; x.fillRect(-L * .48, -h * .3, L * .08, h * .6);
+    // Rumpf
+    const bg2 = x.createLinearGradient(0, -h / 2, 0, h / 2);
+    bg2.addColorStop(0, "#ffffff"); bg2.addColorStop(.55, "#e5e7eb"); bg2.addColorStop(1, "#9ca3af");
+    x.fillStyle = bg2; x.beginPath();
+    x.moveTo(-L * .42, -h / 2); x.lineTo(L * .2, -h / 2);
+    x.quadraticCurveTo(L * .46, -h * .45, L * .52, 0); x.quadraticCurveTo(L * .46, h * .45, L * .2, h / 2);
+    x.lineTo(-L * .42, h / 2); x.closePath(); x.fill();
+    // Spitze und Streifen
+    x.save(); x.clip();
+    x.fillStyle = o.col; x.fillRect(L * .28, -h, L * .3, h * 2); x.fillRect(-L * .3, -h, L * .06, h * 2);
+    x.restore();
+    // Fenster
+    x.fillStyle = "#6b7280"; x.beginPath(); x.arc(L * .08, 0, h * .3, 0, 6.3); x.fill();
+    const wg = x.createRadialGradient(L * .06, -h * .08, 1, L * .08, 0, h * .24);
+    wg.addColorStop(0, "#e0f2fe"); wg.addColorStop(1, "#0369a1");
+    x.fillStyle = wg; x.beginPath(); x.arc(L * .08, 0, h * .23, 0, 6.3); x.fill();
+  }
+  function drawSat(x, L) {
+    const p = L * .36, ph = L * .16;
+    x.fillStyle = "#94a3b8"; x.fillRect(-L * .5, -L * .01, L, L * .02);
+    for (const sx of [-L * .5, L * .14]) {
+      const pg = x.createLinearGradient(sx, -ph / 2, sx + p, ph / 2); pg.addColorStop(0, "#1d4ed8"); pg.addColorStop(1, "#60a5fa");
+      x.fillStyle = pg; x.fillRect(sx, -ph / 2, p, ph);
+      x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 1;
+      for (let k = 1; k < 4; k++) { x.beginPath(); x.moveTo(sx + p * k / 4, -ph / 2); x.lineTo(sx + p * k / 4, ph / 2); x.stroke(); }
+      x.beginPath(); x.moveTo(sx, 0); x.lineTo(sx + p, 0); x.stroke();
+    }
+    const bg2 = x.createLinearGradient(0, -L * .12, 0, L * .12); bg2.addColorStop(0, "#fde68a"); bg2.addColorStop(1, "#b45309");
+    x.fillStyle = bg2; x.fillRect(-L * .13, -L * .12, L * .26, L * .24);
+    x.strokeStyle = "#e5e7eb"; x.lineWidth = Math.max(1.5, L * .015);
+    x.beginPath(); x.moveTo(0, -L * .12); x.lineTo(0, -L * .24); x.stroke();
+    x.fillStyle = "#e5e7eb"; x.beginPath(); x.ellipse(0, -L * .26, L * .08, L * .03, 0, 0, 6.3); x.fill();
+  }
+  function drawAstro(x, L) {
+    const u = L / 2;
+    x.fillStyle = "#d1d5db"; x.fillRect(-u * .55, -u * .35, u * .3, u * .7); // Rucksack
+    x.fillStyle = "#f8fafc";
+    const limb = (x0, y0, x1, y1) => { x.strokeStyle = "#f1f5f9"; x.lineWidth = u * .22; x.lineCap = "round"; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+    limb(-u * .1, u * .3, -u * .25, u * .85); limb(u * .15, u * .3, u * .35, u * .8);
+    limb(-u * .05, -u * .1, -u * .45, u * .25); limb(u * .15, -u * .1, u * .55, -u * .3);
+    x.beginPath(); x.ellipse(0, u * .08, u * .32, u * .42, 0, 0, 6.3); x.fill();
+    x.fillStyle = "#ef4444"; x.fillRect(-u * .12, -u * .05, u * .24, u * .14);
+    x.fillStyle = "#f8fafc"; x.beginPath(); x.arc(0, -u * .5, u * .34, 0, 6.3); x.fill();
+    const vg = x.createLinearGradient(-u * .2, -u * .7, u * .2, -u * .35); vg.addColorStop(0, "#fbbf24"); vg.addColorStop(1, "#1e293b");
+    x.fillStyle = vg; x.beginPath(); x.ellipse(u * .05, -u * .5, u * .24, u * .19, 0, 0, 6.3); x.fill();
+    x.fillStyle = "rgba(255,255,255,.7)"; x.beginPath(); x.arc(-u * .04, -u * .58, u * .06, 0, 6.3); x.fill();
+  }
+  function drawPlanet(x, L, o, part) {
+    const r = L * (o.ring ? .34 : .48);
+    const ringPath = () => { x.beginPath(); x.ellipse(0, 0, r * 1.75, r * .45, -.3, 0, 6.3); };
+    if (o.ring && part !== "front") { // hintere Ringhälfte
+      x.save(); x.beginPath(); x.rect(-L, -L, L * 2, L); x.clip();
+      x.strokeStyle = o.ring; x.globalAlpha = .75; x.lineWidth = r * .2; ringPath(); x.stroke(); x.globalAlpha = 1; x.restore();
+    }
+    if (part === "back") return;
+    if (part !== "front") {
+      const pg = x.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r);
+      pg.addColorStop(0, "#ffffff"); pg.addColorStop(.15, o.col); pg.addColorStop(1, o.col2);
+      x.fillStyle = pg; x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill();
+      x.save(); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.clip();
+      if (o.bands) {
+        for (let k = -4; k <= 4; k++) { x.fillStyle = k % 2 ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.12)"; x.fillRect(-r, k * r * .22 - r * .07, r * 2, r * .14); }
+      }
+      if (o.earth) {
+        x.fillStyle = "#16a34a";
+        for (const [cx, cy, rr] of [[-.3, -.2, .35], [.25, .25, .3], [.35, -.45, .18], [-.4, .45, .2]]) { x.beginPath(); x.ellipse(cx * r, cy * r, rr * r, rr * r * .7, cx, 0, 6.3); x.fill(); }
+        x.fillStyle = "rgba(255,255,255,.55)";
+        for (const [cx, cy] of [[-.1, -.55], [.1, .05], [-.5, .1]]) { x.beginPath(); x.ellipse(cx * r, cy * r, r * .35, r * .07, .2, 0, 6.3); x.fill(); }
+      }
+      const sh = x.createRadialGradient(-r * .5, -r * .5, r * .2, -r * .2, -r * .2, r * 1.5);
+      sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(.6, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,20,.6)");
+      x.fillStyle = sh; x.fillRect(-r, -r, r * 2, r * 2);
+      x.restore();
+    }
+    if (o.ring) { // vordere Ringhälfte
+      x.save(); x.beginPath(); x.rect(-L, 0, L * 2, L); x.clip();
+      x.strokeStyle = o.ring; x.lineWidth = r * .2; ringPath(); x.stroke(); x.restore();
+    }
+  }
+  function makeSpaceSprite(o) {
+    const L = o.L * B, w = L * 1.5, h = L * 1.25;
+    const [c, x] = mk(w, h);
+    x.translate(w / 2, h / 2);
+    if (o.k === "rocket") drawRocket(x, L, o);
+    else if (o.k === "ufo") drawUfo(x, L, o, false);
+    else if (o.k === "mother") drawUfo(x, L, o, true);
+    else if (o.k === "sat") drawSat(x, L);
+    else if (o.k === "astro") drawAstro(x, L);
+    else drawPlanet(x, L, o);
+    return { c, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
+  }
+
+  function makeSpaceBackground() {
+    const [c, x] = mk(W, H);
+    const sky = x.createLinearGradient(0, 0, W * .3, H);
+    sky.addColorStop(0, "#04061a"); sky.addColorStop(.5, "#0b1033"); sky.addColorStop(1, "#160b2e");
+    x.fillStyle = sky; x.fillRect(0, 0, W, H);
+    // Galaxienebel: weiche, farbige Wolken
+    seed = 21;
+    const neb = [["168,85,247", .22], ["236,72,153", .16], ["56,189,248", .16], ["99,102,241", .2], ["244,114,182", .12]];
+    for (let i = 0; i < 9; i++) {
+      const [col, a] = neb[i % neb.length];
+      const nx = W * (.1 + rnd() * .8), ny = H * (.1 + rnd() * .7), nr = B * (.25 + rnd() * .4);
+      const ng = x.createRadialGradient(nx, ny, 0, nx, ny, nr);
+      ng.addColorStop(0, "rgba(" + col + "," + a + ")"); ng.addColorStop(.5, "rgba(" + col + "," + a * .4 + ")"); ng.addColorStop(1, "rgba(" + col + ",0)");
+      x.fillStyle = ng; x.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
+    }
+    // Sternenfeld
+    for (let i = 0; i < 420; i++) {
+      const sx = rnd() * W, sy = rnd() * H, s = rnd();
+      x.fillStyle = "rgba(255,255,255," + (.25 + s * .7) + ")";
+      x.fillRect(sx, sy, s > .93 ? 2 : 1, s > .93 ? 2 : 1);
+    }
+    // Spiralgalaxie
+    const gx = W * .22, gy = H * .26, gr = B * .12;
+    const gg = x.createRadialGradient(gx, gy, 0, gx, gy, gr * .5);
+    gg.addColorStop(0, "rgba(255,240,220,.8)"); gg.addColorStop(1, "rgba(255,240,220,0)");
+    x.fillStyle = gg; x.beginPath(); x.ellipse(gx, gy, gr * .5, gr * .3, -.4, 0, 6.3); x.fill();
+    for (let i = 0; i < 260; i++) {
+      const arm = i % 2, tt = rnd() * 3.2, rr = gr * tt / 3.2;
+      const a = tt * 1.6 + arm * Math.PI + (rnd() - .5) * .5;
+      const px = Math.cos(a) * rr, py = Math.sin(a) * rr * .55;
+      x.fillStyle = "rgba(" + (arm ? "196,181,253" : "165,243,252") + "," + (.7 - tt * .18) + ")";
+      x.fillRect(gx + px * Math.cos(-.4) - py * Math.sin(-.4), gy + px * Math.sin(-.4) + py * Math.cos(-.4), 1.5, 1.5);
+    }
+    // ferner kleiner Planet
+    const fp = x.createRadialGradient(W * .78 - B * .015, H * .2 - B * .015, 1, W * .78, H * .2, B * .04);
+    fp.addColorStop(0, "#fecaca"); fp.addColorStop(1, "#7f1d1d");
+    x.fillStyle = fp; x.beginPath(); x.arc(W * .78, H * .2, B * .04, 0, 6.3); x.fill();
+    // Mond unten rechts, angeschnitten
+    const mx = W * .93, my = H * .98, mr = B * .36;
+    const glow = x.createRadialGradient(mx, my, mr * .9, mx, my, mr * 1.35);
+    glow.addColorStop(0, "rgba(226,232,240,.25)"); glow.addColorStop(1, "rgba(226,232,240,0)");
+    x.fillStyle = glow; x.beginPath(); x.arc(mx, my, mr * 1.35, 0, 6.3); x.fill();
+    const mg = x.createRadialGradient(mx - mr * .4, my - mr * .5, mr * .1, mx, my, mr);
+    mg.addColorStop(0, "#f8fafc"); mg.addColorStop(.6, "#cbd5e1"); mg.addColorStop(1, "#64748b");
+    x.fillStyle = mg; x.beginPath(); x.arc(mx, my, mr, 0, 6.3); x.fill();
+    x.save(); x.beginPath(); x.arc(mx, my, mr, 0, 6.3); x.clip();
+    seed = 3;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI + rnd() * Math.PI * .6 + .1, d = mr * (.2 + rnd() * .75), cr = mr * (.03 + rnd() * .06);
+      const cx2 = mx + Math.cos(a) * d, cy2 = my + Math.sin(a) * d;
+      x.fillStyle = "rgba(255,255,255,.35)"; x.beginPath(); x.arc(cx2 + cr * .18, cy2 + cr * .18, cr, 0, 6.3); x.fill();
+      x.fillStyle = "rgba(100,116,139,.4)"; x.beginPath(); x.arc(cx2, cy2, cr, 0, 6.3); x.fill();
+    }
+    x.restore();
+    return c;
+  }
+
+  function resizeSpace() {
+    const r = tank.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = r.width; H = r.height; B = Math.min(H, W * .7);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    sbg = makeSpaceBackground();
+    ssprites = {};
+    SPACE.forEach((t, ti) => t.forEach((o, si) => { ssprites[ti + "-" + si] = makeSpaceSprite(o); }));
+    { const s = 16, [c, x] = mk(s, s), gl = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gl.addColorStop(0, "rgba(255,255,255,1)"); gl.addColorStop(.25, "rgba(220,230,255,.8)"); gl.addColorStop(1, "rgba(200,210,255,0)");
+      x.fillStyle = gl; x.fillRect(0, 0, s, s);
+      x.fillStyle = "rgba(255,255,255,.8)"; x.fillRect(s / 2 - .5, 0, 1, s); x.fillRect(0, s / 2 - .5, s, 1);
+      starImg = c; }
+    { const lw = B * .25, [c, x] = mk(lw, 6), sg = x.createLinearGradient(0, 0, lw, 0);
+      sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(1, "rgba(255,255,255,.95)");
+      x.fillStyle = sg; x.beginPath(); x.moveTo(0, 3); x.lineTo(lw, 1); x.lineTo(lw, 5); x.closePath(); x.fill();
+      x.fillStyle = "#fff"; x.beginPath(); x.arc(lw - 2, 3, 2.5, 0, 6.3); x.fill();
+      streakImg = c; }
+    twinkles = []; for (let i = 0; i < 30; i++) twinkles.push({ x: Math.random() * W, y: Math.random() * H, s: 8 + Math.random() * 12, ph: Math.random() * 6, f: .6 + Math.random() * 1.4 });
+    objs.forEach((o) => { o.y = Math.min(o.y, H * .8); });
+  }
+
+  function makeObj(i, entering) {
+    const [ti, si] = spaceFor(i), o = SPACE[ti][si];
+    const dir = Math.random() < .5 ? 1 : -1;
+    const L = o.L * B;
+    return {
+      i, key: ti + "-" + si, o, dir, turn: dir, tilt: 0, rot: Math.random() * 6,
+      x: entering ? (dir > 0 ? -L : W + L) : W * (.1 + Math.random() * .75),
+      y: H * (.12 + Math.random() * .62), ty: H * (.12 + Math.random() * .62),
+      ph: Math.random() * 6, leaving: false
+    };
+  }
+  function rebuildSpace() { objs = []; for (let i = 0; i < aq.n; i++) objs.push(makeObj(i, false)); }
+
+  function drawSpace(dt, t) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(sbg, 0, 0);
+    // funkelnde Sterne
+    for (const s of twinkles) {
+      g.globalAlpha = .25 + .75 * Math.max(0, Math.sin(t * s.f + s.ph));
+      const sz = s.s * DPR; g.drawImage(starImg, s.x * DPR - sz / 2, s.y * DPR - sz / 2, sz, sz);
+    }
+    g.globalAlpha = 1;
+    // ab und zu eine Sternschnuppe
+    if (!shoot) { shootIn -= dt; if (shootIn <= 0) { const a = .35 + Math.random() * .3; shoot = { x: W * (.1 + Math.random() * .5), y: H * (Math.random() * .3), vx: Math.cos(a) * W * .9, vy: Math.sin(a) * W * .9, life: .9 }; } }
+    else {
+      shoot.x += shoot.vx * dt; shoot.y += shoot.vy * dt; shoot.life -= dt;
+      g.globalAlpha = Math.max(0, Math.min(1, shoot.life * 2));
+      const a = Math.atan2(shoot.vy, shoot.vx), cs = Math.cos(a), sn = Math.sin(a);
+      g.setTransform(cs, sn, -sn, cs, shoot.x * DPR, shoot.y * DPR);
+      g.drawImage(streakImg, -streakImg.width, -streakImg.height / 2);
+      g.globalAlpha = 1;
+      if (shoot.life <= 0) { shoot = null; shootIn = 6 + Math.random() * 8; }
+    }
+    // Planeten zuerst (hinten), dann Raumschiffe & Co.
+    for (const pass of [0, 1]) {
+      for (let k = objs.length - 1; k >= 0; k--) {
+        const f = objs[k], o = f.o, isPlanet = o.k === "planet";
+        if ((pass === 0) !== isPlanet) continue;
+        const s = ssprites[f.key], L = s.L;
+        const v = o.sp * W * (f.leaving ? (isPlanet ? 8 : 3) : .7);
+        f.x += f.dir * v * dt;
+        let vy = 0;
+        if (!f.leaving) {
+          if (f.x > W - L * .6 && f.dir > 0 && f.x < W + L * .2) f.dir = -1;
+          else if (f.x < L * .6 && f.dir < 0 && f.x > -L * .2) f.dir = 1;
+          if (Math.abs(f.y - f.ty) < 4) f.ty = H * (.1 + Math.random() * .65);
+          vy = Math.sign(f.ty - f.y) * Math.min(Math.abs(f.ty - f.y), H * (isPlanet ? .006 : .025) * dt);
+          f.y += vy;
+        } else if (f.x < -L * 1.5 || f.x > W + L * 1.5) { objs.splice(k, 1); continue; }
+        let sx = 1, ang = 0, y = f.y;
+        if (o.k === "rocket") {
+          f.turn += (f.dir - f.turn) * Math.min(1, dt * 3); sx = f.turn;
+          f.tilt += ((vy / Math.max(dt, .001)) / (H * .025) * .15 - f.tilt) * Math.min(1, dt * 2); ang = f.tilt * f.dir;
+          y += Math.sin(t * 1.2 + f.ph) * H * .006;
+        } else if (o.k === "ufo" || o.k === "mother") {
+          y += Math.sin(t * 1.6 + f.ph) * H * .015; ang = Math.sin(t * 1.1 + f.ph) * .08 + f.dir * (f.leaving ? .25 : .06);
+        } else if (o.k === "sat" || o.k === "astro") {
+          f.rot += dt * .35 * f.dir; ang = f.rot; y += Math.sin(t * .7 + f.ph) * H * .01;
+        } else { y += Math.sin(t * .4 + f.ph) * H * .006; }
+        const cs = Math.cos(ang), sn = Math.sin(ang);
+        // Flamme der Rakete (flackert, wird pro Bild gezeichnet)
+        if (o.k === "rocket") {
+          g.setTransform(DPR * sx * cs, DPR * sx * sn, -DPR * sn, DPR * cs, f.x * DPR, y * DPR);
+          const fl = L * (.22 + .07 * Math.sin(t * 31 + f.ph) + (f.leaving ? .25 : 0)), h = L * .3;
+          g.fillStyle = "#fb923c"; g.beginPath(); g.moveTo(-L * .47, -h * .28); g.lineTo(-L * .47 - fl, 0); g.lineTo(-L * .47, h * .28); g.closePath(); g.fill();
+          g.fillStyle = "#fde047"; g.beginPath(); g.moveTo(-L * .47, -h * .16); g.lineTo(-L * .47 - fl * .6, 0); g.lineTo(-L * .47, h * .16); g.closePath(); g.fill();
+        }
+        g.setTransform(sx * cs, sx * sn, -sn, cs, f.x * DPR, y * DPR);
+        g.drawImage(s.c, -s.cx, -s.cy);
+        // Blinklichter der Ufos
+        if (o.k === "ufo" || o.k === "mother") {
+          g.setTransform(DPR * cs, DPR * sn, -DPR * sn, DPR * cs, f.x * DPR, y * DPR);
+          const n = o.k === "mother" ? 9 : 5, w = L / 2 * .8, hh = L * (o.k === "mother" ? .2 : .24) * .2;
+          for (let q = 0; q < n; q++) {
+            const on = Math.floor(t * 4 + q) % 3 === 0;
+            g.fillStyle = on ? "#fef08a" : (q % 2 ? "#f87171" : "#60a5fa");
+            g.beginPath(); g.arc(-w + (2 * w) * q / (n - 1), hh, Math.max(2, L * .018) * (on ? 1.4 : 1), 0, 6.3); g.fill();
+          }
+        }
+      }
+    }
+  }
+
+  const resize = () => (world === "space" ? resizeSpace() : resizeAqua());
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (now - lastT < 31) return;                 // ca. 30 Bilder pro Sekunde reichen und schonen das Spiegeln
+    const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+    if (world === "space") drawSpace(dt, now / 1000); else drawAqua(dt, now / 1000);
+  }
+  const WORDS = {
+    aqua: { one: "1 Fisch", many: " Fische", next: "Nächster Fisch", full: "Aquarium voll", fullPop: "Das Aquarium ist voll. Super!", newPop: "Ein neuer Fisch!", gone: "Zu laut! Ein Fisch schwimmt weg.",
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.", label: "Aquarium. Ist die Klasse leise, kommen neue Fische dazu." },
+    space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Ufos und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Ufos und Planeten dazu." }
+  };
+  const wsheet = $("worldSheet");
+  function chooseWorld(w) {
+    world = w; aq.world = w; aqSave();
+    wsheet.hidden = true;
+    setTank(true);
+  }
+  document.querySelectorAll(".world").forEach((b) => b.addEventListener("click", () => chooseWorld(b.dataset.w)));
+  $("worldClose").addEventListener("click", () => { wsheet.hidden = true; });
+
   function setTank(on) {
     tankOn = on;
     tank.hidden = !on; stage.hidden = on;
-    $("viewBtn").textContent = on ? "Ampel" : "Aquarium";
+    $("viewBtn").textContent = on ? "Ampel" : "Welten";
     cancelAnimationFrame(raf);
-    if (on) { resize(); rebuildFish(); aqHud(); lastT = 0; raf = requestAnimationFrame(frame); }
+    if (on) {
+      $("aqMsg").textContent = WORDS[world].msg; cv.setAttribute("aria-label", WORDS[world].label);
+      tank.style.background = world === "space" ? "#04061a" : "#0a3550";
+      resize(); if (world === "space") rebuildSpace(); else rebuildFish();
+      aqHud(); lastT = 0; raf = requestAnimationFrame(frame);
+    }
   }
-  $("viewBtn").addEventListener("click", () => setTank(!tankOn));
+  $("viewBtn").addEventListener("click", () => {
+    if (tankOn) { setTank(false); return; }
+    document.querySelectorAll(".world").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.w === world)));
+    toggleSheet(false); wsheet.hidden = false;
+  });
   if ("ResizeObserver" in window) new ResizeObserver(() => { if (tankOn) resize(); }).observe(tank);
   document.addEventListener("visibilitychange", () => {
     cancelAnimationFrame(raf);
@@ -819,33 +1180,35 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function addFish() {
     if (aq.n >= MAX_FISH) return;
-    if (tankOn) fish.push(makeFish(aq.n, true));
+    if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
     aq.n++; aqSave();
-    pop(aq.n >= MAX_FISH ? "Das Aquarium ist voll. Super!" : "Ein neuer Fisch!");
+    pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : WORDS[world].newPop);
   }
   function removeFish() {
     if (aq.n <= 0) return;
     aq.n--; aqSave();
     if (tankOn) {
-      for (let k = fish.length - 1; k >= 0; k--) {
-        const f = fish[k];
+      const list = world === "space" ? objs : fish;
+      for (let k = list.length - 1; k >= 0; k--) {
+        const f = list[k];
         if (!f.leaving) { f.leaving = true; f.dir = f.x < W / 2 ? -1 : 1; break; }
       }
     }
-    pop("Zu laut! Ein Fisch schwimmt weg.", true);
+    pop(WORDS[world].gone, true);
   }
   function aqHud() {
-    $("aqCount").textContent = aq.n === 1 ? "1 Fisch" : aq.n + " Fische";
+    const wd = WORDS[world];
+    $("aqCount").textContent = aq.n === 1 ? wd.one : aq.n + wd.many;
     $("aqLvl").dataset.s = shown || "";
     $("aqMY").style.left = cfg.yellow + "%"; $("aqMR").style.left = cfg.red + "%";
     const total = cfg.fish * 60000;
     const left = Math.max(0, total - aq.progress);
     const m = Math.floor(left / 60000), sec = Math.ceil((left % 60000) / 1000);
     const mm = sec === 60 ? m + 1 : m, ss = sec === 60 ? 0 : sec;
-    $("aqNext").textContent = aq.n >= MAX_FISH ? "Aquarium voll"
-      : mode !== "mic" ? "Nächster Fisch: angehalten"
-      : "Nächster Fisch in " + mm + ":" + String(ss).padStart(2, "0") + (shown === "yellow" ? " (Pause)" : "");
-    $("aqBar").style.transform = "scaleX(" + Math.min(1, aq.progress / total).toFixed(3) + ")";
+    $("aqNext").textContent = aq.n >= MAX_FISH ? wd.full
+      : mode !== "mic" ? wd.next + ": angehalten"
+      : wd.next + " in " + mm + ":" + String(ss).padStart(2, "0") + (shown === "yellow" ? " (Pause)" : "");
+    $("aqBar").style.transform = "scaleX(" + (aq.n >= MAX_FISH ? 1 : Math.min(1, aq.progress / total)).toFixed(3) + ")";
     $("aqMsg").hidden = mode === "mic";
   }
 
@@ -867,7 +1230,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if (tankOn) aqHud();
   }, 250);
   $("aqReset").addEventListener("click", () => {
-    aq = { n: 0, progress: 0 }; aqSave(); fish = []; if (tankOn) aqHud();
+    aq = { n: 0, progress: 0, world }; aqSave(); fish = []; objs = []; if (tankOn) aqHud();
   });
 
   renderCfg();
