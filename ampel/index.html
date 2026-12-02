@@ -136,6 +136,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 .hud-next { font-size: 15px; color: #cfe3ee; font-variant-numeric: tabular-nums; }
 .hud-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
 .hud-bar div { height: 100%; background: #7dd3fc; transform-origin: left center; transform: scaleX(0); }
+.credit { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); pointer-events: none; }
 .tank-msg {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   background: rgba(4, 20, 32, .78); color: #fff; border-radius: 16px; padding: 18px 24px;
@@ -204,6 +205,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       <div class="hud-next" id="aqNext">Nächster Fisch: –</div>
       <div class="hud-bar"><div id="aqBar"></div></div>
     </div>
+    <div class="credit" id="aqCredit" hidden>Fotos: NASA, ESA, CSA, STScI (Webb) · NASA/JPL/Space Science Institute · NASA Goddard</div>
     <div class="tank-msg" id="aqMsg">Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.</div>
     <div class="tank-pop" id="aqPop" hidden></div>
   </div>
@@ -834,12 +836,12 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       { k: "rocket", L: .15, sp: .1, col: "#3b82f6" }
     ],
     [ // groß
-      { k: "planet", L: .17, sp: .018, col: "#fbbf24", col2: "#b45309", ring: "#fde68a", bands: true },
-      { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true }
+      { k: "planet", L: .2, sp: .018, col: "#fbbf24", col2: "#b45309", ring: "#fde68a", bands: true, photo: "saturn" },
+      { k: "planet", L: .16, sp: .02, col: "#38bdf8", col2: "#1e3a8a", earth: true, photo: "erde" }
     ],
     [ // sehr groß
       { k: "mother", L: .17, sp: .03, col: "#7c3aed" },
-      { k: "planet", L: .25, sp: .014, col: "#c084fc", col2: "#581c87", ring: "#f0abfc", bands: true }
+      { k: "planet", L: .27, sp: .014, col: "#e7c9a0", col2: "#8a5a3b", bands: true, map: "jupiter-karte" }
     ]
   ];
   const spaceFor = (i) => { const t = SPACE[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
@@ -933,8 +935,76 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     x.fillStyle = "rgba(255,255,255,.7)"; x.beginPath(); x.arc(-u * .04, -u * .58, u * .06, 0, 6.3); x.fill();
   }
   // --- Planeten: Oberfläche als Streifen, der sich langsam dreht; Licht, Schatten und Ringe vorgezeichnet ---
+  // Echte Fotos von NASA (gemeinfrei, Bildnachweis unten im Weltall)
+  const IMG = {}, IMG_NAMES = ["weltraum-nebel", "erde", "saturn", "jupiter-karte", "mond-karte"];
+  let imgLoad = 0, mapPix = {};
+  function loadSpaceImages() {
+    if (imgLoad) return; imgLoad = 1;
+    let left = IMG_NAMES.length;
+    IMG_NAMES.forEach((n) => {
+      const im = new Image();
+      im.onload = () => { IMG[n] = im; if (--left === 0 && world === "space" && tankOn) resizeSpace(); };
+      im.onerror = () => { --left; };
+      im.src = "bilder/" + n + ".jpg";
+    });
+  }
+  const imgsOk = () => IMG_NAMES.every((n) => IMG[n]);
+  function pixelsOf(n) {   // Kartenpixel einmal auslesen
+    if (mapPix[n]) return mapPix[n];
+    const im = IMG[n], c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    return (mapPix[n] = { d: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height });
+  }
+  // Kugel aus einer Karte berechnen, Licht von oben links (für Monde)
+  function renderSphere(n, Rp, lon0, x0, y0, w0, h0) {
+    const m = pixelsOf(n), c = document.createElement("canvas"); c.width = w0; c.height = h0;
+    const x = c.getContext("2d"), img = x.createImageData(w0, h0), d = img.data;
+    const lx = -.55, ly = -.6, lz = .58;
+    for (let j = 0; j < h0; j++) for (let i = 0; i < w0; i++) {
+      const nx = (i + x0 + .5) / Rp, ny = (j + y0 + .5) / Rp, q = nx * nx + ny * ny;
+      if (q >= 1) continue;
+      const nz = Math.sqrt(1 - q), lat = Math.asin(-ny), lon = Math.atan2(nx, nz) + lon0;
+      const u = Math.floor(((lon / 6.2832 + 10.5) % 1) * m.w), v = Math.min(m.h - 1, Math.floor((.5 - lat / Math.PI) * m.h));
+      const k = (v * m.w + u) * 4, o = (j * w0 + i) * 4;
+      const li = .12 + 1.05 * Math.max(0, nx * lx + ny * ly + nz * lz);
+      d[o] = Math.min(255, m.d[k] * li); d[o + 1] = Math.min(255, m.d[k + 1] * li); d[o + 2] = Math.min(255, m.d[k + 2] * li);
+      d[o + 3] = q > .985 ? 255 * (1 - q) / .015 : 255;
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+  function makePhotoPlanet(o) {
+    const L = o.L * B, w = L * 1.5, h = L * 1.25, im = IMG[o.photo];
+    const [c, x] = mk(w, h); x.translate(w / 2, h / 2);
+    if (o.photo === "saturn") {
+      // schwarzer Hintergrund des Fotos wird durchsichtig
+      const t = document.createElement("canvas"); t.width = im.naturalWidth; t.height = im.naturalHeight;
+      const tx = t.getContext("2d"); tx.drawImage(im, 0, 0);
+      const id = tx.getImageData(0, 0, t.width, t.height), d = id.data;
+      for (let k = 0; k < d.length; k += 4) { const l = Math.max(d[k], d[k + 1], d[k + 2]); d[k + 3] = Math.max(0, Math.min(255, (l - 10) * 9)); }
+      tx.putImageData(id, 0, 0);
+      const dw = L * 1.45, dh = dw * t.height / t.width;
+      x.drawImage(t, -dw / 2, -dh / 2, dw, dh);
+      return { photo: true, c, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r: dh * .45 };
+    }
+    // Erde: Foto als Kugel mit Leuchten der Lufthülle
+    const r = L * .48;
+    const ag = x.createRadialGradient(0, 0, r * .92, 0, 0, r * 1.3);
+    ag.addColorStop(0, "rgba(125,211,252,.5)"); ag.addColorStop(1, "rgba(125,211,252,0)");
+    x.fillStyle = ag; x.beginPath(); x.arc(0, 0, r * 1.3, 0, 6.3); x.fill();
+    x.save(); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.clip();
+    x.drawImage(im, -r * 1.005, -r * 1.005, r * 2.01, r * 2.01);
+    const dk = x.createRadialGradient(-r * .5, -r * .5, r * .2, -r * .5, -r * .5, r * 1.9);
+    dk.addColorStop(0, "rgba(2,4,20,0)"); dk.addColorStop(.55, "rgba(2,4,20,0)"); dk.addColorStop(1, "rgba(2,4,20,.75)");
+    x.fillStyle = dk; x.fillRect(-r, -r, r * 2, r * 2);
+    x.restore();
+    const mr = Math.max(4, Math.round(r * .22 * DPR));
+    const moon = { c: renderSphere("mond-karte", mr, 0, -mr, -mr, mr * 2, mr * 2), h: mr };
+    return { photo: true, c, moon, cx: w / 2 * DPR, cy: h / 2 * DPR, L, r };
+  }
   function wrapDraw(tw, fn) { fn(0); fn(-tw); fn(tw); }        // nahtlos: Formen am Rand doppelt zeichnen
   function makePlanetSprites(o) {
+    if (o.photo) return imgsOk() ? makePhotoPlanet(o) : { pending: true, L: o.L * B };
     const L = o.L * B, r = L * (o.ring ? .34 : .48), w = L * 1.5, h = L * 1.25, tw = Math.ceil(r * 4);
     const ringBands = (x, front) => {
       x.save(); x.beginPath(); front ? x.rect(-L, 0, L * 2, L) : x.rect(-L, -L, L * 2, L); x.clip();
@@ -947,7 +1017,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     };
     // hinten: Leuchten der Atmosphäre und hintere Ringhälfte
     const [back, bx] = mk(w, h); bx.translate(w / 2, h / 2);
-    const atm = o.earth ? "125,211,252" : o.col2 === "#581c87" ? "216,180,254" : "253,224,71";
+    const atm = o.earth ? "125,211,252" : o.map ? "253,230,190" : o.col2 === "#581c87" ? "216,180,254" : "253,224,71";
     const ag = bx.createRadialGradient(0, 0, r * .9, 0, 0, r * 1.35);
     ag.addColorStop(0, "rgba(" + atm + ",.45)"); ag.addColorStop(1, "rgba(" + atm + ",0)");
     bx.fillStyle = ag; bx.beginPath(); bx.arc(0, 0, r * 1.35, 0, 6.3); bx.fill();
@@ -955,8 +1025,20 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     // Oberfläche (Streifen, nahtlos)
     const [tex, tx] = mk(tw, r * 2);
     seed = o.earth ? 5 : o.ring && o.L > .2 ? 9 : 13;
-    let clouds = null;
-    if (o.earth) {
+    let clouds = null, sphere = null;
+    if (o.map) {
+      if (!imgsOk()) return { pending: true, L };
+      const im = IMG[o.map], mw = im.naturalWidth, mh = im.naturalHeight, th = Math.max(16, Math.round(r * 2 * DPR));
+      const t = document.createElement("canvas"); t.width = Math.round(mw * 1.5); t.height = th;
+      const x2 = t.getContext("2d");
+      for (let j = 0; j < th; j++) {
+        const yy = 1 - (j + .5) / (th / 2), lat = Math.asin(Math.max(-1, Math.min(1, yy)));
+        const sy = Math.min(mh - 1, Math.max(0, Math.floor((.5 - lat / Math.PI) * mh)));
+        x2.drawImage(im, 0, sy, mw, 1, 0, j, mw, 1);
+      }
+      x2.drawImage(t, 0, 0, mw / 2, th, mw, 0, mw / 2, th);   // halbe Kopie hinten dran: nahtlos
+      sphere = { c: t, tw: mw, th };
+    } else if (o.earth) {
       const og = tx.createLinearGradient(0, 0, 0, r * 2); og.addColorStop(0, "#1e40af"); og.addColorStop(.5, "#2563eb"); og.addColorStop(1, "#1e3a8a");
       tx.fillStyle = og; tx.fillRect(0, 0, tw, r * 2);
       const land = [[.1, .35, .5, .45], [.32, .62, .35, .55], [.55, .4, .6, .5], [.8, .58, .35, .4], [.95, .3, .25, .3]];
@@ -1030,7 +1112,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       mx.fillStyle = "rgba(51,65,85,.45)"; for (const [a, b, c] of [[.7, .8, .18], [1.3, .7, .12], [1, 1.35, .15]]) { mx.beginPath(); mx.arc(mr * a, mr * b, mr * c, 0, 6.3); mx.fill(); }
       moon = { c: mc, h: mr * DPR };
     }
-    return { planet: true, back, tex, clouds, shade, front, moon, r, tw, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
+    return { planet: true, back, tex, clouds, sphere, shade, front, moon, r, tw, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
   }
   function makeSpaceSprite(o) {
     if (o.k === "planet") return makePlanetSprites(o);
@@ -1045,11 +1127,32 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return { c, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
   }
   function drawPlanetFrame(s, f, x, y, k, t) {
+    if (s.pending) return;
     const ma = t * .22 + f.ph, mox = Math.cos(ma) * s.r * 1.7, moy = Math.sin(ma) * s.r * .45 - s.r * .1, behind = Math.sin(ma) < 0;
-    const drawMoon = () => { g.setTransform(k, 0, 0, k, (x + mox * k) * DPR, (y + moy * k) * DPR); const sc2 = behind ? .8 : 1.1; g.drawImage(s.moon.c, -s.moon.h * sc2, -s.moon.h * sc2, s.moon.h * 2 * sc2, s.moon.h * 2 * sc2); };
+    const drawMoon = () => { g.setTransform(k, 0, 0, k, (x + mox * k) * DPR, (y + moy * k) * DPR); const sc2 = behind ? .8 : 1.05; g.drawImage(s.moon.c, -s.moon.h * sc2, -s.moon.h * sc2, s.moon.h * 2 * sc2, s.moon.h * 2 * sc2); };
     if (s.moon && behind) drawMoon();
+    if (s.photo) {
+      g.setTransform(k, 0, 0, k, x * DPR, y * DPR); g.drawImage(s.c, -s.cx, -s.cy);
+      if (s.moon && !behind) drawMoon();
+      return;
+    }
     g.setTransform(k, 0, 0, k, x * DPR, y * DPR);
     g.drawImage(s.back, -s.cx, -s.cy);
+    if (s.sphere) {   // Kugel aus schmalen Streifen: die Karte dreht sich wie ein echter Planet
+      g.save();
+      g.setTransform(DPR * k, 0, 0, DPR * k, x * DPR, y * DPR);
+      g.beginPath(); g.arc(0, 0, s.r, 0, 6.3); g.clip();
+      const sp = s.sphere, N = 22, off = ((t * .012 + f.ph) % 1) * sp.tw, uw = sp.tw / 2 / N;
+      for (let q = 0; q < N; q++) {
+        const a0 = -Math.PI / 2 + Math.PI * q / N, a1 = a0 + Math.PI / N;
+        const x0 = Math.sin(a0) * s.r, x1 = Math.sin(a1) * s.r;
+        g.drawImage(sp.c, off + uw * q, 0, uw, sp.th, x0, -s.r, x1 - x0 + .6, s.r * 2);
+      }
+      g.restore();
+      g.setTransform(k, 0, 0, k, x * DPR, y * DPR);
+      g.drawImage(s.shade, -s.cx, -s.cy);
+      return;
+    }
     g.save();
     g.setTransform(DPR * k, 0, 0, DPR * k, x * DPR, y * DPR);
     g.beginPath(); g.arc(0, 0, s.r, 0, 6.3); g.clip();
@@ -1065,6 +1168,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
 
   function makeSpaceBackground() {
+    if (imgsOk()) return makePhotoBackground();
     const [c, x] = mk(W, H);
     const sky = x.createLinearGradient(0, 0, W * .3, H);
     sky.addColorStop(0, "#03041a"); sky.addColorStop(.5, "#090d2e"); sky.addColorStop(1, "#140a2c");
@@ -1132,6 +1236,26 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     term.addColorStop(0, "rgba(2,4,20,0)"); term.addColorStop(.6, "rgba(2,4,20,.15)"); term.addColorStop(1, "rgba(2,4,20,.7)");
     x.fillStyle = term; x.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
     x.restore();
+    return c;
+  }
+  function makePhotoBackground() {
+    const [c, x] = mk(W, H), im = IMG["weltraum-nebel"];
+    const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+    x.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    // etwas abdunkeln, damit die Besucher davor gut zu sehen sind
+    const dg = x.createLinearGradient(0, 0, 0, H); dg.addColorStop(0, "rgba(2,3,15,.25)"); dg.addColorStop(1, "rgba(2,3,15,.45)");
+    x.fillStyle = dg; x.fillRect(0, 0, W, H);
+    // Mond unten rechts aus der echten Mondkarte (Lunar Reconnaissance Orbiter)
+    const mx = W * .93, my = H * .98, mr = B * .36, Rp = Math.round(mr * DPR);
+    const glow = x.createRadialGradient(mx, my, mr * .95, mx, my, mr * 1.25);
+    glow.addColorStop(0, "rgba(226,232,240,.22)"); glow.addColorStop(1, "rgba(226,232,240,0)");
+    x.fillStyle = glow; x.beginPath(); x.arc(mx, my, mr * 1.25, 0, 6.3); x.fill();
+    const vx0 = Math.max(-Rp, Math.round(-mx * DPR)), vy0 = Math.max(-Rp, Math.round(-my * DPR));
+    const vx1 = Math.min(Rp, Math.round((W - mx) * DPR)), vy1 = Math.min(Rp, Math.round((H - my) * DPR));
+    if (vx1 > vx0 && vy1 > vy0) {
+      const mc = renderSphere("mond-karte", Rp, .6, vx0, vy0, vx1 - vx0, vy1 - vy0);
+      x.drawImage(mc, mx + vx0 / DPR, my + vy0 / DPR, (vx1 - vx0) / DPR, (vy1 - vy0) / DPR);
+    }
     return c;
   }
   // Spiralgalaxie als eigenes Bild, damit sie sich langsam drehen kann
@@ -1231,6 +1355,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       x.fillStyle = sg; x.beginPath(); x.moveTo(0, 3); x.lineTo(lw, 1); x.lineTo(lw, 5); x.closePath(); x.fill();
       x.fillStyle = "#fff"; x.beginPath(); x.arc(lw - 2, 3, 2.5, 0, 6.3); x.fill();
       streakImg = c; }
+    loadSpaceImages();
     galaxy = makeGalaxy();
     sparkImg = makeGlow(24, "rgba(255,247,200,1)", "rgba(251,146,60,.55)");
     flashImg = makeGlow(128, "rgba(255,255,255,1)", "rgba(125,211,252,.45)");
@@ -1265,7 +1390,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function drawSpace(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(sbg, 0, 0);
-    // ziehender, atmender Nebel und sich drehende Sonnenstrahlen (leuchtend addiert)
+    const painted = !imgsOk();
+    // ziehender, atmender Nebel und sich drehende Sonnenstrahlen (leuchtend addiert), nur im gemalten Weltall
+    if (painted) {
     g.globalCompositeOperation = "lighter";
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = .55 + .25 * Math.sin(t * .15);
@@ -1281,6 +1408,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.rotate(-.4); g.scale(1, .5); g.rotate(-t * .025);
     g.setTransform(g.getTransform().scale(1 / DPR));
     g.drawImage(galaxy.c, -galaxy.h, -galaxy.h);
+    }
     // Sternschichten ziehen verschieden schnell vorbei (Tiefe)
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     for (const l of starLayers) {
@@ -2061,6 +2189,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     $("worldBtn").hidden = !on;
     cancelAnimationFrame(raf);
     if (on) {
+      $("aqCredit").hidden = world !== "space";
       $("aqMsg").textContent = WORDS[world].msg; cv.setAttribute("aria-label", WORDS[world].label);
       tank.style.background = world === "space" ? "#04061a" : world === "safari" ? "#c99a3f" : "#0a3550";
       resize(); if (world === "space") rebuildSpace(); else if (world === "safari") rebuildSafari(); else rebuildFish();
