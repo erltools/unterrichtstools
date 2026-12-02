@@ -625,6 +625,22 @@ function kwTabelle(kw) {
   return `<div class="tabwrap"><table class="rang"><tr class="platz">${KEYS.map((k) => `<td style="font-size:19px;color:var(--fg);border-left:0">${KW_KURZ[k]}</td>`).join('')}</tr><tr class="wert">${KEYS.map((k) => `<td>${fmt(kw[k])}</td>`).join('')}</tr></table></div>`;
 }
 const kwLoesung = (kw) => KEYS.map((k) => `${KW_KURZ[k]} = ${fmt(kw[k])}`).join(', &nbsp;');
+// „mittel“: kurze Rangliste mit leichten Zahlen. Bei n = 7, 9 oder 11 ist n · 1/4, n · 2/4 und n · 3/4 nie ganzzahlig,
+// die Kenngrößen sind also immer Werte aus der Liste (keine Kommazahlen).
+const SKALA_20 = { lo: 0, hi: 20, step: 1, labelJede: 2, snap: 1 };
+function leichteRangliste() {
+  for (let t = 0; t < 300; t++) {
+    const kg = kenngroessen(zahlen(pick([7, 9, 11]), 1, 19, { doppelte: true })); const kw = kwAus(kg);
+    if (KEYS.every((k, i) => i === 0 || kw[k] - kw[KEYS[i - 1]] >= 2)) return { kg, kw };
+  }
+  const kg = kenngroessen([2, 5, 6, 9, 11, 14, 17]); return { kg, kw: kwAus(kg) };
+}
+// Tipps zum Berechnen einer Kenngröße aus der Rangliste
+function rechenTipps(kg, k) {
+  if (k === 'min') return ['Das Minimum ist der kleinste Wert. Er steht auf Rangplatz 1.', `Auf Rangplatz 1 steht ${fmt(kg.min)}.`];
+  if (k === 'max') return [`Das Maximum ist der größte Wert. Er steht auf dem letzten Rangplatz, hier also auf Rangplatz ${kg.n}.`, `Auf Rangplatz ${kg.n} steht ${fmt(kg.max)}.`];
+  return [`Zähle die Werte: <i>n</i> = ${kg.n}. Rechne <i>n</i> · ${ANTEIL[k][2]}. Ist das Ergebnis nicht ganzzahlig, nimm den nächsthöheren Rangplatz.`, rechenweg(kg, k) + '.'];
+}
 function rangDaten(nVon, nBis) {
   const kg = kenngroessen(zahlen(rnd(nVon, nBis), 1, 39, { doppelte: true }));
   return { kg, kw: kwAus(kg) };
@@ -698,21 +714,23 @@ function neuAblesen(stufe) {
 
 // Station 3: geführt zeichnen
 function neuGefuehrt(stufe) {
-  const s = neueSkala(stufe); const kw = zufallsKw(s);
+  const rl = stufe === 'mittel' && Math.random() < 0.5 ? leichteRangliste() : null;
+  const s = rl ? SKALA_20 : neueSkala(stufe); const kw = rl ? rl.kw : zufallsKw(s);
   const kurz = kw.max > s.lo + 10 * s.step ? { lo: s.lo, hi: s.lo + 10 * s.step, step: s.step, labelJede: s.labelJede } : { lo: s.lo + 10 * s.step, hi: s.hi + 10 * s.step, step: s.step, labelJede: s.labelJede };
   const grob = { lo: s.lo, hi: s.lo + 200 * s.step, step: 10 * s.step, labelJede: s.labelJede };
   // Zahlengerade als kleines Bild (nur der untere Teil der Zeichenfläche)
   const gerade = (sk) => `<svg viewBox="0 ${BP.AX - 24} ${BP.W} ${BP.H - BP.AX + 24}" role="img" aria-label="Zahlengerade ${skalaText(sk)}">${bpInhalt(sk, {})}</svg>`;
   const markerTipp2 = `Ein Strich steht für ${fmt(s.step)}.` + (s.snap < s.step ? ' Manche Werte liegen genau zwischen zwei Strichen.' : '') + ' Die richtige Stelle ist jetzt gelb markiert.';
   const schritte = [{
-    typ: 'skala', frage: 'Zuerst brauchst du eine Skala (Zahlengerade). Welche passt zu den Werten in der Tabelle?', bilder: true,
+    typ: 'skala', frage: `Zuerst brauchst du eine Skala (Zahlengerade). Welche passt zu den Werten ${rl ? 'in der Rangliste' : 'in der Tabelle'}?`, bilder: true,
     optionen: shuffle([{ html: gerade(s), ok: true }, { html: gerade(kurz) }, { html: gerade(grob) }]).map((o, i) => ({ html: `<b>${'ABC'[i]}</b>${o.html}`, ok: o.ok })),
     tipps: ['Alle Werte vom Minimum bis zum Maximum müssen auf die Zahlengerade passen.', `Das Minimum ist ${fmt(kw.min)}, das Maximum ${fmt(kw.max)}. Die Zahlengerade soll aber auch nicht viel zu lang sein, sonst klebt der Boxplot ganz klein zusammen.`],
     fertig: `Skala von ${fmt(s.lo)} bis ${fmt(s.hi)} gewählt`
   }];
   KEYS.forEach((k) => schritte.push({
-    typ: 'marker', key: k, ans: kw[k], frage: `Setze ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Skala oder ziehe, dann „Prüfen“.`,
-    tipps: [`In der Tabelle steht ${KW_KURZ[k]} = ${fmt(kw[k])}. Suche ${fmt(kw[k])} auf der Skala.`, markerTipp2],
+    typ: 'marker', key: k, ans: kw[k], frage: `${rl ? 'Berechne und setze' : 'Setze'} ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Skala oder ziehe, dann „Prüfen“.`,
+    tipps: rl ? ((t) => [t[0], t[1] + ' Die richtige Stelle ist jetzt gelb markiert.'])(rechenTipps(rl.kg, k))
+      : [`In der Tabelle steht ${KW_KURZ[k]} = ${fmt(kw[k])}. Suche ${fmt(kw[k])} auf der Skala.`, markerTipp2],
     fertig: `${KW_KURZ[k]} = ${fmt(kw[k])} gesetzt`
   }));
   schritte.push({
@@ -727,14 +745,18 @@ function neuGefuehrt(stufe) {
     tipps: ['Die Antennen hängen links und rechts an der Box.', 'Sie reichen von der Box bis zu den äußersten Werten, also bis zum Minimum und zum Maximum.'],
     fertig: 'Antennen gezeichnet'
   });
-  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: kwTabelle(kw), schritte };
+  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: rl ? 'Zeichne den Boxplot zur Rangliste Schritt für Schritt. Die Kenngrößen berechnest du selbst.' : 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: rl ? ranglisteHtml(rl.kg.a) : kwTabelle(kw), schritte };
 }
 
 // Station 4: frei zeichnen
 function neuFrei(stufe) {
   let s, kw, darst, text, tipp2;
-  const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : null;
-  if (variante === 'rang') {
+  const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : stufe === 'mittel' && Math.random() < 0.5 ? 'leicht-rang' : null;
+  if (variante === 'leicht-rang') {
+    const d = leichteRangliste(); kw = d.kw; s = SKALA_20; darst = ranglisteHtml(d.kg.a);
+    text = 'Berechne zuerst die fünf Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
+    tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg);
+  } else if (variante === 'rang') {
     const d = rangDaten(9, 13); kw = d.kw; s = SKALA_40; darst = ranglisteHtml(d.kg.a);
     text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
     tipp2 = tippZuRangplaetzen(d.kg) + '<br>Halbe Werte wie 12,5 liegen genau zwischen zwei Strichen.';
@@ -762,13 +784,15 @@ function neuFehler(stufe) {
   const modus = stufe === 'leicht' ? 'fehler' : stufe === 'mittel' ? pick(['fehler', 'zuordnen']) : 'zuordnen';
   let s, kw, darst, kg = null;
   if (stufe === 'schwer') { const d = rangDaten(9, 13); kg = d.kg; kw = d.kw; s = SKALA_40; darst = ranglisteHtml(kg.a); }
+  else if (stufe === 'mittel' && Math.random() < 0.5) { const d = leichteRangliste(); kg = d.kg; kw = d.kw; s = SKALA_20; darst = ranglisteHtml(kg.a); }
   else { s = neueSkala(stufe); kw = zufallsKw(s, 3); darst = kwTabelle(kw); }
   if (modus === 'fehler') {
     const key = pick(KEYS); const fk = verfaelsche(s, kw, [key]); const wirklich = KEYS.find((k) => fk[k] !== kw[k]);
     return {
       art: 'tippen', nurKeys: true, skala: s, kw: fk, ziel: wirklich, zeigeNamen: true, darst,
-      text: 'Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.',
-      tipps: [`Vergleiche jeden Wert aus der Tabelle mit dem Boxplot: Minimum, ${QU}, ${MED}, ${QO}, Maximum.`, 'Jetzt stehen die Namen am Boxplot.'],
+      text: kg ? 'Berechne zuerst die Kenngrößen aus der Rangliste. Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.' : 'Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.',
+      tipps: kg ? [`Minimum: Rangplatz 1, Maximum: Rangplatz ${kg.n}.<br>` + tippZuRangplaetzen(kg), 'Jetzt stehen die Namen am Boxplot. Vergleiche sie mit deinen Werten.']
+        : [`Vergleiche jeden Wert aus der Tabelle mit dem Boxplot: Minimum, ${QU}, ${MED}, ${QO}, Maximum.`, 'Jetzt stehen die Namen am Boxplot.'],
       loesung: `Falsch ist ${TEIL_NAME[wirklich]}: Es gehört zu ${fmt(kw[wirklich])}, steht aber bei ${fmt(fk[wirklich])}.`
     };
   }
