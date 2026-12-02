@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Winkelscheibe</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Winkelscheibe: Winkel und Dreiecke groß zeigen, Schenkel und Ecken per Finger ziehen.
+   Winkel wie im Matheunterricht: Drehsinn wählbar, Skala beginnt immer am 1. Schenkel.
+   Keine Animationen: gezeichnet wird nur, wenn sich etwas ändert. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --akzent-flaeche: rgba(96,165,250,.22); --schenkel1: #9aa4b1;
+  --alpha: #f87171; --beta: #4ade80; --gamma: #fbbf24;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --akzent: #1d4ed8; --akzent-flaeche: rgba(37,99,235,.16); --schenkel1: #6b7280;
+  --alpha: #dc2626; --beta: #15803d; --gamma: #b45309;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 12px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "kopf" "feld" "panel";
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld panel"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 48px; flex-wrap: wrap; }
+.kopf h1 { margin: 0; font-size: 22px; }
+.kopf .leer { flex: 1; }
+.kopf .platz { width: 104px; flex-shrink: 0; }
+.modus { display: inline-flex; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 3px; }
+.modus button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: none; font-weight: 700; font-size: 17px; color: var(--muted); }
+.modus button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.kopf-knopf { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 16px; }
+
+.feld { grid-area: feld; position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+.anzeige { display: flex; align-items: center; justify-content: center; gap: 14px 18px; flex-wrap: wrap; padding: 10px 12px 0; min-height: 76px; }
+.gross-zahl { font-size: clamp(44px, 7vw, 72px); font-weight: 700; line-height: 1; color: var(--akzent); font-variant-numeric: tabular-nums; }
+.pille { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--akzent-flaeche); color: var(--fg); font-size: clamp(20px, 3vw, 28px); font-weight: 700; }
+.summe { font-size: clamp(24px, 3.6vw, 38px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.summe .a { color: var(--alpha); } .summe .b { color: var(--beta); } .summe .c { color: var(--gamma); }
+svg.bild { width: 100%; height: 100%; display: block; touch-action: none; }
+svg text { font-family: var(--font); font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-linejoin: round; }
+
+.panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; overflow-y: auto; }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+.reihe button, .schritt button {
+  min-height: 50px; min-width: 56px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 18px; font-weight: 700;
+}
+.reihe button:active, .schritt button:active { background: var(--panel2); }
+.reihe button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); box-shadow: none; }
+.reihe.voll button { flex: 1; padding: 0 8px; }
+.schritt { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr; gap: 8px; align-items: center; }
+.schritt button { padding: 0; font-size: 20px; }
+.schritt output { text-align: center; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legende { display: grid; gap: 6px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legende div { display: flex; align-items: center; gap: 10px; }
+.legende i { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.hinweis { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+
+/* Hochformat: Bedienfeld unten, zweispaltig */
+@media (max-aspect-ratio: 5/4) {
+  .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; max-height: 42vh; }
+  .panel .breit { grid-column: 1 / -1; }
+  .reihe button, .schritt button { min-height: 46px; }
+}
+@media (max-aspect-ratio: 5/4) and (max-width: 600px) {
+  .panel { grid-template-columns: minmax(0, 1fr); max-height: 40vh; }
+  .kopf h1, .kopf .lang { display: none; }
+  .kopf { gap: 8px; flex-wrap: nowrap; }
+  .modus button { padding: 0 12px; font-size: 16px; }
+  .kopf-knopf { padding: 0 10px; font-size: 15px; }
+  .app { gap: 8px; }
+  .reihe button { min-width: 48px; padding: 0 9px; font-size: 16px; }
+}
+/* Groß: nur das Bild, für Beamer */
+body.gross .panel, body.gross .kopf { display: none; }
+body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "feld"; }
+.raus { position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); opacity: .7; }
+</style>
+
+<a class="zurueck" id="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<div class="app">
+  <div class="kopf">
+    <span class="platz" aria-hidden="true"></span>
+    <h1>Winkelscheibe</h1>
+    <div class="modus" role="group" aria-label="Modus">
+      <button type="button" data-modus="winkel" aria-pressed="true">Winkel</button>
+      <button type="button" data-modus="dreieck" aria-pressed="false">Dreieck</button>
+    </div>
+    <span class="leer"></span>
+    <button class="kopf-knopf" id="grossAn" type="button" aria-label="Groß zeigen">⛶<span class="lang"> Groß</span></button>
+  </div>
+
+  <div class="feld">
+    <div class="anzeige" id="anzeige"></div>
+    <svg class="bild" id="bild" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet" aria-label="Zeichnung"></svg>
+  </div>
+
+  <!-- Bedienfeld Winkel -->
+  <div class="panel" id="panelWinkel">
+    <div class="gruppe breit">
+      <span>Winkel</span>
+      <div class="schritt">
+        <button type="button" data-schritt="-10">−10</button>
+        <button type="button" data-schritt="-1">−1</button>
+        <output id="wertKlein">60°</output>
+        <button type="button" data-schritt="1">+1</button>
+        <button type="button" data-schritt="10">+10</button>
+      </div>
+    </div>
+    <div class="gruppe breit">
+      <span>Fester Wert</span>
+      <div class="reihe" id="festeWerte"></div>
+    </div>
+    <div class="gruppe">
+      <span>Drehsinn</span>
+      <div class="reihe voll">
+        <button type="button" data-drehsinn="1" aria-pressed="true">↺ links&shy;herum</button>
+        <button type="button" data-drehsinn="-1" aria-pressed="false">↻ rechts&shy;herum</button>
+      </div>
+    </div>
+    <div class="gruppe">
+      <span>Lage (oder grauen Schenkel ziehen)</span>
+      <div class="reihe voll">
+        <button type="button" data-lage="15" aria-label="15 Grad nach links drehen">↺ 15°</button>
+        <button type="button" data-lage="-15" aria-label="15 Grad nach rechts drehen">↻ 15°</button>
+        <button type="button" data-lage="0">waagerecht</button>
+      </div>
+    </div>
+    <div class="gruppe breit">
+      <span>Zeigen</span>
+      <div class="reihe" id="zeigenWinkel">
+        <button type="button" data-zeig="zahl" aria-pressed="true">Gradzahl</button>
+        <button type="button" data-zeig="art" aria-pressed="true">Winkelart</button>
+        <button type="button" data-zeig="skala" aria-pressed="true">Skala</button>
+        <button type="button" data-zeig="begriffe" aria-pressed="false">Begriffe</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bedienfeld Dreieck -->
+  <div class="panel" id="panelDreieck" hidden>
+    <div class="gruppe">
+      <span>Innenwinkel</span>
+      <div class="legende" id="legende"></div>
+    </div>
+    <div class="gruppe">
+      <span>Dreieck</span>
+      <div class="reihe" id="vorlagen">
+        <button type="button" data-vorlage="spitz">spitzwinklig</button>
+        <button type="button" data-vorlage="recht">rechtwinklig</button>
+        <button type="button" data-vorlage="stumpf">stumpfwinklig</button>
+        <button type="button" data-vorlage="gleichschenklig">gleich&shy;schenklig</button>
+        <button type="button" data-vorlage="gleichseitig">gleichseitig</button>
+        <button type="button" data-vorlage="zufall">Zufall</button>
+      </div>
+    </div>
+    <div class="gruppe">
+      <span>Winkel verdecken</span>
+      <div class="reihe voll" id="verdecken">
+        <button type="button" data-verdeck="" aria-pressed="true">keinen</button>
+        <button type="button" data-verdeck="0" aria-pressed="false">α</button>
+        <button type="button" data-verdeck="1" aria-pressed="false">β</button>
+        <button type="button" data-verdeck="2" aria-pressed="false">γ</button>
+      </div>
+    </div>
+    <div class="gruppe">
+      <span>Zeigen</span>
+      <div class="reihe" id="zeigenDreieck">
+        <button type="button" data-dzeig="summe" aria-pressed="false">Warum 180°?</button>
+        <button type="button" data-dzeig="seiten" aria-pressed="false">Seiten a, b, c</button>
+        <button type="button" data-dzeig="art" aria-pressed="true">Dreiecksart</button>
+      </div>
+    </div>
+    <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und gleich langen Schenkeln rastet die Ecke ein.</p>
+  </div>
+</div>
+<button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('bild');
+  var anzeige = document.getElementById('anzeige');
+  var R = 420;                                   // Radius der Scheibe
+
+  function el(name, attrs, eltern) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (eltern) eltern.appendChild(e);
+    return e;
+  }
+  function rad(g) { return g * Math.PI / 180; }
+  function deg(r) { return r * 180 / Math.PI; }
+  function norm360(g) { g %= 360; return g < 0 ? g + 360 : g; }
+  function norm180(g) { g = norm360(g); return g > 180 ? g - 360 : g; }
+  // Punkt in Richtung g (mathematisch: 0° rechts, gegen den Uhrzeigersinn), Bildschirm-y zeigt nach unten
+  function pol(g, r) { return [Math.cos(rad(g)) * r, -Math.sin(rad(g)) * r]; }
+  function f(n) { return Math.round(n * 10) / 10; }
+  function svgPunkt(ev) {
+    var m = svg.getScreenCTM(); if (!m) return [0, 0];
+    var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+    p = p.matrixTransform(m.inverse());
+    return [p.x, p.y];
+  }
+
+  /* ===================== Modus Winkel ===================== */
+  var W = { a: 60, lage: 0, dreh: 1, zahl: true, art: true, skala: true, begriffe: false };
+  var w = {};   // SVG-Teile
+
+  function winkelart(a) {
+    if (a === 0) return 'Nullwinkel';
+    if (a < 90) return 'spitzer Winkel';
+    if (a === 90) return 'rechter Winkel';
+    if (a < 180) return 'stumpfer Winkel';
+    if (a === 180) return 'gestreckter Winkel';
+    if (a < 360) return 'überstumpfer Winkel';
+    return 'Vollwinkel';
+  }
+
+  function winkelAufbauen() {
+    svg.setAttribute('viewBox', '-465 -465 930 930');
+    svg.textContent = '';
+    el('circle', { cx: 0, cy: 0, r: R, fill: 'none', stroke: 'var(--line)', 'stroke-width': 4 }, svg);
+    w.skala = el('g', {}, svg);
+    w.striche = el('path', { fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, w.skala);
+    w.zahlen = [];
+    for (var i = 0; i < 36; i++) {
+      w.zahlen.push(el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': i % 9 === 0 ? 30 : 22,
+        fill: i % 9 === 0 ? 'var(--fg)' : 'var(--muted)', 'stroke-width': 6 }, w.skala));
+      w.zahlen[i].textContent = i * 10;
+    }
+    w.flaeche = el('path', { fill: 'var(--akzent-flaeche)', stroke: 'var(--akzent)', 'stroke-width': 5 }, svg);
+    w.kreisVoll = el('circle', { cx: 0, cy: 0, r: 110, fill: 'var(--akzent-flaeche)', stroke: 'var(--akzent)', 'stroke-width': 5 }, svg);
+    w.rechts = el('g', {}, svg);
+    w.s1 = el('line', { x1: 0, y1: 0, stroke: 'var(--schenkel1)', 'stroke-width': 10, 'stroke-linecap': 'round' }, svg);
+    w.s2 = el('line', { x1: 0, y1: 0, stroke: 'var(--akzent)', 'stroke-width': 10, 'stroke-linecap': 'round' }, svg);
+    w.wert = el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 50, fill: 'var(--akzent)', 'stroke-width': 10 }, svg);
+    w.begriffe = el('g', { 'font-size': 28 }, svg);
+    w.griff1 = el('circle', { r: 30, fill: 'var(--schenkel1)', stroke: 'var(--panel)', 'stroke-width': 5 }, svg);
+    w.griff2 = el('circle', { r: 34, fill: 'var(--akzent)', stroke: 'var(--panel)', 'stroke-width': 5 }, svg);
+    el('circle', { cx: 0, cy: 0, r: 14, fill: 'var(--fg)' }, svg);
+    w.skalaFuer = null;
+  }
+
+  function skalaZeichnen() {
+    var key = W.lage + '|' + W.dreh;
+    if (w.skalaFuer === key) return;
+    w.skalaFuer = key;
+    var d = '';
+    for (var i = 0; i < 360; i++) {
+      var lang = i % 10 === 0 ? 30 : i % 5 === 0 ? 20 : 11;
+      var g = W.lage + W.dreh * i, p = pol(g, R), q = pol(g, R - lang);
+      d += 'M' + f(p[0]) + ' ' + f(p[1]) + 'L' + f(q[0]) + ' ' + f(q[1]);
+    }
+    w.striche.setAttribute('d', d);
+    for (var k = 0; k < 36; k++) {
+      var t = pol(W.lage + W.dreh * k * 10, R - 62);
+      w.zahlen[k].setAttribute('x', f(t[0])); w.zahlen[k].setAttribute('y', f(t[1]));
+    }
+  }
+
+  function winkelZeichnen() {
+    var a = W.a, g1 = W.lage, g2 = W.lage + W.dreh * a;
+    w.skala.style.display = W.skala ? '' : 'none';
+    if (W.skala) skalaZeichnen();
+    var L = 395, p1 = pol(g1, L), p2 = pol(g2, L);
+    w.s1.setAttribute('x2', f(p1[0])); w.s1.setAttribute('y2', f(p1[1]));
+    w.s2.setAttribute('x2', f(p2[0])); w.s2.setAttribute('y2', f(p2[1]));
+    w.griff1.setAttribute('cx', f(p1[0])); w.griff1.setAttribute('cy', f(p1[1]));
+    w.griff2.setAttribute('cx', f(p2[0])); w.griff2.setAttribute('cy', f(p2[1]));
+
+    // Winkelbogen
+    var rb = 110;
+    w.kreisVoll.style.display = a === 360 ? '' : 'none';
+    w.rechts.textContent = '';
+    if (a === 90) {
+      // rechter Winkel: Quadrat mit Punkt
+      var s = 78, e1 = pol(g1, s), e2 = pol(g2, s), m = [e1[0] + e2[0], e1[1] + e2[1]];
+      el('path', { d: 'M0 0L' + f(e1[0]) + ' ' + f(e1[1]) + 'L' + f(m[0]) + ' ' + f(m[1]) + 'L' + f(e2[0]) + ' ' + f(e2[1]) + 'Z',
+        fill: 'var(--akzent-flaeche)', stroke: 'var(--akzent)', 'stroke-width': 5 }, w.rechts);
+      el('circle', { cx: f(m[0] / 2), cy: f(m[1] / 2), r: 8, fill: 'var(--akzent)' }, w.rechts);
+      w.flaeche.setAttribute('d', '');
+    } else if (a > 0 && a < 360) {
+      var b1 = pol(g1, rb), b2 = pol(g2, rb);
+      w.flaeche.setAttribute('d', 'M0 0L' + f(b1[0]) + ' ' + f(b1[1]) + 'A' + rb + ' ' + rb + ' 0 ' + (a > 180 ? 1 : 0) + ' ' +
+        (W.dreh === 1 ? 0 : 1) + ' ' + f(b2[0]) + ' ' + f(b2[1]) + 'Z');
+    } else {
+      w.flaeche.setAttribute('d', '');
+    }
+    // Wert am Bogen
+    var mitte = g1 + W.dreh * a / 2, abst = a < 30 ? 250 : 185;
+    var tp = pol(a === 0 ? g1 + W.dreh * 12 : mitte, a === 0 ? 220 : abst);
+    w.wert.setAttribute('x', f(tp[0])); w.wert.setAttribute('y', f(tp[1]));
+    w.wert.textContent = W.zahl ? a + '°' : 'α';
+
+    // Begriffe
+    w.begriffe.textContent = '';
+    if (W.begriffe) {
+      var gegen = pol(mitte + 180, a === 360 || a === 0 ? 0 : 58);
+      if (a === 360 || a === 0) gegen = pol(g1 - W.dreh * 90, 58);
+      var ts = el('text', { x: f(gegen[0]), y: f(gegen[1]), 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'var(--fg)', 'stroke-width': 8, 'font-size': 34 }, w.begriffe);
+      ts.textContent = 'S';
+      beschriftung(g1, -W.dreh, '1. Schenkel', 'var(--schenkel1)');
+      if (a !== 0 && a !== 360) beschriftung(g2, W.dreh, '2. Schenkel', 'var(--akzent)');
+      var sp = pol(a === 360 || a === 0 ? g1 - W.dreh * 90 : mitte + 180, 115);
+      var tx = el('text', { x: f(sp[0]), y: f(sp[1]), 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'var(--muted)', 'stroke-width': 8, 'font-size': 24 }, w.begriffe);
+      tx.textContent = 'Scheitelpunkt';
+    }
+
+    // Anzeige oben und im Bedienfeld
+    anzeige.textContent = '';
+    var z = document.createElement('span'); z.className = 'gross-zahl'; z.textContent = W.zahl ? a + '°' : '?°';
+    anzeige.appendChild(z);
+    if (W.art) { var p = document.createElement('span'); p.className = 'pille'; p.textContent = winkelart(a); anzeige.appendChild(p); }
+    document.getElementById('wertKlein').textContent = W.zahl ? a + '°' : '?°';
+    document.querySelectorAll('[data-fest]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.fest === a)); });
+  }
+  // Text am Schenkel, zur Seite weg vom Winkel versetzt
+  function beschriftung(g, seite, text, farbe) {
+    var p = pol(g, 270), n = pol(g + seite * 90, 34);
+    var t = el('text', { x: f(p[0] + n[0]), y: f(p[1] + n[1]), 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: farbe, 'stroke-width': 8, 'font-size': 26 }, w.begriffe);
+    t.textContent = text;
+  }
+
+  function setzeWinkel(a) { W.a = Math.max(0, Math.min(360, Math.round(a))); zeichnen(); }
+
+  // Ziehen im Winkel-Modus: der nähere Schenkel wird gezogen
+  var zug = null;
+  function winkelDown(ev) {
+    var p = svgPunkt(ev), r = Math.hypot(p[0], p[1]);
+    if (r < 40) return;
+    var g = deg(Math.atan2(-p[1], p[0]));
+    var d1 = Math.abs(norm180(g - W.lage)), d2 = Math.abs(norm180(g - (W.lage + W.dreh * W.a)));
+    zug = { welcher: d1 < d2 - 4 ? 1 : 2, letzter: g, roh: W.a };
+    svg.setPointerCapture(ev.pointerId);
+    winkelMove(ev);
+  }
+  function winkelMove(ev) {
+    if (!zug) return;
+    var p = svgPunkt(ev);
+    if (Math.hypot(p[0], p[1]) < 20) return;
+    var g = deg(Math.atan2(-p[1], p[0]));
+    if (zug.welcher === 1) {
+      var lage = Math.round(g);
+      [0, 90, 180, 270, 360, -90, -180].forEach(function (x) { if (Math.abs(norm180(lage - x)) <= 3) lage = x; });
+      W.lage = norm360(lage);
+    } else {
+      // stetig mitzählen, damit 0° und 360° erreichbar sind
+      zug.roh = Math.max(0, Math.min(360, zug.roh + W.dreh * norm180(g - zug.letzter)));
+      zug.letzter = g;
+      W.a = Math.round(zug.roh);
+    }
+    planen();
+  }
+
+  /* ===================== Modus Dreieck ===================== */
+  var D = { P: null, welt: [1000, 1000], verdeck: null, summe: false, seiten: false, art: true };
+  var NAMEN = ['A', 'B', 'C'], GRIECH = ['α', 'β', 'γ'], FARBEN = ['var(--alpha)', 'var(--beta)', 'var(--gamma)'], SEITEN = ['a', 'b', 'c'];
+  var VORLAGEN = {
+    spitz: [[130, 860], [870, 860], [570, 150]],
+    recht: [[220, 860], [860, 860], [220, 140]],
+    stumpf: [[60, 760], [940, 760], [290, 380]],
+    gleichschenklig: [[200, 880], [800, 880], [500, 120]],
+    gleichseitig: [[120, 840], [880, 840], [500, 840 - 760 * Math.sqrt(3) / 2]]
+  };
+
+  // Zeichenfläche: kürzere Seite 1000 Einheiten, die längere passt sich dem Feld an
+  function weltAnpassen() {
+    var b = svg.getBoundingClientRect(), wW = 1000, wH = 1000;
+    if (b.width > 0 && b.height > 0) { if (b.width > b.height) wW = 1000 * b.width / b.height; else wH = 1000 * b.height / b.width; }
+    var dx = (wW - D.welt[0]) / 2, dy = (wH - D.welt[1]) / 2;
+    D.welt = [wW, wH];
+    if (D.P) D.P = D.P.map(function (p) { return [klemm(p[0] + dx, 40, wW - 40), klemm(p[1] + dy, 60, wH - 40)]; });
+    svg.setAttribute('viewBox', '0 0 ' + f(wW) + ' ' + f(wH));
+  }
+  function klemm(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function vorlage(v) {
+    var dx = (D.welt[0] - 1000) / 2, dy = (D.welt[1] - 1000) / 2;
+    D.P = VORLAGEN[v].map(function (p) { return [p[0] + dx, p[1] + dy]; });
+  }
+  function sub(p, q) { return [p[0] - q[0], p[1] - q[1]]; }
+  function len(v) { return Math.hypot(v[0], v[1]); }
+  function richt(v) { return deg(Math.atan2(v[1], v[0])); }      // Bildschirm-Richtung (y nach unten)
+  function innenwinkel(i) {
+    var P = D.P[i], Q = D.P[(i + 1) % 3], S = D.P[(i + 2) % 3];
+    var u = sub(Q, P), v = sub(S, P);
+    var c = (u[0] * v[0] + u[1] * v[1]) / (len(u) * len(v));
+    return deg(Math.acos(Math.max(-1, Math.min(1, c))));
+  }
+  // Auf ganze Grad runden, Summe bleibt genau 180°
+  function gerundet() {
+    var roh = [0, 1, 2].map(innenwinkel), r = roh.map(Math.floor), rest = 180 - r[0] - r[1] - r[2];
+    var ord = [0, 1, 2].sort(function (x, y) { return (roh[y] - r[y]) - (roh[x] - r[x]); });
+    for (var k = 0; k < rest; k++) r[ord[k]]++;
+    return r;
+  }
+
+  var d = {};
+  function dreieckAufbauen() {
+    svg.textContent = '';
+    weltAnpassen();
+    if (!D.P) vorlage('spitz');
+    d.parallele = el('line', { stroke: 'var(--muted)', 'stroke-width': 4, 'stroke-dasharray': '16 12' }, svg);
+    d.flaeche = el('path', { fill: 'rgba(128,128,128,.10)', stroke: 'var(--fg)', 'stroke-width': 8, 'stroke-linejoin': 'round' }, svg);
+    d.boegen = el('g', {}, svg);
+    d.texte = el('g', {}, svg);
+    d.griffe = [0, 1, 2].map(function () { return el('circle', { r: 18, fill: 'var(--fg)', stroke: 'var(--panel)', 'stroke-width': 5 }, svg); });
+  }
+
+  function bogen(P, g1, g2, r, farbe, eltern, recht) {
+    // g1 → g2 im Bildschirm-Uhrzeigersinn, Spanne < 180
+    var span = ((g2 - g1) % 360 + 360) % 360;
+    var a = [P[0] + Math.cos(rad(g1)) * r, P[1] + Math.sin(rad(g1)) * r];
+    var b = [P[0] + Math.cos(rad(g2)) * r, P[1] + Math.sin(rad(g2)) * r];
+    if (recht) {
+      var s = r * 0.62, e1 = [Math.cos(rad(g1)) * s, Math.sin(rad(g1)) * s], e2 = [Math.cos(rad(g2)) * s, Math.sin(rad(g2)) * s];
+      el('path', { d: 'M' + f(P[0]) + ' ' + f(P[1]) + 'l' + f(e1[0]) + ' ' + f(e1[1]) + 'l' + f(e2[0]) + ' ' + f(e2[1]) + 'l' + f(-e1[0]) + ' ' + f(-e1[1]) + 'Z',
+        fill: farbe, 'fill-opacity': .25, stroke: farbe, 'stroke-width': 5 }, eltern);
+      el('circle', { cx: f(P[0] + (e1[0] + e2[0]) / 2), cy: f(P[1] + (e1[1] + e2[1]) / 2), r: 6, fill: farbe }, eltern);
+      return;
+    }
+    el('path', { d: 'M' + f(P[0]) + ' ' + f(P[1]) + 'L' + f(a[0]) + ' ' + f(a[1]) + 'A' + r + ' ' + r + ' 0 ' + (span > 180 ? 1 : 0) + ' 1 ' + f(b[0]) + ' ' + f(b[1]) + 'Z',
+      fill: farbe, 'fill-opacity': .25, stroke: farbe, 'stroke-width': 5 }, eltern);
+  }
+  function text(x, y, t, farbe, gr, eltern) {
+    var e = el('text', { x: f(x), y: f(y), 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: farbe, 'font-size': gr, 'stroke-width': 9 }, eltern);
+    e.textContent = t; return e;
+  }
+  // Winkel an Ecke P zwischen Richtung zu Q und zu S zeichnen (der kleinere Bogen)
+  function winkelAnEcke(P, Q, S, r, farbe, beschr, recht, wert) {
+    var g1 = richt(sub(Q, P)), g2 = richt(sub(S, P));
+    if ((((g2 - g1) % 360) + 360) % 360 > 180) { var t = g1; g1 = g2; g2 = t; }
+    bogen(P, g1, g2, r, farbe, d.boegen, recht);
+    var span = (((g2 - g1) % 360) + 360) % 360, mitte = g1 + span / 2;
+    var abst = r + (span < 35 ? 70 : 42) + (wert ? 16 : 0);
+    text(P[0] + Math.cos(rad(mitte)) * abst, P[1] + Math.sin(rad(mitte)) * abst, beschr, farbe, 38, d.texte);
+  }
+
+  function dreieckZeichnen() {
+    var P = D.P, r = gerundet();
+    d.flaeche.setAttribute('d', 'M' + P.map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L') + 'Z');
+    d.boegen.textContent = ''; d.texte.textContent = '';
+    var seitenL = [len(sub(P[1], P[2])), len(sub(P[2], P[0])), len(sub(P[0], P[1]))];   // a, b, c
+    var schwerp = [(P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3];
+    for (var i = 0; i < 3; i++) {
+      var Q = P[(i + 1) % 3], S = P[(i + 2) % 3];
+      var rb = Math.max(40, Math.min(105, 0.3 * Math.min(len(sub(Q, P[i])), len(sub(S, P[i])))));
+      var verdeckt = D.verdeck === i;
+      var beschr = verdeckt ? GRIECH[i] + ' = ?' : GRIECH[i] + ' = ' + r[i] + '°';
+      winkelAnEcke(P[i], Q, S, rb, FARBEN[i], beschr, r[i] === 90, true);
+      // Eckname außen
+      var v = sub(P[i], schwerp), l = len(v) || 1;
+      text(P[i][0] + v[0] / l * 52, P[i][1] + v[1] / l * 52, NAMEN[i], 'var(--fg)', 40, d.texte);
+    }
+    if (D.seiten) {
+      for (var s = 0; s < 3; s++) {
+        var E1 = P[(s + 1) % 3], E2 = P[(s + 2) % 3], m = [(E1[0] + E2[0]) / 2, (E1[1] + E2[1]) / 2];
+        var n = sub(m, schwerp), nl = len(n) || 1;
+        text(m[0] + n[0] / nl * 34, m[1] + n[1] / nl * 34, SEITEN[s], 'var(--muted)', 34, d.texte);
+      }
+    }
+    // Warum 180°: Parallele zu AB durch C, Wechselwinkel α und β an C
+    if (D.summe) {
+      var C = P[2], ab = sub(P[1], P[0]), abl = len(ab), e = [ab[0] / abl, ab[1] / abl];
+      d.parallele.setAttribute('x1', f(C[0] - e[0] * 1400)); d.parallele.setAttribute('y1', f(C[1] - e[1] * 1400));
+      d.parallele.setAttribute('x2', f(C[0] + e[0] * 1400)); d.parallele.setAttribute('y2', f(C[1] + e[1] * 1400));
+      d.parallele.style.display = '';
+      var rc = Math.max(40, Math.min(105, 0.3 * Math.min(seitenL[0], seitenL[1])));
+      var links = [C[0] - e[0] * 100, C[1] - e[1] * 100], rechts = [C[0] + e[0] * 100, C[1] + e[1] * 100];
+      winkelAnEcke(C, links, P[0], rc, FARBEN[0], D.verdeck === 0 ? '?' : 'α', r[0] === 90, false);
+      winkelAnEcke(C, rechts, P[1], rc, FARBEN[1], D.verdeck === 1 ? '?' : 'β', r[1] === 90, false);
+    } else {
+      d.parallele.style.display = 'none';
+    }
+    P.forEach(function (p, k) { d.griffe[k].setAttribute('cx', f(p[0])); d.griffe[k].setAttribute('cy', f(p[1])); });
+
+    // Anzeige oben: Summe und Dreiecksart
+    anzeige.textContent = '';
+    var zeile = document.createElement('span'); zeile.className = 'summe';
+    var teile = [0, 1, 2].map(function (k) { return '<span class="' + 'abc'[k] + '">' + (D.verdeck === k ? '?' : r[k] + '°') + '</span>'; });
+    zeile.innerHTML = teile.join(' + ') + ' = 180°';
+    anzeige.appendChild(zeile);
+    if (D.art) {
+      var art = r.some(function (x) { return x === 90; }) ? 'rechtwinklig' : r.some(function (x) { return x > 90; }) ? 'stumpfwinklig' : 'spitzwinklig';
+      var p1 = document.createElement('span'); p1.className = 'pille'; p1.textContent = art; anzeige.appendChild(p1);
+      var form = r[0] === 60 && r[1] === 60 ? 'gleichseitig' : (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) ? 'gleichschenklig' : '';
+      if (form) { var p2 = document.createElement('span'); p2.className = 'pille'; p2.textContent = form; anzeige.appendChild(p2); }
+    }
+    var lg = document.getElementById('legende'); lg.textContent = '';
+    for (var j = 0; j < 3; j++) {
+      var zl = document.createElement('div');
+      zl.innerHTML = '<i style="background:' + FARBEN[j] + '"></i>' + GRIECH[j] + ' = ' + (D.verdeck === j ? '?' : r[j] + '°');
+      lg.appendChild(zl);
+    }
+  }
+
+  // Ecken ziehen, mit Einrasten bei rechtem Winkel und gleich langen Schenkeln
+  var eckZug = null;
+  function dreieckDown(ev) {
+    var p = svgPunkt(ev), best = -1, bd = 110;
+    D.P.forEach(function (q, i) { var dd = len(sub(p, q)); if (dd < bd) { bd = dd; best = i; } });
+    if (best < 0) return;
+    eckZug = { i: best, versatz: sub(D.P[best], p) };
+    svg.setPointerCapture(ev.pointerId);
+  }
+  function dreieckMove(ev) {
+    if (!eckZug) return;
+    var p = svgPunkt(ev), i = eckZug.i;
+    var x = klemm(p[0] + eckZug.versatz[0], 40, D.welt[0] - 40), y = klemm(p[1] + eckZug.versatz[1], 60, D.welt[1] - 40);
+    var Q = D.P[(i + 1) % 3], S = D.P[(i + 2) % 3], P = [x, y];
+    var M = [(Q[0] + S[0]) / 2, (Q[1] + S[1]) / 2], qs = sub(S, Q), ql = len(qs), e = [qs[0] / ql, qs[1] / ql];
+    // gleich weit von Q und S: auf die Mittelsenkrechte
+    var t = (P[0] - M[0]) * e[0] + (P[1] - M[1]) * e[1];
+    if (Math.abs(t) < 10) P = [P[0] - t * e[0], P[1] - t * e[1]];
+    // rechter Winkel an P: auf den Thaleskreis über QS
+    var pm = sub(P, M), pml = len(pm);
+    if (pml > 0 && Math.abs(pml - ql / 2) < 10) P = [M[0] + pm[0] / pml * ql / 2, M[1] + pm[1] / pml * ql / 2];
+    // rechter Winkel an Q oder S: auf die Senkrechte zu QS
+    [Q, S].forEach(function (E) {
+      var s = (P[0] - E[0]) * e[0] + (P[1] - E[1]) * e[1];
+      if (Math.abs(s) < 10) P = [P[0] - s * e[0], P[1] - s * e[1]];
+    });
+    // nicht zu flach werden lassen
+    var alt = D.P[i]; D.P[i] = P;
+    if ([0, 1, 2].some(function (k) { return innenwinkel(k) < 2; }) || len(sub(P, Q)) < 60 || len(sub(P, S)) < 60) D.P[i] = alt;
+    planen();
+  }
+
+  /* ===================== Gemeinsam ===================== */
+  var modus = 'winkel', geplant = false;
+  function zeichnen() { if (modus === 'winkel') winkelZeichnen(); else dreieckZeichnen(); }
+  function planen() { if (geplant) return; geplant = true; requestAnimationFrame(function () { geplant = false; zeichnen(); }); }
+
+  function setzeModus(m) {
+    modus = m;
+    document.querySelectorAll('[data-modus]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.modus === m)); });
+    document.getElementById('panelWinkel').hidden = m !== 'winkel';
+    document.getElementById('panelDreieck').hidden = m !== 'dreieck';
+    if (m === 'winkel') winkelAufbauen(); else dreieckAufbauen();
+    zeichnen();
+  }
+
+  svg.addEventListener('pointerdown', function (ev) { ev.preventDefault(); if (modus === 'winkel') winkelDown(ev); else dreieckDown(ev); });
+  svg.addEventListener('pointermove', function (ev) { if (modus === 'winkel') winkelMove(ev); else dreieckMove(ev); });
+  function los() { zug = null; eckZug = null; }
+  svg.addEventListener('pointerup', los);
+  svg.addEventListener('pointercancel', los);
+
+  // Bedienfeld Winkel
+  var fest = document.getElementById('festeWerte');
+  [30, 45, 60, 90, 120, 135, 180, 225, 270, 360].forEach(function (g) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.fest = g; b.textContent = g + '°';
+    b.addEventListener('click', function () { setzeWinkel(g); });
+    fest.appendChild(b);
+  });
+  var zb = document.createElement('button'); zb.type = 'button'; zb.textContent = 'Zufall';
+  zb.addEventListener('click', function () {
+    var neu; do { neu = 5 + Math.floor(Math.random() * 71) * 5; } while (neu === W.a);
+    setzeWinkel(neu);
+  });
+  fest.appendChild(zb);
+  document.querySelectorAll('[data-schritt]').forEach(function (b) {
+    b.addEventListener('click', function () { setzeWinkel(W.a + +b.dataset.schritt); });
+  });
+  document.querySelectorAll('[data-drehsinn]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      W.dreh = +b.dataset.drehsinn;
+      document.querySelectorAll('[data-drehsinn]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      zeichnen();
+    });
+  });
+  document.querySelectorAll('[data-lage]').forEach(function (b) {
+    b.addEventListener('click', function () { var s = +b.dataset.lage; W.lage = s === 0 ? 0 : norm360(W.lage + s); zeichnen(); });
+  });
+  document.querySelectorAll('[data-zeig]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.zeig; W[k] = !W[k]; b.setAttribute('aria-pressed', String(W[k])); zeichnen();
+    });
+  });
+
+  // Bedienfeld Dreieck
+  document.querySelectorAll('[data-vorlage]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.vorlage;
+      if (v === 'zufall') {
+        do {
+          D.P = [0, 1, 2].map(function () { return [80 + Math.random() * (D.welt[0] - 160), 120 + Math.random() * (D.welt[1] - 220)]; });
+        } while ([0, 1, 2].some(function (k) { return innenwinkel(k) < 15; }) ||
+                 [0, 1, 2].some(function (k) { return len(sub(D.P[k], D.P[(k + 1) % 3])) < 260; }));
+      } else {
+        vorlage(v);
+      }
+      zeichnen();
+    });
+  });
+  document.querySelectorAll('[data-verdeck]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      D.verdeck = b.dataset.verdeck === '' ? null : +b.dataset.verdeck;
+      document.querySelectorAll('[data-verdeck]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      zeichnen();
+    });
+  });
+  document.querySelectorAll('[data-dzeig]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.dzeig; D[k] = !D[k]; b.setAttribute('aria-pressed', String(D[k])); zeichnen();
+    });
+  });
+
+  document.querySelectorAll('[data-modus]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.dataset.modus !== modus) setzeModus(b.dataset.modus); });
+  });
+
+  // Groß: Bedienung ausblenden, wenn möglich echtes Vollbild
+  var grossAus = document.getElementById('grossAus'), zur = document.getElementById('zurueck');
+  function gross(an) {
+    document.body.classList.toggle('gross', an);
+    grossAus.hidden = !an; zur.hidden = an;
+    var de = document.documentElement;
+    try {
+      if (an && (de.requestFullscreen || de.webkitRequestFullscreen)) (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+      if (!an && (document.fullscreenElement || document.webkitFullscreenElement)) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+  }
+  document.getElementById('grossAn').addEventListener('click', function () { gross(true); });
+  grossAus.addEventListener('click', function () { gross(false); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) {
+    document.addEventListener(n, function () { if (!(document.fullscreenElement || document.webkitFullscreenElement) && document.body.classList.contains('gross')) gross(false); });
+  });
+
+  // Tastatur: Pfeile ±1, mit Umschalt ±10
+  document.addEventListener('keydown', function (ev) {
+    if (modus !== 'winkel') return;
+    var s = ev.shiftKey ? 10 : 1;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') { setzeWinkel(W.a + s); ev.preventDefault(); }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') { setzeWinkel(W.a - s); ev.preventDefault(); }
+  });
+
+  if (window.ResizeObserver) new ResizeObserver(function () { if (modus === 'dreieck') { weltAnpassen(); planen(); } }).observe(svg);
+  setzeModus('winkel');
+})();
+</script>
