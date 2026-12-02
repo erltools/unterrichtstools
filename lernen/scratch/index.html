@@ -60,6 +60,7 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .btn.gruen { background: var(--ok); color: var(--auf-gruen); border-color: var(--ok); }
 .btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.kapitelkopf { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Übersicht der Einheit */
@@ -710,8 +711,8 @@ const sichern = () => store.set(SPEICHER, stand);
 // ---------- Ansichten ----------
 function zeigeUebersicht() {
   document.title = 'Scratch';
-  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><h1>${EINHEIT.titel}</h1>
-    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel.</p></header><div class="kapitel">`;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
+    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel. „Ganzes Kapitel teilen“ führt auf diese Übersicht.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
     h += k.aktiv ? `<a class="titel" href="#${k.nr}">${k.titel}</a>` : `<span class="titel">${k.titel}</span>`;
@@ -1035,7 +1036,8 @@ function zeigeErgebnis(kap) {
 // ---------- QR-Code ----------
 let qrLink = '', qrName = '';
 function zeigeQr(id, titel) {
-  const url = location.href.split('#')[0] + '#' + id;
+  // Ohne id: ganzes Kapitel (Übersicht) ohne #-Teil teilen.
+  const url = location.href.split('#')[0] + (id ? '#' + id : '');
   let svg = '';
   try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(url)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
   $('qrTitel').textContent = titel;
