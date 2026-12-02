@@ -781,13 +781,13 @@ function neuGefuehrt(stufe) {
   }));
   schritte.push({
     typ: 'box', frage: 'Jetzt kommt die Box. Von wo bis wo geht sie?',
-    optionen: shuffle([{ html: `von ${QU} bis ${QO}`, ok: true }, { html: 'vom Minimum bis zum Maximum' }, { html: `vom Minimum bis zum Median ${MED}` }]),
+    optionen: shuffle([{ html: pick([`von ${QU} bis ${QO}`, `vom unteren bis zum oberen Quartil`]), ok: true }, { html: pick(['vom Minimum bis zum Maximum', `von ${XMIN} bis ${XMAX}`]) }, { html: pick([`vom Minimum bis zum Median ${MED}`, `vom Median ${MED} bis zum Maximum`, `von ${QU} bis zum Maximum`]) }]),
     tipps: ['In der Box liegen die mittleren 50 % der Daten.', `Die Box beginnt beim unteren Quartil und endet beim oberen Quartil. Der Median ist der Strich in der Box.`],
     fertig: `Box von ${QU} bis ${QO} mit Median-Strich`
   });
   schritte.push({
     typ: 'antennen', frage: 'Zum Schluss die Antennen. Wo verlaufen sie?',
-    optionen: shuffle([{ html: `vom Minimum bis ${QU} und von ${QO} bis zum Maximum`, ok: true }, { html: `vom Minimum bis zum Median und vom Median bis zum Maximum` }, { html: `von ${QU} bis zum Median und vom Median bis ${QO}` }]),
+    optionen: shuffle([{ html: pick([`vom Minimum bis ${QU} und von ${QO} bis zum Maximum`, `links von ${XMIN} bis zur Box, rechts von der Box bis ${XMAX}`]), ok: true }, { html: pick([`vom Minimum bis zum Median und vom Median bis zum Maximum`, `links von ${XMIN} bis ${MED}, rechts von ${MED} bis ${XMAX}`]) }, { html: pick([`von ${QU} bis zum Median und vom Median bis ${QO}`, `links von ${QU} bis ${MED}, rechts von ${MED} bis ${QO}`]) }]),
     tipps: ['Die Antennen hängen links und rechts an der Box.', 'Sie reichen von der Box bis zu den äußersten Werten, also bis zum Minimum und zum Maximum.'],
     fertig: 'Antennen gezeichnet'
   });
@@ -925,9 +925,12 @@ function aussagen(kw, c, stufe) {
   if (bL !== bR) {
     const lang = bR > bL ? 'rechte' : 'linke';
     add(`Weil der ${lang} Teil der Box länger ist, liegen dort mehr ${wN}.`, 'nein', 'In beiden Teilen der Box liegen mindestens 25 %. Der längere Teil zeigt nur, dass die Werte dort weiter verstreut sind.', 'mittel');
+    add(`Im ${lang.replace(/e$/, 'en')} Teil der Box liegen die Werte weiter auseinander als im anderen Teil.`, 'ja', 'In beiden Teilen der Box liegen mindestens 25 %. Im längeren Teil verteilen sie sich auf einen größeren Bereich.', 'mittel');
   }
   // nicht entscheidbar
   add(`Nur ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'offen', `Man weiß nur, dass mindestens eine Person den größten Wert ${f(kw.max)} hat. Ob es mehrere sind, zeigt der Boxplot nicht.`, 'schwer');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'ja', `Das Maximum ${f(kw.max)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.min))}.`, 'ja', `Das Minimum ${f(kw.min)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer');
   add(`Mindestens zwei ${wN} ${c.genau(f(kw.max))}.`, 'offen', `Der Boxplot zeigt nur, dass ${f(kw.max)} der größte Wert ist. Wie oft er vorkommt, sieht man nicht.`, 'schwer');
   const zw = KEYS.map((k) => kw[k]); let v = null;
   for (let x = kw.qu + c.s.step; x < kw.qo; x = rund(x + c.s.step)) if (!zw.includes(x)) { v = x; break; }
@@ -1211,7 +1214,7 @@ function vgAussagen(d, stufe) {
   const c = d.c; const [A, B] = shuffle(d.gruppen); const a = A.kw, b = B.kw; const f = fmt, L = [];
   const add = (ab, satz, ans, warum) => L.push({ ab, satz, ans, warum });
   const jn = (x) => (x ? 'ja' : 'nein');
-  add('leicht', `Der Median ist ${A.in} größer als ${B.in}.`, jn(a.med > b.med), `Median ${esc(A.kurz)}: ${f(a.med)}, Median ${esc(B.kurz)}: ${f(b.med)}.`);
+  add('leicht', pick([`Der Median ist ${A.in} größer als ${B.in}.`, `${cap(A.in)} liegt die Mitte der Werte (der Median) höher als ${B.in}.`]), jn(a.med > b.med), `Median ${esc(A.kurz)}: ${f(a.med)}, Median ${esc(B.kurz)}: ${f(b.med)}.`);
   if (a.min !== b.min) add('leicht', `Das Minimum ist ${A.in} kleiner als ${B.in}.`, jn(a.min < b.min), `Minimum ${esc(A.kurz)}: ${f(a.min)}, Minimum ${esc(B.kurz)}: ${f(b.min)}.`);
   if (a.max !== b.max) add('leicht', `Das Maximum ist ${A.in} größer als ${B.in}.`, jn(a.max > b.max), `Maximum ${esc(A.kurz)}: ${f(a.max)}, Maximum ${esc(B.kurz)}: ${f(b.max)}.`);
   add('leicht', `Die Spannweite ist ${A.in} größer als ${B.in}.`, jn(vgSp(a) > vgSp(b)), `${spText(A)}, ${spText(B)}.`);
@@ -1225,9 +1228,11 @@ function vgAussagen(d, stufe) {
   if (b.qu > a.med) add('mittel', `Mindestens 75 % ${A.gen} ${c.mehr(f(b.qu))}.`, 'nein', `${A.in} liegt ${f(b.qu)} über dem Median ${f(a.med)}. Darüber liegen höchstens 50 % der Werte, nicht 75 %.`);
   if (vgQ(a) !== vgQ(b)) {
     const lang = vgQ(a) > vgQ(b) ? A : B, kurz = lang === A ? B : A;
-    add('mittel', `Weil die Box ${lang.in} länger ist, liegen dort mehr Werte in der Box als ${kurz.in}.`, 'nein', 'In der Box liegen immer mindestens 50 % der Werte. Eine längere Box heißt nur, dass die Werte weiter auseinanderliegen.');
+    add('mittel', pick([`Weil die Box ${lang.in} länger ist, liegen dort mehr Werte in der Box als ${kurz.in}.`, `${cap(lang.in)} ist die Box länger, also gehören dort mehr Personen zu den mittleren 50 %.`]), 'nein', 'In der Box liegen immer mindestens 50 % der Werte. Eine längere Box heißt nur, dass die Werte weiter auseinanderliegen.');
+    add('mittel', pick([`Auch wenn die Box ${lang.in} länger ist, liegen in beiden Boxen mindestens 50 % der Werte.`, `${cap(lang.in)} ist die Box länger, weil die mittleren 50 % der Werte dort weiter auseinanderliegen.`]), 'ja', 'In jeder Box liegen mindestens 50 % der Werte. Die Länge zeigt nur, wie weit sie auseinanderliegen.');
   }
   add('schwer', `Das arithmetische Mittel (der Durchschnitt) ist ${A.in} größer als ${B.in}.`, 'offen', 'Der Boxplot und die Kenngrößen zeigen den Median, nicht das arithmetische Mittel.');
+  add('schwer', `Mindestens 25 % ${A.gen} ${c.mehr(f(a.qo))}.`, 'ja', `Vom oberen Quartil ${f(a.qo)} bis zum Maximum liegen mindestens 25 % der Werte.`);
   add('schwer', `Genau 25 % ${A.gen} ${c.mehr(f(a.qo))}.`, 'offen', `Man weiß nur: Es sind mindestens 25 %. Ob es genau 25 % sind, zeigt der Boxplot nicht.`);
   add('schwer', `${cap(A.in)} haben mehr Personen mitgemacht als ${B.in}.`, 'offen', 'Wie viele Personen befragt wurden, sieht man am Boxplot nicht.');
   const st = { leicht: ['leicht'], mittel: ['leicht', 'mittel'], schwer: ['leicht', 'mittel', 'schwer'] }[stufe];
@@ -1293,18 +1298,51 @@ function neuInterpretieren(stufe) {
   // H: größere Werte bzw. größere Streuung
   const erster = muster === 'hoeher' ? groesser(d.gruppen[0].kw, d.gruppen[1].kw, d.s) : vgQ(d.gruppen[0].kw) > vgQ(d.gruppen[1].kw);
   const [H, L] = erster ? d.gruppen : [d.gruppen[1], d.gruppen[0]];
+  // Mehrere Formulierungen je Antwort, damit man die richtige nicht am Wortlaut erkennt
+  const [verb, ...rest] = c.schluss.split(' ');
+  const S = (X, Y) => `${verb} ${X.nom} ${rest.join(' ')} als ${Y.nom}`; // nach „Also“, „Vermutlich“
+  const Sn = (X, Y) => `${cap(X.nom)} ${c.schluss} als ${Y.nom}`;
   const opt = [];
   if (muster === 'hoeher') {
-    const qGross = vgQ(H.kw) > vgQ(L.kw) ? H : L, qKlein = qGross === H ? L : H;
-    opt.push({ html: `Alle Kenngrößen sind ${H.in} größer als ${L.in}. Also ${c.schluss.split(' ')[0]} ${H.nom} ${c.schluss.split(' ').slice(1).join(' ')} als ${L.nom}.`, ok: true });
-    opt.push({ html: `Alle Kenngrößen sind ${H.in} größer als ${L.in}. Also ${c.schluss.split(' ')[0]} ${L.nom} ${c.schluss.split(' ').slice(1).join(' ')} als ${H.nom}.` });
-    opt.push({ html: `Die Box ist ${qGross.in} länger. Also gibt es ${qGross.in} mehr Werte als ${qKlein.in}.` });
-    if (stufe === 'schwer') opt.push({ html: `Das Maximum ist ${H.in} größer. Also sind alle Werte ${H.in} größer als alle Werte ${L.in}.` });
+    const qG = vgQ(H.kw) > vgQ(L.kw) ? H : L, qK = qG === H ? L : H;
+    const gruende = [
+      (X, Y) => `Alle Kenngrößen sind ${X.in} größer als ${Y.in}. Also ${S(X, Y)}.`,
+      (X, Y) => `${cap(X.in)} sind Minimum, Quartile, Median und Maximum größer als ${Y.in}. Daraus folgt: ${Sn(X, Y)}.`,
+      (X, Y) => `Median und Quartile liegen ${X.in} höher als ${Y.in}, auch Minimum und Maximum. Vermutlich ${S(X, Y)}.`
+    ];
+    opt.push({ html: pick(gruende)(H, L), ok: true });
+    opt.push({ html: pick(gruende)(H, L).replace(S(H, L), S(L, H)).replace(Sn(H, L), Sn(L, H)) });
+    opt.push({ html: pick([
+      `Die Box ist ${qG.in} länger. Also gibt es ${qG.in} mehr Werte als ${qK.in}.`,
+      `${cap(qG.in)} ist der Quartilabstand größer. Also haben dort mehr Personen mitgemacht.`,
+      `Weil die Box ${qG.in} länger ist, liegen dort mehr als 50 % der Werte in der Box.`
+    ]) });
+    if (stufe === 'schwer') opt.push({ html: pick([
+      `Das Maximum ist ${H.in} größer. Also sind alle Werte ${H.in} größer als alle Werte ${L.in}.`,
+      `Weil das Minimum ${H.in} größer ist, ist jeder einzelne Wert ${H.in} größer als jeder Wert ${L.in}.`,
+      `Der Median ist ${H.in} größer. Also ist ${H.in} das arithmetische Mittel genau um so viel größer.`
+    ]) });
   } else {
-    opt.push({ html: `Die Mediane sind fast gleich. ${cap(L.in)} ist der Quartilabstand kleiner: Die Werte ${L.gen} liegen enger beieinander, sie ähneln sich mehr.`, ok: true });
-    opt.push({ html: `${cap(H.in)} ist der Quartilabstand größer. Also ${c.schluss.split(' ')[0]} ${H.nom} ${c.schluss.split(' ').slice(1).join(' ')} als ${L.nom}.` });
-    opt.push({ html: `Die Box ist ${L.in} kürzer. Also liegen ${L.in} weniger Werte in der Box.` });
-    if (stufe === 'schwer') opt.push({ html: 'Die Mediane sind fast gleich. Also unterscheiden sich die beiden Gruppen überhaupt nicht.' });
+    opt.push({ html: pick([
+      `Die Mediane sind fast gleich. ${cap(L.in)} ist der Quartilabstand kleiner: Die Werte ${L.gen} liegen enger beieinander, sie ähneln sich mehr.`,
+      `Die Mitte der Werte liegt in beiden Gruppen ähnlich. ${cap(H.in)} ist die Box länger: Dort streuen die mittleren 50 % stärker.`,
+      `Der Median ist etwa gleich, aber der Quartilabstand ist ${H.in} größer. Die Werte ${H.gen} unterscheiden sich also stärker voneinander.`
+    ]), ok: true });
+    opt.push({ html: pick([
+      `${cap(H.in)} ist der Quartilabstand größer. Also ${S(H, L)}.`,
+      `Die Box ist ${H.in} länger. Daraus folgt: ${Sn(H, L)}.`,
+      `Die Mediane sind fast gleich. ${cap(H.in)} ist der Quartilabstand kleiner: Die Werte ${H.gen} liegen enger beieinander, sie ähneln sich mehr.`
+    ]) });
+    opt.push({ html: pick([
+      `Die Box ist ${L.in} kürzer. Also liegen ${L.in} weniger Werte in der Box.`,
+      `${cap(H.in)} ist der Quartilabstand größer. Also gibt es dort mehr Werte zwischen ${QU} und ${QO}.`,
+      `Weil die Box ${H.in} länger ist, haben dort mehr Personen mitgemacht.`
+    ]) });
+    if (stufe === 'schwer') opt.push({ html: pick([
+      'Die Mediane sind fast gleich. Also unterscheiden sich die beiden Gruppen überhaupt nicht.',
+      'Weil die Mediane fast gleich sind, streuen beide Gruppen gleich stark.',
+      `Die Mediane sind fast gleich. Also sind auch die Quartilabstände ${H.in} und ${L.in} gleich.`
+    ]) });
   }
   const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) : mehrBpStatic(d);
   return {

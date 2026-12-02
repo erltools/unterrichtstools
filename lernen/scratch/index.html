@@ -426,13 +426,14 @@ function oberflaecheSvg(kl = {}) {
   s += '</g></svg>';
   return s;
 }
+// Mehrere Beschreibungen je Begriff, damit man die Antwort nicht am Wortlaut wiedererkennt
 const BEGRIFFE = {
-  Block: 'Ein einzelner Baustein, der der Figur eine Anweisung gibt, zum Beispiel „gehe 10er Schritt“.',
-  Skript: 'Mehrere Blöcke, die wie ein Puzzle zusammengesteckt sind. Die Figur arbeitet sie nacheinander ab.',
-  Bühne: 'Der Bereich, auf dem man sieht, was die Figuren tun.',
-  Figur: 'Sie bekommt Skripte und führt die Anweisungen aus, zum Beispiel ein Roboter oder eine Katze.',
-  Kostüm: 'Ein Aussehen einer Figur. Eine Figur kann mehrere davon haben und zwischen ihnen wechseln.',
-  Startblock: 'Damit beginnt jedes Skript, zum Beispiel „Wenn die grüne Flagge angeklickt wird“.'
+  Block: ['Ein einzelner Baustein, der der Figur eine Anweisung gibt, zum Beispiel „gehe 10er Schritt“.', 'Ein Baustein mit genau einer Anweisung. Mehrere davon kann man zusammenstecken.', 'Das kleinste Teil eines Programms in Scratch, zum Beispiel „sage Hallo!“.'],
+  Skript: ['Mehrere Blöcke, die wie ein Puzzle zusammengesteckt sind. Die Figur arbeitet sie nacheinander ab.', 'Ein kleines Programm aus zusammengesteckten Bausteinen, das oben mit einem gelben Block beginnt.', 'Eine Reihe von Anweisungen, die von oben nach unten abgearbeitet wird.'],
+  Bühne: ['Der Bereich, auf dem man sieht, was die Figuren tun.', 'Hier läuft das Programm ab. Man sieht die Figuren sich bewegen und sprechen.', 'Der große Bereich oben rechts, auf dem sich die Figuren bewegen.'],
+  Figur: ['Sie bekommt Skripte und führt die Anweisungen aus, zum Beispiel ein Roboter oder eine Katze.', 'Sie bewegt sich auf der Bühne und kann sprechen, sich drehen oder ihr Aussehen ändern.', 'Zu ihr gehören eigene Skripte und eigene Kostüme.'],
+  Kostüm: ['Ein Aussehen einer Figur. Eine Figur kann mehrere davon haben und zwischen ihnen wechseln.', 'Wechselt man es, sieht die Figur anders aus, zum Beispiel mit erhobenem Arm.', 'Eines von mehreren Bildern, mit denen eine Figur aussehen kann.'],
+  Startblock: ['Damit beginnt jedes Skript, zum Beispiel „Wenn die grüne Flagge angeklickt wird“.', 'Der gelbe Block ganz oben. Er legt fest, wann das Skript losläuft.', 'Ohne ihn weiß Scratch nicht, wann die Blöcke darunter ausgeführt werden sollen.']
 };
 const AUSSAGEN = [
   ['Ein Skript besteht aus Blöcken.', true, 'Ein Skript sind zusammengesteckte Blöcke.'],
@@ -444,7 +445,18 @@ const AUSSAGEN = [
   ['Blöcke ohne Startblock darüber laufen los, wenn man die grüne Flagge anklickt.', false, 'Ohne Startblock weiß Scratch nicht, wann das Skript beginnen soll.'],
   ['„Wenn diese Figur angeklickt wird“ startet ein Skript, sobald man auf diese Figur klickt.', true, 'Das ist der zweite Startblock, den du kennst.'],
   ['Mit einem Kostümwechsel ändert eine Figur ihr Aussehen.', true, 'Ein anderes Kostüm ist ein anderes Aussehen.'],
-  ['Die Reihenfolge der Blöcke in einem Skript ist egal.', false, 'Die Blöcke werden von oben nach unten abgearbeitet. Eine andere Reihenfolge ergibt einen anderen Ablauf.']
+  ['Die Reihenfolge der Blöcke in einem Skript ist egal.', false, 'Die Blöcke werden von oben nach unten abgearbeitet. Eine andere Reihenfolge ergibt einen anderen Ablauf.'],
+  // Gegenstücke: jedes Thema gibt es mal richtig, mal falsch
+  ['Ein Skript besteht aus einem einzigen großen Block.', false, 'Ein Skript sind mehrere zusammengesteckte Blöcke.'],
+  ['Die Figur arbeitet die Blöcke eines Skripts nacheinander ab, von oben nach unten.', true, 'Erst der oberste Block, dann der nächste darunter.'],
+  ['Ein Skript kann auch ganz ohne Startblock von selbst loslaufen.', false, 'Ganz oben muss ein Startblock stehen, sonst startet das Skript nicht.'],
+  ['Eine Figur kann mehrere Kostüme haben.', true, 'Zwischen den Kostümen kann sie wechseln.'],
+  ['Alle Figuren müssen sich dasselbe Skript teilen.', false, 'Jede Figur hat ihre eigenen Skripte.'],
+  ['Auf der Bühne baut man die Skripte zusammen.', false, 'Skripte baut man im Skriptbereich. Auf der Bühne sieht man, was die Figuren tun.'],
+  ['Hängt ein Block ohne Startblock herum, passiert mit ihm beim Klick auf die grüne Flagge nichts.', true, 'Ohne Startblock darüber weiß Scratch nicht, wann er laufen soll.'],
+  ['„Wenn diese Figur angeklickt wird“ startet ein Skript, sobald man die grüne Flagge anklickt.', false, 'Dieser Startblock reagiert nur auf einen Klick auf die Figur.'],
+  ['Ein Kostümwechsel bewegt die Figur ein Stück nach vorne.', false, 'Ein Kostümwechsel ändert nur das Aussehen, nicht den Ort.'],
+  ['Vertauscht man zwei Blöcke, kann die Figur etwas anderes tun.', true, 'Die Reihenfolge bestimmt den Ablauf.']
 ];
 function neuBegriffe(stufe) {
   if (stufe !== 'schwer') {
@@ -456,12 +468,12 @@ function neuBegriffe(stufe) {
     };
   }
   if (Math.random() < 0.5) {
-    const w = pick(Object.keys(BEGRIFFE));
+    const w = pick(Object.keys(BEGRIFFE)); const beschr = pick(BEGRIFFE[w]);
     return {
-      art: 'auswahl', text: `Welcher Begriff passt?<br><b>„${BEGRIFFE[w]}“</b>`,
+      art: 'auswahl', text: `Welcher Begriff passt?<br><b>„${beschr}“</b>`,
       optionen: shuffle([w, ...ziehe(Object.keys(BEGRIFFE).filter((x) => x !== w), 3)]).map((x) => ({ html: x, ok: x === w })),
       tipps: ['Die Begriffe aus dem Wortspeicher: Block, Skript, Bühne, Figur, Kostüm, Startblock.', `Der Anfangsbuchstabe ist „${w[0]}“.`],
-      loesung: `<b>${w}</b>: ${BEGRIFFE[w]}`
+      loesung: `<b>${w}</b>: ${beschr}`
     };
   }
   const [satz, wahr, grund] = pick(AUSSAGEN);
@@ -584,9 +596,15 @@ const SITUATIONEN = [
   ['Beim Start der Geburtstagskarte soll „Herzlichen Glückwunsch!“ erscheinen.', 'flagge'],
   ['Erst wenn man die Torte anklickt, sollen die Kerzen angehen.', 'klick'],
   ['Robo soll tanzen, aber erst, wenn man auf ihn klickt.', 'klick'],
-  ['Sobald man das Spiel mit der Flagge startet, soll Musik laufen.', 'flagge']
+  ['Sobald man das Spiel mit der Flagge startet, soll Musik laufen.', 'flagge'],
+  ['Der Hund soll bellen, wenn man ihn antippt.', 'klick'],
+  ['Gleich zu Beginn soll die Sonne in der Ecke erscheinen.', 'flagge'],
+  ['Wenn man auf die Tür klickt, soll sie aufgehen.', 'klick'],
+  ['Beim Programmstart sollen alle Figuren an ihren Platz springen.', 'flagge'],
+  ['Robo soll winken, sobald jemand auf ihn klickt.', 'klick'],
+  ['Am Anfang soll der Ballon blau sein.', 'flagge']
 ];
-const STARTWANN = { flagge: 'Wenn man auf die grüne Flagge klickt.', klick: 'Wenn man auf diese Figur klickt.' };
+const STARTWANN_V = { flagge: ['Wenn man auf die grüne Flagge klickt.', 'Sobald das Programm mit der grünen Flagge gestartet wird.', 'Beim Klick auf die grüne Flagge über der Bühne.'], klick: ['Wenn man auf diese Figur klickt.', 'Sobald jemand die Figur anklickt.', 'Beim Klick auf genau diese Figur.'] };
 const BALLON = ['Ballon-blau', 'Ballon-gelb', 'Ballon-lila'];
 function neuStart(stufe) {
   if (stufe === 'leicht') {
@@ -600,12 +618,13 @@ function neuStart(stufe) {
   }
   if (stufe === 'mittel') {
     const hat = { t: pick(['flagge', 'klick']) }; const bl = [hat, ...neueAktionen(2)];
-    const falsch = ['Sofort, ohne dass man etwas anklickt.', 'Wenn man auf irgendeine Stelle der Bühne klickt.', 'Erst nachdem alle anderen Skripte fertig sind.'];
+    const falsch = ['Sofort, ohne dass man etwas anklickt.', 'Wenn man auf irgendeine Stelle der Bühne klickt.', 'Erst nachdem alle anderen Skripte fertig sind.', 'Wenn man eine Taste auf der Tastatur drückt.', 'Wenn man das Projekt speichert.', 'Nur einmal, wenn man Scratch öffnet.'];
+    const sw = { flagge: pick(STARTWANN_V.flagge), klick: pick(STARTWANN_V.klick) };
     return {
       art: 'auswahl', spalte: true, darst: skriptHtml(bl), text: 'Wann startet dieses Skript?',
-      optionen: shuffle([STARTWANN.flagge, STARTWANN.klick, pick(falsch)]).map((x) => ({ html: x, ok: x === STARTWANN[hat.t] })),
+      optionen: shuffle([sw.flagge, sw.klick, pick(falsch)]).map((x) => ({ html: x, ok: x === sw[hat.t] })),
       tipps: ['Das Skript startet mit dem gelben Block ganz oben. Lies ihn genau.', hat.t === 'flagge' ? 'Oben ist eine grüne Flagge zu sehen.' : 'Oben steht „diese Figur angeklickt“.'],
-      loesung: `<b>${STARTWANN[hat.t]}</b>`
+      loesung: `<b>${sw[hat.t]}</b>`
     };
   }
   // schwer: Was ist nach mehreren Klicks zu sehen?
