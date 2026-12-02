@@ -211,6 +211,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     <button class="btn primary" id="startBtn">Start</button>
     <button class="btn" id="setBtn" aria-expanded="false" aria-controls="sheet">Einstellungen</button>
     <button class="btn" id="viewBtn" aria-controls="worldSheet">Welten</button>
+    <button class="btn" id="worldBtn" aria-controls="worldSheet" hidden>Welt wechseln</button>
     <button class="btn" id="fsBtn">Vollbild</button>
   </nav>
 </div>
@@ -1743,6 +1744,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     tankOn = on;
     tank.hidden = !on; stage.hidden = on;
     $("viewBtn").textContent = on ? "Ampel" : "Welten";
+    $("worldBtn").hidden = !on;
     cancelAnimationFrame(raf);
     if (on) {
       $("aqMsg").textContent = WORDS[world].msg; cv.setAttribute("aria-label", WORDS[world].label);
@@ -1751,11 +1753,12 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       aqHud(); lastT = 0; raf = requestAnimationFrame(frame);
     }
   }
-  $("viewBtn").addEventListener("click", () => {
-    if (tankOn) { setTank(false); return; }
+  function openWorlds() {
     document.querySelectorAll(".world").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.w === world)));
     toggleSheet(false); wsheet.hidden = false;
-  });
+  }
+  $("viewBtn").addEventListener("click", () => { if (tankOn) setTank(false); else openWorlds(); });
+  $("worldBtn").addEventListener("click", () => { if (wsheet.hidden) openWorlds(); else wsheet.hidden = true; });
   if ("ResizeObserver" in window) new ResizeObserver(() => { if (tankOn) resize(); }).observe(tank);
   document.addEventListener("visibilitychange", () => {
     cancelAnimationFrame(raf);
