@@ -47,6 +47,14 @@ footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underl
 .thema .mond { display:none; } [data-thema="hell"] .thema .sonne { display:none; } [data-thema="hell"] .thema .mond { display:block; }
 h1 { padding-right:56px; }
 .dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
+.filter { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.filter button { font:inherit; font-size:18px; min-height:48px; padding:10px 20px; border-radius:999px; cursor:pointer;
+  color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
+.filter button:hover { border-color:var(--muted); }
+.filter button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+.filter button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
+section.gruppe { display:grid; gap:20px; }
+[hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -64,90 +72,109 @@ h1 { padding-right:56px; }
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
 
+  <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
+       Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
+  <div class="filter" role="group" aria-label="Tools nach Fach zeigen">
+    <button type="button" data-filter="" aria-pressed="true">Alle</button>
+    <button type="button" data-filter="alle" aria-pressed="false">Für jedes Fach</button>
+    <button type="button" data-filter="mathe" aria-pressed="false">Mathe</button>
+    <button type="button" data-filter="sprachen" aria-pressed="false">Sprachen</button>
+  </div>
+
+  <section class="gruppe">
   <h2>Ruhe &amp; Zeit</h2>
   <div class="grid">
-    <a class="tool" href="klassenboard/">
+    <a class="tool" href="klassenboard/" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa;width:30px;border-radius:5px"></i><i style="background:#22c55e;width:14px;border-radius:5px"></i><i style="background:#facc15;width:14px;border-radius:5px"></i></span>
       <strong>Klassenboard</strong>
       <p>Uhr, Timer, Aufgabe, Arbeitsform und mehr auf einer Seite für den Beamer.</p>
     </a>
-    <a class="tool" href="ampel/">
+    <a class="tool" href="ampel/" data-fach="alle">
       <span class="dots"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i></span>
       <strong>Lautstärke-Ampel</strong>
       <p>Zeigt per Mikrofon, ob es in der Klasse zu laut ist.</p>
     </a>
-    <a class="tool" href="timer/">
+    <a class="tool" href="timer/" data-fach="alle">
       <span class="dots"><i style="background:#22c55e;width:44px;border-radius:9px"></i><i style="background:var(--leer);width:22px;border-radius:9px"></i></span>
       <strong>Timer</strong>
       <p>Große Uhr für Arbeitsphasen, mit Ton am Ende.</p>
     </a>
   </div>
+  </section>
 
+  <section class="gruppe">
   <h2>Zufall &amp; Gruppen</h2>
   <div class="grid">
-    <a class="tool" href="gluecksrad/">
+    <a class="tool" href="gluecksrad/" data-fach="alle">
       <span class="dots"><i style="background:conic-gradient(#ef4444 0 25%,#3b82f6 0 50%,#facc15 0 75%,#22c55e 0);width:22px;height:22px"></i></span>
       <strong>Glücksrad</strong>
       <p>Namen oder Aufgaben eintragen, drehen, Ergebnis groß zeigen.</p>
     </a>
-    <a class="tool" href="gruppen/">
+    <a class="tool" href="gruppen/" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><i style="background:#f472b6"></i></span>
       <strong>Gruppen einteilen</strong>
       <p>Klasse scannt den QR-Code, jedes Handy bekommt zufällig eine Gruppe.</p>
     </a>
-    <a class="tool" href="sitzplan/">
+    <a class="tool" href="sitzplan/" data-fach="alle">
       <span class="dots"><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#2a7a5c;width:12px;border-radius:4px"></i></span>
       <strong>Sitzplan-Würfel</strong>
       <p>Tische aufstellen, Sitzordnung würfeln, Streithähne trennen.</p>
     </a>
   </div>
+  </section>
 
+  <section class="gruppe">
   <h2>Mitmachen per Handy</h2>
   <div class="grid">
-    <a class="tool" href="abstimmung/">
+    <a class="tool" href="abstimmung/" data-fach="alle">
       <span class="dots"><i style="background:#4ade80;width:44px;border-radius:5px"></i><i style="background:#60a5fa;width:26px;border-radius:5px"></i><i style="background:#fbbf24;width:12px;border-radius:5px"></i></span>
       <strong>Abstimmung</strong>
       <p>Frage stellen, Klasse stimmt per QR-Code ab, Ergebnis live.</p>
     </a>
-    <a class="tool" href="wortwolke/">
+    <a class="tool" href="wortwolke/" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24;width:12px;height:12px;align-self:end"></i><i style="background:#f472b6;width:14px;height:14px"></i></span>
       <strong>Wortwolke</strong>
       <p>Klasse schickt per QR-Code Wörter, die Wolke wächst live.</p>
     </a>
   </div>
+  </section>
 
+  <section class="gruppe">
   <h2>Zeigen &amp; Erklären</h2>
   <div class="grid">
-    <a class="tool" href="winkelscheibe/">
+    <a class="tool" href="winkelscheibe/" data-fach="mathe">
       <span class="dots"><i style="background:conic-gradient(#60a5fa 0 17%,var(--leer) 0);width:22px;height:22px"></i><i style="background:conic-gradient(#f87171 0 25%,var(--leer) 0);width:22px;height:22px"></i></span>
       <strong>Winkelscheibe</strong>
       <p>Winkel und Dreiecke groß zeigen, Schenkel und Ecken mit dem Finger ziehen.</p>
     </a>
-    <a class="tool" href="qr-code/">
+    <a class="tool" href="qr-code/" data-fach="alle">
       <span class="dots"><i style="background:var(--fg);border-radius:3px"></i><i style="background:var(--fg);border-radius:3px;width:9px;height:9px;align-self:end"></i><i style="background:var(--fg);border-radius:3px"></i></span>
       <strong>QR-Code</strong>
       <p>Link oder Text eingeben, QR-Code groß zeigen oder als Bild speichern.</p>
     </a>
   </div>
+  </section>
 
+  <section class="gruppe">
   <h2>Spiele</h2>
   <div class="grid">
-    <a class="tool" href="mathefussball/">
+    <a class="tool" href="mathefussball/" data-fach="mathe">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
       <strong>Mathefußball</strong>
       <p>Zwei Teams rechnen um die Wette, der Ball rollt Richtung Tor.</p>
     </a>
-    <a class="tool" href="vokabelfussball/">
+    <a class="tool" href="vokabelfussball/" data-fach="sprachen">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
       <strong>Vokabelfußball</strong>
       <p>Zwei Teams übersetzen um die Wette, mit eigenen Vokabellisten.</p>
     </a>
-    <a class="tool" href="winkelputt/">
+    <a class="tool" href="winkelputt/" data-fach="mathe">
       <span class="dots"><i style="background:#2e8b47"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#facc15"></i></span>
       <strong>Winkelputt</strong>
       <p>Winkel schätzen, abschlagen und einlochen. Allein oder in Teams.</p>
     </a>
   </div>
+  </section>
 
   <footer>
     <ul class="versprechen">
@@ -163,6 +190,31 @@ h1 { padding-right:56px; }
 document.getElementById('thema').addEventListener('click', function () {
   Thema.setzen(Thema.aktuell() === 'hell' ? 'dunkel' : 'hell');
 });
+// Filter nach Fach. Die Wahl bleibt nur auf diesem Gerät gespeichert.
+(function () {
+  var KEY = 'klassenkit-startfilter';
+  var knoepfe = document.querySelectorAll('.filter button');
+  function zeigen(f) {
+    knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.filter === f ? 'true' : 'false'); });
+    document.querySelectorAll('section.gruppe').forEach(function (g) {
+      var sichtbar = 0;
+      g.querySelectorAll('a.tool').forEach(function (t) {
+        var an = !f || t.dataset.fach === f;
+        t.hidden = !an; if (an) sichtbar++;
+      });
+      g.hidden = sichtbar === 0;
+    });
+  }
+  knoepfe.forEach(function (b) {
+    b.addEventListener('click', function () {
+      zeigen(b.dataset.filter);
+      try { localStorage.setItem(KEY, b.dataset.filter); } catch (e) {}
+    });
+  });
+  var gemerkt = null;
+  try { gemerkt = localStorage.getItem(KEY); } catch (e) {}
+  if (gemerkt && document.querySelector('.filter button[data-filter="' + gemerkt + '"]')) zeigen(gemerkt);
+})();
 </script>
 </body>
 </html>
