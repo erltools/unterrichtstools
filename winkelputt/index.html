@@ -344,9 +344,9 @@ td.summe, th.summe { font-weight: 700; }
   }
 
   // ---------- Schlag simulieren ----------
-  function simuliere(von, winkel) {
+  function simuliere(von, winkel, laenge) {
     var s = STUFEN[einst.stufe], b = spiel.bahn;
-    var laenge = dist(von, b.loch) + 12;
+    if (!laenge) laenge = dist(von, b.loch) + 12;
     var vx = Math.cos(rad(winkel)), vy = -Math.sin(rad(winkel));
     var x = von.x, y = von.y, schritt = 2, weg = 0;
     var punkte = [{ x: x, y: y }], ende = 'liegt';
@@ -514,10 +514,12 @@ td.summe, th.summe { font-weight: 700; }
 
     // Rückmeldung zum letzten Schlag: richtige Richtung zum Loch
     if (rueck && !anim) {
-      ctx.save(); ctx.setLineDash([10, 9]); ctx.strokeStyle = 'rgba(250,204,21,.9)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(rueck.von.x, rueck.von.y); ctx.lineTo(rueck.loch.x, rueck.loch.y); ctx.stroke(); ctx.restore();
-      var mitte = { x: (rueck.von.x + rueck.loch.x) / 2, y: (rueck.von.y + rueck.loch.y) / 2 };
-      etikett(ctx, 'richtig: ' + rueck.winkel + '°', mitte.x, mitte.y - 24, '#facc15', '#111');
+      var pf = rueck.pfad;
+      ctx.save(); ctx.setLineDash([10, 9]); ctx.strokeStyle = 'rgba(250,204,21,.9)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(pf[0].x, pf[0].y); for (var q = 1; q < pf.length; q++) ctx.lineTo(pf[q].x, pf[q].y); ctx.stroke(); ctx.restore();
+      var p0 = pf[0], p1 = rueck.direkt ? pf[1] : { x: p0.x + Math.cos(rad(rueck.winkel)) * 90, y: p0.y - Math.sin(rad(rueck.winkel)) * 90 };
+      if (!rueck.direkt) p1 = { x: (p0.x + p1.x) / 2 * 2 - p0.x, y: (p0.y + p1.y) / 2 * 2 - p0.y };
+      etikett(ctx, 'möglich: ' + rueck.winkel + '°', (p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - 24, '#facc15', '#111');
     }
 
     if (ruht && !ergebnis) {
@@ -687,16 +689,33 @@ td.summe, th.summe { font-weight: 700; }
   function ergebnisWeg() { ergebnis = false; rueck = null; meldung(''); }
   function weiter() { ergebnisWeg(); oberflaeche(); zeichnen(); }
 
+  // Spielbarer Winkel von hier: gerade aufs Loch, oder (wenn etwas im Weg ist) der kürzeste Weg über die Bande.
+  function loesung(von) {
+    var b = spiel.bahn, gerade = winkelVon(von, b.loch);
+    var d = simuliere(von, gerade);
+    if (d.ende === 'drin') return { winkel: Math.round(gerade) % 360, gerade: Math.round(gerade) % 360, direkt: true, laenge: dist(von, b.loch), pfad: [von, b.loch] };
+    var beste = null, lang = 2.5 * (W + H);
+    for (var w = 0; w < 360; w++) {
+      var sim = simuliere(von, w, lang);
+      if (sim.ende === 'drin' && (!beste || sim.punkte.length < beste.sim.punkte.length)) beste = { w: w, sim: sim };
+    }
+    if (!beste) return { winkel: null, gerade: Math.round(gerade) % 360, direkt: false };
+    var pfad = beste.sim.punkte.filter(function (pt, i, arr) { return i % 4 === 0 || i === arr.length - 1; });
+    pfad.push(b.loch);
+    return { winkel: beste.w, gerade: Math.round(gerade) % 360, direkt: false, laenge: beste.sim.punkte.length * 2, pfad: pfad };
+  }
+
   function abschlagen() {
     if (anim || !spiel) return;
     if (ergebnis) { weiter(); return; }
     if (eingabe === '') return;
     var team = spiel.teams[spiel.dran], winkel = parseInt(eingabe, 10);
     var von = { x: team.pos.x, y: team.pos.y };
-    var richtig = Math.round(winkelVon(von, spiel.bahn.loch));
-    var sim = simuliere(von, winkel);
+    var l = loesung(von);
+    var richtig = l.winkel === null ? l.gerade : l.winkel;
+    var sim = simuliere(von, winkel, l.winkel === null ? 0 : l.laenge + 12);
     team.schlaege[spiel.bahnNr - 1]++;
-    anim = { team: team, sim: sim, index: 0, pos: { x: von.x, y: von.y }, groesse: 1, start: performance.now(), von: von, winkel: winkel, richtig: richtig };
+    anim = { team: team, sim: sim, index: 0, pos: { x: von.x, y: von.y }, groesse: 1, start: performance.now(), von: von, winkel: winkel, richtig: richtig, l: l };
     anim.dauer = Math.min(1700, 500 + sim.punkte.length * 3.2);
     $('los').disabled = true;
     requestAnimationFrame(schritt);
@@ -729,12 +748,16 @@ td.summe, th.summe { font-weight: 700; }
     anim = null;
     // Gegen Abgucken: Der richtige Winkel bleibt geheim, solange ein anderes Team noch vom selben Punkt abschlägt.
     var geheim = spiel.teams.some(function (t) { return t !== team && !t.fertig && dist(t.pos, a.von) < 1; });
-    var GEHEIM = ' <span class="knapp">Der richtige Winkel wird verraten, wenn alle von hier abgeschlagen haben.</span>';
+    var GEHEIM = ' <span class="knapp">Ein möglicher Winkel wird verraten, wenn alle von hier abgeschlagen haben.</span>';
+    var l = a.l, hinweis;
+    if (l.direkt) hinweis = 'möglich wäre zum Beispiel <b>' + l.winkel + '°</b> gewesen, gerade aufs Loch (' + abw + '° daneben).';
+    else if (l.winkel !== null) hinweis = 'gerade aufs Loch (' + l.gerade + '°) steht etwas im Weg. Möglich wäre zum Beispiel <b>' + l.winkel + '°</b> über die Bande.';
+    else hinweis = 'von hier geht es nicht in einem Schlag ins Loch. Spielt erst am Hindernis vorbei.';
     if (a.sim.ende === 'drin') {
       team.fertig = true; team.pos = { x: spiel.bahn.loch.x, y: spiel.bahn.loch.y };
       effektStarten(spiel.bahn.loch.x, spiel.bahn.loch.y, 'loch');
       meldung('<b>' + esc(name) + '</b><span class="gut">Eingelocht mit ' + nr + (nr === 1 ? ' Schlag!' : ' Schlägen!') + '</span>' +
-        (abw > 0 && !geheim ? ' Genau wären ' + a.richtig + '° gewesen.' : ''));
+        (abw > 0 && !geheim && l.direkt ? ' Gerade aufs Loch wären es ' + a.richtig + '° gewesen.' : ''));
       rueck = null;
     } else {
       if (a.sim.ende === 'wasser') {
@@ -742,13 +765,13 @@ td.summe, th.summe { font-weight: 700; }
         var nassBei = a.sim.punkte[a.sim.punkte.length - 1];
         effektStarten(nassBei.x, nassBei.y, 'wasser');
         team.pos = a.von;
-        meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz.' + (geheim ? GEHEIM : ' Zum Loch wären es <b>' + a.richtig + '°</b> gewesen.'));
+        meldung('<b>' + esc(name) + '</b><span class="knapp">Platsch, ins Wasser!</span> Ein Strafschlag, zurück zum alten Platz.' + (geheim ? GEHEIM : ' ' + hinweis.charAt(0).toUpperCase() + hinweis.slice(1).replace(/ \(\d+° daneben\)/, '')));
       } else {
         team.pos = a.sim.punkte[a.sim.punkte.length - 1];
         var txt = abw <= 5 ? '<span class="knapp">Ganz knapp!</span>' : abw <= 15 ? '<span class="knapp">Nicht schlecht.</span>' : 'Daneben.';
-        meldung('<b>' + esc(name) + '</b>' + txt + (spiel.teams.length > 1 ? ' Ihr hattet ' : ' Du hattest ') + a.winkel + '°' + (geheim ? '.' + GEHEIM : ', zum Loch wären es <b>' + a.richtig + '°</b> gewesen (' + abw + '° daneben).'));
+        meldung('<b>' + esc(name) + '</b>' + txt + (spiel.teams.length > 1 ? ' Ihr hattet ' : ' Du hattest ') + a.winkel + '°' + (geheim ? '.' + GEHEIM : ', ' + hinweis));
       }
-      rueck = geheim ? null : { von: a.von, loch: spiel.bahn.loch, winkel: a.richtig };
+      rueck = geheim || l.winkel === null ? null : { pfad: l.pfad, winkel: l.winkel, direkt: l.direkt };
       if (team.schlaege[spiel.bahnNr - 1] >= s.max) {
         team.schlaege[spiel.bahnNr - 1] = s.max; team.fertig = true;
         meldung($('meldung').innerHTML + ' Höchstzahl von ' + s.max + ' Schlägen erreicht.');
