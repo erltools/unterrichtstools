@@ -72,6 +72,8 @@ section.gruppe { display:grid; gap:20px; }
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
 
+  <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
+       Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
   <div class="filter" role="group" aria-label="Tools nach Fach zeigen">
     <button type="button" data-filter="" aria-pressed="true">Alle</button>
     <button type="button" data-filter="alle" aria-pressed="false">Für jedes Fach</button>
