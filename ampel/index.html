@@ -1137,13 +1137,15 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   const SAFARI = [
     [ // klein
       { k: "meerkat", L: .075, sp: .05 },
-      { k: "monkey", L: .085, sp: .06 },
-      { k: "warthog", L: .1, sp: .05 }
+      { k: "warthog", L: .1, sp: .05 },
+      { k: "bird", L: .07, sp: .05 },
+      { k: "monkey", L: .085, sp: .06 }
     ],
     [ // mittel
+      { k: "ostrich", L: .15, sp: .06 },
       { k: "zebra", L: .17, sp: .055 },
-      { k: "lion", L: .17, sp: .05 },
-      { k: "tiger", L: .17, sp: .05 }
+      { k: "tiger", L: .17, sp: .05 },
+      { k: "lion", L: .17, sp: .05 }
     ],
     [ // groß
       { k: "giraffe", L: .19, sp: .04 },
@@ -1164,10 +1166,15 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     giraffe: { xs: [.24, .14, -.22, -.32], hip: .55, w: .05, col: "#efc35a", foot: "#5b3b1a" },
     rhino: { xs: [.24, .14, -.22, -.32], hip: .25, w: .1, col: "#8b9299", foot: "#5f666d" },
     elephant: { xs: [.22, .1, -.2, -.32], hip: .3, w: .13, col: "#8d99a6", foot: "#6b7784" },
-    hippo: { xs: [.24, .12, -.2, -.32], hip: .16, w: .12, col: "#8f7f9c", foot: "#6f5f7c" }
+    hippo: { xs: [.24, .12, -.2, -.32], hip: .16, w: .12, col: "#8f7f9c", foot: "#6f5f7c" },
+    ostrich: { xs: [.05, -.03], hip: .5, w: .045, col: "#e2b3a3", foot: "#c98f7d" }
   };
+  // Wer am Wasserloch trinkt und wie weit sich der Körper dabei nach vorn neigt
+  const TILT = { warthog: .22, zebra: .3, lion: .22, tiger: .22, rhino: .2, elephant: .12, hippo: .16 };
+  const TREE_MODES = { up: 1, hang: 1, down: 1 };
 
-  let animals = [], fbg = null, fsprites = {}, clouds = [], cloudImgs = [], grassFront = [], birds = [], groundY = 0;
+  let animals = [], fbg = null, fsprites = {}, hangSprite = null, clouds = [], cloudImgs = [], grassFront = [], birds = [], groundY = 0;
+  let trees = [], water = { x: 0, y: 0, rx: 1 }, drinkIn = 6;
 
   // --- Tierkörper (Blick nach rechts, Füße bei y = 0) ---
   function ell(x, cx, cy, rx, ry, col, rot) { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, 6.3); x.fill(); }
@@ -1309,6 +1316,29 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       ell(x, hx + U * .03, hy + U * .04, U * .14, U * .12, "#e3b98a");
       eye(x, hx - U * .03, hy - U * .02, U * .028); eye(x, hx + U * .09, hy - U * .02, U * .028);
       x.strokeStyle = "#6b3f1d"; x.lineWidth = U * .015; x.beginPath(); x.arc(hx + U * .03, hy + U * .07, U * .05, .3, 2.8); x.stroke();
+    } else if (k === "ostrich") {
+      // Beine kommen pro Bild dazu
+      x.strokeStyle = "#d6b4a8"; x.lineCap = "round"; x.lineWidth = U * .06;
+      x.beginPath(); x.moveTo(U * .18, -U * .66); x.quadraticCurveTo(U * .34, -U * .95, U * .28, -U * 1.24); x.stroke();
+      ell(x, -U * .3, -U * .7, U * .11, U * .09, "#f5f5f4");
+      shade(x, 0, -U * .64, U * .3, U * .17, "#3f3f46", "#18181b");
+      ell(x, -U * .1, -U * .6, U * .13, U * .06, "#e7e5e4", -.1);
+      ell(x, U * .31, -U * 1.27, U * .075, U * .055, "#d6b4a8");
+      ell(x, U * .4, -U * 1.25, U * .05, U * .02, "#e8a66b", .15);
+      eye(x, U * .32, -U * 1.29, U * .016);
+    } else if (k === "bird") {
+      // bunter Vogel (Gabelracke), sitzend; Flügel zum Fliegen kommen pro Bild dazu
+      x.strokeStyle = "#1e3a8a"; x.lineCap = "round"; x.lineWidth = U * .035;
+      x.beginPath(); x.moveTo(-U * .22, -U * .3); x.lineTo(-U * .7, -U * .12); x.stroke();
+      x.beginPath(); x.moveTo(-U * .22, -U * .32); x.lineTo(-U * .66, -U * .2); x.stroke();
+      x.strokeStyle = "#3f3f46"; x.lineWidth = U * .025;
+      x.beginPath(); x.moveTo(-U * .02, -U * .2); x.lineTo(-U * .02, 0); x.moveTo(U * .06, -U * .2); x.lineTo(U * .07, 0); x.stroke();
+      shade(x, 0, -U * .36, U * .28, U * .16, "#38bdf8", "#0e7490");
+      ell(x, U * .12, -U * .3, U * .14, U * .12, "#c4a0e0");
+      ell(x, -U * .06, -U * .38, U * .19, U * .08, "#1d4ed8", -.15);
+      ell(x, U * .26, -U * .55, U * .13, U * .12, "#6ee7b7");
+      x.fillStyle = "#27272a"; x.beginPath(); x.moveTo(U * .35, -U * .6); x.lineTo(U * .5, -U * .53); x.lineTo(U * .35, -U * .5); x.closePath(); x.fill();
+      eye(x, U * .29, -U * .58, U * .025);
     } else if (k === "meerkat") {
       // steht aufrecht
       x.strokeStyle = "#8a6a45"; x.lineWidth = U * .06; x.lineCap = "round";
@@ -1325,9 +1355,35 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       ell(x, hx - U * .1, hy - U * .05, U * .03, U * .03, "#3b2a1a");
     }
   }
+  // Affe, der mit beiden Händen an einem Ast hängt (Anker: Hände oben)
+  function makeHangSprite() {
+    const U = SAFARI[0][3].L * B * 1.15, w = U * 1.2, h = U * 1.2;
+    const [c, x] = mk(w, h);
+    x.translate(w * .5, U * .05);
+    x.lineCap = "round";
+    x.strokeStyle = "#6b3f1d"; x.lineWidth = U * .05;
+    x.beginPath(); x.moveTo(-U * .1, U * .85); x.bezierCurveTo(-U * .45, U * 1.02, -U * .52, U * .55, -U * .32, U * .5); x.stroke();
+    x.lineWidth = U * .08;
+    x.beginPath(); x.moveTo(-U * .09, U * .82); x.lineTo(-U * .14, U * 1.06); x.moveTo(U * .09, U * .82); x.lineTo(U * .15, U * 1.04); x.stroke();
+    ell(x, -U * .14, U * 1.08, U * .05, U * .035, "#e3b98a"); ell(x, U * .15, U * 1.06, U * .05, U * .035, "#e3b98a");
+    x.strokeStyle = "#8b5a2b"; x.lineWidth = U * .07;
+    x.beginPath(); x.moveTo(-U * .14, U * .52); x.quadraticCurveTo(-U * .17, U * .2, -U * .05, 0); x.stroke();
+    x.beginPath(); x.moveTo(U * .14, U * .52); x.quadraticCurveTo(U * .17, U * .2, U * .05, 0); x.stroke();
+    ell(x, -U * .05, 0, U * .045, U * .04, "#e3b98a"); ell(x, U * .05, 0, U * .045, U * .04, "#e3b98a");
+    shade(x, 0, U * .66, U * .2, U * .24, "#a0672f", "#6b3f1d");
+    ell(x, 0, U * .7, U * .12, U * .16, "#e3b98a");
+    const hy = U * .36;
+    ell(x, -U * .19, hy, U * .07, U * .07, "#a0672f"); ell(x, U * .19, hy, U * .07, U * .07, "#a0672f");
+    ell(x, -U * .19, hy, U * .04, U * .04, "#e3b98a"); ell(x, U * .19, hy, U * .04, U * .04, "#e3b98a");
+    shade(x, 0, hy, U * .18, U * .17, "#a0672f", "#6b3f1d");
+    ell(x, 0, hy + U * .04, U * .13, U * .11, "#e3b98a");
+    eye(x, -U * .055, hy, U * .026); eye(x, U * .055, hy, U * .026);
+    x.strokeStyle = "#6b3f1d"; x.lineWidth = U * .015; x.beginPath(); x.arc(0, hy + U * .07, U * .045, .3, 2.8); x.stroke();
+    return { c, ax: w * .5 * DPR, ay: U * .05 * DPR, U };
+  }
   function makeAnimalSprite(o) {
     const L = o.L * B * 1.15;                                // größte Darstellung (vorne) vorzeichnen
-    const tall = o.k === "giraffe" ? 1.8 : o.k === "meerkat" ? 1.3 : o.k === "monkey" ? 1.05 : 1.0;
+    const tall = o.k === "giraffe" ? 1.8 : o.k === "ostrich" ? 1.4 : o.k === "meerkat" ? 1.3 : o.k === "monkey" ? 1.05 : 1.0;
     const w = L * 1.5, h = L * tall + L * .1;
     const [c, x] = mk(w, h);
     x.translate(w * .5, h - L * .05);
@@ -1360,10 +1416,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     gg.addColorStop(0, "#d9a84e"); gg.addColorStop(.35, "#c99a3f"); gg.addColorStop(1, "#9c7a2e");
     x.fillStyle = gg; x.fillRect(0, groundY, W, H - groundY);
     // Wasserloch
-    const wx = W * .2, wy = H * .66;
-    x.fillStyle = "#8a6a2e"; x.beginPath(); x.ellipse(wx, wy, B * .22, B * .045, 0, 0, 6.3); x.fill();
+    const wx = W * .25, wy = groundY + B * .034;   // Wasserloch hinten, damit niemand durchs Wasser läuft
+    water = { x: wx, y: wy, rx: B * .2 };
+    x.fillStyle = "#8a6a2e"; x.beginPath(); x.ellipse(wx, wy, B * .22, B * .038, 0, 0, 6.3); x.fill();
     const wg = x.createLinearGradient(0, wy - B * .04, 0, wy + B * .04); wg.addColorStop(0, "#7cc4e0"); wg.addColorStop(1, "#3b82a6");
-    x.fillStyle = wg; x.beginPath(); x.ellipse(wx, wy, B * .2, B * .035, 0, 0, 6.3); x.fill();
+    x.fillStyle = wg; x.beginPath(); x.ellipse(wx, wy, B * .2, B * .028, 0, 0, 6.3); x.fill();
     x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = 1.5; x.beginPath(); x.ellipse(wx + B * .03, wy - B * .008, B * .08, B * .008, 0, 3.4, 6); x.stroke();
     // Schirmakazien
     const acacia = (ax, ah, s) => {
@@ -1376,7 +1433,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       for (const [dx, dy, rx] of [[0, 0, .2], [-.1, .02, .1], [.1, .02, .11]]) { x.beginPath(); x.ellipse(ax + dx * B * s, groundY - ah - B * .02 * s + dy * B * s, rx * B * s, B * .035 * s, 0, 0, 6.3); x.fill(); }
       x.fillStyle = "rgba(255,255,255,.08)"; x.beginPath(); x.ellipse(ax, groundY - ah - B * .035 * s, B * .17 * s, B * .015 * s, 0, 0, 6.3); x.fill();
     };
-    acacia(W * .08, H * .2, .9); acacia(W * .52, H * .14, .6); acacia(W * .9, H * .24, 1.1);
+    trees = [[W * .08, H * .2, .9], [W * .52, H * .14, .6], [W * .9, H * .24, 1.1]].map(([tx, ah, ts]) => ({ x: tx, ah, s: ts }));
+    trees.forEach((tr) => acacia(tr.x, tr.ah, tr.s));
     // Grasbüschel und Steine verteilt
     seed = 17;
     for (let i = 0; i < 70; i++) {
@@ -1416,11 +1474,77 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     fbg = makeSafariBackground();
     fsprites = {};
     SAFARI.forEach((t, ti) => t.forEach((o, si) => { fsprites[ti + "-" + si] = makeAnimalSprite(o); }));
+    hangSprite = makeHangSprite();
     cloudImgs = [makeCloud(1), makeCloud(.7), makeCloud(1.2)];
     clouds = cloudImgs.map((c, i) => ({ c, x: W * (.15 + i * .3), y: H * (.03 + i * .03), v: 4 + i * 2 }));
     grassFront = [[.02, .16], [.35, .1], [.66, .12], [.97, .18]].map(([px, hh], i) => ({ ...makeGrassTuft(hh), x: W * px, ph0: i * 1.9 }));
     birds = [0, 1, 2].map((i) => ({ x: Math.random() * W, y: H * (.12 + i * .06), v: 25 + i * 8, s: B * (.018 - i * .003), ph: i * 2 }));
-    animals.forEach((a) => { a.y = Math.max(H * .62, Math.min(a.y, H * .93)); });
+    animals.forEach((a) => {
+      if (a.o.k === "bird") return;
+      if (TREE_MODES[a.mode]) { a.y = baseY(); a.x = trees[a.spot.tree].x; a.d = Math.min(a.d, climbLen(a)); return; }
+      if (a.mode === "toTree") { a.gx = trees[a.spot.tree].x; a.ty = baseY(); return; }
+      a.mode = "walk"; a.ty = a.y = Math.max(H * .62, Math.min(a.y, H * .93));
+    });
+  }
+  // Hilfen für Bäume, Äste und Wasserloch
+  const baseY = () => groundY + H * .018;
+  const scAt = (y) => .7 + .3 * (y - laneMin()) / (laneMax() - laneMin());
+  const hangPt = (sp) => { const tr = trees[sp.tree]; return { x: tr.x + sp.side * B * .1 * tr.s, y: groundY - tr.ah + B * .028 * tr.s }; };
+  function climbPts(a) {
+    const tr = trees[a.spot.tree], sc = scAt(baseY());
+    const p0 = { x: tr.x, y: baseY() - hangSprite.U * 1.1 * sc }, p1 = { x: tr.x, y: groundY - tr.ah * .55 }, p2 = hangPt(a.spot);
+    return [p0, p1, p2, Math.hypot(p1.x - p0.x, p1.y - p0.y), Math.hypot(p2.x - p1.x, p2.y - p1.y)];
+  }
+  const climbLen = (a) => { const c = climbPts(a); return c[3] + c[4]; };
+  function climbPos(a) {
+    const [p0, p1, p2, l1, l2] = climbPts(a);
+    if (a.d <= l1) { const f = l1 ? a.d / l1 : 0; return { x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f }; }
+    const f = l2 ? Math.min(1, (a.d - l1) / l2) : 1; return { x: p1.x + (p2.x - p1.x) * f, y: p1.y + (p2.y - p1.y) * f };
+  }
+  function freeHang() {
+    const used = animals.filter((b) => b.spot && b.o.k === "monkey" && (TREE_MODES[b.mode] || b.mode === "toTree")).map((b) => b.spot.tree + ":" + b.spot.side);
+    const all = [];
+    [0, 2].forEach((tr) => [-1, 1].forEach((side) => { if (!used.includes(tr + ":" + side)) all.push({ tree: tr, side }); }));
+    return all.length ? all[Math.floor(Math.random() * all.length)] : null;
+  }
+  // Sitzplätze für Vögel oben auf den Kronen
+  const PERCH = [-.12, .02, .13];
+  const perchPt = (id) => { const tr = trees[Math.floor(id / 3)], dx = PERCH[id % 3]; return { x: tr.x + dx * B * tr.s, y: groundY - tr.ah - B * tr.s * (.02 + .035 * Math.sqrt(1 - (dx / .2) ** 2)) + 1 }; };
+  function birdNext(a) {
+    const used = animals.filter((b) => b !== a && b.o.k === "bird" && b.spot != null).map((b) => b.spot);
+    const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((id) => !used.includes(id) && id !== a.spot);
+    if (free.length && Math.random() < .7) a.spot = free[Math.floor(Math.random() * free.length)];
+    else { a.spot = null; a.tx = W * (.1 + Math.random() * .8); a.tyy = H * (.1 + Math.random() * .25); }
+    a.mode = "fly";
+  }
+  function updBird(a, dt) {
+    if (a.leaving && !a.gone) { a.gone = true; a.spot = null; a.mode = "fly"; a.tx = a.dir > 0 ? W + 80 : -80; a.tyy = -60; }
+    if (a.mode === "perch") {
+      const pp = perchPt(a.spot); a.x = pp.x; a.y = pp.y;
+      a.timer -= dt; if (Math.random() < dt * .25) a.dir = -a.dir;
+      if (a.timer <= 0) birdNext(a);
+    } else {
+      if (a.spot != null) { const pp = perchPt(a.spot); a.tx = pp.x; a.tyy = pp.y; }
+      const dx = a.tx - a.x, dy = a.tyy - a.y, d = Math.hypot(dx, dy), sp = B * (a.gone ? .7 : .3) * dt;
+      if (d <= sp) {
+        a.x = a.tx; a.y = a.tyy;
+        if (a.gone) return true;
+        if (a.spot != null) { a.mode = "perch"; a.timer = 6 + Math.random() * 10; } else birdNext(a);
+      } else { a.x += dx / d * sp; a.y += dy / d * sp; if (Math.abs(dx) > 2) a.dir = Math.sign(dx); }
+    }
+    a.turn += (a.dir - a.turn) * Math.min(1, dt * 6);
+    return false;
+  }
+  function startDrink() {
+    const cand = animals.filter((a) => a.mode === "walk" && !a.leaving && TILT[a.o.k] != null);
+    if (!cand.length) return;
+    const a = cand[Math.floor(Math.random() * cand.length)];
+    const ty = water.y + B * .015, L = fsprites[a.key].L * scAt(ty);
+    const sides = [-1, 1].filter((sd) => !animals.some((b) => (b.mode === "toWater" || b.mode === "drink") && b.wside === sd));
+    const ok = sides.map((sd) => ({ sd, gx: water.x + sd * (water.rx * .8 + L * .55) })).filter((o) => o.gx - L * .5 > 0 && o.gx + L * .5 < W);
+    if (!ok.length) return;
+    const o = ok[Math.floor(Math.random() * ok.length)];
+    a.mode = "toWater"; a.wside = o.sd; a.gx = o.gx; a.ty = ty;
   }
 
   const laneMin = () => H * .62, laneMax = () => H * .93;
@@ -1432,10 +1556,22 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return {
       i, key: ti + "-" + si, o, dir, turn: dir, y, ty: y,
       x: entering ? (dir > 0 ? -L : W + L) : W * (.1 + Math.random() * .8),
-      ph: Math.random() * 6, step: Math.random() * 6, pause: 0, leaving: false
+      ph: Math.random() * 6, step: Math.random() * 6, pause: 0, leaving: false, mode: "walk", tilt: 0, d: 0, timer: 0
     };
   }
-  function rebuildSafari() { animals = []; for (let i = 0; i < aq.n; i++) animals.push(makeAnimal(i, false)); }
+  function makeSafariAnimal(i, entering) {
+    const a = makeAnimal(i, entering);
+    if (a.o.k === "bird") {
+      a.spot = null;
+      if (entering) { a.x = a.dir > 0 ? -40 : W + 40; a.y = H * .15; birdNext(a); }
+      else { birdNext(a); if (a.spot != null) { a.mode = "perch"; a.timer = Math.random() * 12; } else { a.x = a.tx; a.y = a.tyy; } }
+    } else if (a.o.k === "monkey" && !entering && Math.random() < .6) {
+      const sp = freeHang();
+      if (sp) { a.spot = sp; a.mode = "hang"; a.y = baseY(); a.x = trees[sp.tree].x; a.d = climbLen(a); a.timer = Math.random() * 15; }
+    }
+    return a;
+  }
+  function rebuildSafari() { animals = []; for (let i = 0; i < aq.n; i++) animals.push(makeSafariAnimal(i, false)); drinkIn = 6; }
 
   function drawSafari(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1455,32 +1591,94 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
     // Tiere bewegen; hinten (oben) zuerst zeichnen
     const y0 = laneMin(), y1 = laneMax();
+    if ((drinkIn -= dt) <= 0) { drinkIn = 14 + Math.random() * 14; startDrink(); }
     for (let k = animals.length - 1; k >= 0; k--) {
-      const a = animals[k], s = fsprites[a.key];
-      const sc = .7 + .3 * (a.y - y0) / (y1 - y0);           // weiter vorne = größer
-      const L = s.L * sc;
-      if (!a.leaving && a.pause > 0) a.pause -= dt;
-      else if (!a.leaving && Math.random() < dt * .06) a.pause = 1.5 + Math.random() * 3;   // ab und zu stehen bleiben
-      const moving = a.leaving || a.pause <= 0;
+      const a = animals[k], s = fsprites[a.key], kind = a.o.k;
+      if (kind === "bird") { if (updBird(a, dt)) animals.splice(k, 1); continue; }
+      const sc = scAt(a.y), L = s.L * sc;
       const v = a.o.sp * W * (a.leaving ? 3.5 : 1) * sc;
-      if (moving) { a.x += a.dir * v * dt; a.step += dt * (a.leaving ? 14 : 6); }
-      if (!a.leaving) {
-        if (a.x > W - L * .5 && a.dir > 0 && a.x < W + L * .2) a.dir = -1;
-        else if (a.x < L * .5 && a.dir < 0 && a.x > -L * .2) a.dir = 1;
-        if (Math.abs(a.y - a.ty) < 2) { if (Math.random() < dt * .1) a.ty = y0 + Math.random() * (y1 - y0); }
-        else a.y += Math.sign(a.ty - a.y) * Math.min(Math.abs(a.ty - a.y), H * .01 * dt);
-      } else if (a.x < -L * 1.5 || a.x > W + L * 1.5) { animals.splice(k, 1); continue; }
+      if (a.leaving) {
+        if (a.mode === "hang" || a.mode === "up") a.mode = "down";
+        else if (!TREE_MODES[a.mode]) a.mode = "walk";
+      }
+      a.tilt += ((a.mode === "drink" ? TILT[kind] : 0) - a.tilt) * Math.min(1, dt * 3);
+      a.moving = false;
+      if (a.mode === "up" || a.mode === "down") {
+        a.d += (a.mode === "up" ? 1 : -1) * B * .1 * (a.leaving ? 3 : 1) * dt; a.step += dt * 9;
+        const len = climbLen(a);
+        if (a.mode === "up" && a.d >= len) { a.d = len; a.mode = "hang"; a.timer = 8 + Math.random() * 12; }
+        else if (a.mode === "down" && a.d <= 0) { a.d = 0; a.mode = "walk"; a.spot = null; a.pause = 0; a.ty = y0 + Math.random() * (y1 - y0) * .5; a.dir = a.x < W / 2 ? 1 : -1; if (a.leaving) a.dir = a.x < W / 2 ? -1 : 1; }
+      } else if (a.mode === "hang") {
+        if ((a.timer -= dt) <= 0) a.mode = "down";
+      } else if (a.mode === "toTree" || a.mode === "toWater") {
+        const dx = a.gx - a.x, dy = a.ty - a.y;
+        if (Math.abs(dx) > 3) { a.dir = Math.sign(dx); a.x += a.dir * Math.min(Math.abs(dx), v * dt); a.step += dt * 6; a.moving = true; }
+        a.y += Math.sign(dy) * Math.min(Math.abs(dy), H * .05 * dt);
+        if (Math.abs(dx) <= 3 && Math.abs(dy) < 1) {
+          if (a.mode === "toTree") { a.mode = "up"; a.d = 0; }
+          else { a.mode = "drink"; a.dir = -a.wside; a.timer = 6 + Math.random() * 4; }
+        }
+      } else if (a.mode === "drink") {
+        if ((a.timer -= dt) <= 0) { a.mode = "walk"; a.dir = a.wside; a.pause = 0; a.ty = y0 + Math.random() * (y1 - y0); }
+      } else {
+        if (!a.leaving && a.pause > 0) a.pause -= dt;
+        else if (!a.leaving && Math.random() < dt * .06) a.pause = 1.5 + Math.random() * 3;   // ab und zu stehen bleiben
+        a.moving = a.leaving || a.pause <= 0;
+        if (a.moving) { a.x += a.dir * v * dt; a.step += dt * (a.leaving ? 14 : 6); }
+        if (!a.leaving) {
+          if (a.x > W - L * .5 && a.dir > 0 && a.x < W + L * .2) a.dir = -1;
+          else if (a.x < L * .5 && a.dir < 0 && a.x > -L * .2) a.dir = 1;
+          if (Math.abs(a.y - a.ty) < 2) { if (Math.random() < dt * .1) a.ty = y0 + Math.random() * (y1 - y0); }
+          else a.y += Math.sign(a.ty - a.y) * Math.min(Math.abs(a.ty - a.y), H * .01 * dt);
+          if (kind === "monkey" && a.x > 0 && a.x < W && Math.random() < dt * .08) {   // Affe will auf einen Baum
+            const sp = freeHang();
+            if (sp) { a.spot = sp; a.mode = "toTree"; a.gx = trees[sp.tree].x; a.ty = baseY(); }
+          }
+        } else if (a.x < -L * 1.5 || a.x > W + L * 1.5) { animals.splice(k, 1); continue; }
+      }
       a.turn += (a.dir - a.turn) * Math.min(1, dt * 4);
     }
-    const order = animals.slice().sort((p, q) => p.y - q.y);
+    // Affen in den Bäumen und Vögel zuerst (sie sind hinten am Horizont)
+    g.lineCap = "round";
+    for (const a of animals) {
+      if (!TREE_MODES[a.mode]) continue;
+      const s0 = scAt(baseY()), p = climbPos(a), sc = s0 + (.95 - s0) * Math.min(1, a.d / climbLen(a));
+      const sw = a.mode === "hang" ? Math.sin(t * 1.7 + a.ph) * .22 : Math.sin(a.step) * .06;
+      g.setTransform(sc, 0, 0, sc, p.x * DPR, p.y * DPR); g.rotate(sw);
+      g.drawImage(hangSprite.c, -hangSprite.ax, -hangSprite.ay);
+    }
+    for (const a of animals) {
+      if (a.o.k !== "bird") continue;
+      const s = fsprites[a.key], sc = .7, L = s.L * sc, fly = a.mode === "fly";
+      const yy = a.y + (fly ? Math.sin(t * 3 + a.ph) * 3 : 0), f = Math.sin(t * 14 + a.ph);
+      if (fly) {
+        g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
+        g.fillStyle = "#1e3a8a"; g.beginPath(); g.moveTo(L * .12, -L * .4); g.lineTo(-L * .1, -L * .4 - L * .55 * Math.sin(t * 14 + a.ph - .5)); g.lineTo(-L * .12, -L * .36); g.closePath(); g.fill();
+      }
+      g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, yy * DPR);
+      g.drawImage(s.c, -s.cx, -s.cy);
+      if (fly) {
+        g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
+        g.fillStyle = "#2563eb"; g.beginPath(); g.moveTo(L * .08, -L * .4); g.lineTo(-L * .18, -L * .4 - L * .6 * f); g.lineTo(-L * .2, -L * .36); g.closePath(); g.fill();
+      }
+    }
+    const order = animals.filter((a) => a.o.k !== "bird" && !TREE_MODES[a.mode]).sort((p, q) => p.y - q.y);
     for (const a of order) {
-      const s = fsprites[a.key], sc = .7 + .3 * (a.y - y0) / (y1 - y0), L = s.L * sc;
-      const moving = a.leaving || a.pause <= 0;
+      const s = fsprites[a.key], sc = scAt(a.y), L = s.L * sc;
+      const moving = a.moving;
       const kind = a.o.k;
       let lift = 0;
       if (kind === "monkey") lift = moving ? Math.abs(Math.sin(a.step * .8)) * L * .25 : 0;   // Affe hüpft
       else if (kind === "meerkat") lift = moving ? Math.abs(Math.sin(a.step * 1.2)) * L * .06 : 0;
       else lift = moving ? Math.abs(Math.sin(a.step)) * L * .015 : 0;
+      // Wellen, wenn ein Tier trinkt
+      if (a.mode === "drink" && a.tilt > TILT[kind] * .7) {
+        g.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const ph = (t * .7 + a.ph) % 1, rx = L * (.05 + ph * .2);
+        const nx = Math.max(water.x - water.rx * .9, Math.min(water.x + water.rx * .9, a.x + a.turn * L * .6));
+        g.strokeStyle = "rgba(255,255,255," + (.7 * (1 - ph)).toFixed(2) + ")"; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(nx, water.y + B * .006, rx, rx * .25, 0, 0, 6.3); g.stroke();
+      }
       // Schatten
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
       g.fillStyle = "rgba(60,40,10,.25)"; g.beginPath(); g.ellipse(a.x, a.y, L * .38, L * .05, 0, 0, 6.3); g.fill();
@@ -1489,19 +1687,24 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       if (lg) {
         g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, a.y * DPR);
         g.lineCap = "round"; g.lineWidth = L * lg.w;
-        const hip = L * lg.hip;
+        const hip = L * lg.hip, px = lg.xs[lg.xs.length - 1] * L, ct = Math.cos(a.tilt), st = Math.sin(a.tilt);
         lg.xs.forEach((lx, n) => {
           const sw = moving ? Math.sin(a.step + (n % 2 ? Math.PI : 0) + (n > 1 ? Math.PI / 2 : 0)) * .35 : 0;
-          const fx = lx * L + Math.sin(sw) * hip, fy = -lift;
-          g.strokeStyle = n === 1 || n === 3 ? lg.col : lg.col;
-          g.globalAlpha = n === 1 || n === 3 ? .8 : 1;          // hintere Beine etwas dunkler wirken lassen
-          g.beginPath(); g.moveTo(lx * L, -hip - lift); g.lineTo(fx, fy); g.stroke();
-          if (lg.stripes) { g.strokeStyle = "#111"; g.lineWidth = L * lg.w * .9; g.beginPath(); g.moveTo(lx * L + (fx - lx * L) * .45, -hip * .55 - lift); g.lineTo(lx * L + (fx - lx * L) * .55, -hip * .45 - lift); g.stroke(); g.lineWidth = L * lg.w; }
+          const hx = px + (lx * L - px) * ct, hy = -hip - lift + (lx * L - px) * st;   // Hüfte, beim Trinken nach vorn geneigt
+          const fx = hx + Math.sin(sw) * hip, fy = -lift;
+          g.strokeStyle = lg.col;
+          g.globalAlpha = n % 2 ? .8 : 1;          // hintere Beine etwas dunkler wirken lassen
+          g.beginPath(); g.moveTo(hx, hy); g.lineTo(fx, fy); g.stroke();
+          if (lg.stripes) { g.strokeStyle = "#111"; g.lineWidth = L * lg.w * .9; g.beginPath(); g.moveTo(hx + (fx - hx) * .45, hy + (fy - hy) * .45); g.lineTo(hx + (fx - hx) * .55, hy + (fy - hy) * .55); g.stroke(); g.lineWidth = L * lg.w; }
           g.fillStyle = lg.foot; g.beginPath(); g.arc(fx, fy - L * lg.w * .3, L * lg.w * .55, 0, 6.3); g.fill();
         });
         g.globalAlpha = 1;
       }
       g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, (a.y - lift) * DPR);
+      if (a.tilt > .005 && lg) {   // beim Trinken um die hintere Hüfte nach vorn neigen
+        const qx = lg.xs[lg.xs.length - 1] * s.L * DPR, qy = -lg.hip * s.L * DPR;
+        g.translate(qx, qy); g.rotate(a.tilt); g.translate(-qx, -qy);
+      }
       g.drawImage(s.c, -s.cx, -s.cy);
     }
     // hohes Gras im Vordergrund, wiegt leicht
@@ -1525,7 +1728,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Ufos und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Ufos und Planeten dazu." },
     safari: { one: "1 Tier", many: " Tiere", next: "Nächstes Tier", full: "Safari voll", fullPop: "Die Safari ist voll. Super!", newPop: "Ein neues Tier!", gone: "Zu laut! Ein Tier läuft weg.",
-      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Erdmännchen, Affen, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." }
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." }
   };
   const wsheet = $("worldSheet");
   function chooseWorld(w) {
@@ -1566,7 +1769,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function addFish() {
     if (aq.n >= MAX_FISH) return;
-    if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else if (world === "safari") animals.push(makeAnimal(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
+    if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else if (world === "safari") animals.push(makeSafariAnimal(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
     aq.n++; aqSave();
     pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : WORDS[world].newPop);
   }
