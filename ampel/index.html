@@ -436,7 +436,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   // Alles Aufwendige (Hintergrund, Pflanzen, Fischkörper, Blasen) wird einmal vorgezeichnet;
   // pro Bild werden nur fertige Bilder verschoben plus kleine Schwanzflossen gezeichnet.
   const AQ_KEY = "laerm-aquarium-v1";
-  const MAX_FISH = 16;
+  const MAX_FISH = 20;
   const RED_REPEAT = 10000; // ms: bei anhaltendem Rot schwimmt alle 10 s ein weiterer Fisch weg
   // Arten je Größenstufe: L = Länge relativ zum Größenmaß, h = Körperhöhe relativ zur Länge
   const SPECIES = [
@@ -459,7 +459,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       { body: "#facc15", dark: "#a16207", belly: "#fefce8", spots: "#854d0e", fin: "#eab308", L: .22, h: .78, sp: .04, round: true }
     ]
   ];
-  const tierOf = (i) => (i < 4 ? 0 : i < 8 ? 1 : i < 12 ? 2 : 3);
+  const tierOf = (i) => (i < 5 ? 0 : i < 10 ? 1 : i < 15 ? 2 : 3);
   const speciesFor = (i) => { const t = SPECIES[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
 
   let aq = { n: 0, progress: 0 };
