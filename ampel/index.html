@@ -826,7 +826,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     [ // klein
       { k: "sat", L: .1, sp: .045 },
       { k: "ufo", L: .085, sp: .075, col: "#f472b6", glass: "#a5f3fc" },
-      { k: "astro", L: .11, sp: .04 }
+      { k: "astro", L: .075, sp: .04 }
     ],
     [ // mittel
       { k: "rocket", L: .16, sp: .1, col: "#ef4444" },
@@ -887,11 +887,20 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     x.save(); x.clip();
     x.fillStyle = o.col; x.fillRect(L * .28, -h, L * .3, h * 2); x.fillRect(-L * .3, -h, L * .06, h * 2);
     x.restore();
+    // Glanzlinie, Blechnähte und Nieten
+    x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = h * .07; x.lineCap = "round";
+    x.beginPath(); x.moveTo(-L * .36, -h * .3); x.lineTo(L * .26, -h * .3); x.stroke();
+    x.strokeStyle = "rgba(71,85,105,.35)"; x.lineWidth = 1;
+    for (const px of [-.16, .2]) { x.beginPath(); x.moveTo(L * px, -h / 2); x.lineTo(L * px, h / 2); x.stroke(); }
+    x.fillStyle = "rgba(71,85,105,.5)";
+    for (let q = -2; q <= 2; q++) { x.beginPath(); x.arc(L * -.13, q * h * .18, h * .025, 0, 6.3); x.arc(L * .23, q * h * .18, h * .025, 0, 6.3); x.fill(); }
     // Fenster
     x.fillStyle = "#6b7280"; x.beginPath(); x.arc(L * .08, 0, h * .3, 0, 6.3); x.fill();
+    x.strokeStyle = "#d1d5db"; x.lineWidth = h * .05; x.beginPath(); x.arc(L * .08, 0, h * .29, 0, 6.3); x.stroke();
     const wg = x.createRadialGradient(L * .06, -h * .08, 1, L * .08, 0, h * .24);
     wg.addColorStop(0, "#e0f2fe"); wg.addColorStop(1, "#0369a1");
     x.fillStyle = wg; x.beginPath(); x.arc(L * .08, 0, h * .23, 0, 6.3); x.fill();
+    x.fillStyle = "rgba(255,255,255,.8)"; x.beginPath(); x.ellipse(L * .05, -h * .09, h * .08, h * .045, -.5, 0, 6.3); x.fill();
   }
   function drawSat(x, L) {
     const p = L * .36, ph = L * .16;
@@ -1002,12 +1011,26 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     dk.addColorStop(0, "rgba(2,4,20,0)"); dk.addColorStop(.42, "rgba(2,4,20,0)"); dk.addColorStop(.62, "rgba(2,4,20,.55)"); dk.addColorStop(.8, "rgba(2,4,20,.88)"); dk.addColorStop(1, "rgba(2,4,20,.95)");
     sx.fillStyle = dk; sx.fillRect(-r, -r, r * 2, r * 2);
     sx.restore();
+    if (o.ring) {   // Schatten des Rings quer über die Kugel
+      sx.save(); sx.beginPath(); sx.arc(0, 0, r, 0, 6.3); sx.clip(); sx.rotate(-.3);
+      sx.strokeStyle = "rgba(2,4,20,.35)"; sx.lineWidth = r * .22; sx.beginPath(); sx.ellipse(0, r * .12, r * 1.6, r * .3, 0, 0, Math.PI); sx.stroke();
+      sx.restore();
+    }
     sx.strokeStyle = "rgba(" + atm + ",.55)"; sx.lineWidth = r * .05;
     sx.beginPath(); sx.arc(0, 0, r * .98, 2.6, 5.4); sx.stroke();
     // vorne: vordere Ringhälfte mit Schatten des Planeten
     const [front, fx] = mk(w, h); fx.translate(w / 2, h / 2);
     if (o.ring) ringBands(fx, true);
-    return { planet: true, back, tex, clouds, shade, front, r, tw, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
+    let moon = null;
+    if (o.earth) {   // kleiner Mond, der um die Erde kreist
+      const mr = r * .2, [mc, mx] = mk(mr * 2, mr * 2);
+      const mgr = mx.createRadialGradient(mr * .6, mr * .6, 0, mr, mr, mr);
+      mgr.addColorStop(0, "#f1f5f9"); mgr.addColorStop(.6, "#94a3b8"); mgr.addColorStop(1, "#334155");
+      mx.fillStyle = mgr; mx.beginPath(); mx.arc(mr, mr, mr, 0, 6.3); mx.fill();
+      mx.fillStyle = "rgba(51,65,85,.45)"; for (const [a, b, c] of [[.7, .8, .18], [1.3, .7, .12], [1, 1.35, .15]]) { mx.beginPath(); mx.arc(mr * a, mr * b, mr * c, 0, 6.3); mx.fill(); }
+      moon = { c: mc, h: mr * DPR };
+    }
+    return { planet: true, back, tex, clouds, shade, front, moon, r, tw, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
   }
   function makeSpaceSprite(o) {
     if (o.k === "planet") return makePlanetSprites(o);
@@ -1022,6 +1045,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return { c, cx: w / 2 * DPR, cy: h / 2 * DPR, L };
   }
   function drawPlanetFrame(s, f, x, y, k, t) {
+    const ma = t * .22 + f.ph, mox = Math.cos(ma) * s.r * 1.7, moy = Math.sin(ma) * s.r * .45 - s.r * .1, behind = Math.sin(ma) < 0;
+    const drawMoon = () => { g.setTransform(k, 0, 0, k, (x + mox * k) * DPR, (y + moy * k) * DPR); const sc2 = behind ? .8 : 1.1; g.drawImage(s.moon.c, -s.moon.h * sc2, -s.moon.h * sc2, s.moon.h * 2 * sc2, s.moon.h * 2 * sc2); };
+    if (s.moon && behind) drawMoon();
     g.setTransform(k, 0, 0, k, x * DPR, y * DPR);
     g.drawImage(s.back, -s.cx, -s.cy);
     g.save();
@@ -1035,6 +1061,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.setTransform(k, 0, 0, k, x * DPR, y * DPR);
     g.drawImage(s.shade, -s.cx, -s.cy);
     g.drawImage(s.front, -s.cx, -s.cy);
+    if (s.moon && !behind) drawMoon();
   }
 
   function makeSpaceBackground() {
@@ -1064,6 +1091,16 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       const u = rnd(), sx2 = W * (-.1 + u * 1.2), sy2 = H * (.85 - u * .7) + (rnd() + rnd() - 1) * H * .18;
       x.fillStyle = "rgba(255,255,255," + (.1 + rnd() * .35) + ")"; x.fillRect(sx2, sy2, 1, 1);
     }
+    // ferne Sonne am linken Rand mit großem Schein und Linsenflecken
+    const sxp = -B * .02, syp = H * .68;
+    const sun = x.createRadialGradient(sxp, syp, 0, sxp, syp, B * .55);
+    sun.addColorStop(0, "rgba(255,251,235,1)"); sun.addColorStop(.08, "rgba(254,240,138,.9)"); sun.addColorStop(.2, "rgba(251,146,60,.35)"); sun.addColorStop(.5, "rgba(236,72,153,.1)"); sun.addColorStop(1, "rgba(236,72,153,0)");
+    x.fillStyle = sun; x.fillRect(0, syp - B * .55, B * .6, B * 1.1);
+    for (const [f2, rr, col] of [[.25, .03, "253,224,71"], [.42, .018, "125,211,252"], [.6, .05, "196,181,253"], [.85, .022, "253,186,116"]]) {
+      const fx2 = sxp + (W * .5 - sxp) * f2, fy2 = syp + (H * .45 - syp) * f2, fr = B * rr;
+      const fg = x.createRadialGradient(fx2, fy2, 0, fx2, fy2, fr); fg.addColorStop(0, "rgba(" + col + ",.22)"); fg.addColorStop(.7, "rgba(" + col + ",.12)"); fg.addColorStop(1, "rgba(" + col + ",0)");
+      x.fillStyle = fg; x.beginPath(); x.arc(fx2, fy2, fr, 0, 6.3); x.fill();
+    }
     // ferner kleiner Planet
     const fp = x.createRadialGradient(W * .78 - B * .015, H * .2 - B * .015, 1, W * .78, H * .2, B * .04);
     fp.addColorStop(0, "#fecaca"); fp.addColorStop(1, "#7f1d1d");
@@ -1078,12 +1115,22 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     x.fillStyle = mg; x.beginPath(); x.arc(mx, my, mr, 0, 6.3); x.fill();
     x.save(); x.beginPath(); x.arc(mx, my, mr, 0, 6.3); x.clip();
     seed = 3;
-    for (let i = 0; i < 10; i++) {
-      const a = Math.PI + rnd() * Math.PI * .6 + .1, d = mr * (.2 + rnd() * .75), cr = mr * (.03 + rnd() * .06);
-      const cx2 = mx + Math.cos(a) * d, cy2 = my + Math.sin(a) * d;
-      x.fillStyle = "rgba(255,255,255,.35)"; x.beginPath(); x.arc(cx2 + cr * .18, cy2 + cr * .18, cr, 0, 6.3); x.fill();
-      x.fillStyle = "rgba(100,116,139,.4)"; x.beginPath(); x.arc(cx2, cy2, cr, 0, 6.3); x.fill();
+    // dunkle Meere
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI + rnd() * Math.PI * .6 + .1, d = mr * (.25 + rnd() * .6), cr = mr * (.1 + rnd() * .14);
+      x.fillStyle = "rgba(71,85,105,.14)"; x.beginPath(); x.ellipse(mx + Math.cos(a) * d, my + Math.sin(a) * d, cr * 1.3, cr, rnd(), 0, 6.3); x.fill();
     }
+    // Krater: dunkle Mulde, Schatten oben links innen, heller Rand unten rechts
+    for (let i = 0; i < 16; i++) {
+      const a = Math.PI + rnd() * Math.PI * .6 + .1, d = mr * (.15 + rnd() * .8), cr = mr * (.015 + rnd() * .05);
+      const cx2 = mx + Math.cos(a) * d, cy2 = my + Math.sin(a) * d;
+      x.fillStyle = "rgba(100,116,139,.55)"; x.beginPath(); x.arc(cx2, cy2, cr, 0, 6.3); x.fill();
+      x.fillStyle = "rgba(30,41,59,.45)"; x.beginPath(); x.arc(cx2, cy2, cr, 3.5, 5.9); x.arc(cx2 + cr * .25, cy2 + cr * .25, cr * .85, 5.9, 3.5, true); x.fill();
+      x.strokeStyle = "rgba(255,255,255,.45)"; x.lineWidth = Math.max(1, cr * .18); x.beginPath(); x.arc(cx2, cy2, cr, .2, 2.0); x.stroke();
+    }
+    const term = x.createRadialGradient(mx - mr * .5, my - mr * .6, mr * .3, mx - mr * .5, my - mr * .6, mr * 1.7);
+    term.addColorStop(0, "rgba(2,4,20,0)"); term.addColorStop(.6, "rgba(2,4,20,.15)"); term.addColorStop(1, "rgba(2,4,20,.7)");
+    x.fillStyle = term; x.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
     x.restore();
     return c;
   }
@@ -1130,6 +1177,40 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return c;
   }
 
+  function makeRays() {
+    const s2 = B * .7, [c, x] = mk(s2, s2); x.translate(s2 / 2, s2 / 2);
+    for (let q = 0; q < 14; q++) {
+      const a = q / 14 * 6.283, len = s2 * (q % 2 ? .32 : .48), wd = q % 2 ? .035 : .05;
+      const rg = x.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len); rg.addColorStop(0, "rgba(254,240,138,.26)"); rg.addColorStop(1, "rgba(254,240,138,0)");
+      x.fillStyle = rg; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a - wd) * len, Math.sin(a - wd) * len); x.lineTo(Math.cos(a + wd) * len, Math.sin(a + wd) * len); x.closePath(); x.fill();
+    }
+    return { c, h: s2 / 2 * DPR };
+  }
+  function makeNebLayer() {   // halbe Auflösung, wird groß und weich gezeichnet
+    const [c, x] = mk(W / 2, H / 2); seed = 77;
+    for (let i = 0; i < 9; i++) {
+      const nx = rnd() * W / 2, ny = rnd() * H / 2, nr = B * (.12 + rnd() * .18), col = ["168,85,247", "45,212,191", "236,72,153", "59,130,246"][i % 4];
+      const ng = x.createRadialGradient(nx, ny, 0, nx, ny, nr); ng.addColorStop(0, "rgba(" + col + ",.16)"); ng.addColorStop(1, "rgba(" + col + ",0)");
+      x.fillStyle = ng; x.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
+    }
+    return c;
+  }
+  function makeRock(sz, sd) {
+    const [c, x] = mk(sz * 2.4, sz * 2.4); x.translate(sz * 1.2, sz * 1.2); seed = sd;
+    x.beginPath();
+    for (let q = 0; q < 11; q++) { const a = q / 11 * 6.283, rr = sz * (.75 + rnd() * .35); q ? x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    x.closePath();
+    const rg = x.createRadialGradient(-sz * .4, -sz * .4, sz * .1, 0, 0, sz * 1.1); rg.addColorStop(0, "#a8a29e"); rg.addColorStop(.6, "#57534e"); rg.addColorStop(1, "#1c1917");
+    x.fillStyle = rg; x.fill();
+    x.save(); x.clip();
+    for (let q = 0; q < 5; q++) { const cx2 = (rnd() - .5) * sz * 1.2, cy2 = (rnd() - .5) * sz * 1.2, cr = sz * (.08 + rnd() * .14);
+      x.fillStyle = "rgba(28,25,23,.45)"; x.beginPath(); x.arc(cx2, cy2, cr, 0, 6.3); x.fill();
+      x.strokeStyle = "rgba(231,229,228,.35)"; x.lineWidth = Math.max(1, cr * .2); x.beginPath(); x.arc(cx2, cy2, cr, .3, 1.9); x.stroke(); }
+    x.restore();
+    return { c, h: sz * 1.2 * DPR };
+  }
+
+  let sunRays = null, nebLayer = null, rocks = [], asteroids = [], glowY = null, glowO = null, glowV = null;
   let starLayers = [], galaxy = null, sparkImg = null, flashImg = null, cometImg = null, beamImg = null, comet = null, cometIn = 8;
   function resizeSpace() {
     const r = tank.getBoundingClientRect();
@@ -1154,6 +1235,12 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     sparkImg = makeGlow(24, "rgba(255,247,200,1)", "rgba(251,146,60,.55)");
     flashImg = makeGlow(128, "rgba(255,255,255,1)", "rgba(125,211,252,.45)");
     cometImg = makeComet(); beamImg = makeBeam();
+    sunRays = makeRays(); nebLayer = makeNebLayer();
+    glowY = makeGlow(32, "rgba(254,249,195,1)", "rgba(250,204,21,.4)");
+    glowO = makeGlow(64, "rgba(255,237,213,1)", "rgba(249,115,22,.45)");
+    glowV = makeGlow(64, "rgba(233,213,255,1)", "rgba(168,85,247,.45)");
+    rocks = [makeRock(B * .03, 3), makeRock(B * .045, 8), makeRock(B * .022, 15), makeRock(B * .06, 21)];
+    asteroids = Array.from({ length: 6 }, (_, q) => ({ r: rocks[q % 4], x: Math.random() * W, y: H * (.1 + Math.random() * .8), v: 10 + Math.random() * 14, vy: (Math.random() - .5) * 4, a: Math.random() * 6, va: (Math.random() - .5) * .5 }));
     // drei Sternschichten: hinten viele kleine und langsame, vorne wenige große und schnellere
     starLayers = [[170, 1, .45, 3, "#e0e7ff"], [70, 1.6, .7, 7, "#ffffff"], [24, 2.4, .9, 13, "#fde68a"]].map(([n, sz, a, v, col]) => ({
       sz, a, v, col, st: Array.from({ length: n }, () => [Math.random() * W, Math.random() * H])
@@ -1178,6 +1265,17 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function drawSpace(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(sbg, 0, 0);
+    // ziehender, atmender Nebel und sich drehende Sonnenstrahlen (leuchtend addiert)
+    g.globalCompositeOperation = "lighter";
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = .55 + .25 * Math.sin(t * .15);
+    g.drawImage(nebLayer, Math.sin(t * .02) * W * .04 * DPR - W * .05 * DPR, Math.cos(t * .017) * H * .03 * DPR - H * .05 * DPR, W * 1.1 * DPR, H * 1.1 * DPR);
+    g.globalAlpha = .8 + .2 * Math.sin(t * .6);
+    g.setTransform(DPR, 0, 0, DPR, -B * .02 * DPR, H * .68 * DPR); g.rotate(t * .04);
+    g.setTransform(g.getTransform().scale(1 / DPR)); g.drawImage(sunRays.c, -sunRays.h, -sunRays.h);
+    g.setTransform(DPR, 0, 0, DPR, -B * .02 * DPR, H * .68 * DPR); g.rotate(-t * .025 + .2);
+    g.setTransform(g.getTransform().scale(.8 / DPR)); g.drawImage(sunRays.c, -sunRays.h, -sunRays.h);
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     // Galaxie dreht sich ganz langsam
     g.setTransform(DPR, 0, 0, DPR, W * .22 * DPR, H * .26 * DPR);
     g.rotate(-.4); g.scale(1, .5); g.rotate(-t * .025);
@@ -1277,27 +1375,42 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           const fl = L * (.22 + .07 * Math.sin(t * 31 + f.ph) + (f.leaving ? .25 : 0)), h = L * .3;
           g.fillStyle = "#fb923c"; g.beginPath(); g.moveTo(-L * .47, -h * .28); g.lineTo(-L * .47 - fl, 0); g.lineTo(-L * .47, h * .28); g.closePath(); g.fill();
           g.fillStyle = "#fde047"; g.beginPath(); g.moveTo(-L * .47, -h * .16); g.lineTo(-L * .47 - fl * .6, 0); g.lineTo(-L * .47, h * .16); g.closePath(); g.fill();
+          g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter";
+          g.globalAlpha = .75 + .25 * Math.sin(t * 23 + f.ph); const gs = L * (f.leaving ? 1.1 : .75) * kk * DPR;
+          g.drawImage(glowO, (f.x - sx * cs * L * .6) * DPR - gs / 2, (y - sx * sn * L * .6) * DPR - gs / 2, gs, gs);
+          g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
         }
         if ((o.k === "ufo" || o.k === "mother") && !f.leaving) {
           // Lichtkegel, der ab und zu angeht
           const on = Math.sin(t * .45 + f.ph);
           if (on > 0) {
             g.setTransform(cs, sn, -sn, cs, f.x * DPR, y * DPR);
-            g.globalAlpha = Math.min(1, on * 2) * (.75 + .25 * Math.sin(t * 5 + f.ph));
+            g.globalAlpha = Math.min(1, on * 1.5) * .85;
             const bw = L * .75 * DPR, bh = L * .85 * DPR; g.drawImage(beamImg, -bw / 2, L * .06 * DPR, bw, bh);
             g.globalAlpha = 1;
           }
         }
         g.setTransform(sx * cs, sx * sn, -sn, cs, f.x * DPR, y * DPR);
         g.drawImage(s.c, -s.cx, -s.cy);
+        if (o.k === "sat") {   // Solarzellen blitzen ab und zu in der Sonne auf
+          const gl = Math.pow(Math.max(0, Math.sin(t * .9 + f.ph)), 12);
+          if (gl > .02) { g.globalCompositeOperation = "lighter"; g.globalAlpha = gl; const gs = L * .5 * DPR; g.drawImage(glowY, -L * .32 * DPR - gs / 2, -gs / 2, gs, gs); g.drawImage(glowY, L * .32 * DPR - gs / 2, -gs / 2, gs, gs); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
+        }
         // Blinklichter der Ufos und das Wesen in der Kuppel winkt
         if (o.k === "ufo" || o.k === "mother") {
           g.setTransform(DPR * cs, DPR * sn, -DPR * sn, DPR * cs, f.x * DPR, y * DPR);
           const n = o.k === "mother" ? 9 : 5, w = L / 2 * .8, hh = L * (o.k === "mother" ? .2 : .24) * .2;
+          if (o.k === "mother") {   // pulsierender Kern an der Unterseite
+            g.globalCompositeOperation = "lighter"; g.globalAlpha = .7 + .15 * Math.sin(t * .8 + f.ph);
+            const gs = L * .55; g.drawImage(glowV, -gs / 2, L * .02, gs, gs * .6);
+            g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+          }
+          // Lichter leuchten ruhig (kein Blinken)
           for (let q = 0; q < n; q++) {
-            const on = Math.floor(t * 4 + q) % 3 === 0;
-            g.fillStyle = on ? "#fef08a" : (q % 2 ? "#f87171" : "#60a5fa");
-            g.beginPath(); g.arc(-w + (2 * w) * q / (n - 1), hh, Math.max(2, L * .018) * (on ? 1.4 : 1), 0, 6.3); g.fill();
+            const lx = -w + (2 * w) * q / (n - 1), lr = Math.max(2, L * .018) * 1.2;
+            g.globalCompositeOperation = "lighter"; g.globalAlpha = .6; g.drawImage(glowY, lx - lr * 3.5, hh - lr * 3.5, lr * 7, lr * 7); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+            g.fillStyle = q % 3 === 0 ? "#fef08a" : (q % 2 ? "#fca5a5" : "#93c5fd");
+            g.beginPath(); g.arc(lx, hh, lr, 0, 6.3); g.fill();
           }
           if (o.k === "ufo") {
             const hg = L * .24, a = -1.1 + Math.sin(t * 7 + f.ph) * .5, ax = hg * .35, ay = -hg * .8, al = hg * .55;
@@ -1306,6 +1419,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           }
         }
       }
+    }
+    // Asteroiden im Vordergrund taumeln langsam vorbei (schneller als die Sterne: Tiefe)
+    for (const a of asteroids) {
+      a.x -= a.v * dt; a.y += a.vy * dt; a.a += a.va * dt;
+      if (a.x < -60) { a.x = W + 60; a.y = H * (.1 + Math.random() * .8); }
+      g.setTransform(Math.cos(a.a), Math.sin(a.a), -Math.sin(a.a), Math.cos(a.a), a.x * DPR, a.y * DPR);
+      g.drawImage(a.r.c, -a.r.h, -a.r.h);
     }
   }
 
