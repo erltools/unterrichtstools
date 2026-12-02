@@ -625,15 +625,25 @@ function kwTabelle(kw) {
   return `<div class="tabwrap"><table class="rang"><tr class="platz">${KEYS.map((k) => `<td style="font-size:19px;color:var(--fg);border-left:0">${KW_KURZ[k]}</td>`).join('')}</tr><tr class="wert">${KEYS.map((k) => `<td>${fmt(kw[k])}</td>`).join('')}</tr></table></div>`;
 }
 const kwLoesung = (kw) => KEYS.map((k) => `${KW_KURZ[k]} = ${fmt(kw[k])}`).join(', &nbsp;');
-// „mittel“: kurze Rangliste mit leichten Zahlen. Bei n = 7, 9 oder 11 ist n · 1/4, n · 2/4 und n · 3/4 nie ganzzahlig,
+// „mittel“: kurze Rangliste mit leichten Zahlen (7 oder 9 Rangplätze, Werte bis 20). Bei n = 7 oder 9 ist n · 1/4, n · 2/4 und n · 3/4 nie ganzzahlig,
 // die Kenngrößen sind also immer Werte aus der Liste (keine Kommazahlen).
 const SKALA_20 = { lo: 0, hi: 20, step: 1, labelJede: 2, snap: 1 };
 function leichteRangliste() {
   for (let t = 0; t < 300; t++) {
-    const kg = kenngroessen(zahlen(pick([7, 9, 11]), 1, 19, { doppelte: true })); const kw = kwAus(kg);
-    if (KEYS.every((k, i) => i === 0 || kw[k] - kw[KEYS[i - 1]] >= 2)) return { kg, kw };
+    const kg = kenngroessen(zahlen(pick([7, 9]), 1, 19, { doppelte: true })); const kw = kwAus(kg);
+    if (KEYS.every((k, i) => i === 0 || kw[k] - kw[KEYS[i - 1]] >= 2)) return { kg, kw, s: SKALA_20 };
   }
-  const kg = kenngroessen([2, 5, 6, 9, 11, 14, 17]); return { kg, kw: kwAus(kg) };
+  const kg = kenngroessen([2, 5, 6, 9, 11, 14, 17]); return { kg, kw: kwAus(kg), s: SKALA_20 };
+}
+// „schwer“: längere Rangliste (11 bis 15 Plätze) mit größeren Zahlen. Nur gerade Werte,
+// so sind auch Mittelwerte aus zwei Rangplätzen ganze Zahlen.
+const SKALA_100 = { lo: 0, hi: 100, step: 5, labelJede: 2, snap: 1 };
+function schwereRangliste() {
+  for (let t = 0; t < 300; t++) {
+    const kg = kenngroessen(zahlen(rnd(11, 15), 10, 98, { schritt: 2, doppelte: true })); const kw = kwAus(kg);
+    if (KEYS.every((k, i) => i === 0 || kw[k] - kw[KEYS[i - 1]] >= 4)) return { kg, kw, s: SKALA_100 };
+  }
+  const kg = kenngroessen([12, 18, 24, 30, 36, 40, 46, 52, 58, 64, 70, 80]); return { kg, kw: kwAus(kg), s: SKALA_100 };
 }
 // Tipps zum Berechnen einer Kenngröße aus der Rangliste
 function rechenTipps(kg, k) {
@@ -714,8 +724,8 @@ function neuAblesen(stufe) {
 
 // Station 3: geführt zeichnen
 function neuGefuehrt(stufe) {
-  const rl = stufe === 'mittel' && Math.random() < 0.5 ? leichteRangliste() : null;
-  const s = rl ? SKALA_20 : neueSkala(stufe); const kw = rl ? rl.kw : zufallsKw(s);
+  const rl = stufe === 'mittel' ? leichteRangliste() : stufe === 'schwer' ? schwereRangliste() : null;
+  const s = rl ? rl.s : neueSkala(stufe); const kw = rl ? rl.kw : zufallsKw(s);
   const kurz = kw.max > s.lo + 10 * s.step ? { lo: s.lo, hi: s.lo + 10 * s.step, step: s.step, labelJede: s.labelJede } : { lo: s.lo + 10 * s.step, hi: s.hi + 10 * s.step, step: s.step, labelJede: s.labelJede };
   const grob = { lo: s.lo, hi: s.lo + 200 * s.step, step: 10 * s.step, labelJede: s.labelJede };
   // Zahlengerade als kleines Bild (nur der untere Teil der Zeichenfläche)
@@ -745,21 +755,21 @@ function neuGefuehrt(stufe) {
     tipps: ['Die Antennen hängen links und rechts an der Box.', 'Sie reichen von der Box bis zu den äußersten Werten, also bis zum Minimum und zum Maximum.'],
     fertig: 'Antennen gezeichnet'
   });
-  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: rl ? 'Zeichne den Boxplot zur Rangliste Schritt für Schritt. Die Kenngrößen berechnest du selbst.' : 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: rl ? ranglisteHtml(rl.kg.a) : kwTabelle(kw), schritte };
+  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: rl ? 'Zeichne den Boxplot zur Rangliste Schritt für Schritt. Die Kenngrößen berechnest du selbst.' + (rl.s === SKALA_100 ? ' Ein Strich steht für 5, mit ‹ und › verschiebst du um 1.' : '') : 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: rl ? ranglisteHtml(rl.kg.a) : kwTabelle(kw), schritte };
 }
 
 // Station 4: frei zeichnen
 function neuFrei(stufe) {
   let s, kw, darst, text, tipp2;
-  const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : stufe === 'mittel' && Math.random() < 0.5 ? 'leicht-rang' : null;
+  const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : stufe === 'mittel' ? 'leicht-rang' : null;
   if (variante === 'leicht-rang') {
     const d = leichteRangliste(); kw = d.kw; s = SKALA_20; darst = ranglisteHtml(d.kg.a);
     text = 'Berechne zuerst die fünf Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
     tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg);
   } else if (variante === 'rang') {
-    const d = rangDaten(9, 13); kw = d.kw; s = SKALA_40; darst = ranglisteHtml(d.kg.a);
+    const d = schwereRangliste(); kw = d.kw; s = d.s; darst = ranglisteHtml(d.kg.a);
     text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
-    tipp2 = tippZuRangplaetzen(d.kg) + '<br>Halbe Werte wie 12,5 liegen genau zwischen zwei Strichen.';
+    tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg) + '<br>Ein Strich auf der Skala steht für 5. Mit ‹ und › verschiebst du um 1.';
   } else if (variante) {
     // Wie im Buch: eine Kenngröße fehlt, dafür ist die Spannweite oder der Quartilabstand gegeben.
     s = SKALA_40; kw = zufallsKw(s);
@@ -783,8 +793,7 @@ function neuFrei(stufe) {
 function neuFehler(stufe) {
   const modus = stufe === 'leicht' ? 'fehler' : stufe === 'mittel' ? pick(['fehler', 'zuordnen']) : 'zuordnen';
   let s, kw, darst, kg = null;
-  if (stufe === 'schwer') { const d = rangDaten(9, 13); kg = d.kg; kw = d.kw; s = SKALA_40; darst = ranglisteHtml(kg.a); }
-  else if (stufe === 'mittel' && Math.random() < 0.5) { const d = leichteRangliste(); kg = d.kg; kw = d.kw; s = SKALA_20; darst = ranglisteHtml(kg.a); }
+  if (stufe !== 'leicht') { const d = stufe === 'schwer' ? schwereRangliste() : leichteRangliste(); kg = d.kg; kw = d.kw; s = d.s; darst = ranglisteHtml(kg.a); }
   else { s = neueSkala(stufe); kw = zufallsKw(s, 3); darst = kwTabelle(kw); }
   if (modus === 'fehler') {
     const key = pick(KEYS); const fk = verfaelsche(s, kw, [key]); const wirklich = KEYS.find((k) => fk[k] !== kw[k]);
@@ -916,7 +925,7 @@ function neuHeft(stufe) {
     s = neueSkala('leicht'); kw = zufallsKw(s); darst = kwTabelle(kw);
     text = 'Zeichne im Heft einen Boxplot zu dieser Tabelle. Lies dann an deiner Zeichnung ab:';
   } else if (stufe === 'mittel') {
-    const d = rangDaten(9, 12); kg = d.kg; kw = d.kw; s = autoSkala(kw.min, kw.max); darst = ranglisteHtml(kg.a);
+    const d = leichteRangliste(); kg = d.kg; kw = d.kw; s = autoSkala(kw.min, kw.max); darst = ranglisteHtml(kg.a);
     text = 'Bestimme im Heft die Kenngrößen und zeichne den Boxplot. Lies dann an deiner Zeichnung ab:';
   } else if (Math.random() < 0.5) {
     // Wie im Buch: Noten einer Klassenarbeit als Säulendiagramm
