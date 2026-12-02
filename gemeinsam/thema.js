@@ -19,4 +19,8 @@
       document.dispatchEvent(new CustomEvent('themawechsel', { detail: t }));
     }
   };
+  // Jeder Knopf mit class="thema" schaltet um (siehe thema.css)
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.thema')) window.Thema.setzen(window.Thema.aktuell() === 'hell' ? 'dunkel' : 'hell');
+  });
 })();
