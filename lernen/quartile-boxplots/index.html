@@ -176,6 +176,19 @@ input.zahl.falsch { border-color: var(--err); }
 .e-zeile .tipps { font-size: 13px; color: #475569; white-space: nowrap; }
 .e-stufen { display: flex; gap: 4px; }
 .e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.e-wert { font-size: 22px; line-height: 1; min-width: 28px; text-align: center; }
+.einsch { display: grid; gap: 12px; }
+.e-karte { gap: 10px; }
+.wertung { display: flex; gap: 8px; flex-wrap: wrap; }
+.wertung .btn { flex: 1 1 0; min-width: 0; padding: 8px 6px; display: grid; justify-items: center; gap: 2px; line-height: 1.15; }
+.wertung .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.wertung .emo { font-size: 22px; }
+.hilfe { display: grid; gap: 6px; background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
+.hilfe a { color: var(--minmax); }
+.e-liste { display: grid; gap: 6px; }
+.p-zeile { display: flex; gap: 10px; align-items: center; font-size: 18px; }
+.p-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+.p-mark.ok { background: var(--ok); } .p-mark.nein { background: var(--err); }
 .e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
 .e-legende { font-size: 13px; color: #475569; }
 /* QR-Overlay */
@@ -354,7 +367,7 @@ const EINHEIT = {
     { nr: '3.1', titel: 'Quartile', text: 'Minimum, Maximum, Median, unteres und oberes Quartil bestimmen.', aktiv: true },
     { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: true },
     { nr: '3.3', titel: 'Kenngrößen vergleichen und interpretieren', text: 'Zwei Gruppen vergleichen, Aussagen prüfen und interpretieren.', aktiv: true },
-    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Zusammenfassung und gemischter Test. Erst zum Schluss!', aktiv: false }
+    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Probearbeit und Selbsteinschätzung vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
 };
 
@@ -1624,7 +1637,7 @@ function initAuswahl() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
     };
   });
 }
@@ -1642,7 +1655,7 @@ function initTippen() {
     const ok = teil === a.ziel || (a.ziel === 'box' && p.x >= X(a.kw.qu) && p.x <= X(a.kw.qo));
     lauf.tipHl = ok ? a.ziel : teil; tipZeichne();
     if (ok) { aufgabeGeloest(); return; }
-    lauf.fehler++;
+    lauf.fehler++; if (probeAus()) return;
     meldung(a.nurKeys ? `${TEIL_NAME[teil][0].toUpperCase() + TEIL_NAME[teil].slice(1)} stimmt mit der Tabelle überein.` : `Das ist ${TEIL_NAME[teil]}. Versuch es nochmal.`, 'err');
   });
 }
@@ -1716,7 +1729,7 @@ function pruefeFrei() {
   if (KEYS.some((k) => lauf.kw[k] === undefined)) { meldung('Setze noch alle fünf Kenngrößen.', ''); return; }
   lauf.falsch = new Set(KEYS.filter((k) => !gleich(lauf.kw[k], a.ans[k])));
   if (!lauf.falsch.size) { lauf.boxDa = lauf.antDa = true; lauf.sel = null; aufgabeGeloest(); bpZeichne(); zeichneCtl(); return; }
-  lauf.fehler++; bpZeichne();
+  lauf.fehler++; bpZeichne(); if (probeAus()) return;
   meldung(lauf.falsch.size === 1 ? 'Ein Marker steht noch falsch (rot).' : `${lauf.falsch.size} Marker stehen noch falsch (rot).`, 'err');
 }
 // geführt: Schrittliste
@@ -1740,7 +1753,7 @@ function zeichneZSchritte() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.zo].ok) zSchrittGeloest(false);
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung('Das passt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err'); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; meldung('Das passt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err'); }
     };
   });
 }
@@ -1749,7 +1762,7 @@ function pruefeMarkerSchritt() {
   const s = lauf.aufgabe.schritte[lauf.schritt];
   if (lauf.kw[s.key] === undefined) { meldung('Tippe zuerst auf die Skala.', ''); return; }
   if (gleich(lauf.kw[s.key], s.ans)) { zSchrittGeloest(false); return; }
-  lauf.fehler++; lauf.falsch.add(s.key); bpZeichne();
+  lauf.fehler++; lauf.falsch.add(s.key); bpZeichne(); if (probeAus()) return;
   meldung('Noch nicht. Schau genau auf die Skala.', 'err');
 }
 function zSchrittGeloest(mitLoesung) {
@@ -1946,7 +1959,7 @@ function kopfStation() {
 }
 function zeigeAufgabe() {
   const a = lauf.aufgabe;
-  let h = kopfStation() + `<div class="karte"><p class="aufgabentext">${a.text}</p>`;
+  let h = (lauf.probe ? kopfProbe() : kopfStation()) + `<div class="karte"><p class="aufgabentext">${a.text}</p>`;
   if (a.darst) h += `<div id="darst">${a.darst}</div>`;
   if (a.art === 'rangliste') {
     lauf.chips = a.werte.map((v, i) => ({ v, i, weg: false }));
@@ -1966,7 +1979,7 @@ function zeigeAufgabe() {
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
-      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      <button class="btn" type="button" id="tippBtn">${lauf.probe ? 'Weiß ich nicht' : 'Tipp'}</button>
       ${a.art === 'felder' || (a.art === 'zeichnen' && !a.gefuehrt) ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
@@ -1997,6 +2010,7 @@ function markiereSpalten(plaetze) {
 }
 function tippGeben() {
   if (lauf.fertig) return;
+  if (lauf.probe) { aufgeben(); return; }
   const a = lauf.aufgabe;
   lauf.tippBenutzt = true;
   if (a.art === 'schritte' || (a.art === 'zeichnen' && a.gefuehrt)) {
@@ -2033,7 +2047,7 @@ function pruefeFelder() {
   });
   if (alle) { aufgabeGeloest(); return; }
   if (leer && !app.querySelector('input.zahl.falsch')) { meldung('Fülle noch alle Felder aus.', ''); return; }
-  lauf.fehler++;
+  lauf.fehler++; if (probeAus()) return;
   meldung(lauf.fehler === 1 ? 'Noch nicht ganz. Die roten Felder stimmen nicht.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
 }
 function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
@@ -2053,6 +2067,7 @@ function aufgabeGeloest() {
 }
 function abschliessen() {
   lauf.fertig = true;
+  if (lauf.probe) { probeFertig(); return; }
   const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
@@ -2066,6 +2081,7 @@ function abschliessen() {
   w.focus({ preventScroll: true });
 }
 function weiter() {
+  if (lauf.probe) { probeWeiter(); return; }
   lauf.nr++;
   if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
   zeigeRundenende();
@@ -2112,7 +2128,7 @@ function chipTippen(i, el) {
     c.weg = true; lauf.gelegt.push(c.v); zeichneChips(); meldung('', '');
     if (lauf.gelegt.length === lauf.chips.length) abschliessen();
   } else {
-    lauf.fehler++; el.classList.add('falsch'); setTimeout(() => el.classList.remove('falsch'), 600);
+    lauf.fehler++; el.classList.add('falsch'); setTimeout(() => el.classList.remove('falsch'), 600); if (probeAus()) return;
     meldung(`${fmt(c.v)} ist noch nicht dran. Es gibt einen kleineren Wert.`, 'err');
   }
 }
@@ -2136,7 +2152,7 @@ function zeichneSchritte() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.so].ok) { schrittGeloest(false); return; }
-      lauf.fehler++; b.classList.add('falsch'); b.disabled = true;
+      lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return;
       meldung('Das stimmt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
     };
   });
@@ -2157,6 +2173,7 @@ function pruefeSchritt(v) {
   if (!s.janein && v === null) { meldung('Gib eine Zahl ein.', ''); return; }
   lauf.fehler++;
   if ($('sIn')) $('sIn').classList.add('falsch');
+  if (probeAus()) return;
   meldung('Das stimmt noch nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
 }
 function schrittGeloest(mitLoesung) {
@@ -2166,6 +2183,162 @@ function schrittGeloest(mitLoesung) {
   markiereSpalten([]);
   if (lauf.schritt >= a.schritte.length) { zeichneSchritte(); abschliessen(); return; }
   zeichneSchritte();
+}
+
+// ---------- Abschluss: Probearbeit, Selbsteinschätzung, Ergebnis ----------
+// Zeilen wie auf dem Selbsteinschätzungsbogen. Jede Zeile führt zum Merkwissen und zu den passenden Stationen.
+const KOENNEN = [
+  { id: 'rang', text: 'eine Rangliste erstellen und Minimum, Maximum und Spannweite bestimmen.', kurz: 'Rangliste, Min, Max, Spannweite', merk: ['3.1'], ueben: [['3.1', 's1'], ['3.1', 's2']] },
+  { id: 'quart', text: 'das untere Quartil, den Median und das obere Quartil bestimmen.', kurz: 'Quartile und Median', merk: ['3.1'], ueben: [['3.1', 's3'], ['3.1', 's4'], ['3.1', 's5']] },
+  { id: 'fehler', text: 'Fehler bei Kenngrößen finden, erklären und verbessern.', kurz: 'Fehler finden', merk: ['3.1'], ueben: [['3.1', 's6']] },
+  { id: 'ablesen', text: 'die Kenngrößen aus einem Boxplot ablesen.', kurz: 'Boxplot ablesen', merk: ['3.2'], ueben: [['3.2', 's1'], ['3.2', 's2']] },
+  { id: 'zeichnen', text: 'einen Boxplot zeichnen.', kurz: 'Boxplot zeichnen', merk: ['3.2'], ueben: [['3.2', 's3'], ['3.2', 's4'], ['3.2', 's7']] },
+  { id: 'aussagen', text: 'mit Kenngrößen Aussagen prüfen, begründen und verbessern.', kurz: 'Aussagen prüfen', merk: ['3.2', '3.3'], ueben: [['3.2', 's6'], ['3.3', 's4']] },
+  { id: 'vergl', text: 'zwei Datenreihen mit Boxplots vergleichen und interpretieren.', kurz: 'Zwei Gruppen vergleichen', merk: ['3.3'], ueben: [['3.3', 's3'], ['3.3', 's5'], ['3.3', 's6']] },
+  { id: 'mittel', text: 'das arithmetische Mittel berechnen und mit dem Median vergleichen.', kurz: 'Mittelwert und Median', merk: ['3.1'], ueben: [['3.1', 's7']] }
+];
+// Probearbeit: Aufgaben aus den Stationen, aufgebaut wie die Klassenarbeiten A und B.
+const PROBE = {
+  a: { name: 'Niveau A', text: 'Eine Datenreihe, ganze Zahlen. Wie Klassenarbeit A.', liste: [
+    ['3.1', 's1', 'mittel', 'rang'], ['3.1', 's2', 'mittel', 'rang'], ['3.1', 's4', 'mittel', 'quart'], ['3.1', 's6', 'leicht', 'fehler'],
+    ['3.2', 's2', 'mittel', 'ablesen'], ['3.2', 's4', 'mittel', 'zeichnen'], ['3.2', 's6', 'mittel', 'aussagen'], ['3.3', 's5', 'leicht', 'vergl'], ['3.1', 's7', 'leicht', 'mittel']] },
+  b: { name: 'Niveau B', text: 'Mehr Werte, Kommazahlen und zwei Gruppen. Wie Klassenarbeit B.', liste: [
+    ['3.1', 's2', 'schwer', 'rang'], ['3.1', 's5', 'schwer', 'quart'], ['3.1', 's6', 'mittel', 'fehler'], ['3.2', 's2', 'schwer', 'ablesen'],
+    ['3.2', 's4', 'schwer', 'zeichnen'], ['3.2', 's6', 'mittel', 'aussagen'], ['3.3', 's3', 'mittel', 'vergl'], ['3.3', 's4', 'mittel', 'aussagen'], ['3.3', 's5', 'mittel', 'vergl'], ['3.1', 's7', 'mittel', 'mittel']] }
+};
+const WERTUNG = { gut: ['🙂', 'gut'], etwas: ['😐', 'etwas'], nicht: ['🙁', 'nicht gut'] };
+const abStand = () => { stand.abschluss = stand.abschluss || { einsch: {} }; stand.abschluss.einsch = stand.abschluss.einsch || {}; return stand.abschluss; };
+const stationVon = (kap, sid) => KAPITEL[kap].stationen.find((s) => s.id === sid);
+const stationNr = (kap, sid) => KAPITEL[kap].stationen.findIndex((s) => s.id === sid) + 1;
+function vorschlag(id) {
+  const p = abStand().probe; if (!p) return null;
+  const t = p.items.filter((x) => x.kg === id); if (!t.length) return null;
+  const r = t.filter((x) => x.ok).length;
+  return { r, n: t.length, w: r === t.length ? 'gut' : r === 0 ? 'nicht' : 'etwas' };
+}
+const wertungVon = (id) => abStand().einsch[id] || (vorschlag(id) || {}).w || null;
+
+function zeigeAbschluss() {
+  document.title = 'Abschluss: Quartile und Boxplots';
+  const ab = abStand(), p = ab.probe;
+  const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length;
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
+    <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">Teilen</button></div>
+    <p class="muted">Bereite dich so auf die Klassenarbeit vor: erst die Probearbeit, dann einschätzen, was du schon kannst, dann gezielt nachlesen und üben.</p></header>
+  <div class="karte">
+    <h3>1. Probearbeit</h3>
+    <p class="muted klein">Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen.</p>
+    ${p ? `<p class="klein">Zuletzt: <b>${PROBE[p.niveau].name}</b>, ${p.items.filter((x) => x.ok).length} von ${p.items.length} richtig.</p>` : ''}
+    <div class="stationen">${Object.entries(PROBE).map(([k, v]) => `<a class="station" href="#abschluss/probe-${k}"><div><strong>${v.name}</strong><span class="muted klein">${v.text} ${v.liste.length} Aufgaben.</span></div><span style="font-size:28px">›</span></a>`).join('')}</div>
+  </div>
+  <a class="station" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" href="#abschluss/ergebnis"><div><strong>3. Ergebnis-Blatt</strong><span class="muted klein">Probearbeit und Selbsteinschätzung auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+}
+
+function startProbe(niveau) {
+  const P = PROBE[niveau];
+  lauf = { probe: niveau, liste: shuffleProbe(P.liste), nr: 0, ergebnisse: [] };
+  probeAufgabe();
+}
+// Reihenfolge wie in der Klassenarbeit (3.1 → 3.3) beibehalten
+const shuffleProbe = (l) => l.slice().sort((x, y) => x[0].localeCompare(y[0]));
+function probeAufgabe() {
+  const [kap, sid, stufe] = lauf.liste[lauf.nr];
+  lauf.kap = kap; lauf.station = stationVon(kap, sid); lauf.stufe = stufe;
+  neueAufgabe();
+}
+function probeAus() { if (!lauf.probe || lauf.fertig) return false; aufgeben(); return true; }
+function aufgeben() {
+  const a = lauf.aufgabe; lauf.loesung = true;
+  if (a.art === 'schritte') { while (!lauf.fertig) schrittGeloest(true); return; }
+  if (a.art === 'zeichnen' && a.gefuehrt) { while (!lauf.fertig) zSchrittGeloest(true); return; }
+  zeigeLoesung();
+}
+function kopfProbe() {
+  const P = PROBE[lauf.probe], n = lauf.liste.length;
+  const punkte = Array.from({ length: n }, (_, j) => { const e = lauf.ergebnisse[j]; return `<i class="${e ? (e.ok ? 'ok' : 'nein') : (j === lauf.nr ? 'jetzt' : '')}"></i>`; }).join('');
+  const nr = Math.min(lauf.nr, n - 1);
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a>
+    <h2>Probearbeit ${P.name}</h2>
+    <div class="kopfzeile"><span class="muted">Aufgabe ${nr + 1} von ${n}: ${stationVon(lauf.liste[nr][0], lauf.liste[nr][1]).titel}</span><span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${nr + 1} von ${n}">${punkte}</div></div></header>`;
+}
+function probeFertig() {
+  const ok = !lauf.loesung && lauf.fehler === 0;
+  lauf.ergebnisse[lauf.nr] = { ok };
+  meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
+  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= lauf.liste.length ? 'Zur Auswertung ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function probeWeiter() {
+  lauf.nr++;
+  if (lauf.nr < lauf.liste.length) { probeAufgabe(); window.scrollTo(0, 0); return; }
+  const ab = abStand();
+  ab.probe = { niveau: lauf.probe, zeit: Date.now(), items: lauf.liste.map((x, j) => ({ kap: x[0], sid: x[1], kg: x[3], ok: lauf.ergebnisse[j].ok })) };
+  ab.einsch = {}; // neue Vorschläge aus der neuen Probearbeit
+  sichern();
+  zeigeProbeEnde();
+}
+function zeigeProbeEnde() {
+  const p = abStand().probe; const r = p.items.filter((x) => x.ok).length;
+  app.innerHTML = kopfProbe() + `<div class="karte">
+    <h2>${r} von ${p.items.length} Aufgaben richtig</h2>
+    <div class="e-liste">${p.items.map((x, j) => `<div class="p-zeile"><span class="p-mark ${x.ok ? 'ok' : 'nein'}">${x.ok ? '✓' : '✗'}</span><span>${j + 1}. ${stationVon(x.kap, x.sid).titel}</span></div>`).join('')}</div>
+    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus der Probearbeit einen Vorschlag, den du ändern kannst.</p>
+    <div class="knopfreihe"><a class="btn primaer" href="#abschluss/einschaetzung">Weiter zur Selbsteinschätzung</a><a class="btn" href="#abschluss">Zum Abschluss</a></div></div>`;
+  window.scrollTo(0, 0);
+}
+
+function zeigeEinschaetzung() {
+  document.title = 'Selbsteinschätzung';
+  const ab = abStand();
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a><h1>Selbsteinschätzung</h1>
+    <p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deiner Probearbeit passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Mach vorher die Probearbeit, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
+  KOENNEN.forEach((k) => {
+    const v = vorschlag(k.id), w = wertungVon(k.id);
+    h += `<div class="karte e-karte"><p class="aufgabentext" style="margin:0">Ich kann ${k.text}</p>
+      ${v ? `<span class="muted klein">Probearbeit: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
+      <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
+      ${w && w !== 'gut' ? `<div class="hilfe"><span class="klein"><b>Nachlesen:</b> ${k.merk.map((m) => `<a href="#${m}/merk">Merkwissen ${m}</a>`).join(', ')}</span>
+        <span class="klein"><b>Üben:</b> ${k.ueben.map(([kap, sid]) => `<a href="#${kap}/${sid}">${kap} Station ${stationNr(kap, sid)}: ${stationVon(kap, sid).titel}</a>`).join(', ')}</span></div>` : ''}
+    </div>`;
+  });
+  h += `</div><a class="btn primaer" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-kg]').forEach((b) => {
+    b.onclick = () => {
+      ab.einsch[b.dataset.kg] = b.dataset.w; sichern();
+      const y = window.scrollY; zeigeEinschaetzung(); window.scrollTo(0, y);
+    };
+  });
+}
+
+function zeigeAbschlussErgebnis() {
+  document.title = 'Ergebnis Abschluss';
+  const ab = abStand(), p = ab.probe;
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  const zaehl = (w) => KOENNEN.filter((k) => wertungVon(k.id) === w).length;
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Abschluss: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe">
+      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>${p ? `Probearbeit ${PROBE[p.niveau].name.replace('Niveau ', '')}` : 'Probearbeit'}</div>
+      <div><b>${zaehl('gut')}</b>kann ich gut</div>
+      <div><b>${zaehl('etwas') + zaehl('nicht')}</b>übe ich noch</div>
+    </div>
+    <div class="e-zeilen">${KOENNEN.map((k) => { const w = wertungVon(k.id); return `<div class="e-zeile"><span class="name">${k.kurz}</span><span class="e-wert" title="${w ? WERTUNG[w][1] : 'nicht eingeschätzt'}">${w ? WERTUNG[w][0] : '–'}</span></div>`; }).join('')}</div>
+    <div class="e-legende">🙂 kann ich gut · 😐 etwas · 🙁 nicht gut</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Abschluss löschen</button></div>`;
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Abschluss löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    delete stand.abschluss; sichern(); zeigeAbschlussErgebnis();
+  };
 }
 
 // ---------- Ergebnisbildschirm ----------
@@ -2258,7 +2431,14 @@ function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
   const m = h.match(/^(3\.[123])(?:\/(.+))?$/);
-  if (!m) zeigeUebersicht();
+  const ab = h.match(/^abschluss(?:\/(.+))?$/);
+  if (ab) {
+    const r = ab[1];
+    if (r === 'probe-a' || r === 'probe-b') startProbe(r.slice(-1));
+    else if (r === 'einschaetzung') zeigeEinschaetzung();
+    else if (r === 'ergebnis') zeigeAbschlussErgebnis();
+    else zeigeAbschluss();
+  } else if (!m) zeigeUebersicht();
   else {
     const kap = m[1], rest = m[2];
     if (!rest) zeigeKapitel(kap);
