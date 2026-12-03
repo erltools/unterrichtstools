@@ -371,7 +371,7 @@ const EINHEIT = {
     { nr: '3.1', titel: 'Quartile', text: 'Minimum, Maximum, Median, unteres und oberes Quartil bestimmen.', aktiv: true },
     { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: true },
     { nr: '3.3', titel: 'Kenngrößen vergleichen und interpretieren', text: 'Zwei Gruppen vergleichen, Aussagen prüfen und interpretieren.', aktiv: true },
-    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Probearbeit und Selbsteinschätzung vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
+    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
 };
 
@@ -2191,7 +2191,7 @@ function schrittGeloest(mitLoesung) {
   zeichneSchritte();
 }
 
-// ---------- Abschluss: Probearbeit, Selbsteinschätzung, Ergebnis ----------
+// ---------- Abschluss: Fit-Check, Selbsteinschätzung, Übungsplan, Ergebnis ----------
 // Zeilen wie auf dem Selbsteinschätzungsbogen. Jede Zeile führt zum Merkwissen und zu den passenden Stationen.
 const KOENNEN = [
   { id: 'rang', text: 'eine Rangliste erstellen und Minimum, Maximum und Spannweite bestimmen.', kurz: 'Rangliste, Min, Max, Spannweite', merk: ['3.1'], ueben: [['3.1', 's1'], ['3.1', 's2']] },
@@ -2203,17 +2203,15 @@ const KOENNEN = [
   { id: 'vergl', text: 'zwei Datenreihen mit Boxplots vergleichen und interpretieren.', kurz: 'Zwei Gruppen vergleichen', merk: ['3.3'], ueben: [['3.3', 's3'], ['3.3', 's5'], ['3.3', 's6']] },
   { id: 'mittel', text: 'das arithmetische Mittel berechnen und mit dem Median vergleichen.', kurz: 'Mittelwert und Median', merk: ['3.1'], ueben: [['3.1', 's7']] }
 ];
-// Probearbeit: Aufgaben aus den Stationen, aufgebaut wie die Klassenarbeiten A und B.
-const PROBE = {
-  a: { name: 'Niveau A', text: 'Eine Datenreihe, ganze Zahlen. Wie Klassenarbeit A.', liste: [
-    ['3.1', 's1', 'mittel', 'rang'], ['3.1', 's2', 'mittel', 'rang'], ['3.1', 's4', 'mittel', 'quart'], ['3.1', 's6', 'leicht', 'fehler'],
-    ['3.2', 's2', 'mittel', 'ablesen'], ['3.2', 's4', 'mittel', 'zeichnen'], ['3.2', 's6', 'mittel', 'aussagen'], ['3.3', 's5', 'leicht', 'vergl'], ['3.1', 's7', 'leicht', 'mittel']] },
-  b: { name: 'Niveau B', text: 'Mehr Werte, Kommazahlen und zwei Gruppen. Wie Klassenarbeit B.', liste: [
-    ['3.1', 's2', 'schwer', 'rang'], ['3.1', 's5', 'schwer', 'quart'], ['3.1', 's6', 'mittel', 'fehler'], ['3.2', 's2', 'schwer', 'ablesen'],
-    ['3.2', 's4', 'schwer', 'zeichnen'], ['3.2', 's6', 'mittel', 'aussagen'], ['3.3', 's3', 'mittel', 'vergl'], ['3.3', 's4', 'mittel', 'aussagen'], ['3.3', 's5', 'mittel', 'vergl'], ['3.1', 's7', 'mittel', 'mittel']] }
-};
+// Fit-Check: ein Durchgang, erst Grundlagen, dann ein kürzerer Profi-Teil. [Kapitel, Station, Stufe, Zeile, Teil]
+const FIT = [
+  ['3.1', 's1', 'mittel', 'rang', 'g'], ['3.1', 's2', 'mittel', 'rang', 'g'], ['3.1', 's4', 'mittel', 'quart', 'g'], ['3.1', 's6', 'mittel', 'fehler', 'g'],
+  ['3.1', 's7', 'leicht', 'mittel', 'g'], ['3.2', 's2', 'mittel', 'ablesen', 'g'], ['3.2', 's4', 'mittel', 'zeichnen', 'g'], ['3.2', 's6', 'mittel', 'aussagen', 'g'],
+  ['3.1', 's5', 'schwer', 'quart', 'p'], ['3.2', 's4', 'schwer', 'zeichnen', 'p'], ['3.3', 's4', 'mittel', 'aussagen', 'p'], ['3.3', 's5', 'mittel', 'vergl', 'p']
+];
+const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
 const WERTUNG = { gut: ['🙂', 'gut'], etwas: ['😐', 'etwas'], nicht: ['🙁', 'nicht gut'] };
-const abStand = () => { stand.abschluss = stand.abschluss || { einsch: {} }; stand.abschluss.einsch = stand.abschluss.einsch || {}; return stand.abschluss; };
+const abStand = () => { stand.abschluss = stand.abschluss || { einsch: {} }; if (stand.abschluss.probe && stand.abschluss.probe.niveau !== 'fit') delete stand.abschluss.probe; stand.abschluss.einsch = stand.abschluss.einsch || {}; return stand.abschluss; };
 const stationVon = (kap, sid) => KAPITEL[kap].stationen.find((s) => s.id === sid);
 const stationNr = (kap, sid) => KAPITEL[kap].stationen.findIndex((s) => s.id === sid) + 1;
 function vorschlag(id) {
@@ -2230,25 +2228,23 @@ function zeigeAbschluss() {
   const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length, plan = uebungsplan();
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
     <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">Teilen</button></div>
-    <p class="muted">Bereite dich so auf die Klassenarbeit vor: erst die Probearbeit, dann einschätzen, was du schon kannst, dann gezielt nachlesen und üben.</p></header>
+    <p class="muted">Bist du fit für die Arbeit? Mach zuerst den Fit-Check, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
   <div class="karte">
-    <h3>1. Probearbeit</h3>
-    <p class="muted klein">Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen.</p>
-    ${p ? `<p class="klein">Zuletzt: <b>${PROBE[p.niveau].name}</b>, ${p.items.filter((x) => x.ok).length} von ${p.items.length} richtig.</p>` : ''}
-    <div class="stationen">${Object.entries(PROBE).map(([k, v]) => `<a class="station" href="#abschluss/probe-${k}"><div><strong>${v.name}</strong><span class="muted klein">${v.text} ${v.liste.length} Aufgaben.</span></div><span style="font-size:28px">›</span></a>`).join('')}</div>
+    <h3>1. Fit-Check</h3>
+    <p class="muted klein">${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[4] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen.</p>
+    ${p ? `<p class="klein">Zuletzt: ${teilErgebnis(p.items)}</p>` : ''}
+    <a class="btn primaer" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
   </div>
-  <a class="station" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
-  <a class="station" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
-  <a class="station" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Probearbeit und Selbsteinschätzung auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Fit-Check, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
 }
 
-function startProbe(niveau) {
-  const P = PROBE[niveau];
-  lauf = { probe: niveau, liste: shuffleProbe(P.liste), nr: 0, ergebnisse: [] };
+const teilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
+function startProbe() {
+  lauf = { probe: 'fit', liste: FIT, nr: 0, ergebnisse: [] };
   probeAufgabe();
 }
-// Reihenfolge wie in der Klassenarbeit (3.1 → 3.3) beibehalten
-const shuffleProbe = (l) => l.slice().sort((x, y) => x[0].localeCompare(y[0]));
 function probeAufgabe() {
   const [kap, sid, stufe] = lauf.liste[lauf.nr];
   lauf.kap = kap; lauf.station = stationVon(kap, sid); lauf.stufe = stufe;
@@ -2262,11 +2258,11 @@ function aufgeben() {
   zeigeLoesung();
 }
 function kopfProbe() {
-  const P = PROBE[lauf.probe], n = lauf.liste.length;
+  const n = lauf.liste.length;
   const punkte = Array.from({ length: n }, (_, j) => { const e = lauf.ergebnisse[j]; return `<i class="${e ? (e.ok ? 'ok' : 'nein') : (j === lauf.nr ? 'jetzt' : '')}"></i>`; }).join('');
   const nr = Math.min(lauf.nr, n - 1);
   return `<header style="display:grid;gap:10px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a>
-    <h2>Probearbeit ${P.name}</h2>
+    <h2>Fit-Check: ${TEIL[lauf.liste[nr][4]]}</h2>
     <div class="kopfzeile"><span class="muted">Aufgabe ${nr + 1} von ${n}: ${stationVon(lauf.liste[nr][0], lauf.liste[nr][1]).titel}</span><span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${nr + 1} von ${n}">${punkte}</div></div></header>`;
 }
 function probeFertig() {
@@ -2275,25 +2271,43 @@ function probeFertig() {
   meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
-  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= lauf.liste.length ? 'Zur Auswertung ›' : 'Nächste Aufgabe ›';
+  const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
+  w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
 }
-function probeWeiter() {
-  lauf.nr++;
-  if (lauf.nr < lauf.liste.length) { probeAufgabe(); window.scrollTo(0, 0); return; }
+function probeWeiter() { lauf.nr++; probeNaechste(); }
+function probeNaechste() {
+  const L = lauf.liste;
+  if (lauf.nr < L.length && L[lauf.nr][4] !== L[lauf.nr - 1][4] && !lauf.pause) { zeigeTeilPause(); return; }
+  lauf.pause = false;
+  if (lauf.nr < L.length) { probeAufgabe(); window.scrollTo(0, 0); return; }
   const ab = abStand();
-  ab.probe = { niveau: lauf.probe, zeit: Date.now(), items: lauf.liste.map((x, j) => ({ kap: x[0], sid: x[1], kg: x[3], ok: lauf.ergebnisse[j].ok })) };
-  ab.einsch = {}; // neue Vorschläge aus der neuen Probearbeit
+  ab.probe = { niveau: 'fit', zeit: Date.now(), items: L.map((x, j) => ({ kap: x[0], sid: x[1], kg: x[3], teil: x[4], ok: lauf.ergebnisse[j].ok })) };
+  ab.einsch = {}; // neue Vorschläge aus dem neuen Fit-Check
   sichern();
   zeigeProbeEnde();
+}
+// Zwischenstopp nach den Grundlagen: motivieren, dann Profi-Teil
+function zeigeTeilPause() {
+  const n = lauf.nr, r = lauf.ergebnisse.slice(0, n).filter((e) => e.ok).length, rest = lauf.liste.length - n;
+  lauf.nr = n - 1; const kopf = kopfProbe(); lauf.nr = n;
+  app.innerHTML = kopf + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${r === n ? '🏆' : r >= n / 2 ? '💪' : '🙂'}</div>
+    <h2>Grundlagen geschafft!</h2>
+    <p class="muted">Du hast ${r} von ${n} Aufgaben richtig. ${r === n ? 'Stark, alles richtig!' : r >= n / 2 ? 'Gut gemacht!' : 'Dranbleiben lohnt sich.'}</p>
+    <p>Jetzt kommt der <b>Profi-Teil</b>: ${rest} Aufgaben mit mehr Werten, Kommazahlen und zwei Gruppen. Schaffst du ihn auch?</p>
+    <button class="btn primaer gross" type="button" id="profiBtn">Profi-Teil starten ›</button></div>`;
+  $('profiBtn').onclick = () => { lauf.pause = true; probeNaechste(); };
+  window.scrollTo(0, 0);
 }
 function zeigeProbeEnde() {
   const p = abStand().probe; const r = p.items.filter((x) => x.ok).length;
   app.innerHTML = kopfProbe() + `<div class="karte">
     <h2>${r} von ${p.items.length} Aufgaben richtig</h2>
+    <p>${teilErgebnis(p.items)}</p>
     <div class="e-liste">${p.items.map((x, j) => `<div class="p-zeile"><span class="p-mark ${x.ok ? 'ok' : 'nein'}">${x.ok ? '✓' : '✗'}</span><span>${j + 1}. ${stationVon(x.kap, x.sid).titel}</span></div>`).join('')}</div>
-    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus der Probearbeit einen Vorschlag, den du ändern kannst.</p>
+    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus dem Fit-Check einen Vorschlag, den du ändern kannst.</p>
     <div class="knopfreihe"><a class="btn primaer" href="#abschluss/einschaetzung">Weiter zur Selbsteinschätzung</a><a class="btn" href="#abschluss">Zum Abschluss</a></div></div>`;
   window.scrollTo(0, 0);
 }
@@ -2302,11 +2316,11 @@ function zeigeEinschaetzung() {
   document.title = 'Selbsteinschätzung';
   const ab = abStand();
   let h = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a><h1>Selbsteinschätzung</h1>
-    <p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deiner Probearbeit passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Mach vorher die Probearbeit, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
+    <p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deinem Fit-Check passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Mach vorher den Fit-Check, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
   KOENNEN.forEach((k) => {
     const v = vorschlag(k.id), w = wertungVon(k.id);
     h += `<div class="karte e-karte"><p class="aufgabentext" style="margin:0">Ich kann ${k.text}</p>
-      ${v ? `<span class="muted klein">Probearbeit: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
+      ${v ? `<span class="muted klein">Fit-Check: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
       <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
       ${w && w !== 'gut' ? `<div class="hilfe"><span class="klein"><b>Nachlesen:</b> ${k.merk.map((m) => `<a href="#${m}/merk">Merkwissen ${m}</a>`).join(', ')}</span>
         <span class="klein"><b>Üben:</b> ${k.ueben.map(([kap, sid]) => `<a href="#${kap}/${sid}">${kap} Station ${stationNr(kap, sid)}: ${stationVon(kap, sid).titel}</a>`).join(', ')}</span></div>` : ''}
@@ -2344,14 +2358,14 @@ function zeigePlan() {
   let h = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a><h1>Übungsplan</h1>`;
   if (!plan.length) {
     const eingeschaetzt = KOENNEN.some((k) => wertungVon(k.id));
-    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Mach zuerst die Probearbeit oder die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
+    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Mach zuerst den Fit-Check oder die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
       <a class="btn primaer" href="#abschluss/einschaetzung">Zur Selbsteinschätzung</a>`;
     app.innerHTML = h; return;
   }
   h += `<p class="muted">Übe diese Stationen der Reihe nach. Eine Station ist erledigt, wenn du die Stufe „${PLAN_ZIEL}“ geschafft hast. Die Stufe „leicht“ kannst du vorher machen.</p>
     <span class="marke">${plan.length - offen.length} von ${plan.length} erledigt</span></header>`;
   h += naechste ? `<a class="btn primaer gross" href="#${naechste.kap}/${naechste.sid}">Weiter mit: ${planText(naechste)} ›</a>`
-    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Mach zum Schluss noch einmal die Probearbeit und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss">Zur Probearbeit</a></div>`;
+    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Mach zum Schluss noch einmal den Fit-Check und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss/check">Fit-Check starten</a></div>`;
   h += `<div class="stationen">${plan.map((x) => `<a class="station plan${x.fertig ? ' fertig' : ''}" href="#${x.kap}/${x.sid}"><span class="p-mark ${x.fertig ? 'ok' : 'offen'}">${x.fertig ? '✓' : ''}</span><div><strong>${planText(x)}</strong><span class="muted klein">${x.k.kurz} · ${WERTUNG[wertungVon(x.k.id)][0]} ${WERTUNG[wertungVon(x.k.id)][1]}</span></div></a>`).join('')}</div>
     <a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
   app.innerHTML = h;
@@ -2370,7 +2384,7 @@ function zeigeAbschlussErgebnis() {
     <div><span class="marke">${EINHEIT.klasse}</span><h2>Abschluss: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
-      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>${p ? `Probearbeit ${PROBE[p.niveau].name.replace('Niveau ', '')}` : 'Probearbeit'}</div>
+      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>Fit-Check</div>
       <div><b>${zaehl('gut')}</b>kann ich gut</div>
       <div><b>${plan.length ? `${plan.filter((x) => x.fertig).length}/${plan.length}` : '–'}</b>Übungsplan erledigt</div>
     </div>
@@ -2478,7 +2492,7 @@ function route() {
   const ab = h.match(/^abschluss(?:\/(.+))?$/);
   if (ab) {
     const r = ab[1];
-    if (r === 'probe-a' || r === 'probe-b') startProbe(r.slice(-1));
+    if (r === 'check') startProbe();
     else if (r === 'einschaetzung') zeigeEinschaetzung();
     else if (r === 'plan') zeigePlan();
     else if (r === 'ergebnis') zeigeAbschlussErgebnis();
