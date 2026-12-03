@@ -1641,7 +1641,7 @@ function initAuswahl() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; wahlFalsch(); zeigeLoesung(); }
     };
   });
 }
@@ -1660,7 +1660,7 @@ function initTippen() {
     lauf.tipHl = ok ? a.ziel : teil; tipZeichne();
     if (ok) { aufgabeGeloest(); return; }
     lauf.fehler++; if (probeAus()) return;
-    meldung(a.nurKeys ? `${TEIL_NAME[teil][0].toUpperCase() + TEIL_NAME[teil].slice(1)} stimmt mit der Tabelle überein.` : `Das ist ${TEIL_NAME[teil]}. Versuch es nochmal.`, 'err');
+    wahlFalsch(a.nurKeys ? `${TEIL_NAME[teil][0].toUpperCase() + TEIL_NAME[teil].slice(1)} stimmt mit der Tabelle überein.` : `Du hast ${TEIL_NAME[teil]} angetippt.`); zeigeLoesung();
   });
 }
 
@@ -1757,7 +1757,7 @@ function zeichneZSchritte() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.zo].ok) zSchrittGeloest(false);
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; meldung('Das passt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err'); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; wahlFalsch(); zSchrittGeloest(true); wahlSchrittMeldung(); }
     };
   });
 }
@@ -1946,7 +1946,7 @@ function startStation(kap, station, stufe) {
 }
 function neueAufgabe() {
   lauf.aufgabe = lauf.station.neu(lauf.stufe);
-  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.fertig = false; lauf.schritt = 0;
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false; lauf.schritt = 0;
   zeigeAufgabe();
 }
 function kopfStation() {
@@ -2065,6 +2065,9 @@ function zeigeLoesung() {
   if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
   abschliessen();
 }
+// Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
+function wahlFalsch(info) { lauf.loesung = true; lauf.wahlFalsch = true; lauf.wahlInfo = info || ''; }
+function wahlSchrittMeldung() { if (!lauf.fertig) meldung('Leider falsch, die richtige Antwort ist eingetragen. Die Aufgabe zählt nicht als gelöst, mach trotzdem weiter.', 'err'); }
 function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
@@ -2076,7 +2079,7 @@ function abschliessen() {
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
   st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
-  if (lauf.loesung) meldung('Schau dir die Lösung genau an.', '');
+  if (lauf.loesung) meldung(lauf.wahlFalsch ? `${lauf.wahlInfo ? lauf.wahlInfo + ' ' : ''}Leider falsch, die richtige Antwort ist markiert. Diese Aufgabe zählt nicht als gelöst.` : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
   else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
@@ -2159,7 +2162,7 @@ function zeichneSchritte() {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.so].ok) { schrittGeloest(false); return; }
       lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return;
-      meldung('Das stimmt nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
+      wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung();
     };
   });
   else if (s.janein) app.querySelectorAll('[data-jn]').forEach((b) => { b.onclick = () => pruefeSchritt(b.dataset.jn === '1'); });
@@ -2180,6 +2183,7 @@ function pruefeSchritt(v) {
   lauf.fehler++;
   if ($('sIn')) $('sIn').classList.add('falsch');
   if (probeAus()) return;
+  if (s.janein) { wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung(); return; }
   meldung('Das stimmt noch nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
 }
 function schrittGeloest(mitLoesung) {
