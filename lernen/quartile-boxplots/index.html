@@ -186,6 +186,10 @@ input.zahl.falsch { border-color: var(--err); }
 .hilfe { display: grid; gap: 6px; background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
 .hilfe a { color: var(--minmax); }
 .e-liste { display: grid; gap: 6px; }
+.btn.gross { font-size: 20px; padding: 16px 18px; white-space: normal; text-align: center; }
+.station.plan { grid-template-columns: auto 1fr; }
+.station.plan.fertig strong { color: var(--muted); }
+.p-mark.offen { border: 2px solid var(--line); }
 .p-zeile { display: flex; gap: 10px; align-items: center; font-size: 18px; }
 .p-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
 .p-mark.ok { background: var(--ok); } .p-mark.nein { background: var(--err); }
@@ -2095,10 +2099,12 @@ function zeigeRundenende() {
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
   const idx = KAPITEL[lauf.kap].stationen.indexOf(lauf.station);
   const naechsteStation = KAPITEL[lauf.kap].stationen[idx + 1];
+  const imPlan = uebungsplan().some((x) => x.kap === lauf.kap && x.sid === lauf.station.id);
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
     <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    ${imPlan ? `<a class="btn gruen" href="#abschluss/plan">Weiter im Übungsplan ›</a>` : ''}
     <div class="knopfreihe" style="justify-content:center">
       ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
       <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
@@ -2221,7 +2227,7 @@ const wertungVon = (id) => abStand().einsch[id] || (vorschlag(id) || {}).w || nu
 function zeigeAbschluss() {
   document.title = 'Abschluss: Quartile und Boxplots';
   const ab = abStand(), p = ab.probe;
-  const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length;
+  const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length, plan = uebungsplan();
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
     <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">Teilen</button></div>
     <p class="muted">Bereite dich so auf die Klassenarbeit vor: erst die Probearbeit, dann einschätzen, was du schon kannst, dann gezielt nachlesen und üben.</p></header>
@@ -2232,7 +2238,8 @@ function zeigeAbschluss() {
     <div class="stationen">${Object.entries(PROBE).map(([k, v]) => `<a class="station" href="#abschluss/probe-${k}"><div><strong>${v.name}</strong><span class="muted klein">${v.text} ${v.liste.length} Aufgaben.</span></div><span style="font-size:28px">›</span></a>`).join('')}</div>
   </div>
   <a class="station" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
-  <a class="station" href="#abschluss/ergebnis"><div><strong>3. Ergebnis-Blatt</strong><span class="muted klein">Probearbeit und Selbsteinschätzung auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+  <a class="station" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Probearbeit und Selbsteinschätzung auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
 }
 
 function startProbe(niveau) {
@@ -2305,7 +2312,7 @@ function zeigeEinschaetzung() {
         <span class="klein"><b>Üben:</b> ${k.ueben.map(([kap, sid]) => `<a href="#${kap}/${sid}">${kap} Station ${stationNr(kap, sid)}: ${stationVon(kap, sid).titel}</a>`).join(', ')}</span></div>` : ''}
     </div>`;
   });
-  h += `</div><a class="btn primaer" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#abschluss/plan">Zum Übungsplan</a><a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a></div>`;
   app.innerHTML = h;
   app.querySelectorAll('[data-kg]').forEach((b) => {
     b.onclick = () => {
@@ -2315,12 +2322,49 @@ function zeigeEinschaetzung() {
   });
 }
 
+// Übungsplan: Stationen aus „nicht gut“ (zuerst) und „etwas“. Erledigt, wenn die Stufe „mittel“ geschafft ist.
+const PLAN_ZIEL = 'mittel';
+function uebungsplan() {
+  const out = [], drin = new Set();
+  ['nicht', 'etwas'].forEach((w) => KOENNEN.forEach((k) => {
+    if (wertungVon(k.id) !== w) return;
+    // „etwas“: nur die umfassendste (letzte) Station der Zeile, „nicht gut“: alle
+    (w === 'etwas' ? k.ueben.slice(-1) : k.ueben).forEach(([kap, sid]) => {
+      const key = kap + '/' + sid; if (drin.has(key)) return; drin.add(key);
+      const st = (stand[kap] || {})[sid];
+      out.push({ kap, sid, k, fertig: !!(st && st.stufen[PLAN_ZIEL]) });
+    });
+  }));
+  return out;
+}
+const planText = (x) => `${x.kap} Station ${stationNr(x.kap, x.sid)}: ${stationVon(x.kap, x.sid).titel}`;
+function zeigePlan() {
+  document.title = 'Übungsplan';
+  const plan = uebungsplan(), offen = plan.filter((x) => !x.fertig), naechste = offen[0];
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a><h1>Übungsplan</h1>`;
+  if (!plan.length) {
+    const eingeschaetzt = KOENNEN.some((k) => wertungVon(k.id));
+    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Mach zuerst die Probearbeit oder die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
+      <a class="btn primaer" href="#abschluss/einschaetzung">Zur Selbsteinschätzung</a>`;
+    app.innerHTML = h; return;
+  }
+  h += `<p class="muted">Übe diese Stationen der Reihe nach. Eine Station ist erledigt, wenn du die Stufe „${PLAN_ZIEL}“ geschafft hast. Die Stufe „leicht“ kannst du vorher machen.</p>
+    <span class="marke">${plan.length - offen.length} von ${plan.length} erledigt</span></header>`;
+  h += naechste ? `<a class="btn primaer gross" href="#${naechste.kap}/${naechste.sid}">Weiter mit: ${planText(naechste)} ›</a>`
+    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Mach zum Schluss noch einmal die Probearbeit und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss">Zur Probearbeit</a></div>`;
+  h += `<div class="stationen">${plan.map((x) => `<a class="station plan${x.fertig ? ' fertig' : ''}" href="#${x.kap}/${x.sid}"><span class="p-mark ${x.fertig ? 'ok' : 'offen'}">${x.fertig ? '✓' : ''}</span><div><strong>${planText(x)}</strong><span class="muted klein">${x.k.kurz} · ${WERTUNG[wertungVon(x.k.id)][0]} ${WERTUNG[wertungVon(x.k.id)][1]}</span></div></a>`).join('')}</div>
+    <a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
+  app.innerHTML = h;
+}
+
 function zeigeAbschlussErgebnis() {
   document.title = 'Ergebnis Abschluss';
   const ab = abStand(), p = ab.probe;
   const jetzt = new Date();
   const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
   const zaehl = (w) => KOENNEN.filter((k) => wertungVon(k.id) === w).length;
+  const plan = uebungsplan();
+  const geuebt = (k) => { const t = plan.filter((x) => x.k === k); return t.length && t.every((x) => x.fertig); };
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a></header>
   <section class="ergebnis" id="ergebnis">
     <div><span class="marke">${EINHEIT.klasse}</span><h2>Abschluss: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
@@ -2328,9 +2372,9 @@ function zeigeAbschlussErgebnis() {
     <div class="summe">
       <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>${p ? `Probearbeit ${PROBE[p.niveau].name.replace('Niveau ', '')}` : 'Probearbeit'}</div>
       <div><b>${zaehl('gut')}</b>kann ich gut</div>
-      <div><b>${zaehl('etwas') + zaehl('nicht')}</b>übe ich noch</div>
+      <div><b>${plan.length ? `${plan.filter((x) => x.fertig).length}/${plan.length}` : '–'}</b>Übungsplan erledigt</div>
     </div>
-    <div class="e-zeilen">${KOENNEN.map((k) => { const w = wertungVon(k.id); return `<div class="e-zeile"><span class="name">${k.kurz}</span><span class="e-wert" title="${w ? WERTUNG[w][1] : 'nicht eingeschätzt'}">${w ? WERTUNG[w][0] : '–'}</span></div>`; }).join('')}</div>
+    <div class="e-zeilen">${KOENNEN.map((k) => { const w = wertungVon(k.id); return `<div class="e-zeile"><span class="name">${k.kurz}</span>${geuebt(k) ? '<span class="tipps">✓ geübt</span>' : ''}<span class="e-wert" title="${w ? WERTUNG[w][1] : 'nicht eingeschätzt'}">${w ? WERTUNG[w][0] : '–'}</span></div>`; }).join('')}</div>
     <div class="e-legende">🙂 kann ich gut · 😐 etwas · 🙁 nicht gut</div>
   </section>
   <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Abschluss löschen</button></div>`;
@@ -2436,6 +2480,7 @@ function route() {
     const r = ab[1];
     if (r === 'probe-a' || r === 'probe-b') startProbe(r.slice(-1));
     else if (r === 'einschaetzung') zeigeEinschaetzung();
+    else if (r === 'plan') zeigePlan();
     else if (r === 'ergebnis') zeigeAbschlussErgebnis();
     else zeigeAbschluss();
   } else if (!m) zeigeUebersicht();
