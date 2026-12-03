@@ -826,7 +826,7 @@ function startStation(kap, station, stufe) {
 function neueAufgabe() {
   laufNr++;
   lauf.aufgabe = lauf.station.neu(lauf.stufe);
-  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.fertig = false; lauf.gelegt = [];
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false; lauf.gelegt = [];
   zeigeAufgabe();
 }
 function kopfStation() {
@@ -883,7 +883,7 @@ function initAuswahl() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; meldung(lauf.fehler === 1 ? 'Das stimmt nicht. Versuch es nochmal.' : 'Auch nicht. Hol dir ruhig einen Tipp.', 'err'); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; wahlFalsch(); zeigeLoesung(); }
     };
   });
 }
@@ -896,8 +896,7 @@ function uiTippen(e) {
   const ziel = lauf.aufgabe.ziel;
   if (kette.includes(ziel)) { lauf.uiKl = { [ziel]: 'ok' }; zeichneUi(); aufgabeGeloest(); return; }
   lauf.fehler++;
-  lauf.uiKl = Object.assign({}, lauf.tippStufe >= 2 ? { [ziel]: 'hl' } : {}, { [kette[0]]: 'daneben' }); zeichneUi();
-  meldung(`Das ist ${BEREICH[kette[0]][0]}. Versuch es nochmal.`, 'err');
+  wahlFalsch(`Du hast ${BEREICH[kette[0]][0]} angetippt.`); zeigeLoesung();
 }
 // Reihenfolge antippen (Sätze ordnen oder Skript puzzeln)
 function zeichneReihe() {
@@ -959,6 +958,8 @@ function zeigeLoesung() {
   initBuehnen();
   abschliessen();
 }
+// Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
+function wahlFalsch(info) { lauf.loesung = true; lauf.wahlFalsch = true; lauf.wahlInfo = info || ''; }
 function aufgabeGeloest() {
   const a = lauf.aufgabe;
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
@@ -975,7 +976,7 @@ function abschliessen() {
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
   st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
-  if (lauf.loesung) meldung('Schau dir die Lösung genau an.', '');
+  if (lauf.loesung) meldung(lauf.wahlFalsch ? `${lauf.wahlInfo ? lauf.wahlInfo + ' ' : ''}Leider falsch, die richtige Antwort ist markiert. Diese Aufgabe zählt nicht als gelöst.` : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
   else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
