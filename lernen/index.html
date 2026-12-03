@@ -20,11 +20,16 @@ main { max-width:960px; margin:0 auto; display:grid; gap:20px; }
 h1 { margin:0; font-size:clamp(32px,6vw,52px); }
 p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
 .faecher { display:flex; flex-wrap:wrap; gap:10px; }
-.faecher a { display:inline-flex; align-items:center; min-height:48px; padding:0 20px; border-radius:999px; font-size:18px; font-weight:700;
-  color:var(--fg); text-decoration:none; background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
-.faecher a:hover, .faecher a:focus-visible { border-color:var(--fg); }
-.faecher span { display:inline-flex; align-items:center; min-height:48px; padding:0 20px; border-radius:999px; font-size:18px;
-  color:var(--muted); border:2px dashed var(--line); }
+.faecher button { font:inherit; font-size:18px; min-height:48px; padding:10px 20px; border-radius:999px; cursor:pointer;
+  color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
+.faecher button:hover { border-color:var(--muted); }
+.faecher button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+.faecher button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
+.faecher button small { font-size:14px; color:var(--muted); font-weight:400; }
+.faecher button[aria-pressed="true"] small { color:inherit; opacity:.7; }
+.bald { padding:28px 24px; border:2px dashed var(--line); border-radius:16px; display:grid; gap:8px; }
+.bald strong { font-size:24px; }
+[hidden] { display:none !important; }
 section.fach { display:grid; gap:14px; scroll-margin-top:16px; }
 h2 { margin:20px 0 0; font-size:30px; display:flex; align-items:center; gap:12px; }
 h2::after { content:""; flex:1; height:2px; background:var(--line); }
@@ -54,15 +59,20 @@ details.klasse > .grid { padding:0 16px 16px; }
 </head>
 <body>
 <a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
 <main>
   <h1>Lerneinheiten</h1>
   <p>Zum Üben mit Handy oder Tablet. Fach wählen, Klasse antippen, Thema auswählen.</p>
 
-  <nav class="faecher" aria-label="Fächer">
-    <a href="#mathe">Mathematik</a>
-    <a href="#informatik">Informatik</a>
-    <span>Sport (bald)</span>
-  </nav>
+  <div class="faecher" role="group" aria-label="Lerneinheiten nach Fach zeigen">
+    <button type="button" data-fach="" aria-pressed="true">Alle</button>
+    <button type="button" data-fach="mathe" aria-pressed="false">Mathematik</button>
+    <button type="button" data-fach="informatik" aria-pressed="false">Informatik</button>
+    <button type="button" data-fach="sport" aria-pressed="false">Sport <small>bald</small></button>
+  </div>
 
   <section class="fach" id="mathe">
     <h2>Mathematik</h2>
@@ -79,7 +89,7 @@ details.klasse > .grid { padding:0 16px 16px; }
         <ul class="unter">
           <li><a href="quartile-boxplots/#3.1">3.1 Quartile</a></li>
           <li><a href="quartile-boxplots/#3.2">3.2 Boxplots</a></li>
-          <li><span>3.3 Vergleichen (bald)</span></li>
+          <li><a href="quartile-boxplots/#3.3">3.3 Kenngrößen vergleichen</a></li>
         </ul>
       </div>
       </div>
@@ -108,6 +118,14 @@ details.klasse > .grid { padding:0 16px 16px; }
       </div>
     </details>
   </section>
+
+  <section class="fach" id="sport" hidden>
+    <h2>Sport</h2>
+    <div class="bald">
+      <strong>Kommt bald</strong>
+      <p>Hier entstehen Lerneinheiten zur Regelkunde, zum Beispiel mit Spielsituationen: Pfiff oder weiterspielen?</p>
+    </div>
+  </section>
 </main>
 <script>
 // Merkt sich, welche Klassen aufgeklappt sind (nur auf diesem Gerät).
@@ -121,6 +139,35 @@ details.klasse > .grid { padding:0 16px 16px; }
       try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {}
     });
   });
+})();
+</script>
+<script>
+// Fach-Filter: zeigt nur die Einheiten des gewählten Fachs und klappt dessen Klassen auf.
+// Die Wahl bleibt nur auf diesem Gerät gespeichert. Direktlink: /lernen/#informatik
+(function () {
+  var KEY = 'lernen-fach';
+  var knoepfe = document.querySelectorAll('.faecher button');
+  var faecher = document.querySelectorAll('section.fach');
+  function zeigen(f) {
+    knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.fach === f ? 'true' : 'false'); });
+    faecher.forEach(function (s) {
+      // Bei „Alle“ bleibt der Sport-Platzhalter weg, er erscheint nur über seinen Knopf.
+      s.hidden = f ? s.id !== f : s.id === 'sport';
+    });
+  }
+  knoepfe.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = b.dataset.fach;
+      zeigen(f);
+      if (f) document.querySelectorAll('#' + f + ' details.klasse').forEach(function (d) { d.open = true; });
+      try { localStorage.setItem(KEY, f); } catch (e) {}
+    });
+  });
+  var start = location.hash.slice(1);
+  if (!start || !document.querySelector('.faecher button[data-fach="' + start + '"]')) {
+    try { start = localStorage.getItem(KEY) || ''; } catch (e) { start = ''; }
+  }
+  if (document.querySelector('.faecher button[data-fach="' + start + '"]')) zeigen(start);
 })();
 </script>
 </body>
