@@ -1142,7 +1142,7 @@ function zeigeRundenende() {
   // Nach „mittel“ (unauffällig) oder „schwer“ (deutlich) geschafft: Knopf zum nächsten Schritt (nächster Check, nächster Auftrag, nächster Teil oder Ergebnis)
   let weiterLink = '';
   if (geschafft && lauf.stufe !== 'leicht') {
-    const wk = naechste ? 'btn' : 'btn primaer';
+    const wk = 'btn primaer'; // nach mittel gleichwertig zu „Weiter mit schwer“: freie Wahl
     const K = KAPITEL[lauf.kap]; const ci = auf.checks.indexOf(lauf.station.id); const ai = K.auftraege.indexOf(auf);
     const nKap = EINHEIT.kapitel.find((k) => +k.nr === +lauf.kap + 1 && k.aktiv && KAPITEL[k.nr]);
     if (auf.checks[ci + 1]) { const s = K.stationen.find((x) => x.id === auf.checks[ci + 1]); weiterLink = `<a class="${wk}" href="#${lauf.kap}/${s.id}">Weiter mit „${s.titel}“ ›</a>`; }
