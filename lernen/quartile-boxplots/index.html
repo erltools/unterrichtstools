@@ -2103,15 +2103,27 @@ function zeigeRundenende() {
   const idx = KAPITEL[lauf.kap].stationen.indexOf(lauf.station);
   const naechsteStation = KAPITEL[lauf.kap].stationen[idx + 1];
   const imPlan = uebungsplan().some((x) => x.kap === lauf.kap && x.sid === lauf.station.id);
+  // Hervorheben nur, wozu angeregt werden soll: nach leicht → mittel; nach mittel → schwer ODER weiter (gleichwertig); nach schwer → weiter.
+  // Im Übungsplan führt nur der grüne Plan-Knopf. Nach leicht gibt es keinen Weiter-Knopf, nicht geschafft: „Noch eine Runde“ hervorheben.
+  const hervor = !imPlan;
+  let weiterLink = '';
+  if (!geschafft || lauf.stufe !== 'leicht') {
+    const kIdx = EINHEIT.kapitel.findIndex((k) => k.nr === lauf.kap);
+    const nKap = EINHEIT.kapitel.slice(kIdx + 1).find((k) => k.aktiv);
+    const cls = `btn${geschafft && hervor ? ' primaer' : ''}`;
+    if (naechsteStation) weiterLink = `<a class="${cls}" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station ›</a>`;
+    else if (geschafft && nKap && !nKap.id) weiterLink = `<a class="${cls}" href="#${nKap.nr}">Weiter mit ${nKap.nr} ${nKap.titel} ›</a>`;
+    else if (geschafft) weiterLink = `<a class="${cls}" href="#abschluss">Zum Abschluss ›</a>`;
+  }
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
     <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
     ${imPlan ? `<a class="btn gruen" href="#abschluss/plan">Weiter im Übungsplan ›</a>` : ''}
     <div class="knopfreihe" style="justify-content:center">
-      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
-      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
-      ${naechsteStation ? `<a class="btn" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station</a>` : ''}
+      ${geschafft && naechste ? `<button class="btn${hervor ? ' primaer' : ''}" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
+      ${weiterLink}
+      <button class="btn${!geschafft && !imPlan ? ' primaer' : ''}" type="button" id="rNochmal">Noch eine Runde</button>
       <a class="btn" href="#${lauf.kap}">Zur Übersicht</a>
     </div></div>`;
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);

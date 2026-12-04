@@ -774,7 +774,7 @@ function zeigeAuftrag(kap, a) {
     <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
     <div class="knopfreihe"><a class="btn primaer" href="${SCRATCH_URL}" target="_blank" rel="noopener">Scratch öffnen ↗</a></div>
     <details class="spicken"><summary>Spicken: So kann dein Skript aussehen</summary>${spicken}</details>
-    <button class="btn${gebaut ? ' gruen' : ''}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
+    <button class="btn${gebaut ? ' gruen' : ' primaer'}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
   </section>
   <details class="merk verstehen" id="verstehen"${gebaut ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
   <section class="karte">
@@ -782,11 +782,11 @@ function zeigeAuftrag(kap, a) {
     <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
     <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
   </section>
-  <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
+  <div class="knopfreihe">${naechster ? `<a class="btn" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
   initBuehnen();
   $('gebautBtn').onclick = () => {
     const neu = !istGebaut(kap, a.id); setzeGebaut(kap, a.id, neu);
-    const b = $('gebautBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!';
+    const b = $('gebautBtn'); b.classList.toggle('gruen', neu); b.classList.toggle('primaer', !neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!';
     if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   };
 }
@@ -997,13 +997,23 @@ function zeigeRundenende() {
   if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
   const auf = auftragVon(lauf.kap, lauf.station.id);
+  // Hervorheben nur, wozu angeregt werden soll: nach leicht → mittel; nach mittel → schwer und weiter (gleichwertig); nach schwer → weiter.
+  let weiterLink = '';
+  if (geschafft && lauf.stufe !== 'leicht') {
+    const K = KAPITEL[lauf.kap]; const ci = auf.checks.indexOf(lauf.station.id); const ai = K.auftraege.indexOf(auf);
+    const nKap = EINHEIT.kapitel.find((k) => +k.nr === +lauf.kap + 1 && k.aktiv && KAPITEL[k.nr]);
+    if (auf.checks[ci + 1]) { const s = K.stationen.find((x) => x.id === auf.checks[ci + 1]); weiterLink = `<a class="btn primaer" href="#${lauf.kap}/${s.id}">Weiter mit „${s.titel}“ ›</a>`; }
+    else if (K.auftraege[ai + 1]) weiterLink = `<a class="btn primaer" href="#${lauf.kap}/${K.auftraege[ai + 1].id}">Weiter mit Auftrag ${ai + 2} ›</a>`;
+    else if (nKap) weiterLink = `<a class="btn primaer" href="#${nKap.nr}">Weiter mit Teil ${nKap.nr}: ${nKap.titel} ›</a>`;
+    else weiterLink = `<a class="btn primaer" href="#${lauf.kap}/ergebnis">Ergebnis anzeigen ›</a>`;
+  }
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
     <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
     <div class="knopfreihe" style="justify-content:center">
-      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
-      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}${weiterLink}
+      <button class="btn${geschafft ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
       <a class="btn" href="#${lauf.kap}/${auf.id}">Zurück zum Auftrag</a>
     </div></div>`;
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
