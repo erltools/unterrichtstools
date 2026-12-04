@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Geheime Botschaften</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<script src="../../gemeinsam/thema.js"></script>
+<style>
+/* Lerneinheit Informatik Klasse 5: Geheime Botschaften (Codes und Verschlüsselung).
+   Eigene Texte und Aufgaben. Das Biberdorf ist eine Idee aus dem Unterricht von Sergej.
+   Alle Aufgaben werden zufällig erzeugt. Nichts geht an einen Server, nur Häkchen und Zähler liegen im Browser (localStorage). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --ok: #22c55e; --err: #ef4444; --gelb: #facc15;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --merk: #13263d; --merk-rand: #3b6ea5; --auf-gruen: #06210f; --gelb-bg: rgba(250,204,21,.22);
+  /* Blockfarben (in beiden Modi gleich) */
+  --b-ereignis: #ffbf00; --b-bewegung: #4c97ff; --b-aussehen: #9966ff; --b-klang: #cf63cf; --b-steuerung: #ffab19;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207;
+  --merk: #e3eefc; --merk-rand: #2563eb; --auf-gruen: #ffffff; --gelb-bg: rgba(250,204,21,.35);
+}
+:root[data-thema="hell"] .fortschritt i.halb { background: #facc15; border-color: #a16207; }
+:root[data-thema="hell"] .ergebnis { border: 2px solid var(--line); }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; min-height: 100%; }
+body {
+  min-height: 100vh; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
+main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
+h3 { margin: 0; font-size: 21px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.klein { font-size: 16px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+@media (max-width: 480px) { .karte { padding: 14px; } }
+.kopfzeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kopfzeile .platz { flex: 1; }
+.marke { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+button.btn, a.btn {
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: 14px; min-height: 52px; padding: 0 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center;
+}
+button.btn:focus-visible, a.btn:focus-visible, input:focus-visible, button.chip:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+button.btn:disabled { opacity: .35; cursor: default; }
+.btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.gruen { background: var(--ok); color: var(--auf-gruen); border-color: var(--ok); }
+.btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.kapitelkopf { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Übersicht der Einheit */
+.kapitel { display: grid; gap: 12px; }
+.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
+.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
+.kap a.titel:hover { text-decoration: underline; }
+.kap.bald { opacity: .5; }
+.kap.bald .nr { color: var(--muted); }
+.kap .knopfreihe { justify-content: flex-end; }
+@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Unterkapitel */
+.stationen { display: grid; gap: 12px; }
+.station { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--fg); text-decoration: none; }
+.station:hover, .station:focus-visible { border-color: var(--fg); outline: none; }
+.station strong { font-size: 21px; display: block; }
+.stufen { display: flex; gap: 6px; }
+.stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
+.stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 600px) { .station { grid-template-columns: 1fr; } }
+
+/* Merkwissen */
+.merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.schritte-liste { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+.schritte-liste .blk { vertical-align: middle; margin: 2px 0; }
+details.spicken { background: var(--panel2); border-radius: 12px; padding: 12px 14px; }
+details.spicken > summary { cursor: pointer; font-weight: 700; }
+details.spicken[open] > summary { margin-bottom: 12px; }
+details.verstehen > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
+details.verstehen > summary::-webkit-details-marker { display: none; }
+details.verstehen > summary b { font-size: 21px; }
+details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
+details.verstehen[open] > summary b::after { content: " ⌄"; }
+details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
+.zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+
+/* Aufgabe */
+.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.fortschritt i.jetzt { border-color: var(--fg); }
+.fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
+.fortschritt i.halb { background: var(--gelb); border-color: var(--gelb); }
+.fortschritt i.nein { background: var(--err); border-color: var(--err); }
+.stufenwahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.stufenwahl .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.aufgabentext { font-size: 21px; }
+.felder { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.feld { display: grid; gap: 4px; }
+.feld label { font-size: 17px; font-weight: 700; }
+input.zahl {
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--fg); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; font-variant-numeric: tabular-nums;
+}
+input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
+input.zahl.falsch { border-color: var(--err); }
+.feld .loes { font-size: 15px; color: var(--gelb); }
+.tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
+.meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
+.meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
+.loesung { background: var(--panel2); border-radius: 12px; padding: 12px 16px; display: grid; gap: 10px; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; }
+.aktionen .btn { flex: 1 1 160px; }
+.hinweis-klein { font-size: 16px; color: var(--muted); }
+.wahlen { display: flex; flex-wrap: wrap; gap: 10px; }
+.wahlen.spalte { display: grid; }
+.wahlen.spalte .btn { justify-content: flex-start; text-align: left; font-weight: 400; padding: 10px 16px; }
+.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: var(--auf-gruen); }
+.btn.wahl.falsch { border-color: var(--err); opacity: .55; }
+.btn.wahl.block-wahl { background: var(--panel2); padding: 10px; justify-content: flex-start; }
+.btn.wahl.block-wahl.richtig { background: var(--panel2); box-shadow: 0 0 0 3px var(--ok); }
+.ablauf { margin: 0; padding-left: 26px; display: grid; gap: 4px; }
+
+/* Ergebnis: kompakt, passt als Screenshot auch auf einen Handybildschirm */
+.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 18px; padding: 16px 18px; display: grid; gap: 12px; width: 100%; max-width: 440px; justify-self: center; }
+.ergebnis .marke { color: #475569; font-size: 13px; }
+.ergebnis h2 { font-size: 26px; }
+.ergebnis .zeit { font-size: 15px; color: #475569; }
+.pruefcode { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 14px; }
+.pruefcode span { font-size: 14px; color: #cbd5e1; }
+.pruefcode b { font-size: 28px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.summe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.summe div { background: #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.2; }
+.summe b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.e-zeilen { display: grid; gap: 0; }
+.e-zeile { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 2px solid #e2e8f0; font-size: 15px; }
+.e-zeile:last-child { border-bottom: 0; }
+.e-zeile .name { flex: 1; font-weight: 700; min-width: 0; }
+.e-stufen { display: flex; gap: 4px; }
+.e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
+.e-legende { font-size: 13px; color: #475569; }
+/* QR-Overlay */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
+.overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; color: #f3f5f7; }
+.overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
+.overlay .qr svg { width: 100%; height: auto; display: block; }
+.overlay .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
+/* Tor mit Stöcken */
+.tor-box { display: grid; justify-items: center; gap: 10px; }
+.tor { width: 100%; max-width: 340px; }
+.tor svg { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+.tor [data-slot] { cursor: pointer; }
+.tor .leer { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 7; opacity: .55; }
+.tor-bedeutung { font-size: 22px; font-weight: 700; text-align: center; min-height: 1.5em; }
+.codebuch { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.cb-eintrag { display: flex; align-items: center; gap: 10px; background: var(--panel2); border-radius: 12px; padding: 8px 12px; font-size: 17px; line-height: 1.25; }
+.cb-eintrag svg { width: 46px; flex-shrink: 0; height: auto; }
+.cb-eintrag.an { box-shadow: 0 0 0 3px var(--gelb); }
+.codebuch.text { grid-template-columns: 1fr; gap: 4px; }
+.codebuch.text .cb-eintrag { padding: 6px 12px; }
+.codebuch.text .cb-eintrag b { margin-right: 4px; }
+.minis { display: flex; flex-wrap: wrap; gap: 8px; }
+.minis svg { width: 44px; height: auto; background: var(--panel); border-radius: 8px; padding: 2px; }
+.minis .fehlt { opacity: .2; }
+.sammler-kopf { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sammler-kopf .platz { flex: 1; }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../" aria-label="Zurück zu den Lerneinheiten">‹ Lerneinheiten</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
+<main id="app"></main>
+<div class="overlay" id="qrOverlay" hidden>
+  <div class="inhalt">
+    <h2 id="qrTitel"></h2>
+    <div class="qr" id="qrBild"></div>
+    <div class="url" id="qrUrl"></div>
+    <div class="knopfreihe" style="justify-content:center">
+      <button class="btn primaer" type="button" id="qrKopieren">Link kopieren</button>
+      <button class="btn" type="button" id="qrSenden" hidden>Senden …</button>
+      <button class="btn" type="button" id="qrZu">Schließen</button>
+    </div>
+  </div>
+</div>
+<script src="../../gemeinsam/qrcode.js"></script>
+<script>
+'use strict';
+// ---------- Hilfen ----------
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ziehe = (arr, n) => shuffle(arr).slice(0, n);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function parseZahl(s) { const t = String(s).trim().replace(',', '.'); if (!/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- Das Tor mit Stöcken ----------
+// Eine Nachricht ist eine Liste aus 0 und 1, von oben nach unten: [oben, Mitte, unten]. 1 = Stock hängt.
+const key = (c) => c.join('');
+const anzahl = (c) => c.filter(Boolean).length;
+function alleCodes(p) { const out = []; for (let n = 0; n < 2 ** p; n++) out.push(Array.from({ length: p }, (_, i) => (n >> (p - 1 - i)) & 1)); return out.sort((a, b) => anzahl(a) - anzahl(b)); }
+const PLATZNAME = { 3: ['oben', 'in der Mitte', 'unten'] };
+function beschreibe(c) {
+  const n = anzahl(c);
+  if (n === 0) return 'kein Stock';
+  if (n === c.length) return c.length === 3 ? 'alle drei Stöcke' : `alle ${c.length} Stöcke`;
+  const namen = PLATZNAME[c.length] || c.map((_, i) => `auf Platz ${i + 1}`);
+  const orte = c.map((x, i) => (x ? namen[i] : null)).filter(Boolean);
+  return n === 1 ? `ein Stock ${orte[0]}` : `Stöcke ${orte.slice(0, -1).join(', ')} und ${orte[orte.length - 1]}`;
+}
+const haengt = (c) => { const n = anzahl(c); return (n >= 2 ? 'hängen ' : 'hängt ') + beschreibe(c); };
+const Gross = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const HOLZ = '#b7791f', HOLZ_RAND = '#6b3f12', PFOSTEN = '#7c4a1e';
+function torSvg(c, editierbar) {
+  const p = c.length, abst = 44, oben = 46, h = oben + p * abst + 18;
+  let s = `<svg viewBox="0 0 260 ${h}" role="img" aria-label="Tor: ${esc(beschreibe(c))}">`;
+  s += `<rect x="22" y="14" width="20" height="${h - 14}" rx="4" fill="${PFOSTEN}"/><rect x="218" y="14" width="20" height="${h - 14}" rx="4" fill="${PFOSTEN}"/>`;
+  s += `<path d="M14 22 L130 4 L246 22" fill="none" stroke="${PFOSTEN}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (let i = 0; i < p; i++) {
+    const y = oben + i * abst;
+    s += `<g${editierbar ? ` data-slot="${i}"` : ''}><rect x="0" y="${y - abst / 2}" width="260" height="${abst}" fill="transparent"/>`;
+    s += `<circle cx="50" cy="${y + 11}" r="4" fill="#3f2a14"/><circle cx="210" cy="${y + 11}" r="4" fill="#3f2a14"/>`;
+    if (c[i]) s += `<rect x="40" y="${y - 7}" width="180" height="16" rx="8" fill="${HOLZ}" stroke="${HOLZ_RAND}" stroke-width="2.5"/><path d="M62 ${y} h40 M130 ${y + 3} h46" stroke="${HOLZ_RAND}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`;
+    else s += `<line class="leer" x1="52" y1="${y + 1}" x2="208" y2="${y + 1}"/>`;
+    s += '</g>';
+  }
+  return s + '</svg>';
+}
+function miniSvg(c) {
+  const p = c.length, h = p * 13 + 10;
+  let s = `<svg viewBox="0 0 60 ${h}" aria-label="${esc(beschreibe(c))}"><rect x="4" y="2" width="6" height="${h - 2}" rx="2" fill="${PFOSTEN}"/><rect x="50" y="2" width="6" height="${h - 2}" rx="2" fill="${PFOSTEN}"/>`;
+  c.forEach((x, i) => { const y = 7 + i * 13; s += x ? `<rect x="7" y="${y}" width="46" height="7" rx="3.5" fill="${HOLZ}" stroke="${HOLZ_RAND}" stroke-width="1.2"/>` : `<line x1="12" y1="${y + 3.5}" x2="48" y2="${y + 3.5}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>`; });
+  return s + '</svg>';
+}
+// Tor zum Antippen: tippt man einen Platz an, hängt dort ein Stock oder er wird abgenommen.
+function torMontieren(el, c, opt = {}) {
+  const zeichne = () => { el.innerHTML = torSvg(c, !opt.fest); };
+  el.onclick = (e) => {
+    if (opt.fest) return;
+    const g = e.target.closest('[data-slot]'); if (!g) return;
+    const i = +g.dataset.slot; c[i] = c[i] ? 0 : 1; zeichne(); if (opt.aenderung) opt.aenderung(c);
+  };
+  zeichne();
+  return { setze(neu, fest) { neu.forEach((x, i) => { c[i] = x; }); if (fest !== undefined) opt.fest = fest; zeichne(); }, code: c };
+}
+
+// ---------- Codebücher ----------
+const BIBERDORF = {
+  name: 'Biberdorf', tier: 'Biber',
+  eintraege: [
+    { c: [0, 0, 0], m: 'Ich bin zu Hause.' },
+    { c: [0, 1, 0], m: 'Ich bin beim Nachbarn.' },
+    { c: [1, 1, 1], m: 'Ich komme heute Abend bei Sonnenuntergang wieder.' },
+    { c: [1, 0, 0], m: 'Ich bin am Fluss.' },
+    { c: [0, 0, 1], m: 'Ich hole Holz im Wald.' },
+    { c: [1, 1, 0], m: 'Ich bin beim Fischen.' },
+    { c: [0, 1, 1], m: 'Ich schlafe, bitte nicht stören.' },
+    { c: [1, 0, 1], m: 'Gefahr! Bleib draußen.' }
+  ]
+};
+const NACHRICHTEN = ['Ich bin beim Nachbarn.', 'Ich bin am Fluss.', 'Ich hole Holz im Wald.', 'Ich bin beim Fischen.', 'Ich schlafe, bitte nicht stören.', 'Gefahr! Bleib draußen.',
+  'Ich komme bei Sonnenuntergang wieder.', 'Ich bin zu Hause.', 'Ich bin bei Oma.', 'Wir feiern am Teich, komm dazu!', 'Ich baue am Damm.', 'Ich bin gleich zurück.',
+  'Das Essen steht auf dem Tisch.', 'Ich bin beim Schwimmen.', 'Komm rein, die Tür ist offen.', 'Ich bin krank, bitte leise sein.', 'Ich suche Beeren.', 'Treffen am großen Stein!'];
+const DOERFER = [{ name: 'Otterdorf', tier: 'Otter' }, { name: 'Dachsdorf', tier: 'Dachs' }, { name: 'Igeldorf', tier: 'Igel' }, { name: 'Entendorf', tier: 'Ente' }, { name: 'Froschdorf', tier: 'Frosch' }];
+function fremdesDorf() {
+  const d = pick(DOERFER); const m = ziehe(NACHRICHTEN, 8);
+  return { name: d.name, tier: d.tier, eintraege: alleCodes(3).map((c, i) => ({ c, m: m[i] })) };
+}
+const bedeutung = (dorf, c) => { const e = dorf.eintraege.find((x) => key(x.c) === key(c)); return e ? e.m : null; };
+// Bild-Codebuch (sortiert) oder Text-Codebuch (gemischt, man muss die Wörter selbst ins Bild übersetzen)
+function codebuchHtml(dorf, art, anId) {
+  const liste = art === 'text' ? shuffle(dorf.eintraege) : dorf.eintraege;
+  return `<div class="codebuch${art === 'text' ? ' text' : ''}"${anId ? ` id="${anId}"` : ''}>${liste.map((e) => art === 'text'
+    ? `<div class="cb-eintrag" data-k="${key(e.c)}"><span><b>${Gross(beschreibe(e.c))}:</b> ${esc(e.m)}</span></div>`
+    : `<div class="cb-eintrag" data-k="${key(e.c)}">${miniSvg(e.c)}<span>${esc(e.m)}</span></div>`).join('')}</div>`;
+}
+const nachbarn = (c) => c.map((_, i) => c.map((x, j) => (i === j ? 1 - x : x)));
+
+// ---------- Struktur der Einheit ----------
+const EINHEIT = {
+  titel: 'Geheime Botschaften',
+  klasse: 'Informatik · Klasse 5',
+  kapitel: [
+    { nr: '1', titel: 'Das Biberdorf', text: 'Nachrichten mit Stöcken am Tor: Codes und Codebücher.', aktiv: true },
+    { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: false },
+    { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: false },
+    { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: false },
+    { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt.', aktiv: false }
+  ]
+};
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+const RUNDE = 3;      // Aufgaben pro Runde
+const GESCHAFFT = 2;  // so viele ohne Lösung gelöst = Stufe geschafft
+
+// ---------- Station 1: Nachricht lesen ----------
+// leicht: Codebuch mit Bildern, 3 Antworten · mittel: Codebuch nur in Worten, ähnliche Antworten · schwer: fremdes Dorf, Codebuch in Worten
+function neuLesen(stufe) {
+  const dorf = stufe === 'schwer' ? fremdesDorf() : BIBERDORF;
+  const e = pick(dorf.eintraege);
+  const falsche = stufe === 'leicht'
+    ? ziehe(dorf.eintraege.filter((x) => x !== e), 2).map((x) => x.m)
+    : nachbarn(e.c).map((c) => bedeutung(dorf, c));
+  const art = stufe === 'leicht' ? 'bild' : 'text';
+  const text = pick([
+    `Am Tor vom ${dorf.name} hängt diese Nachricht. Was bedeutet sie?`,
+    `Du kommst zum Tor vom ${dorf.name} und siehst diese Stöcke. Was will dir der ${dorf.tier} sagen?`,
+    `Was sagt dir diese Nachricht am Tor vom ${dorf.name}?`
+  ]);
+  return {
+    art: 'auswahl', spalte: true, text,
+    darst: `<div class="zwei"><div class="tor-box"><div class="tor">${torSvg(e.c)}</div></div><div style="display:grid;gap:8px"><span class="marke">Codebuch ${dorf.name}</span>${codebuchHtml(dorf, art)}</div></div>`,
+    optionen: shuffle([{ html: esc(e.m), ok: true }, ...falsche.map((m) => ({ html: esc(m), ok: false }))]),
+    tipps: ['Schau Platz für Platz: Hängt oben ein Stock? In der Mitte? Unten?', `Am Tor hängt: <b>${beschreibe(e.c)}</b>. Such genau das im Codebuch.`],
+    loesung: `Am Tor ${haengt(e.c)}. Im Codebuch steht dafür: <b>${esc(e.m)}</b>`
+  };
+}
+// ---------- Station 2: Nachricht hängen ----------
+function neuHaengen(stufe) {
+  const dorf = stufe === 'schwer' ? fremdesDorf() : BIBERDORF;
+  const e = pick(dorf.eintraege);
+  const art = stufe === 'leicht' ? 'bild' : 'text';
+  const text = pick([
+    `Du willst sagen: <b>„${esc(e.m)}“</b> Hänge die passenden Stöcke ans Tor.`,
+    `Der ${dorf.tier} möchte mitteilen: <b>„${esc(e.m)}“</b> Welche Stöcke hängt er auf?`,
+    `Hänge diese Nachricht ans Tor: <b>„${esc(e.m)}“</b>`
+  ]);
+  return {
+    art: 'tor', text, ziel: e.c,
+    darst: `<div style="display:grid;gap:8px"><span class="marke">Codebuch ${dorf.name}</span>${codebuchHtml(dorf, art)}</div>`,
+    tipps: ['Such die Nachricht zuerst im Codebuch. Dann tippe die Plätze am Tor an.', `Du brauchst ${anzahl(e.c) === 0 ? 'keinen einzigen Stock' : anzahl(e.c) === 1 ? 'genau einen Stock' : `genau ${anzahl(e.c)} Stöcke`}.`],
+    loesung: `„${esc(e.m)}“ heißt im Codebuch: <b>${beschreibe(e.c)}</b>.`,
+    loesungBild: `<div class="tor" style="max-width:200px">${torSvg(e.c)}</div>`
+  };
+}
+// ---------- Station 3: Möglichkeiten zählen ----------
+const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); };
+const torWort = (p) => `${p} Plätze übereinander`;
+function zaehlAufgabe(typ, p, k) {
+  const plaetzeSatz = pick([`Ein Dorf hat am Tor ${torWort(p)}.`, `Am Tor eines Dorfes gibt es ${torWort(p)}.`, `Das Tor eines Dorfes hat ${torWort(p)}.`]) + ' Auf jedem Platz hängt ein Stock oder keiner.';
+  const verdoppeln = 'Mit 1 Platz gibt es 2 Möglichkeiten (Stock oder kein Stock). Jeder weitere Platz verdoppelt die Anzahl.';
+  const bild = (liste) => (p <= 4 ? `<div class="minis">${liste.map(miniSvg).join('')}</div>` : '');
+  if (typ === 'alle') {
+    const n = 2 ** p;
+    return { text: `${plaetzeSatz} Wie viele verschiedene Nachrichten kann das Dorf legen? „Kein Stock“ zählt auch als Nachricht.`, ans: n,
+      tipps: ['Schreib die Möglichkeiten der Reihe nach auf: erst ohne Stock, dann mit einem Stock, dann mit zwei …', verdoppeln],
+      loesung: `Es gibt <b>${n}</b> Nachrichten. ${Array.from({ length: p }, (_, i) => 2 ** (i + 1)).join(' → ')}: jeder Platz verdoppelt.`, loesungBild: bild(alleCodes(p)) };
+  }
+  if (typ === 'ohneLeer') {
+    const n = 2 ** p - 1;
+    return { text: `${plaetzeSatz} „Kein Stock“ soll aber keine Nachricht sein, denn dann merkt man nicht, ob jemand etwas sagen wollte. Wie viele Nachrichten bleiben?`, ans: n,
+      tipps: ['Zähle erst alle Möglichkeiten, auch „kein Stock“. Dann nimm eine weg.', verdoppeln],
+      loesung: `Mit „kein Stock“ wären es ${2 ** p}. Ohne „kein Stock“ bleiben <b>${n}</b>.`, loesungBild: bild(alleCodes(p).filter((c) => anzahl(c) > 0)) };
+  }
+  if (typ === 'genau') {
+    const n = binom(p, k);
+    return { text: `${plaetzeSatz} Wie viele verschiedene Nachrichten gibt es mit <b>genau ${k === 1 ? 'einem Stock' : `${k} Stöcken`}</b>?`, ans: n,
+      tipps: [k === 1 ? 'Der eine Stock kann auf jedem Platz hängen. Wie viele Plätze gibt es?' : k === p - 1 ? 'Wenn fast alle Plätze voll sind: Überlege, welcher Platz frei bleibt.' : 'Lege den ersten Stock ganz oben fest und schau, wo der zweite hin kann. Dann schiebe den ersten eins tiefer.',
+        'Zeichne kleine Tore ins Heft und streiche doppelte weg.'],
+      loesung: `Mit genau ${k === 1 ? 'einem Stock' : `${k} Stöcken`} gibt es <b>${n}</b> Möglichkeiten.`, loesungBild: bild(alleCodes(p).filter((c) => anzahl(c) === k)) };
+  }
+  // typ 'plaetze': wie viele Plätze braucht man für k Nachrichten?
+  const n = Math.ceil(Math.log2(k));
+  return { text: `Ein Dorf möchte <b>${k}</b> verschiedene Nachrichten legen können („kein Stock“ zählt mit). Auf jedem Platz hängt ein Stock oder keiner. Wie viele Plätze braucht das Tor mindestens?`, ans: n,
+    tipps: [verdoppeln, '1 Platz: 2 · 2 Plätze: 4 · 3 Plätze: 8 · … rechne weiter, bis es reicht.'],
+    loesung: `${n - 1} Plätze reichen nur für ${2 ** (n - 1)} Nachrichten, ${n} Plätze für ${2 ** n}. Also braucht man <b>${n} Plätze</b>.` };
+}
+function neuZaehlen(stufe) {
+  const auswahl = {
+    leicht: [['alle', 2], ['genau', 3, 1], ['genau', 4, 1], ['genau', 2, 1]],
+    mittel: [['alle', 3], ['genau', 3, 2], ['ohneLeer', 3], ['ohneLeer', 2], ['genau', 4, 3]],
+    schwer: [['alle', 4], ['alle', 5], ['genau', 4, 2], ['plaetze', 0, pick([5, 6, 7])], ['plaetze', 0, rnd(9, 16)], ['plaetze', 0, rnd(17, 30)]]
+  }[stufe];
+  const [typ, p, k] = pick(auswahl);
+  const a = zaehlAufgabe(typ, p, k);
+  return { art: 'felder', text: a.text, felder: [{ label: typ === 'plaetze' ? 'Plätze' : 'Anzahl Nachrichten', ans: a.ans }], tipps: a.tipps, loesung: a.loesung, loesungBild: a.loesungBild || '' };
+}
+// ---------- Station 4: Code verstehen ----------
+const WAHR = ['Nur wer die Abmachung kennt, versteht die Nachricht am Tor.', 'Wer die Nachricht legt und wer sie liest, brauchen dasselbe Codebuch.', 'Ohne Codebuch sind die Stöcke für Fremde nur Holz.',
+  'Es kommt darauf an, auf welchem Platz ein Stock hängt.', 'Ein Stock oben bedeutet etwas anderes als ein Stock unten.', 'Wer das Codebuch nicht kennt, kann die Nachricht nicht lesen.',
+  'Die Biber müssen sich vorher absprechen, was die Stöcke bedeuten.'];
+const FALSCH = ['Jeder, der die Stöcke sieht, weiß sofort, was sie bedeuten.', 'Es ist egal, auf welchem Platz ein Stock hängt.', 'Mit drei Plätzen kann man beliebig viele Nachrichten legen.',
+  'Die Biber müssen sich vorher nicht absprechen.', 'Ein Stock oben bedeutet dasselbe wie ein Stock unten.', 'Wer lange genug hinschaut, versteht die Nachricht auch ohne Codebuch.',
+  'Nur wer die Stöcke aufgehängt hat, braucht das Codebuch.'];
+function neuVerstehen(stufe) {
+  const opt = (liste, ok) => liste.map((t) => ({ html: esc(t), ok }));
+  if (stufe === 'leicht' || (stufe === 'mittel' && Math.random() < 0.5)) {
+    const nicht = stufe === 'mittel';
+    return { art: 'auswahl', spalte: true, text: nicht ? 'Welche Aussage stimmt <b>nicht</b>?' : pick(['Welche Aussage stimmt?', 'Was ist richtig?', 'Welcher Satz stimmt?']),
+      optionen: shuffle(nicht ? [...opt(ziehe(WAHR, 3), false), ...opt(ziehe(FALSCH, 1), true)] : [...opt(ziehe(WAHR, 1), true), ...opt(ziehe(FALSCH, 2), false)]),
+      tipps: ['Denk an den Fuchs, der am Tor vorbeikommt und kein Codebuch hat.', 'Die Stöcke selbst sagen nichts. Erst die Abmachung im Codebuch gibt ihnen eine Bedeutung.'],
+      loesung: 'Eine Nachricht am Tor ist eine <b>Abmachung</b>. Nur wer das Codebuch kennt, versteht sie. Und es kommt auf den Platz an.' };
+  }
+  if (stufe === 'mittel') {
+    const e = pick(BIBERDORF.eintraege.filter((x) => anzahl(x.c) > 0));
+    const andere = ziehe(BIBERDORF.eintraege.filter((x) => x !== e && anzahl(x.c) > 0), 1)[0];
+    return { art: 'auswahl', spalte: true,
+      text: `${pick(['Ein Fuchs schleicht am Biberdorf vorbei.', 'Ein Fuchs kommt nachts zum Biberdorf.', 'Ein Fuchs steht vor dem Tor vom Biberdorf.'])} Am Tor ${haengt(e.c)}. Der Fuchs kennt das Codebuch nicht. Was weiß er jetzt?`,
+      optionen: shuffle([
+        { html: pick(['Nichts, denn er kennt die Abmachung nicht.', 'Er sieht Stöcke, weiß aber nicht, was sie bedeuten.', 'Nur, dass dort Stöcke hängen, sonst nichts.']), ok: true },
+        { html: `Er weiß: „${esc(e.m)}“`, ok: false },
+        { html: `Er weiß: „${esc(andere.m)}“`, ok: false },
+        { html: pick(['Alles, denn Stöcke versteht jeder.', 'Er kann es lesen, weil die Nachricht so einfach ist.', 'Er weiß es, wenn er die Stöcke zählt.']), ok: false }
+      ]),
+      tipps: ['Hat der Fuchs das Codebuch?', 'Ohne Codebuch sind die Stöcke nur Holz.'],
+      loesung: 'Ohne Codebuch kann der Fuchs die Nachricht nicht lesen. Er sieht nur Stöcke.' };
+  }
+  if (Math.random() < 0.5) {
+    return { art: 'auswahl', spalte: true,
+      text: pick(['Die Füchse haben das Codebuch des Biberdorfs gefunden. Was sollten die Biber jetzt tun?', 'Ein Fuchs hat das Codebuch der Biber abgeschrieben. Was sollten die Biber tun?']),
+      optionen: shuffle([
+        { html: pick(['Sich ein neues Codebuch ausdenken und es geheim halten.', 'Neue Abmachungen treffen, die die Füchse nicht kennen.', 'Ein neues, geheimes Codebuch vereinbaren.']), ok: true },
+        ...ziehe(['Einfach mehr Stöcke aufhängen, dann wird es schwerer.', 'Die Stöcke dicker machen, dann sieht man sie schlechter.', 'Weiter das alte Codebuch benutzen, das merkt keiner.', 'Die Nachrichten einfach öfter aufhängen.'], 3).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Was macht die Nachricht geheim: die Stöcke oder das Codebuch?', 'Kennt der Fuchs das Codebuch, kann er alles lesen. Er darf es nicht kennen.'],
+      loesung: 'Das Geheimnis steckt im <b>Codebuch</b>. Kennen es die Füchse, brauchen die Biber ein neues.' };
+  }
+  const neu = pick(['Ich bin bei Oma.', 'Wir feiern am Teich, komm dazu!', 'Ich baue am Damm.', 'Ich suche Beeren.']);
+  return { art: 'auswahl', spalte: true,
+    text: `Alle 8 Möglichkeiten am Tor sind schon vergeben. Die Biber wollen eine neue Nachricht: „${esc(neu)}“ Was können sie tun?`,
+    optionen: shuffle([
+      { html: pick(['Einen vierten Platz am Tor dazunehmen.', 'Das Tor um einen weiteren Platz erweitern.', 'Mehr Plätze für Stöcke schaffen.']), ok: true },
+      ...ziehe(['Zwei Nachrichten mit denselben Stöcken legen.', 'Nichts, es gibt noch freie Möglichkeiten.', 'Einen Platz am Tor abbauen.', 'Einfach „kein Stock“ zweimal vergeben.'], 3).map((t) => ({ html: t, ok: false }))
+    ]),
+    tipps: ['Jede Nachricht braucht eine eigene Anordnung. Sonst weiß man nicht, welche gemeint ist.', 'Mit einem Platz mehr verdoppeln sich die Möglichkeiten.'],
+    loesung: 'Mit 3 Plätzen gibt es nur 8 Möglichkeiten. Ein <b>vierter Platz</b> verdoppelt sie auf 16.' };
+}
+
+const STATIONEN_1 = [
+  { id: 's1', titel: 'Nachricht lesen', text: 'Was bedeuten die Stöcke am Tor?', neu: neuLesen },
+  { id: 's2', titel: 'Nachricht aufhängen', text: 'Die richtigen Stöcke ans Tor hängen.', neu: neuHaengen },
+  { id: 's3', titel: 'Code oder Geheimnis?', text: 'Wer kann die Nachricht lesen und wer nicht?', neu: neuVerstehen },
+  { id: 's4', titel: 'Möglichkeiten zählen', text: 'Wie viele Nachrichten passen ans Tor?', neu: neuZaehlen }
+];
+// Aufbau: erst ausprobieren (am Tor hier auf der Seite), dann verstehen (Merkkasten), dann kurz prüfen (Stationen).
+const AUFTRAEGE_1 = [
+  {
+    id: 'a1', titel: 'Nachrichten am Tor', kurz: 'Stöcke aufhängen und im Codebuch nachschauen.',
+    schritte: [
+      'Die Biber hängen Nachrichten an ihr Tor. Es gibt drei Plätze übereinander: <b>oben, Mitte, unten</b>. Tippe einen Platz an, dann hängt dort ein Stock. Nochmal tippen nimmt ihn ab.',
+      'Hänge <b>einen Stock in die Mitte</b>. Was bedeutet das?',
+      'Du gehst zum <b>Fischen</b>. Hänge die passende Nachricht auf.',
+      'Zu zweit: Einer hängt eine Nachricht auf, der andere liest sie mit dem Codebuch. Dann tauscht ihr.'
+    ],
+    werkzeug: 'lesen',
+    merk: `<ul>
+      <li>Die Biber haben eine <b>Abmachung</b>: Jede Anordnung der Stöcke steht für eine Nachricht. So eine Abmachung heißt <b>Code</b>.</li>
+      <li>Alle Abmachungen zusammen stehen im <b>Codebuch</b>.</li>
+      <li>Wichtig ist, <b>auf welchem Platz</b> ein Stock hängt. Ein Stock oben bedeutet etwas anderes als ein Stock unten.</li>
+      <li>Wer die Nachricht aufhängt, ist der <b>Sender</b>. Wer sie liest, ist der <b>Empfänger</b>. Beide brauchen <b>dasselbe Codebuch</b>.</li>
+    </ul>`,
+    checks: ['s1', 's2']
+  },
+  {
+    id: 'a2', titel: 'Ein Fremder am Tor', kurz: 'Euer eigenes Codebuch: Wer kann es lesen?',
+    schritte: [
+      'Denkt euch zu zweit ein <b>eigenes Codebuch</b> für euer Dorf aus. Schreibt mindestens 4 Nachrichten ins Heft, mit kleinen Bildern vom Tor.',
+      'Hängt hier am Tor eine eurer Nachrichten auf. Zeigt sie einem anderen Paar. Können sie die Nachricht lesen?',
+      'Verratet ihnen jetzt euer Codebuch. Was ändert sich?',
+      '<b>Extra:</b> Schaltet das Biberdorf-Codebuch dazu. Bedeutet eure Nachricht dort dasselbe?'
+    ],
+    werkzeug: 'fremd',
+    merk: `<ul>
+      <li>Ohne Codebuch kann ein Fremder die Nachricht <b>nicht lesen</b>. Er sieht nur Holz.</li>
+      <li>Dieselben Stöcke können in einem anderen Dorf etwas ganz anderes bedeuten. Es kommt nur auf die Abmachung an.</li>
+      <li>Soll eine Nachricht <b>geheim</b> bleiben, darf nur der richtige Empfänger das Codebuch kennen.</li>
+      <li>Hat ein Fremder das Codebuch, ist das Geheimnis weg. Dann braucht man ein <b>neues Codebuch</b>.</li>
+    </ul>`,
+    checks: ['s3']
+  },
+  {
+    id: 'a3', titel: 'Wie viele Nachrichten passen?', kurz: 'Alle Möglichkeiten am Tor finden.',
+    schritte: [
+      'Wie viele verschiedene Nachrichten kann man mit 3 Plätzen aufhängen? Schätze zuerst und schreib deine Zahl ins Heft.',
+      'Probiere am Tor alle Möglichkeiten aus. Jede neue landet unten in der Sammlung. Vergiss „kein Stock“ nicht!',
+      'Schreib die Möglichkeiten geordnet ins Heft: erst ohne Stock, dann mit einem Stock, mit zwei, mit drei.',
+      '<b>Extra:</b> Stell das Tor auf <b>4 Plätze</b>. Wie viele sind es jetzt?'
+    ],
+    werkzeug: 'sammeln',
+    merk: `<ul>
+      <li>Wer alle Möglichkeiten finden will, braucht ein <b>System</b>: erst 0 Stöcke, dann 1, dann 2, dann 3.</li>
+      <li>Bei 3 Plätzen: 0 Stöcke (1) + 1 Stock (3) + 2 Stöcke (3) + 3 Stöcke (1) = <b>8 Nachrichten</b>.</li>
+      <li>Jeder Platz hat zwei Möglichkeiten: <b>Stock oder kein Stock</b>. Jeder neue Platz <b>verdoppelt</b> die Anzahl: 1 Platz = 2, 2 Plätze = 4, 3 Plätze = 8, 4 Plätze = 16.</li>
+      <li>Mehr als 8 Nachrichten passen nicht an ein Tor mit 3 Plätzen. Für mehr braucht man mehr Plätze.</li>
+    </ul>`,
+    checks: ['s4']
+  }
+];
+const KAPITEL = {
+  '1': { titel: 'Das Biberdorf', stationen: STATIONEN_1, auftraege: AUFTRAEGE_1, merk: zeigeMerk1 }
+};
+const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
+
+// ---------- Fortschritt (nur auf diesem Gerät) ----------
+const SPEICHER = 'lernen-geheim-v1';
+let stand = store.get(SPEICHER, {});
+function stStand(kap, sid) {
+  stand[kap] = stand[kap] || {};
+  stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
+  return stand[kap][sid];
+}
+const istErledigt = (kap, aid) => !!(stand[kap] && stand[kap].erledigt && stand[kap].erledigt[aid]);
+function setzeErledigt(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].erledigt = stand[kap].erledigt || {}; stand[kap].erledigt[aid] = wert; sichern(); }
+const sichern = () => store.set(SPEICHER, stand);
+
+// ---------- Werkzeuge zum Ausprobieren ----------
+function werkzeugHtml(w) {
+  if (w === 'lesen') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div></div>
+    <div style="display:grid;gap:8px"><span class="marke">Codebuch Biberdorf</span>${codebuchHtml(BIBERDORF, 'bild', 'wCb')}</div>`;
+  if (w === 'fremd') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div>
+    <button class="btn klein" type="button" id="wCbBtn" aria-pressed="false">Biberdorf-Codebuch dazuschalten</button></div>`;
+  return `<div class="sammler-kopf"><span class="platz"></span><div class="stufenwahl"><button class="btn klein" type="button" data-p="3" aria-pressed="true">3 Plätze</button><button class="btn klein" type="button" data-p="4" aria-pressed="false">4 Plätze</button></div></div>
+    <div class="tor-box"><div class="tor" id="wTor"></div></div>
+    <div style="display:grid;gap:8px"><span class="marke" id="wZahl"></span><div class="minis" id="wMinis"></div><div class="meldung ok" id="wMeld"></div></div>`;
+}
+function werkzeugStarten(kap, a) {
+  if (a.werkzeug === 'lesen') {
+    const zeig = (c) => {
+      $('wBed').textContent = Gross(beschreibe(c)) + ': ' + bedeutung(BIBERDORF, c);
+      $('wCb').querySelectorAll('.cb-eintrag').forEach((x) => x.classList.toggle('an', x.dataset.k === key(c)));
+    };
+    torMontieren($('wTor'), [0, 0, 0], { aenderung: zeig }); zeig([0, 0, 0]);
+  } else if (a.werkzeug === 'fremd') {
+    let mitCb = false; const c = [0, 0, 0];
+    const zeig = () => { $('wBed').textContent = mitCb ? 'Im Biberdorf: ' + bedeutung(BIBERDORF, c) : Gross(beschreibe(c)) + '. Was bedeutet das bei euch?'; };
+    torMontieren($('wTor'), c, { aenderung: zeig }); zeig();
+    $('wCbBtn').onclick = () => { mitCb = !mitCb; $('wCbBtn').setAttribute('aria-pressed', mitCb); $('wCbBtn').classList.toggle('primaer', mitCb); zeig(); };
+  } else {
+    const gefunden = { 3: new Set(), 4: new Set() }; let p = 3; let tor;
+    const zeig = () => {
+      const alle = alleCodes(p); const g = gefunden[p];
+      $('wZahl').textContent = `Gefunden: ${g.size} von ?`;
+      $('wMinis').innerHTML = alle.filter((c) => g.has(key(c))).map(miniSvg).join('');
+      if (g.size === alle.length) {
+        $('wZahl').textContent = `Gefunden: ${g.size} von ${alle.length}`;
+        $('wMeld').textContent = `Alle ${alle.length} gefunden! Mehr gibt es mit ${p} Plätzen nicht.`;
+        if (p === 3 && !istErledigt(kap, a.id)) { setzeErledigt(kap, a.id, true); const b = $('erledigtBtn'); b.classList.add('gruen'); b.setAttribute('aria-pressed', true); b.textContent = '✓ Ausprobiert'; }
+      } else $('wMeld').textContent = '';
+    };
+    const neu = (c) => { gefunden[p].add(key(c)); zeig(); };
+    const starte = () => { const c = Array(p).fill(0); tor = torMontieren($('wTor'), c, { aenderung: neu }); neu(c); };
+    app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { p = +b.dataset.p; app.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', x === b)); starte(); }; });
+    starte();
+  }
+}
+
+// ---------- Ansichten ----------
+function zeigeUebersicht() {
+  document.title = EINHEIT.titel;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
+    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel. „Ganzes Kapitel teilen“ führt auf diese Übersicht.</p></header><div class="kapitel">`;
+  EINHEIT.kapitel.forEach((k) => {
+    h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
+    h += k.aktiv ? `<a class="titel" href="#${k.nr}">${k.titel}</a>` : `<span class="titel">${k.titel}</span>`;
+    h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
+    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${k.nr}" data-titel="${EINHEIT.titel}: ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${k.nr}">Öffnen</a>` : ''}</div></div>`;
+  });
+  app.innerHTML = h + '</div>';
+}
+const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
+function zeigeKapitel(kap) {
+  const K = KAPITEL[kap];
+  document.title = K.titel;
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>${K.titel}</h1>
+    <p class="muted">Jeder Auftrag hat drei Schritte: <b>ausprobieren</b>, <b>verstehen</b> mit einem kurzen Merkkasten und <b>prüfen</b> mit einem Kurz-Check.</p></header>
+  <div class="stationen">`;
+  K.auftraege.forEach((a, i) => {
+    const ok = istErledigt(kap, a.id);
+    h += `<a class="station" href="#${kap}/${a.id}"><div><strong>Auftrag ${i + 1}: ${a.titel}</strong><span class="muted klein">${a.kurz}</span></div>
+      <div class="stufen"><span class="stufe-punkt${ok ? ' fertig' : ''}">${ok ? '✓ ausprobiert' : 'noch nicht ausprobiert'}</span></div></a>`;
+  });
+  h += `</div>
+  <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Zum Nachlesen</strong><span class="muted klein">Alles aus den Aufträgen auf einen Blick, mit dem ganzen Codebuch.</span></div><span style="font-size:28px">›</span></a>
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">Teilen</button></div>`;
+  app.innerHTML = h;
+}
+function zeigeAuftrag(kap, a) {
+  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const ok = istErledigt(kap, a.id);
+  document.title = `Auftrag ${nr}: ${a.titel}`;
+  const naechster = K.auftraege[nr];
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
+  <section class="karte">
+    <span class="marke">1 · Ausprobieren</span>
+    <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
+    ${werkzeugHtml(a.werkzeug)}
+    <button class="btn${ok ? ' gruen' : ''}" type="button" id="erledigtBtn" aria-pressed="${ok}">${ok ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen'}</button>
+  </section>
+  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
+  <section class="karte">
+    <span class="marke">3 · Prüfen</span>
+    <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
+    <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
+  </section>
+  <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
+  werkzeugStarten(kap, a);
+  $('erledigtBtn').onclick = () => {
+    const neu = !istErledigt(kap, a.id); setzeErledigt(kap, a.id, neu);
+    const b = $('erledigtBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen';
+    if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+}
+function zeigeMerk1() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#1" style="text-decoration:none">‹ Das Biberdorf</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Codes und Codebücher</h3>
+    <ul>
+      <li>Am Tor gibt es drei Plätze übereinander. Auf jedem hängt ein Stock oder keiner.</li>
+      <li>Jede Anordnung steht für eine Nachricht. Diese Abmachung heißt <b>Code</b>, alle Abmachungen zusammen sind das <b>Codebuch</b>.</li>
+      <li>Der <b>Sender</b> hängt die Nachricht auf, der <b>Empfänger</b> liest sie. Beide brauchen dasselbe Codebuch.</li>
+      <li>Ohne Codebuch kann ein Fremder die Nachricht nicht lesen. Kennt er das Codebuch, ist das Geheimnis weg.</li>
+      <li>Jeder Platz hat zwei Möglichkeiten. Jeder neue Platz verdoppelt die Anzahl: 3 Plätze = <b>8 Nachrichten</b>, 4 Plätze = 16.</li>
+    </ul>
+  </div>
+  <div class="karte"><h3>Das Codebuch vom Biberdorf</h3>${codebuchHtml(BIBERDORF, 'bild')}</div>
+  <a class="btn primaer" href="#1">Zurück zu den Aufträgen</a>`;
+}
+
+// ---------- Station spielen ----------
+let lauf = null;
+function startStation(kap, station, stufe) {
+  const st = stStand(kap, station.id);
+  if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [] };
+  neueAufgabe();
+}
+function neueAufgabe() {
+  lauf.aufgabe = lauf.station.neu(lauf.stufe);
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false;
+  zeigeAufgabe();
+}
+function kopfStation() {
+  const s = lauf.station; const auf = auftragVon(lauf.kap, s.id); const anr = KAPITEL[lauf.kap].auftraege.indexOf(auf) + 1;
+  const punkte = Array.from({ length: RUNDE }, (_, j) => {
+    const e = lauf.ergebnisse[j];
+    const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}/${auf.id}" style="text-decoration:none">‹ Auftrag ${anr}: ${auf.titel}</a>
+    <h2>Kurz-Check: ${s.titel}</h2>
+    <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
+    <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
+}
+function zeigeAufgabe() {
+  const a = lauf.aufgabe;
+  let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
+  if (a.art === 'tor') h += '<div class="zwei"><div class="tor-box"><div class="tor" id="aufgTor"></div><span class="hinweis-klein">Tippe die Plätze an.</span></div><div id="darst"></div></div>';
+  else if (a.darst) h += `<div id="darst">${a.darst}</div>`;
+  if (a.art === 'felder') {
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+  } else if (a.art === 'auswahl') {
+    h += `<div class="wahlen${a.spalte ? ' spalte' : ''}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl" data-w="${i}">${o.html}</button>`).join('')}</div>`;
+  }
+  h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
+    <div class="aktionen">
+      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      ${a.art === 'felder' || a.art === 'tor' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
+    </div></div>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) startStation(lauf.kap, lauf.station, b.dataset.stufe); }; });
+  $('tippBtn').onclick = tippGeben;
+  $('weiterBtn').onclick = weiter;
+  if (a.art === 'auswahl') initAuswahl();
+  if (a.art === 'tor') { $('darst').innerHTML = a.darst; lauf.tor = torMontieren($('aufgTor'), Array(a.ziel.length).fill(0)); $('pruefBtn').onclick = pruefeTor; }
+  if (a.art === 'felder') {
+    $('pruefBtn').onclick = pruefeFelder;
+    app.querySelectorAll('input.zahl').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefeFelder(); } });
+      inp.addEventListener('input', () => inp.classList.remove('falsch'));
+    });
+  }
+}
+function initAuswahl() {
+  app.querySelectorAll('[data-w]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig || b.disabled) return;
+      if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; wahlFalsch(); zeigeLoesung(); }
+    };
+  });
+}
+// Stöcke aufhängen: Es gibt nur wenige Möglichkeiten, deshalb zählt (wie bei einer Auswahl) schon der erste falsche Versuch als nicht gelöst.
+function pruefeTor() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  if (key(lauf.tor.code) === key(a.ziel)) { lauf.tor.setze(a.ziel, true); aufgabeGeloest(); return; }
+  lauf.fehler++; wahlFalsch(`Du hast ${beschreibe(lauf.tor.code).replace(/^kein /, 'keinen ').replace(/^ein /, 'einen ')} aufgehängt.`); zeigeLoesung();
+}
+function pruefeFelder() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe; let alle = true;
+  a.felder.forEach((f, i) => {
+    const inp = $('f' + i); const ok = parseZahl(inp.value) === f.ans;
+    inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
+    if (!ok) alle = false;
+  });
+  if (alle) { aufgabeGeloest(); return; }
+  if (!app.querySelector('input.zahl.falsch')) { meldung('Gib eine Zahl ein.', ''); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Schau nochmal genau hin.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
+}
+function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
+function tippGeben() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  lauf.tippBenutzt = true; lauf.tippStufe++;
+  if (lauf.tippStufe > 2) { zeigeLoesung(); return; }
+  zeigeTipp(a.tipps[lauf.tippStufe - 1]);
+  stStand(lauf.kap, lauf.station.id).tipps++; sichern();
+  $('tippBtn').textContent = lauf.tippStufe >= 2 ? 'Lösung zeigen' : 'Noch ein Tipp';
+}
+function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
+function zeigeLoesung() {
+  const a = lauf.aufgabe; lauf.loesung = true;
+  if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
+  if (a.art === 'tor') lauf.tor.setze(lauf.tor.code, true);
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (parseZahl(inp.value) !== f.ans) { $('l' + i).textContent = 'richtig: ' + f.ans; inp.classList.add('falsch'); } inp.readOnly = true; });
+  $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  abschliessen();
+}
+// Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
+function wahlFalsch(info) { lauf.loesung = true; lauf.wahlFalsch = true; lauf.wahlInfo = info || ''; }
+function aufgabeGeloest() {
+  const a = lauf.aufgabe;
+  app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
+  $('loesungBox').innerHTML = `<div class="loesung"><div>${a.loesung}</div>${a.art === 'tor' ? '' : (a.loesungBild || '')}</div>`;
+  abschliessen();
+}
+function abschliessen() {
+  lauf.fertig = true;
+  const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
+  lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
+  const st = stStand(lauf.kap, lauf.station.id);
+  st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
+  if (lauf.loesung) meldung(lauf.wahlFalsch ? `${lauf.wahlInfo ? lauf.wahlInfo + ' ' : ''}Leider falsch, die richtige Antwort ist ${lauf.aufgabe.art === 'tor' ? 'unten zu sehen' : 'markiert'}. Diese Aufgabe zählt nicht als gelöst.` : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
+  else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function weiter() {
+  lauf.nr++;
+  if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
+  zeigeRundenende();
+}
+function zeigeRundenende() {
+  const geloest = lauf.ergebnisse.filter((e) => !e.loesung).length;
+  const anhieb = lauf.ergebnisse.filter((e) => e.anhieb).length;
+  const geschafft = geloest >= GESCHAFFT;
+  const st = stStand(lauf.kap, lauf.station.id);
+  if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
+  const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
+  const auf = auftragVon(lauf.kap, lauf.station.id);
+  app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
+    <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
+    <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    <div class="knopfreihe" style="justify-content:center">
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
+      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      <a class="btn" href="#${lauf.kap}/${auf.id}">Zurück zum Auftrag</a>
+    </div></div>`;
+  if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
+  $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => startStation(lauf.kap, lauf.station, b.dataset.stufe); });
+}
+
+// ---------- Ergebnisbildschirm ----------
+// Prüfcode: einmal pro Gerät zufällig erzeugt (gleicher Schlüssel wie in den anderen Lerneinheiten).
+function geraetecode() {
+  let c = store.get('lernen-geraetecode', '');
+  if (!/^[A-Z]{3}-\d{3}$/.test(c)) {
+    const B = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+    const r = crypto.getRandomValues(new Uint32Array(4));
+    c = B[r[0] % B.length] + B[r[1] % B.length] + B[r[2] % B.length] + '-' + String(r[3] % 900 + 100);
+    store.set('lernen-geraetecode', c);
+  }
+  return c;
+}
+function zeigeErgebnis(kap) {
+  const K = KAPITEL[kap];
+  document.title = `Ergebnis: ${K.titel}`;
+  let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
+  const zeilen = K.stationen.map((s) => {
+    const st = stStand(kap, s.id);
+    sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
+    STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
+    return `<div class="e-zeile"><span class="name">${s.titel}</span>
+      <span class="e-stufen">${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}" title="${x}">${st.stufen[x] ? '✓' : x[0].toUpperCase()}</span>`).join('')}</span></div>`;
+  }).join('');
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis: ${K.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe">
+      <div><b>${K.auftraege.filter((a) => istErledigt(kap, a.id)).length}/${K.auftraege.length}</b>ausprobiert</div>
+      <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
+      <div><b>${sumG}/${sumA}</b>gelöst</div>
+      <div><b>${sumT}</b>Tipps</div>
+    </div>
+    <div class="e-zeilen">${zeilen}</div>
+    <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    delete stand[kap]; sichern(); zeigeErgebnis(kap);
+  };
+}
+
+// ---------- QR-Code ----------
+let qrLink = '', qrName = '';
+function zeigeQr(id, titel) {
+  // Ohne id: ganzes Kapitel (Übersicht) ohne #-Teil teilen.
+  const url = location.href.split('#')[0] + (id ? '#' + id : '');
+  let svg = '';
+  try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(url)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
+  $('qrTitel').textContent = titel;
+  $('qrBild').innerHTML = svg;
+  $('qrUrl').textContent = url.replace(/^https?:\/\//, '');
+  qrLink = url; qrName = titel;
+  $('qrKopieren').textContent = 'Link kopieren';
+  $('qrSenden').hidden = !navigator.share;
+  $('qrOverlay').hidden = false;
+}
+async function linkKopieren() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(qrLink); ok = true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = qrLink; t.setAttribute('readonly', '');
+    t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t);
+    t.select(); t.setSelectionRange(0, qrLink.length);
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    t.remove();
+  }
+  $('qrKopieren').textContent = ok ? 'Kopiert ✓' : 'Kopieren ging nicht';
+}
+$('qrKopieren').onclick = linkKopieren;
+$('qrSenden').onclick = () => { navigator.share({ title: qrName, url: qrLink }).catch(() => {}); };
+$('qrZu').onclick = () => { $('qrOverlay').hidden = true; };
+$('qrOverlay').addEventListener('click', (e) => { if (!e.target.closest('.qr, button, .url')) $('qrOverlay').hidden = true; });
+document.addEventListener('click', (e) => {
+  if (!location.hash.endsWith('/ergebnis') || !$('ergebnis')) return;
+  if (e.target.closest('#ergebnis, button, a, input, .overlay')) return;
+  location.hash = '#' + location.hash.slice(1).split('/')[0];
+});
+app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) zeigeQr(b.dataset.qr, b.dataset.titel); });
+
+// ---------- Navigation ----------
+function route() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  $('qrOverlay').hidden = true;
+  const m = h.match(/^(\d+)(?:\/(.+))?$/);
+  if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
+  else {
+    const kap = m[1], rest = m[2];
+    if (!rest) zeigeKapitel(kap);
+    else if (rest === 'merk') KAPITEL[kap].merk();
+    else if (rest === 'ergebnis') zeigeErgebnis(kap);
+    else if (KAPITEL[kap].auftraege.some((a) => a.id === rest)) zeigeAuftrag(kap, KAPITEL[kap].auftraege.find((a) => a.id === rest));
+    else {
+      const s = KAPITEL[kap].stationen.find((x) => x.id === rest);
+      if (s) startStation(kap, s); else zeigeKapitel(kap);
+    }
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
