@@ -144,6 +144,14 @@ input.zahl.falsch { border-color: var(--err); }
 .blk { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px 12px; color: #fff; font-weight: 700; font-size: 17px; line-height: 1.2;
   border-radius: 6px; border: 1px solid rgba(0,0,0,.18); position: relative; max-width: 100%; }
 .skript .blk + .blk { margin-top: -1px; }
+.cblk { display: grid; justify-items: start; margin-top: -1px; }
+.cblk .c-kopf { border-radius: 6px 6px 0 6px; min-width: 170px; }
+.c-innen { display: grid; justify-items: start; border-left: 18px solid var(--b-steuerung); min-height: 24px; }
+.c-innen > .blk:first-child, .c-innen > .cblk:first-child { margin-top: 0; }
+.c-fuss { width: 110px; height: 18px; background: var(--b-steuerung); border-radius: 0 6px 6px 6px; }
+.c-fuss.ende { border-radius: 0 0 6px 6px; }
+.blk .bed { display: inline-flex; align-items: center; gap: 6px; background: #5cb1d6; color: #fff; padding: 3px 12px; border-radius: 6px; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); }
+.btn.wahl .cblk, .btn.wahl .skript { text-align: left; }
 .blk.hat { border-radius: 22px 22px 6px 6px; padding-top: 12px; min-width: 200px; }
 .blk.ereignis { background: var(--b-ereignis); color: #2a1d00; }
 .blk.bewegung { background: var(--b-bewegung); }
@@ -259,6 +267,11 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // Ein Block ist ein Objekt { t: Art, ... }. blockHtml zeichnet ihn, beschreibe sagt in Worten, was er tut.
 const FLAGGE = '<svg class="flagge" viewBox="0 0 24 24" aria-label="grüne Flagge"><path d="M5 3v19" stroke="#166534" stroke-width="2.5"/><path d="M6 4c4-2 7 2 13 0v9c-6 2-9-2-13 0z" fill="#22c55e" stroke="#166534" stroke-width="1.5"/></svg>';
 const ein = (v, wahl) => `<span class="ein${wahl ? ' wahl' : ''}">${esc(v)}</span>`;
+const STOPP = '<svg class="flagge" viewBox="0 0 24 24" aria-label="Stoppschild"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/></svg>';
+// Bedingung (sechseckig wie in Scratch): Name einer Figur oder „Rand“
+const bedHtml = (name) => `<span class="bed">wird ${ein(name === 'Rand' ? 'Rand' : name, true)} berührt?</span>`;
+// Schleife als C-Block: Kopf, eingerückter Inhalt, Fuß
+const cHtml = (kopf, innen, ohneFuss) => `<div class="cblk"><div class="blk steuerung c-kopf">${kopf}</div><div class="c-innen">${(innen || []).map(blockHtml).join('') || '<span class="c-leer"></span>'}</div><div class="c-fuss${ohneFuss ? ' ende' : ''}"></div></div>`;
 function blockHtml(b) {
   switch (b.t) {
     case 'flagge': return `<div class="blk ereignis hat">Wenn ${FLAGGE} angeklickt wird</div>`;
@@ -276,6 +289,11 @@ function blockHtml(b) {
     case 'verstecke': return '<div class="blk aussehen">verstecke dich</div>';
     case 'bild': return `<div class="blk aussehen">wechsle zu Bühnenbild ${ein(b.name, true)}</div>`;
     case 'gehezu': return `<div class="blk bewegung">gehe zu x: ${ein(b.x)} y: ${ein(b.y)}</div>`;
+    case 'pralle': return '<div class="blk bewegung">pralle vom Rand ab</div>';
+    case 'drehtyp': return `<div class="blk bewegung">setze Drehtyp auf ${ein('links-rechts', true)}</div>`;
+    case 'wiederhole': return cHtml(`wiederhole ${ein(b.n)} mal`, b.innen);
+    case 'fortlaufend': return cHtml('wiederhole fortlaufend', b.innen, true);
+    case 'bis': return cHtml(`wiederhole bis ${bedHtml(b.bed)}`, b.innen);
   }
   return '';
 }
@@ -296,6 +314,11 @@ function beschreibe(b) {
     case 'verstecke': return 'versteckt sich';
     case 'bild': return `wechselt zum Bühnenbild „${b.name}“`;
     case 'gehezu': return `springt an die Stelle x: ${b.x}, y: ${b.y}`;
+    case 'pralle': return 'prallt am Rand ab';
+    case 'drehtyp': return 'dreht sich nur noch nach links und rechts';
+    case 'wiederhole': return `wiederholt ${b.n}-mal: ${b.innen.map(beschreibe).join(', ')}`;
+    case 'fortlaufend': return `wiederholt immer wieder: ${b.innen.map(beschreibe).join(', ')}`;
+    case 'bis': return `wiederholt, bis ${b.bed === 'Rand' ? 'der Rand' : b.bed} berührt wird: ${b.innen.map(beschreibe).join(', ')}`;
   }
   return '';
 }
@@ -338,27 +361,44 @@ function zeigeFigur(el, z) {
   f.style.left = ((z.x + 240) / 480 * 100) + '%'; f.style.top = ((180 - z.y) / 360 * 100) + '%';
   const svg = f.querySelector('svg'); const neu = document.createElement('div'); neu.innerHTML = roboSvg(z.kostuem);
   if (f.dataset.k !== z.kostuem) { svg.replaceWith(neu.firstChild); f.dataset.k = z.kostuem; }
-  f.querySelector('svg').style.transform = `rotate(${z.dir - 90}deg)`;
+  // Drehtyp „links-rechts“: nur spiegeln statt drehen
+  f.querySelector('svg').style.transform = z.lr ? (((z.dir % 360) + 360) % 360 > 180 ? 'scaleX(-1)' : 'none') : `rotate(${z.dir - 90}deg)`;
 }
 function blase(el, text, ton) { const b = el.querySelector('.blase'); if (text === null) { b.hidden = true; return; } b.textContent = text; b.className = 'blase' + (ton ? ' ton' : ''); b.hidden = false; }
 let laufNr = 0;
+// Rand der Bühne (Robo ist etwa 90 breit, deshalb nicht ganz bis ±240)
+const RAND_X = 195, RAND_Y = 140;
+const amRand = (z) => Math.abs(z.x) >= RAND_X || Math.abs(z.y) >= RAND_Y;
 async function abspielen(bl, buehneEl, skriptEl) {
   const nr = ++laufNr; const z = Object.assign({}, START);
   blase(buehneEl, null); zeigeFigur(buehneEl, z); await pause(300);
-  const bloecke = skriptEl ? skriptEl.querySelectorAll('.blk') : [];
-  for (let i = 0; i < bl.length; i++) {
-    if (nr !== laufNr || !buehneEl.isConnected) return;
-    bloecke.forEach((x, j) => x.classList.toggle('aktiv', j === i));
-    const b = bl[i];
+  const bloecke = skriptEl ? [...skriptEl.querySelectorAll('.blk')] : [];
+  // Blöcke in Zeichen-Reihenfolge durchnummerieren (Schleifenkopf vor seinem Inhalt)
+  let idx = 0; const nr2 = new Map();
+  const nummer = (liste) => liste.forEach((b) => { nr2.set(b, idx++); if (b.innen) nummer(b.innen); }); nummer(bl);
+  const markiere = (b) => { const i = nr2.get(b); bloecke.forEach((x, j) => x.classList.toggle('aktiv', j === i)); };
+  const laeuft = () => nr === laufNr && buehneEl.isConnected;
+  let zaehler = 0;
+  const reihe = async (liste) => { for (const b of liste) { if (!laeuft() || ++zaehler > 600) return false; markiere(b); if (!(await tu(b))) return false; } return true; };
+  const runde = async (b) => { markiere(b); await pause(200); return reihe(b.innen); };
+  async function tu(b) {
+    if (b.t === 'wiederhole') { for (let k = 0; k < b.n; k++) if (!(await runde(b))) return false; return true; }
+    if (b.t === 'fortlaufend') { for (let k = 0; k < 60; k++) if (!(await runde(b))) return false; return true; }
+    if (b.t === 'bis') { for (let k = 0; k < 60 && !(b.bed === 'Rand' && amRand(z)); k++) if (!(await runde(b))) return false; return true; }
     if (b.t === 'sage') { blase(buehneEl, b.text); await pause(b.sek ? b.sek * 1000 : 700); if (b.sek) blase(buehneEl, null); }
-    else if (b.t === 'gehe') { const r = z.dir * Math.PI / 180; z.x = Math.max(-215, Math.min(215, z.x + b.n * 2 * Math.sin(r))); z.y = Math.max(-150, Math.min(150, z.y + b.n * 2 * Math.cos(r))); zeigeFigur(buehneEl, z); await pause(600); }
+    else if (b.t === 'gehe') { const r = z.dir * Math.PI / 180; z.x = Math.max(-RAND_X, Math.min(RAND_X, z.x + b.n * 2 * Math.sin(r))); z.y = Math.max(-RAND_Y, Math.min(RAND_Y, z.y + b.n * 2 * Math.cos(r))); zeigeFigur(buehneEl, z); await pause(Math.min(600, 300 + b.n * 6)); }
     else if (b.t === 'drehe') { z.dir += b.r ? b.g : -b.g; zeigeFigur(buehneEl, z); await pause(600); }
+    else if (b.t === 'pralle') { if (Math.abs(z.x) >= RAND_X) z.dir = -z.dir; if (Math.abs(z.y) >= RAND_Y) z.dir = 180 - z.dir; zeigeFigur(buehneEl, z); await pause(150); }
+    else if (b.t === 'drehtyp') { z.lr = true; zeigeFigur(buehneEl, z); await pause(150); }
+    else if (b.t === 'gehezu') { z.x = b.x; z.y = b.y; zeigeFigur(buehneEl, z); await pause(500); }
     else if (b.t === 'warte') { await pause(b.n * 1000); }
     else if (b.t === 'klang') { blase(buehneEl, '♪ ' + b.name, true); await pause(800); blase(buehneEl, null); }
     else if (b.t === 'kostuem') { z.kostuem = b.name; zeigeFigur(buehneEl, z); await pause(500); }
     else if (b.t === 'naechstes') { z.kostuem = z.kostuem === 'Robo-a' ? 'Robo-b' : 'Robo-a'; zeigeFigur(buehneEl, z); await pause(500); }
     else await pause(400);
+    return true;
   }
+  await reihe(bl);
   await pause(300);
   if (nr === laufNr) bloecke.forEach((x) => x.classList.remove('aktiv'));
 }
@@ -366,9 +406,10 @@ async function abspielen(bl, buehneEl, skriptEl) {
 const spielSkripte = {};
 function spielerHtml(id, bl, mitSkript = true) {
   spielSkripte[id] = bl;
-  return `<div class="spieler${mitSkript ? ' mit-skript' : ''}">${mitSkript ? `<div id="${id}-skript">${skriptHtml(bl)}</div>` : ''}<div class="buehne-spalte">${buehneHtml(id)}<button class="btn klein" type="button" data-spiel="${id}">${bl[0] && bl[0].t === 'klick' ? 'Figur anklicken' : `${FLAGGE} Grüne Flagge`}</button></div></div>`;
+  return `<div class="spieler${mitSkript ? ' mit-skript' : ''}">${mitSkript ? `<div id="${id}-skript">${skriptHtml(bl)}</div>` : ''}<div class="buehne-spalte">${buehneHtml(id)}<div class="knopfreihe"><button class="btn klein" type="button" data-spiel="${id}">${bl[0] && bl[0].t === 'klick' ? 'Figur anklicken' : `${FLAGGE} Grüne Flagge`}</button>${JSON.stringify(bl).includes('"fortlaufend"') ? `<button class="btn klein" type="button" data-stopp="${id}">${STOPP} Stopp</button>` : ''}</div></div></div>`;
 }
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-stopp]')) { laufNr++; app.querySelectorAll('.blk.aktiv').forEach((x) => x.classList.remove('aktiv')); return; }
   const b = e.target.closest('[data-spiel]'); if (!b) return;
   const id = b.dataset.spiel; const sk = $(id + '-skript');
   abspielen(spielSkripte[id], $(id), sk ? sk.querySelector('.skript') : null);
@@ -382,7 +423,7 @@ const EINHEIT = {
   kapitel: [
     { nr: '1', titel: 'Erste Schritte', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
     { nr: '2', titel: 'Figuren spielen Theater', text: 'Gespräche, Nachrichten, Auftritte und das Startbild.', aktiv: true },
-    { nr: '3', titel: 'Wiederholungen', text: 'Warten und Wiederholungen.', aktiv: false },
+    { nr: '3', titel: 'Wiederholungen', text: 'Schleifen mit fester Anzahl, ohne Ende und bis etwas passiert.', aktiv: true },
     { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
   ]
 };
@@ -1195,9 +1236,404 @@ function zeigeMerk2() {
   <a class="btn primaer" href="#2">Zurück zu den Aufträgen</a>`;
 }
 
+// =====================================================================
+// ---------- Teil 3: Wiederholungen ----------
+// =====================================================================
+const W = (n, innen) => ({ t: 'wiederhole', n, innen });
+const FORT = (innen) => ({ t: 'fortlaufend', innen });
+const BIS = (bed, innen) => ({ t: 'bis', bed, innen });
+const FL = { t: 'flagge' };
+const ZIELE = ['Seestern', 'Schatz', 'Apfel', 'Ball'];
+const sk = (bl, titel) => skriptHtml(bl, titel);
+const sekunden = (n) => `${n} Sekunde${n === 1 ? '' : 'n'}`;
+
+// ---------- Teil 3, Station 1: Wiederholungen zählen ----------
+function neuZaehlen(stufe) {
+  const id = 'b' + Date.now();
+  if (stufe === 'leicht') {
+    const typ = pick(['schritte', 'sagen', 'klang']); const n = rnd(2, 5);
+    if (typ === 'schritte') {
+      const s = pick([5, 10, 20]); const extra = pick([[], [{ t: 'warte', n: 1 }], [AKTION.klang()]]);
+      const bl = [FL, W(n, shuffle([{ t: 'gehe', n: s }, ...extra]))];
+      return {
+        art: 'felder', typ, darst: sk(bl), text: 'Wie viele Schritte geht die Figur insgesamt?', felder: [{ label: 'Schritte', ans: n * s }],
+        tipps: [`Alles in der Klammer passiert ${n}-mal.`, `Rechne ${n} · ${s}.`],
+        loesung: `${n} · ${s} = <b>${n * s}</b> Schritte.`, loesungBild: spielerHtml(id, bl, false)
+      };
+    }
+    if (typ === 'sagen') {
+      const [x, y] = ziehe(SAETZE, 2); const innen = Math.random() < 0.6;
+      const bl = [FL, { t: 'sage', text: y, sek: 1 }, W(n, [{ t: 'sage', text: x, sek: 1 }, { t: 'gehe', n: 10 }])];
+      const ans = innen ? n : 1; const frage = innen ? x : y;
+      return {
+        art: 'felder', typ: typ + innen, darst: sk(bl), text: `Wie oft sagt die Figur „${frage}“?`, felder: [{ label: 'Mal', ans }],
+        tipps: ['Nur was in der Klammer der Wiederholung liegt, passiert mehrmals.', `Liegt „sage ${frage}“ in der Klammer oder darüber?`],
+        loesung: innen ? `„${x}“ liegt in der Wiederholung, also <b>${n}-mal</b>.` : `„${y}“ liegt über der Wiederholung, also nur <b>1-mal</b>.`
+      };
+    }
+    const kl = pick(KLAENGE); const bl = [FL, { t: 'klang', name: kl }, W(n, [{ t: 'klang', name: kl }, AKTION.drehe()])];
+    return {
+      art: 'felder', typ, darst: sk(bl), text: `Wie oft hört man den Klang „${kl}“?`, felder: [{ label: 'Mal', ans: n + 1 }],
+      tipps: ['Es gibt einen Klang-Block vor der Wiederholung und einen in der Klammer.', `Der in der Klammer klingt ${n}-mal. Dazu kommt der davor.`],
+      loesung: `1 + ${n} = <b>${n + 1}</b>-mal.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['gemischt', 'zeit', 'drehung']);
+    if (typ === 'gemischt') {
+      const a = pick([10, 20, 30]); const b = pick([5, 10, 20]); const s = pick([5, 10]); const n = rnd(3, 6);
+      const bl = [FL, { t: 'gehe', n: a }, W(n, [{ t: 'gehe', n: s }, AKTION.klang()]), { t: 'gehe', n: b }];
+      const ans = a + n * s + b;
+      return {
+        art: 'felder', typ, darst: sk(bl), text: 'Wie viele Schritte geht die Figur insgesamt?', felder: [{ label: 'Schritte', ans }],
+        tipps: ['Zähle die Blöcke vor, in und nach der Wiederholung getrennt.', `In der Wiederholung: ${n} · ${s}. Davor ${a}, danach ${b}.`],
+        loesung: `${a} + ${n} · ${s} + ${b} = <b>${ans}</b> Schritte.`, loesungBild: spielerHtml(id, bl, false)
+      };
+    }
+    if (typ === 'zeit') {
+      const w = pick([1, 2]); const s = pick([1, 2]); const n = rnd(2, 4); const v = pick([1, 2, 3]);
+      const bl = [FL, { t: 'warte', n: v }, W(n, [{ t: 'sage', text: pick(SAETZE), sek: s }, { t: 'warte', n: w }, AKTION.gehe()])];
+      const ans = v + n * (s + w);
+      return {
+        art: 'felder', typ, darst: sk(bl), text: 'Wie viele Sekunden dauert das Skript? Zähle nur Blöcke mit einer Zeitangabe.', felder: [{ label: 'Sekunden', ans }],
+        tipps: ['Ein Durchlauf der Wiederholung dauert so lange wie „sage“ und „warte“ darin zusammen.', `Ein Durchlauf: ${s} + ${w} = ${s + w} Sekunden. Das ${n}-mal, dazu ${v} davor.`],
+        loesung: `${v} + ${n} · (${s} + ${w}) = <b>${ans}</b> Sekunden.`
+      };
+    }
+    const [n, g] = pick([[4, 90], [3, 120], [6, 60], [2, 90], [3, 30], [4, 45], [5, 15], [2, 45]]);
+    const bl = [FL, W(n, [{ t: 'drehe', r: true, g }, { t: 'warte', n: 1 }])];
+    return {
+      art: 'felder', typ, darst: sk(bl), text: 'Um wie viel Grad hat sich die Figur am Ende insgesamt nach rechts gedreht?', felder: [{ label: 'Grad', ans: n * g }],
+      tipps: [`Jeder Durchlauf dreht um ${g} Grad.`, `Rechne ${n} · ${g}.`],
+      loesung: `${n} · ${g} = <b>${n * g}</b> Grad.${n * g === 360 ? ' Die Figur schaut also wieder in die Anfangsrichtung.' : ''}`, loesungBild: spielerHtml(id, bl, false)
+    };
+  }
+  const typ = pick(['umkehr', 'vieleck', 'verschachtelt']);
+  if (typ === 'umkehr') {
+    const s = pick([5, 10, 20, 25]); const n = rnd(3, 10);
+    return {
+      art: 'felder', typ, darst: sk([FL, W('?', [{ t: 'gehe', n: s }])]), text: `Die Figur soll insgesamt <b>${n * s} Schritte</b> gehen. Welche Zahl gehört in die Wiederholung?`, felder: [{ label: 'Anzahl', ans: n }],
+      tipps: [`Jeder Durchlauf sind ${s} Schritte.`, `Wie oft passt ${s} in ${n * s}? Rechne ${n * s} : ${s}.`],
+      loesung: `${n * s} : ${s} = <b>${n}</b>.`
+    };
+  }
+  if (typ === 'vieleck') {
+    const [form, n] = pick([['Quadrat', 4], ['Dreieck', 3], ['Sechseck', 6], ['Fünfeck', 5], ['Achteck', 8]]); const g = 360 / n; const fragZahl = Math.random() < 0.5;
+    const bl = [FL, W(fragZahl ? '?' : n, [{ t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: fragZahl ? g : '?' }])];
+    return {
+      art: 'felder', typ: typ + fragZahl, darst: sk(bl),
+      text: `Die Figur soll ein <b>${form}</b> laufen und am Ende wieder in die Anfangsrichtung schauen. ${fragZahl ? 'Welche Zahl gehört in die Wiederholung?' : 'Um wie viel Grad muss sie sich an jeder Ecke drehen?'}`,
+      felder: [{ label: fragZahl ? 'Anzahl' : 'Grad', ans: fragZahl ? n : g }],
+      tipps: ['Einmal ganz herum sind 360 Grad. Die Drehungen an allen Ecken ergeben zusammen genau 360 Grad.', fragZahl ? `Wie oft passt ${g} in 360?` : `Ein ${form} hat ${n} Ecken. Rechne 360 : ${n}.`],
+      loesung: fragZahl ? `360 : ${g} = <b>${n}</b>. Ein ${form} hat ${n} Seiten.` : `360 : ${n} = <b>${g}</b> Grad.`
+    };
+  }
+  const a = rnd(2, 4); const b = rnd(2, 3); const s = pick([5, 10]);
+  const bl = [FL, W(a, [W(b, [{ t: 'gehe', n: s }]), { t: 'drehe', r: true, g: 90 }])];
+  return {
+    art: 'felder', typ, darst: sk(bl), text: 'Hier steckt eine Wiederholung in einer Wiederholung. Wie viele Schritte geht die Figur insgesamt?', felder: [{ label: 'Schritte', ans: a * b * s }],
+    tipps: [`Die innere Wiederholung macht bei jedem Durchlauf ${b} · ${s} = ${b * s} Schritte.`, `Die äußere Wiederholung läuft ${a}-mal. Rechne ${a} · ${b * s}.`],
+    loesung: `${a} · ${b} · ${s} = <b>${a * b * s}</b> Schritte.`
+  };
+}
+
+// ---------- Teil 3, Station 2: Blöcke sparen ----------
+const verdopple = (muster, n) => Array.from({ length: n }, () => muster).flat();
+function anders(muster) { const i = rnd(0, muster.length - 1); const m = muster.slice(); m[i] = aehnlich(m[i]); return m; }
+const ARTEN_MUSTER = ['gehe', 'drehe', 'klang', 'warte', 'sage', 'naechstes'];
+function neuSparen(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['kurz', 'lang', 'anzahl']);
+    if (typ === 'kurz') {
+      const k = 2; const n = rnd(2, 4); const m = neueAktionen(k, ARTEN_MUSTER);
+      const opts = [[FL, W(n, m)], [FL, W(n === 2 ? 3 : n - 1, m)], [FL, W(n, m.slice().reverse())], [FL, W(n, anders(m))]];
+      return {
+        art: 'auswahl', typ, blockWahl: true, darst: sk([FL, ...verdopple(m, n)], 'Langes Skript'), text: 'Welches kurze Skript macht genau dasselbe wie das lange?',
+        optionen: shuffle(ziehe(opts.slice(1), 2).concat([opts[0]]).map((o) => ({ html: sk(o), ok: o === opts[0] }))),
+        tipps: ['Suche im langen Skript die Blöcke, die sich wiederholen. Wie viele sind es, und wie oft kommen sie?', `Es wiederholen sich ${k} Blöcke. Zähle, wie oft sie hintereinander kommen.`],
+        loesung: sk(opts[0]) + `Die ${k} Blöcke kommen <b>${n}-mal</b> in derselben Reihenfolge.`
+      };
+    }
+    if (typ === 'lang') {
+      const n = rnd(2, 3); const m = neueAktionen(2, ARTEN_MUSTER);
+      const opts = [[FL, ...verdopple(m, n)], [FL, ...verdopple(m, n + 1)], [FL, ...verdopple(m.slice().reverse(), n)], [FL, ...m, ...verdopple(anders(m), n - 1)]];
+      return {
+        art: 'auswahl', typ, blockWahl: true, darst: sk([FL, W(n, m)], 'Kurzes Skript'), text: 'Welches lange Skript macht genau dasselbe wie das kurze?',
+        optionen: shuffle(ziehe(opts.slice(1), 2).concat([opts[0]]).map((o) => ({ html: sk(o), ok: o === opts[0] }))),
+        tipps: [`Die beiden Blöcke in der Klammer kommen ${n}-mal hintereinander, immer in derselben Reihenfolge.`, 'Prüfe Anzahl, Reihenfolge und jede Zahl.'],
+        loesung: sk(opts[0])
+      };
+    }
+    const k = rnd(2, 3); const n = rnd(2, 4); const m = neueAktionen(k, ARTEN_MUSTER);
+    return {
+      art: 'felder', typ, darst: `<div class="skripte">${sk([FL, ...verdopple(m, n)], 'Langes Skript')}${sk([FL, W('?', m)], 'Kurzes Skript')}</div>`,
+      text: 'Welche Zahl gehört in die Wiederholung, damit beide Skripte dasselbe machen?', felder: [{ label: 'Anzahl', ans: n }],
+      tipps: [`Im kurzen Skript stehen ${k} Blöcke in der Klammer.`, `Zähle im langen Skript, wie oft diese ${k} Blöcke hintereinander kommen.`],
+      loesung: `Die ${k} Blöcke kommen <b>${n}-mal</b> vor.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['rand', 'innen', 'lang3']);
+    const n = rnd(2, 3); const m = neueAktionen(2, ['gehe', 'drehe', 'klang', 'naechstes']); const vor = { t: 'sage', text: pick(['Los geht’s!', 'Achtung!', 'Hallo!']), sek: 1 }; const nach = { t: 'sage', text: pick(['Fertig!', 'Tschüss!', 'Geschafft!']), sek: 1 };
+    const lang = [FL, vor, ...verdopple(m, n), nach];
+    if (typ === 'rand' || typ === 'lang3') {
+      if (typ === 'lang3') { const m3 = neueAktionen(3, ARTEN_MUSTER); const n3 = 2; const l3 = [FL, ...verdopple(m3, n3)]; const ok = [FL, W(n3, m3)];
+        const opts = [ok, [FL, W(3, m3.slice(0, 2)), m3[2]], [FL, W(n3, m3.slice(0, 2)), m3[2]], [FL, W(n3 + 1, m3)]];
+        return { art: 'auswahl', typ, blockWahl: true, darst: sk(l3, 'Langes Skript'), text: 'Welches kurze Skript macht genau dasselbe? Achte darauf, wie viele Blöcke sich wiederholen.',
+          optionen: shuffle(opts.map((o) => ({ html: sk(o), ok: o === ok }))),
+          tipps: ['Suche den Teil, der sich wiederholt. Er ist hier drei Blöcke lang.', 'Lies ab dem Anfang, bis sich der erste Block wiederholt.'],
+          loesung: sk(ok) + `Drei Blöcke kommen <b>${n3}-mal</b>.` };
+      }
+      const ok = [FL, vor, W(n, m), nach];
+      const opts = [ok, [FL, W(n, [vor, ...m]), nach], [FL, vor, W(n, [...m, nach])], [FL, vor, W(n + 1, m), nach]];
+      return {
+        art: 'auswahl', typ, blockWahl: true, darst: sk(lang, 'Langes Skript'), text: 'Welches kurze Skript macht genau dasselbe wie das lange?',
+        optionen: shuffle(ziehe(opts.slice(1), 2).concat([ok]).map((o) => ({ html: sk(o), ok: o === ok }))),
+        tipps: [`„${vor.text}“ und „${nach.text}“ kommen nur einmal vor. Sie gehören nicht in die Klammer.`, 'In die Klammer kommt nur der Teil, der sich wiederholt.'],
+        loesung: sk(ok)
+      };
+    }
+    const opts = [m, [vor, ...m], [...m, nach], [m[0]]];
+    return {
+      art: 'auswahl', typ, blockWahl: true, darst: sk(lang, 'Langes Skript'), text: 'Du willst das Skript mit einer Wiederholung kürzer machen. Welche Blöcke gehören <b>in</b> die Wiederholung?',
+      optionen: shuffle(opts.map((o) => ({ html: `<div class="skript">${o.map(blockHtml).join('')}</div>`, ok: o === m }))),
+      tipps: ['In die Wiederholung kommt nur, was mehrmals hintereinander gleich vorkommt.', `„${vor.text}“ und „${nach.text}“ kommen nur einmal vor.`],
+      loesung: `<div class="skript">${m.map(blockHtml).join('')}</div>Diese Blöcke kommen ${n}-mal hintereinander.`
+    };
+  }
+  const typ = pick(['kurzZaehlen', 'fehlerLang', 'anzahlRest']);
+  if (typ === 'kurzZaehlen') {
+    const k = rnd(2, 3); const n = rnd(3, 5); const m = neueAktionen(k, ARTEN_MUSTER); const rest = rnd(0, 2); const r = neueAktionen(rest, ['sage', 'klang', 'warte']);
+    const lang = [FL, ...r, ...verdopple(m, n)]; const ans = rest + 1 + k;
+    return {
+      art: 'felder', typ, darst: sk(lang, 'Langes Skript'),
+      text: `Das lange Skript hat ${lang.length - 1} Blöcke unter dem Startblock. Du schreibst es mit einer Wiederholung kürzer. Wie viele Blöcke stehen dann unter dem Startblock? (Die Wiederholung zählt als ein Block, die Blöcke darin zählen extra.)`,
+      felder: [{ label: 'Blöcke', ans }],
+      tipps: [`Es wiederholen sich ${k} Blöcke. Davor ${rest === 1 ? 'steht 1 Block' : `stehen ${rest} Blöcke`}, die nur einmal vorkommen.`, `${rest} davor + 1 Wiederholung + ${k} in der Klammer.`],
+      loesung: `${rest} + 1 + ${k} = <b>${ans}</b> Blöcke statt ${lang.length - 1}.` + sk([FL, ...r, W(n, m)])
+    };
+  }
+  if (typ === 'fehlerLang') {
+    const n = 3; const m = neueAktionen(2, ['gehe', 'drehe', 'warte', 'klang']);
+    const ok = [FL, ...verdopple(m, n)];
+    const f1 = [FL, ...m, ...anders(m), ...m]; const f2 = [FL, ...m, ...m, m[0], m[0]]; const f3 = [FL, ...verdopple(m, n - 1), m[1], m[0]];
+    return {
+      art: 'auswahl', typ, blockWahl: true, darst: sk([FL, W(n, m)], 'Kurzes Skript'), text: 'Nur eins der langen Skripte macht genau dasselbe. Welches? Achte auf jede Zahl.',
+      optionen: shuffle([ok, f1, f2, f3].map((o) => ({ html: sk(o), ok: o === ok }))),
+      tipps: ['In jedem Durchlauf kommen dieselben Blöcke in derselben Reihenfolge mit denselben Zahlen.', 'Prüfe die Skripte Block für Block. Bei den falschen ist irgendwo ein Block anders oder vertauscht.'],
+      loesung: sk(ok)
+    };
+  }
+  const k = 3; const n = rnd(3, 5); const m = neueAktionen(k, ARTEN_MUSTER); const vor = { t: 'sage', text: 'Los geht’s!', sek: 1 }; const nach = { t: 'klang', name: pick(KLAENGE) };
+  return {
+    art: 'felder', typ, darst: `<div class="skripte">${sk([FL, vor, ...verdopple(m, n), nach], 'Langes Skript')}${sk([FL, vor, W('?', m), nach], 'Kurzes Skript')}</div>`,
+    text: 'Welche Zahl gehört in die Wiederholung?', felder: [{ label: 'Anzahl', ans: n }],
+    tipps: ['Die Blöcke oben und unten kommen nur einmal vor, sie zählen nicht mit.', `Zähle die Blöcke dazwischen und teile durch ${k}.`],
+    loesung: `${n * k} Blöcke in der Mitte, je ${k} pro Durchlauf: ${n * k} : ${k} = <b>${n}</b>.`
+  };
+}
+
+// ---------- Teil 3, Station 3: Welche Wiederholung passt? ----------
+const SITUATIONEN_W = [
+  ['Robo soll genau 5-mal in die Hände klatschen.', 'n'], ['Die Uhr soll 12-mal schlagen.', 'n'], ['Robo soll ein Quadrat laufen: 4 Seiten, 4 Ecken.', 'n'], ['Der Hase soll 3-mal hüpfen.', 'n'], ['Die Ampel soll zweimal blinken.', 'n'],
+  ['Der Fisch soll schwimmen, solange das Programm läuft.', 'fort'], ['Die Musik soll im Hintergrund ohne Ende laufen.', 'fort'], ['Die Wolken sollen immer weiter über den Himmel ziehen.', 'fort'], ['Das Licht am Leuchtturm soll die ganze Zeit blinken.', 'fort'], ['Der Ball soll endlos hin und her springen.', 'fort'],
+  ['Die Katze soll laufen, bis sie die Maus berührt.', 'bis'], ['Der Ball soll fallen, bis er den Boden berührt.', 'bis'], ['Die Biene soll fliegen, bis sie die Blume erreicht.', 'bis'], ['Robo soll laufen, bis er am Rand ankommt.', 'bis'], ['Das Auto soll fahren, bis es die Ziellinie berührt.', 'bis']
+];
+const KOPF = { n: W('…', []), fort: FORT([]), bis: BIS('…', []) };
+const ENDE_V = {
+  n: (n) => pick([`Nach ${n} Durchläufen.`, `Wenn der Inhalt ${n}-mal gelaufen ist.`, `Sobald ${n} Runden geschafft sind.`]),
+  fort: () => pick(['Gar nicht, erst beim Klick auf das Stoppschild.', 'Nie, sie läuft, bis jemand das Programm anhält.', 'Überhaupt nicht von allein.']),
+  bis: (z) => pick([`Sobald die Figur ${z === 'Rand' ? 'den Rand' : `den ${z}`} berührt.`, `Wenn ${z === 'Rand' ? 'der Rand' : `der ${z}`} berührt wird.`, `Erst wenn die Figur ${z === 'Rand' ? 'am Rand' : `beim ${z}`} ankommt.`])
+};
+const SAGT_V = {
+  n: (n) => pick([`Ja, nach ${n} Durchläufen.`, `Ja, wenn die ${n} Runden vorbei sind.`]),
+  fort: () => pick(['Nein, die Wiederholung hört nie auf.', 'Nein, die Blöcke darunter kommen nie dran.']),
+  bis: (z) => pick([`Ja, sobald ${z === 'Rand' ? 'der Rand' : `der ${z}`} berührt wird.`, `Ja, wenn die Figur ${z === 'Rand' ? 'am Rand' : `beim ${z}`} ankommt.`])
+};
+function schleifeVon(art, innen) { const n = rnd(3, 8); const z = pick(['Rand', ...ZIELE]); return { b: art === 'n' ? W(n, innen) : art === 'fort' ? FORT(innen) : BIS(z, innen), n, z }; }
+function neuPassend(stufe) {
+  if (stufe === 'leicht') {
+    const i = rnd(0, SITUATIONEN_W.length - 1); const [satz, art] = SITUATIONEN_W[i];
+    return {
+      art: 'auswahl', typ: 'sit' + i, blockWahl: true, text: `${satz}<br>Welche Wiederholung passt?`,
+      optionen: shuffle(['n', 'fort', 'bis'].map((x) => ({ html: blockHtml(KOPF[x]), ok: x === art }))),
+      tipps: ['Es gibt drei Arten: eine feste Anzahl, ohne Ende oder bis etwas passiert.', art === 'n' ? 'Hier steht eine feste Zahl.' : art === 'fort' ? 'Hier soll es nie aufhören.' : 'Hier hört es auf, wenn etwas berührt wird.'],
+      loesung: `${blockHtml(KOPF[art])}${art === 'n' ? 'Es gibt eine <b>feste Anzahl</b>.' : art === 'fort' ? 'Es soll <b>ohne Ende</b> weitergehen.' : 'Es geht, <b>bis etwas passiert</b>.'}`
+    };
+  }
+  const art = pick(['n', 'fort', 'bis']); const s = schleifeVon(art, [{ t: 'gehe', n: 10 }, ...(art !== 'n' ? [{ t: 'pralle' }].slice(0, art === 'fort' ? 1 : 0) : [])]);
+  const arg = art === 'n' ? s.n : s.z;
+  if (stufe === 'mittel') {
+    return {
+      art: 'auswahl', typ: 'auf' + art, spalte: true, darst: sk([FL, s.b]), text: 'Wann hört diese Wiederholung auf?',
+      optionen: shuffle(['n', 'fort', 'bis'].map((x) => ({ html: ENDE_V[x](x === 'n' ? (art === 'n' ? s.n : rnd(3, 8)) : x === 'bis' ? (art === 'bis' ? s.z : pick(['Rand', ...ZIELE])) : 0), ok: x === art }))),
+      tipps: ['Schau dir den orangen Kopf der Wiederholung genau an.', art === 'n' ? 'Da steht eine Zahl.' : art === 'fort' ? 'Da steht „fortlaufend“.' : 'Da steht „bis“ mit einer Frage.'],
+      loesung: `<b>${ENDE_V[art](arg)}</b>`
+    };
+  }
+  const fertig = { t: 'sage', text: pick(['Fertig!', 'Geschafft!', 'Gefunden!']), sek: 2 };
+  return {
+    art: 'auswahl', typ: 'sagt' + art, spalte: true, darst: sk([FL, s.b, fertig]), text: `Sagt die Figur irgendwann „${fertig.text}“?`,
+    optionen: shuffle(['n', 'fort', 'bis'].map((x) => ({ html: SAGT_V[x](x === 'n' ? (art === 'n' ? s.n : rnd(3, 8)) : x === 'bis' ? (art === 'bis' ? s.z : pick(['Rand', ...ZIELE])) : 0), ok: x === art }))),
+    tipps: ['Blöcke unter einer Wiederholung kommen erst dran, wenn die Wiederholung fertig ist.', 'Hört diese Wiederholung überhaupt auf? Schau dir ihren Kopf an.'],
+    loesung: art === 'fort' ? '<b>Nein.</b> „wiederhole fortlaufend“ hört nie auf, deshalb kommt der Block darunter nie dran. Darum hat dieser Block unten auch keinen Anschluss.' : `<b>Ja.</b> ${ENDE_V[art](arg)} Danach kommt der Block darunter dran.`
+  };
+}
+
+// ---------- Teil 3, Station 4: Fehler finden ----------
+function neuFehler(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['haengen', 'kopf', 'quadrat']);
+    if (typ === 'haengen') return {
+      art: 'auswahl', typ, blockWahl: true, darst: sk([FL, FORT([{ t: 'gehe', n: 10 }])], 'Fisch'), text: 'Der Fisch soll immer hin und her schwimmen. Er bleibt aber am Rand hängen. Welcher Block fehlt in der Wiederholung?',
+      optionen: shuffle([{ t: 'pralle' }, { t: 'drehe', r: true, g: 15 }, { t: 'gehezu', x: 0, y: 0 }, { t: 'warte', n: 1 }].map((x, i) => ({ html: blockHtml(x), ok: i === 0 }))),
+      tipps: ['Am Rand muss der Fisch umdrehen.', 'Der Block steht bei „Bewegung“ und hat etwas mit dem Rand zu tun.'],
+      loesung: `${blockHtml({ t: 'pralle' })} Am Rand dreht der Fisch um.`
+    };
+    if (typ === 'kopf') return {
+      art: 'auswahl', typ, blockWahl: true, darst: sk([FL, FORT([{ t: 'gehe', n: 10 }, { t: 'pralle' }])], 'Fisch'), text: 'Der Fisch schwimmt hin und her, steht auf dem Rückweg aber auf dem Kopf. Welcher Block hilft, über der Wiederholung?',
+      optionen: shuffle([{ t: 'drehtyp' }, { t: 'drehe', r: true, g: 90 }, { t: 'pralle' }, { t: 'naechstes' }].map((x, i) => ({ html: blockHtml(x), ok: i === 0 }))),
+      tipps: ['Beim Abprallen dreht sich die Figur einmal herum. Dabei kann sie auf dem Kopf landen.', 'Es gibt einen Block, mit dem sich die Figur nur noch nach links und rechts dreht.'],
+      loesung: `${blockHtml({ t: 'drehtyp' })} Dann schaut der Fisch nur noch nach links oder rechts.`
+    };
+    const [form, n] = pick([['Quadrat', 4], ['Dreieck', 3], ['Sechseck', 6]]); const falsch = n === 3 ? 2 : n - 1;
+    return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, W(falsch, [{ t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: 360 / n }])]), text: `Robo soll ein ${form} laufen. Es fehlt aber eine Seite. Was musst du ändern?`,
+      optionen: optionen(pick([`In die Wiederholung gehört eine ${n} statt ${falsch}.`, `Die Wiederholung muss ${n}-mal laufen.`]), ziehe([`Robo muss ${50 * 2} Schritte statt 50 gehen.`, `Robo muss sich um ${360 / n + 10} Grad drehen.`, 'Statt „wiederhole … mal“ braucht man „wiederhole fortlaufend“.'], 2)),
+      tipps: [`Ein ${form} hat ${n} Seiten.`, 'Jeder Durchlauf zeichnet eine Seite.'],
+      loesung: `Ein ${form} hat ${n} Seiten, also <b>wiederhole ${n} mal</b>.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['aussen', 'nie', 'innen']); const x = pick(SAETZE); const n = rnd(3, 5);
+    if (typ === 'aussen') return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, { t: 'sage', text: x, sek: 1 }, W(n, [{ t: 'gehe', n: 10 }])]), text: `Robo soll ${n}-mal „${x}“ sagen und jedes Mal ein Stück gehen. Er sagt es aber nur einmal. Was ist falsch?`,
+      optionen: optionen(pick([`„sage ${x}“ muss in die Wiederholung.`, 'Der Sprechblock liegt außerhalb der Klammer.', `„sage ${x}“ steht über der Wiederholung statt darin.`]), ziehe([`In die Wiederholung gehört eine ${n + 1}.`, 'Man braucht „wiederhole fortlaufend“.', 'Der Sprechblock muss unter die Wiederholung.', 'Robo muss mehr Schritte gehen.'], 2)),
+      tipps: ['Nur was in der Klammer liegt, wird wiederholt.', `Wo liegt „sage ${x}“?`],
+      loesung: `„sage ${x}“ liegt über der Wiederholung und kommt nur einmal. Er muss <b>in die Klammer</b>.`
+    };
+    if (typ === 'nie') return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, FORT([{ t: 'gehe', n: 10 }, { t: 'pralle' }]), { t: 'sage', text: 'Geschafft!', sek: 2 }]), text: 'Nach der Wiederholung soll Robo „Geschafft!“ sagen. Das passiert aber nie. Warum?',
+      optionen: optionen(pick(['„wiederhole fortlaufend“ hört nie auf, also kommt der Block darunter nie dran.', 'Eine Endlos-Wiederholung endet nie, der Sprechblock wird nie erreicht.']), ziehe(['Der Sprechblock braucht eine eigene grüne Flagge.', '„pralle vom Rand ab“ hält das Programm an.', 'Robo geht zu langsam.', 'Sprechblöcke funktionieren nicht nach Bewegungen.'], 2)),
+      tipps: ['Wann ist diese Wiederholung fertig?', 'Bei „wiederhole fortlaufend“ hat der Block unten keinen Anschluss. Warum wohl?'],
+      loesung: '„wiederhole fortlaufend“ <b>hört nie auf</b>. Nimm „wiederhole … mal“ oder „wiederhole bis“, dann geht es danach weiter.'
+    };
+    const y = pick(['Fertig!', 'Ende!', 'Tschüss!']);
+    return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, W(n, [{ t: 'gehe', n: 10 }, { t: 'sage', text: y, sek: 1 }])]), text: `Robo soll ${n}-mal gehen und erst <b>am Ende einmal</b> „${y}“ sagen. Er sagt es aber nach jedem Schritt. Was ist falsch?`,
+      optionen: optionen(pick([`„sage ${y}“ muss unter die Wiederholung.`, `„sage ${y}“ liegt in der Klammer, gehört aber darunter.`]), ziehe([`In die Wiederholung gehört eine 1.`, `„sage ${y}“ muss über die Wiederholung.`, 'Man braucht „wiederhole fortlaufend“.', 'Robo muss nach dem Sprechen warten.'], 2)),
+      tipps: ['Alles in der Klammer passiert bei jedem Durchlauf.', 'Was nur einmal am Ende passieren soll, gehört unter die Wiederholung.'],
+      loesung: `„sage ${y}“ gehört <b>unter</b> die Wiederholung. Dann kommt er nur einmal, wenn alle Durchläufe fertig sind.`
+    };
+  }
+  const typ = pick(['bisDauernd', 'dreieck', 'bisFalsch']); const z = pick(ZIELE);
+  if (typ === 'bisDauernd') return {
+    art: 'auswahl', typ, spalte: true, darst: sk([FL, BIS(z, [{ t: 'gehe', n: 5 }, { t: 'sage', text: 'Gefunden!', sek: 1 }])], 'Fisch'), text: `Der Fisch soll schwimmen, bis er den ${z} berührt, und dann <b>einmal</b> „Gefunden!“ sagen. Er sagt es aber dauernd beim Schwimmen. Was ist falsch?`,
+    optionen: optionen(pick(['„sage Gefunden!“ muss unter die Wiederholung.', 'Der Sprechblock liegt in der Klammer statt darunter.']), ziehe(['Man braucht „wiederhole fortlaufend“.', `Die Frage muss „wird Rand berührt?“ heißen.`, 'Der Fisch muss schneller schwimmen.', '„sage Gefunden!“ muss über die Wiederholung.'], 2)),
+    tipps: ['Alles in der Klammer passiert bei jedem Durchlauf, also bei jedem kleinen Schritt.', 'Was erst nach dem Ziel passieren soll, gehört unter die Wiederholung.'],
+    loesung: '„sage Gefunden!“ gehört <b>unter</b> die Wiederholung. Dann kommt er erst, wenn das Ziel berührt ist.'
+  };
+  if (typ === 'dreieck') {
+    const [form, n] = pick([['Dreieck', 3], ['Sechseck', 6], ['Fünfeck', 5], ['Achteck', 8]]); const g = 360 / n; const falsch = pick([60, 90, 120, 45].filter((x) => x !== g));
+    return {
+      art: 'felder', typ: typ + n, darst: sk([FL, W(n, [{ t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: falsch }])]), text: `Robo soll ein ${form} laufen, aber es wird kein geschlossenes ${form}. Um wie viel Grad muss er sich an jeder Ecke drehen?`,
+      felder: [{ label: 'Grad', ans: g }],
+      tipps: ['Nach allen Ecken hat sich Robo einmal ganz herum gedreht: 360 Grad.', `Rechne 360 : ${n}.`],
+      loesung: `360 : ${n} = <b>${g}</b> Grad.`
+    };
+  }
+  return {
+    art: 'auswahl', typ, spalte: true, darst: sk([FL, BIS('Rand', [{ t: 'gehe', n: 5 }]), { t: 'sage', text: 'Gefunden!', sek: 2 }], 'Fisch'), text: `Der Fisch soll schwimmen, bis er den ${z} berührt. Er schwimmt aber am ${z} vorbei bis zum Rand. Was ist falsch?`,
+    optionen: optionen(pick([`In der Frage muss „${z}“ statt „Rand“ stehen.`, `Die Bedingung fragt nach dem Rand, nicht nach dem ${z}.`]), ziehe(['Man braucht „wiederhole fortlaufend“.', '„sage Gefunden!“ muss in die Wiederholung.', 'Der Fisch muss mehr Schritte gehen.', 'Es fehlt „pralle vom Rand ab“.'], 2)),
+    tipps: ['Die Wiederholung hört auf, wenn die Frage im Kopf mit Ja beantwortet wird.', 'Lies die Frage im sechseckigen Feld. Wonach fragt sie?'],
+    loesung: `Die Frage muss <b>„wird ${z} berührt?“</b> heißen. Sonst schwimmt der Fisch bis zum Rand.`
+  };
+}
+
+const STATIONEN_3 = [
+  { id: 's1', titel: 'Wiederholungen zählen', text: 'Wie oft passiert was, und wie viele Schritte sind es insgesamt?', neu: neuZaehlen },
+  { id: 's2', titel: 'Blöcke sparen', text: 'Lange Skripte mit einer Wiederholung kürzer machen.', neu: neuSparen },
+  { id: 's3', titel: 'Welche Wiederholung passt?', text: 'Feste Anzahl, ohne Ende oder bis etwas passiert.', neu: neuPassend },
+  { id: 's4', titel: 'Fehler finden', text: 'Warum klappt das Skript nicht? Und wie wird es richtig?', neu: neuFehler }
+];
+const TANZ = [FL, W(4, [{ t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }, { t: 'warte', n: 1 }])];
+const HINUNDHER = [FL, { t: 'drehtyp' }, FORT([{ t: 'gehe', n: 10 }, { t: 'pralle' }])];
+const AUFTRAEGE_3 = [
+  {
+    id: 'a1', titel: 'Tanzen mit Wiederholung', kurz: 'Ein Tanzschritt, der sich wiederholt, ohne Blöcke zu kopieren.',
+    schritte: [
+      `Baue für eine Figur einen Tanzschritt: ${blockHtml(FL)}, darunter ${blockHtml({ t: 'drehe', r: true, g: 15 })}, ${blockHtml({ t: 'warte', n: 1 })}, ${blockHtml({ t: 'drehe', r: false, g: 15 })} und ${blockHtml({ t: 'warte', n: 1 })}`,
+      'Der Tanzschritt soll 4-mal hintereinander kommen. Kopiere die vier Blöcke mit <b>Duplizieren</b> (Rechtsklick oder lange drücken). Wie lang wird das Skript?',
+      `Jetzt geht es kürzer: Lösche die Kopien. Nimm aus <b>Steuerung</b> ${blockHtml(W(4, []))} und lege die vier Tanz-Blöcke in die Klammer.`,
+      'Klicke auf die <b>grüne Flagge</b>. Ändere danach die 4 in eine 10. Was passiert?',
+      `<b>Extra:</b> Lege ${blockHtml({ t: 'naechstes' })} mit in die Klammer. Dann wechselt die Figur beim Tanzen das Kostüm.`
+    ],
+    spicken: TANZ,
+    merk: `<ul>
+      <li>${blockHtml(W('10', []))} wiederholt alles, was <b>in der Klammer</b> liegt, so oft wie die Zahl sagt. Das nennt man eine <b>Wiederholung</b> oder <b>Schleife</b>.</li>
+      <li>Das spart viele Blöcke. Und die Anzahl änderst du mit einer einzigen Zahl.</li>
+      <li>Was <b>über</b> oder <b>unter</b> der Wiederholung steht, passiert nur einmal. Blöcke darunter kommen erst dran, wenn alle Durchläufe fertig sind.</li>
+    </ul>`,
+    checks: ['s1', 's2']
+  },
+  {
+    id: 'a2', titel: 'Hin und her ohne Ende', kurz: 'Ein Fisch schwimmt im Aquarium, bis man auf Stopp klickt.',
+    schritte: [
+      'Starte ein neues Projekt. Wähle unter <b>Bühnenbild wählen</b> ein Unterwasser-Bild und unter <b>Figur wählen</b> einen Fisch.',
+      `Gib dem Fisch ${blockHtml(FL)} und darunter ${blockHtml(FORT([{ t: 'gehe', n: 10 }]))}`,
+      'Klicke auf die grüne Flagge. Was passiert am Rand? Halte das Programm mit dem roten <b>Stoppschild</b> an.',
+      `Lege ${blockHtml({ t: 'pralle' })} mit in die Klammer. Jetzt schwimmt der Fisch hin und her. Steht er auf dem Rückweg auf dem Kopf?`,
+      `Setze ${blockHtml({ t: 'drehtyp' })} über die Wiederholung. <b>Extra:</b> Ein zweiter Fisch schwimmt mit einer anderen Zahl bei „gehe“.`
+    ],
+    spicken: HINUNDHER,
+    merk: `<ul>
+      <li>${blockHtml(FORT([]))} wiederholt den Inhalt <b>immer wieder, ohne Ende</b>. Erst das rote <b>Stoppschild</b> hält das Programm an.</li>
+      <li>Blöcke unter einer Endlos-Wiederholung kämen nie dran. Darum hat dieser Block unten keinen Anschluss.</li>
+      <li><b>pralle vom Rand ab</b> lässt die Figur am Rand umdrehen. Mit <b>Drehtyp links-rechts</b> bleibt sie dabei aufrecht.</li>
+    </ul>`,
+    checks: ['s3']
+  },
+  {
+    id: 'a3', titel: 'Bis zum Ziel', kurz: 'Der Fisch schwimmt, bis er etwas berührt, und dann geht es weiter.',
+    schritte: [
+      'Nimm dein Aquarium. Füge eine zweite Figur hinzu, zum Beispiel einen Seestern, und stelle ihn rechts auf die Bühne. Ziehe den Fisch nach links, auf dieselbe Höhe.',
+      `Baue für den Fisch ein neues Skript: ${blockHtml(FL)}, ${blockHtml({ t: 'gehezu', x: -180, y: 0 })} und darunter ${blockHtml(BIS('Seestern', [{ t: 'gehe', n: 5 }]))} Die Frage „wird … berührt?“ findest du bei <b>Fühlen</b> (hellblau). Ziehe sie in das Sechseck.`,
+      `Hänge <b>unter</b> die Wiederholung ${blockHtml({ t: 'sage', text: 'Gefunden!', sek: 2 })}`,
+      'Klicke auf die grüne Flagge. Ziehe danach den Seestern an eine andere Stelle auf derselben Höhe und starte noch einmal.',
+      '<b>Extra:</b> Ändere die 5 bei „gehe“ in eine 20. Wo bleibt der Fisch jetzt stehen?'
+    ],
+    spickenMehr: [[FL, { t: 'gehezu', x: -180, y: 0 }, BIS('Seestern', [{ t: 'gehe', n: 5 }]), { t: 'sage', text: 'Gefunden!', sek: 2 }]], spickenTitel: ['Fisch'],
+    merk: `<ul>
+      <li>${blockHtml(BIS('Seestern', []))} wiederholt so lange, <b>bis</b> die Frage im Sechseck mit Ja beantwortet wird. So eine Frage heißt <b>Bedingung</b>.</li>
+      <li>Danach geht es mit den Blöcken <b>unter</b> der Wiederholung weiter.</li>
+      <li>Drei Arten von Wiederholungen: <b>… mal</b> (feste Anzahl), <b>fortlaufend</b> (ohne Ende) und <b>bis</b> (bis etwas passiert).</li>
+    </ul>`,
+    checks: ['s4']
+  }
+];
+function zeigeMerk3() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3" style="text-decoration:none">‹ Wiederholungen</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Drei Arten von Wiederholungen</h3>
+    <ul>
+      <li>Eine <b>Wiederholung</b> (auch <b>Schleife</b>) führt die Blöcke in ihrer Klammer mehrmals aus. Das spart Blöcke.</li>
+      <li><b>wiederhole … mal</b>: eine feste Anzahl, zum Beispiel 4-mal für ein Quadrat.</li>
+      <li><b>wiederhole fortlaufend</b>: ohne Ende, bis man auf das Stoppschild klickt. Blöcke darunter kommen nie dran.</li>
+      <li><b>wiederhole bis</b>: so lange, bis die Bedingung erfüllt ist, zum Beispiel „wird Rand berührt?“. Danach geht es weiter.</li>
+      <li>Was über oder unter der Wiederholung steht, passiert nur einmal.</li>
+    </ul>
+  </div>
+  <div class="karte"><h3>Tanzen: wiederhole 4 mal</h3><p class="muted klein">Klicke auf die grüne Flagge. Der Block, der gerade dran ist, leuchtet gelb.</p>${spielerHtml('merk3a', TANZ)}</div>
+  <div class="karte"><h3>Hin und her: wiederhole fortlaufend</h3><p class="muted klein">Robo läuft hin und her, bis du auf Stopp klickst.</p>${spielerHtml('merk3b', HINUNDHER)}</div>
+  <a class="btn primaer" href="#3">Zurück zu den Aufträgen</a>`;
+  initBuehnen();
+}
+
 const KAPITEL = {
   '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 },
-  '2': { titel: 'Figuren spielen Theater', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 }
+  '2': { titel: 'Figuren spielen Theater', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 },
+  '3': { titel: 'Wiederholungen', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
