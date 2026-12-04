@@ -158,6 +158,10 @@ input.zahl.falsch { border-color: var(--err); }
 .blk.aussehen { background: var(--b-aussehen); }
 .blk.klang { background: var(--b-klang); }
 .blk.steuerung { background: var(--b-steuerung); color: #2a1700; }
+.blk.variable { background: #ff8c1a; color: #2a1200; }
+.blk .op { display: inline-flex; align-items: center; gap: 5px; background: #59c059; color: #fff; padding: 3px 10px; border-radius: 999px; }
+.blk .bed.op-bed { background: #59c059; }
+.blk .var { background: #ff8c1a; color: #2a1200; border-radius: 999px; padding: 1px 10px; }
 .blk .ein { background: #fff; color: #1f2937; border-radius: 999px; padding: 1px 10px; font-weight: 700; min-width: 28px; text-align: center; }
 .blk .ein.wahl::after { content: " ▾"; font-size: .8em; }
 .flagge { width: 22px; height: 22px; display: inline-block; vertical-align: middle; flex-shrink: 0; }
@@ -256,7 +260,7 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ziehe = (arr, n) => shuffle(arr).slice(0, n);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function parseZahl(s) { const t = String(s).trim().replace(',', '.'); if (!/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); }
+function parseZahl(s) { const t = String(s).trim().replace(',', '.').replace(/^[−–]/, '-').replace(/\s+/g, ''); if (!/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); }
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -269,7 +273,10 @@ const FLAGGE = '<svg class="flagge" viewBox="0 0 24 24" aria-label="grüne Flagg
 const ein = (v, wahl) => `<span class="ein${wahl ? ' wahl' : ''}">${esc(v)}</span>`;
 const STOPP = '<svg class="flagge" viewBox="0 0 24 24" aria-label="Stoppschild"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/></svg>';
 // Bedingung (sechseckig wie in Scratch): Name einer Figur oder „Rand“
-const bedHtml = (name) => `<span class="bed">wird ${ein(name === 'Rand' ? 'Rand' : name, true)} berührt?</span>`;
+// Bedingung: Name (berührt?) oder Vergleich { v: Variable, op: '>', w: Zahl }
+const varHtml = (v) => `<span class="var">${esc(v)}</span>`;
+const bedHtml = (bed) => (typeof bed === 'object' ? `<span class="bed op-bed">${varHtml(bed.v)} ${esc(bed.op)} ${ein(bed.w)}</span>` : `<span class="bed">wird ${ein(bed, true)} berührt?</span>`);
+const zufHtml = (a, b) => `<span class="op">Zufallszahl von ${ein(a)} bis ${ein(b)}</span>`;
 // Schleife als C-Block: Kopf, eingerückter Inhalt, Fuß
 const cHtml = (kopf, innen, ohneFuss) => `<div class="cblk"><div class="blk steuerung c-kopf">${kopf}</div><div class="c-innen">${(innen || []).map(blockHtml).join('') || '<span class="c-leer"></span>'}</div><div class="c-fuss${ohneFuss ? ' ende' : ''}"></div></div>`;
 function blockHtml(b) {
@@ -294,6 +301,15 @@ function blockHtml(b) {
     case 'wiederhole': return cHtml(`wiederhole ${ein(b.n)} mal`, b.innen);
     case 'fortlaufend': return cHtml('wiederhole fortlaufend', b.innen, true);
     case 'bis': return cHtml(`wiederhole bis ${bedHtml(b.bed)}`, b.innen);
+    case 'falls': return cHtml(`falls ${bedHtml(b.bed)} dann`, b.innen);
+    case 'taste': return `<div class="blk ereignis hat">Wenn Taste ${ein(b.taste, true)} gedrückt wird</div>`;
+    case 'aenderex': return `<div class="blk bewegung">ändere x um ${typeof b.n === 'object' ? zufHtml(b.n.a, b.n.b) : ein(b.n)}</div>`;
+    case 'aenderey': return `<div class="blk bewegung">ändere y um ${ein(b.n)}</div>`;
+    case 'zufallGehe': return `<div class="blk bewegung">gehe zu x: ${zufHtml(b.a, b.b)} y: ${ein(b.y)}</div>`;
+    case 'maus': return `<div class="blk bewegung">gehe zu ${ein('Mauszeiger', true)}</div>`;
+    case 'setzeVar': return `<div class="blk variable">setze ${ein(b.v, true)} auf ${ein(b.w)}</div>`;
+    case 'aendereVar': return `<div class="blk variable">ändere ${ein(b.v, true)} um ${ein(b.w)}</div>`;
+    case 'stoppe': return `<div class="blk steuerung">stoppe ${ein('alles', true)}</div>`;
   }
   return '';
 }
@@ -319,6 +335,8 @@ function beschreibe(b) {
     case 'wiederhole': return `wiederholt ${b.n}-mal: ${b.innen.map(beschreibe).join(', ')}`;
     case 'fortlaufend': return `wiederholt immer wieder: ${b.innen.map(beschreibe).join(', ')}`;
     case 'bis': return `wiederholt, bis ${b.bed === 'Rand' ? 'der Rand' : b.bed} berührt wird: ${b.innen.map(beschreibe).join(', ')}`;
+    case 'setzeVar': return `setzt ${b.v} auf ${b.w}`;
+    case 'aendereVar': return `ändert ${b.v} um ${b.w}`;
   }
   return '';
 }
@@ -424,7 +442,7 @@ const EINHEIT = {
     { nr: '1', titel: 'Erste Schritte', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
     { nr: '2', titel: 'Figuren spielen Theater', text: 'Gespräche, Nachrichten, Auftritte und das Startbild.', aktiv: true },
     { nr: '3', titel: 'Wiederholungen', text: 'Schleifen mit fester Anzahl, ohne Ende und bis etwas passiert.', aktiv: true },
-    { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
+    { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“, Zufall und Variablen.', aktiv: true }
   ]
 };
 const STUFEN = ['leicht', 'mittel', 'schwer'];
@@ -1630,10 +1648,425 @@ function zeigeMerk3() {
   initBuehnen();
 }
 
+// =====================================================================
+// ---------- Teil 4: Ein eigenes Spiel ----------
+// =====================================================================
+const TASTEN = { rechts: 'Pfeil nach rechts', links: 'Pfeil nach links', oben: 'Pfeil nach oben', unten: 'Pfeil nach unten' };
+const RICHTUNG_TEXT = { rechts: 'nach rechts', links: 'nach links', oben: 'nach oben', unten: 'nach unten' };
+const tasteBl = (r, n) => [{ t: 'taste', taste: TASTEN[r] }, r === 'rechts' || r === 'links' ? { t: 'aenderex', n: r === 'rechts' ? n : -n } : { t: 'aenderey', n: r === 'oben' ? n : -n }];
+const FALLS = (bed, innen) => ({ t: 'falls', bed, innen });
+const SETZE = (v, w) => ({ t: 'setzeVar', v, w });
+const AENDERE = (v, w) => ({ t: 'aendereVar', v, w });
+const DINGE = ['Apfel', 'Stern', 'Ball', 'Käse'];
+const VARS = ['Punkte', 'Leben', 'Zähler', 'Sterne'];
+
+// ---------- Teil 4, Station 1: Steuern mit Tasten ----------
+function neuSteuern(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['taste', 'welcheTaste', 'xy']); const r = pick(Object.keys(TASTEN));
+    if (typ === 'taste') {
+      // Skript mit verwirrender Taste: Taste und Wirkung passen nicht immer zusammen
+      const w = Math.random() < 0.6 ? r : pick(Object.keys(TASTEN).filter((x) => x !== r)); const n = pick([5, 10, 20]);
+      const bl = [{ t: 'taste', taste: TASTEN[r] }, tasteBl(w, n)[1]];
+      return {
+        art: 'auswahl', typ: typ + w, spalte: true, darst: sk(bl), text: `Was passiert, wenn man die Taste „${TASTEN[r]}“ drückt?`,
+        optionen: Object.keys(TASTEN).map((x) => ({ html: `Die Figur bewegt sich ${n} Schritte ${RICHTUNG_TEXT[x]}.`, ok: x === w })),
+        tipps: ['Entscheidend ist der blaue Block unter dem Startblock, nicht der Name der Taste.', 'x ist links und rechts: größer = rechts. y ist oben und unten: größer = oben.'],
+        loesung: `Die Figur bewegt sich <b>${RICHTUNG_TEXT[w]}</b>: ${w === 'rechts' || w === 'links' ? 'x' : 'y'} wird ${w === 'rechts' || w === 'oben' ? 'größer' : 'kleiner'}.`
+      };
+    }
+    if (typ === 'welcheTaste') {
+      return {
+        art: 'auswahl', typ: typ + r, blockWahl: true, text: `Die Figur soll sich ${RICHTUNG_TEXT[r]} bewegen, wenn man die passende Pfeiltaste drückt. Welches Skript ist richtig?`,
+        optionen: shuffle([[r, r], [r, { rechts: 'links', links: 'rechts', oben: 'unten', unten: 'oben' }[r]], [pick(Object.keys(TASTEN).filter((x) => x !== r)), r]].map(([k, w], i) => ({ html: sk([{ t: 'taste', taste: TASTEN[k] }, tasteBl(w, 10)[1]]), ok: i === 0 }))),
+        tipps: ['Prüfe zwei Dinge: die Taste im Startblock und die Zahl im blauen Block.', `${RICHTUNG_TEXT[r][0].toUpperCase() + RICHTUNG_TEXT[r].slice(1)} heißt: ${r === 'rechts' || r === 'links' ? 'x' : 'y'} wird ${r === 'rechts' || r === 'oben' ? 'größer, also eine positive Zahl' : 'kleiner, also eine Zahl mit Minus'}.`],
+        loesung: sk(tasteBl(r, 10))
+      };
+    }
+    return {
+      art: 'auswahl', typ: typ + r, spalte: true, text: `Die Figur bewegt sich ${RICHTUNG_TEXT[r]}. Was passiert mit ihrer Position?`,
+      optionen: shuffle([['x', 'größer'], ['x', 'kleiner'], ['y', 'größer'], ['y', 'kleiner']].map(([a, b]) => ({ html: `${a} wird ${b}.`, ok: a === (r === 'rechts' || r === 'links' ? 'x' : 'y') && b === (r === 'rechts' || r === 'oben' ? 'größer' : 'kleiner') }))),
+      tipps: ['Die Bühne ist wie ein Koordinatensystem. Die Mitte ist x: 0, y: 0.', 'x zählt nach rechts hoch, y zählt nach oben hoch.'],
+      loesung: `<b>${r === 'rechts' || r === 'links' ? 'x' : 'y'} wird ${r === 'rechts' || r === 'oben' ? 'größer' : 'kleiner'}.</b> Rechts und oben werden die Zahlen größer.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['x', 'y', 'gemischt']); const a = pick([5, 10, 20]); const b = pick([5, 10, 20]);
+    const start = pick([-100, -50, 0, 50, 100]); const k = rnd(2, 5); const m = rnd(1, 3);
+    const [plus, minus, achse] = typ === 'y' ? ['oben', 'unten', 'y'] : ['rechts', 'links', 'x'];
+    const skripte = [tasteBl(plus, a), tasteBl(minus, b)]; if (typ === 'gemischt') skripte.push(tasteBl('oben', 10));
+    const ans = start + k * a - m * b;
+    return {
+      art: 'felder', typ, darst: `<div class="skripte">${skripte.map((s) => sk(s)).join('')}</div>`,
+      text: `Die Figur steht bei ${achse}: ${start}. Du drückst ${k}-mal „${TASTEN[plus]}“ und ${m}-mal „${TASTEN[minus]}“${typ === 'gemischt' ? ' und zweimal „Pfeil nach oben“' : ''}. Bei welchem ${achse} steht sie jetzt?`,
+      felder: [{ label: achse, ans, neg: true }],
+      tipps: [`Jeder Druck auf „${TASTEN[plus]}“ ändert ${achse} um ${a}, jeder Druck auf „${TASTEN[minus]}“ um −${b}.${typ === 'gemischt' ? ' „Pfeil nach oben“ ändert nur y.' : ''}`, `Rechne ${start} + ${k} · ${a} − ${m} · ${b}.`],
+      loesung: `${start} + ${k} · ${a} − ${m} · ${b} = <b>${ans}</b>`
+    };
+  }
+  const typ = pick(['wieOft', 'beides', 'zurueck']);
+  if (typ === 'wieOft') {
+    const a = pick([5, 10, 20]); const start = pick([-150, -100, -50]); const k = rnd(3, 10); const ziel = start + k * a;
+    return {
+      art: 'felder', typ, darst: sk(tasteBl('rechts', a)), text: `Die Figur steht bei x: ${start} und soll zum Schatz bei x: ${ziel}. Wie oft musst du „Pfeil nach rechts“ drücken?`,
+      felder: [{ label: 'Mal', ans: k }],
+      tipps: [`Der Weg ist ${ziel} − (${start}) = ${ziel - start} lang.`, `Jeder Druck sind ${a}. Rechne ${ziel - start} : ${a}.`],
+      loesung: `(${ziel} − (${start})) : ${a} = ${ziel - start} : ${a} = <b>${k}</b>`
+    };
+  }
+  if (typ === 'beides') {
+    const sx = pick([-50, 0, 50]); const sy = pick([-50, 0, 50]); const n = 10; const z = { rechts: rnd(0, 4), links: rnd(0, 3), oben: rnd(0, 4), unten: rnd(0, 3) };
+    const x = sx + (z.rechts - z.links) * n; const y = sy + (z.oben - z.unten) * n;
+    return {
+      art: 'felder', typ, darst: `<div class="skripte">${Object.keys(TASTEN).map((r) => sk(tasteBl(r, n))).join('')}</div>`,
+      text: `Die Figur steht bei x: ${sx}, y: ${sy}. Du drückst ${Object.keys(TASTEN).map((r) => `${z[r]}-mal ${r}`).join(', ')}. Wo steht sie jetzt?`,
+      felder: [{ label: 'x', ans: x, neg: true }, { label: 'y', ans: y, neg: true }],
+      tipps: ['Rechts und links ändern nur x, oben und unten nur y.', `x: ${sx} + ${z.rechts} · 10 − ${z.links} · 10. y: ${sy} + ${z.oben} · 10 − ${z.unten} · 10.`],
+      loesung: `x = <b>${x}</b>, y = <b>${y}</b>`
+    };
+  }
+  const a = pick([10, 20]); const b = pick([5, 10]); const k = rnd(2, 4);
+  return {
+    art: 'felder', typ, darst: `<div class="skripte">${sk(tasteBl('rechts', a))}${sk(tasteBl('links', b))}</div>`,
+    text: `Du drückst ${k}-mal „Pfeil nach rechts“. Wie oft musst du danach „Pfeil nach links“ drücken, damit die Figur wieder am Anfang steht?`,
+    felder: [{ label: 'Mal', ans: k * a / b }],
+    tipps: [`Nach rechts geht sie ${k} · ${a} = ${k * a}.`, `Jeder Druck nach links sind ${b}. Rechne ${k * a} : ${b}.`],
+    loesung: `${k * a} : ${b} = <b>${k * a / b}</b>`
+  };
+}
+
+// ---------- Teil 4, Station 2: falls … dann ----------
+const FALLS_BEGRIFF = {
+  ok: ['Die Blöcke darin laufen nur, wenn die Bedingung stimmt.', 'Nur wenn die Frage mit Ja beantwortet wird, passiert, was darin steht.', 'Scratch prüft die Bedingung. Stimmt sie, laufen die Blöcke darin, sonst nicht.'],
+  falsch: ['Die Blöcke darin laufen immer, aber erst später.', 'Die Blöcke darin werden so oft wiederholt, bis die Bedingung stimmt.', 'Die Figur wartet, bis die Bedingung stimmt.', 'Die Blöcke darin laufen nur, wenn die Bedingung nicht stimmt.']
+};
+function neuFalls(stufe) {
+  const ding = pick(DINGE);
+  if (stufe === 'leicht') {
+    const typ = pick(['passiert', 'begriff', 'welcherBlock']);
+    if (typ === 'passiert') {
+      const x = pick(SAETZE); const ja = Math.random() < 0.5;
+      return {
+        art: 'auswahl', typ: typ + ja, spalte: true, darst: sk([FL, FALLS(ding, [{ t: 'sage', text: x, sek: 2 }])]),
+        text: `Beim Klick auf die grüne Flagge berührt die Figur den ${ding} ${ja ? 'gerade' : '<b>nicht</b>'}. Was passiert?`,
+        optionen: [`Die Figur sagt „${x}“.`, 'Nichts passiert.', `Die Figur sagt „${x}“ immer wieder.`].map((h, i) => ({ html: h, ok: ja ? i === 0 : i === 1 })),
+        tipps: ['„falls … dann“ prüft die Bedingung genau einmal.', 'Stimmt die Bedingung, laufen die Blöcke darin. Sonst wird alles darin übersprungen.'],
+        loesung: ja ? `Die Bedingung stimmt, also sagt die Figur <b>einmal</b> „${x}“.` : 'Die Bedingung stimmt nicht, also passiert <b>nichts</b>.'
+      };
+    }
+    if (typ === 'begriff') return {
+      art: 'auswahl', typ, spalte: true, text: `Was macht dieser Block?<br>${blockHtml(FALLS(ding, []))}`,
+      optionen: optionen(pick(FALLS_BEGRIFF.ok), ziehe(FALLS_BEGRIFF.falsch, 2)),
+      tipps: ['„falls“ heißt so viel wie „wenn“.', 'Das ist keine Wiederholung. Es wird nur einmal geprüft.'],
+      loesung: 'Die Blöcke darin laufen <b>nur, wenn die Bedingung stimmt</b>. Das nennt man eine <b>Verzweigung</b>.'
+    };
+    const x = pick(['Lecker!', 'Treffer!', 'Hab dich!']);
+    return {
+      art: 'auswahl', typ, blockWahl: true, text: `Nur wenn die Figur den ${ding} berührt, soll sie „${x}“ sagen. Welcher Block passt?`,
+      optionen: shuffle([FALLS(ding, []), BIS(ding, []), FORT([]), W(2, [])].map((b, i) => ({ html: blockHtml(b), ok: i === 0 }))),
+      tipps: ['Hier soll nichts wiederholt werden. Es geht um ein „nur wenn“.', 'Der Block heißt „falls … dann“.'],
+      loesung: blockHtml(FALLS(ding, [{ t: 'sage', text: x, sek: 2 }]))
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['zahl', 'zwei', 'warumFort']);
+    if (typ === 'zahl') {
+      const v = pick(VARS); const op = pick(['>', '<', '=']); const w = rnd(3, 8); const wert = pick([w - 2, w - 1, w, w + 1, w + 2]); const x = pick(SAETZE);
+      const ja = op === '>' ? wert > w : op === '<' ? wert < w : wert === w;
+      return {
+        art: 'auswahl', typ: typ + op + ja, spalte: true, darst: sk([FL, FALLS({ v, op, w }, [{ t: 'sage', text: x, sek: 2 }])]),
+        text: `${v} hat gerade den Wert <b>${wert}</b>. Sagt die Figur „${x}“?`,
+        optionen: [`Ja, denn ${wert} ${op} ${w} stimmt.`, `Nein, denn ${wert} ${op} ${w} stimmt nicht.`].map((h, i) => ({ html: h, ok: ja ? i === 0 : i === 1 })),
+        tipps: ['Setze den Wert der Variable in die Bedingung ein.', `Prüfe: Ist ${wert} ${op === '>' ? 'größer als' : op === '<' ? 'kleiner als' : 'gleich'} ${w}?`],
+        loesung: `${wert} ${op} ${w} ${ja ? '<b>stimmt</b>, also sagt sie es.' : '<b>stimmt nicht</b>, also sagt sie nichts.'}`
+      };
+    }
+    if (typ === 'zwei') {
+      const [d1, d2] = ziehe(DINGE, 2); const [x, y] = ziehe(SAETZE, 2); const b1 = Math.random() < 0.5; const b2 = Math.random() < 0.5;
+      const richtig = b1 && b2 ? `„${x}“ und „${y}“` : b1 ? `Nur „${x}“` : b2 ? `Nur „${y}“` : 'Gar nichts';
+      return {
+        art: 'auswahl', typ: typ + b1 + b2, spalte: true, darst: sk([FL, FALLS(d1, [{ t: 'sage', text: x, sek: 1 }]), FALLS(d2, [{ t: 'sage', text: y, sek: 1 }])]),
+        text: `Die Figur berührt den ${d1} ${b1 ? '' : '<b>nicht</b> '}und den ${d2} ${b2 ? '' : '<b>nicht</b>'}. Was sagt sie?`,
+        optionen: [`„${x}“ und „${y}“`, `Nur „${x}“`, `Nur „${y}“`, 'Gar nichts'].map((h) => ({ html: h, ok: h === richtig })),
+        tipps: ['Die beiden „falls“-Blöcke werden nacheinander geprüft, jeder für sich.', `Prüfe zuerst „${d1}“, dann „${d2}“.`],
+        loesung: `<b>${richtig}</b>.`
+      };
+    }
+    return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, FORT([{ t: 'aenderey', n: -5 }, FALLS('Korb', [{ t: 'zufallGehe', a: -200, b: 200, y: 170 }])])], ding),
+      text: 'Warum steckt „falls … dann“ hier in „wiederhole fortlaufend“?',
+      optionen: optionen(pick(['Damit Scratch immer wieder prüft, ob der Korb berührt wird.', 'Sonst würde die Bedingung nur einmal am Anfang geprüft.', 'So wird bei jedem Schritt neu nachgeschaut.']), ziehe(['Damit der Apfel schneller fällt.', '„falls“ funktioniert nur in einer Wiederholung.', 'Damit der Apfel nur einmal fällt.', 'Damit der Korb sich bewegt.'], 2)),
+      tipps: ['„falls … dann“ prüft genau einmal, in dem Moment, in dem der Block dran ist.', 'Der Apfel berührt den Korb erst später. Wann muss Scratch nachschauen?'],
+      loesung: '„falls“ prüft nur einmal. In der Wiederholung wird <b>bei jedem Schritt neu geprüft</b>, ob der Korb berührt wird.'
+    };
+  }
+  const typ = pick(['zaehle', 'gleich', 'aussen']);
+  if (typ === 'zaehle' || typ === 'gleich') {
+    const v = pick(VARS); const n = rnd(5, 9); const k = rnd(2, n - 1); const op = typ === 'gleich' ? '=' : pick(['>', '<']); const kl = pick(KLAENGE);
+    let ans = 0; for (let i = 1; i <= n; i++) if (op === '>' ? i > k : op === '<' ? i < k : i === k) ans++;
+    return {
+      art: 'felder', typ: typ + op, darst: sk([FL, SETZE(v, 0), W(n, [AENDERE(v, 1), FALLS({ v, op, w: k }, [{ t: 'klang', name: kl }])])]),
+      text: `Wie oft hört man den Klang „${kl}“?`, felder: [{ label: 'Mal', ans }],
+      tipps: [`${v} zählt bei jedem Durchlauf eins weiter: 1, 2, 3, … bis ${n}.`, `Prüfe für jeden Wert von 1 bis ${n}, ob ${v} ${op} ${k} stimmt.`],
+      loesung: `${v} ist nacheinander 1 bis ${n}. Die Bedingung ${v} ${op} ${k} stimmt <b>${ans}</b>-mal.`
+    };
+  }
+  return {
+    art: 'auswahl', typ, spalte: true, darst: sk([FL, FALLS('Korb', [AENDERE('Punkte', 1)]), FORT([{ t: 'aenderey', n: -5 }])], ding),
+    text: `Der ${ding} fällt in den Korb, aber die Punkte steigen nie. Was ist falsch?`,
+    optionen: optionen(pick(['„falls“ muss in die Wiederholung, sonst wird nur einmal am Anfang geprüft.', 'Die Bedingung wird nur einmal beim Start geprüft. „falls“ gehört in die Wiederholung.']), ziehe(['Statt „falls“ braucht man „wiederhole bis“.', 'Die Punkte müssen um 10 statt um 1 steigen.', 'Der Apfel muss schneller fallen.', '„falls“ muss unter die Wiederholung.'], 2)),
+    tipps: ['Wann wird „falls“ hier geprüft? Und wo ist der Apfel zu diesem Zeitpunkt?', 'Blöcke unter „wiederhole fortlaufend“ kommen nie dran, Blöcke darüber nur einmal.'],
+    loesung: '„falls“ wird nur <b>einmal am Anfang</b> geprüft. Es gehört <b>in</b> die Wiederholung.'
+  };
+}
+
+// ---------- Teil 4, Station 3: Zufall ----------
+function neuZufall(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['bereich', 'wuerfel', 'gleich']);
+    if (typ === 'bereich') {
+      const a = pick([-200, -100, 0]); const b = a + pick([100, 200]); const drin = rnd(a + 1, b - 1); const raus = shuffle([a - pick([10, 30, 50]), b + pick([10, 30, 50]), b + 100]).slice(0, 2);
+      return {
+        art: 'auswahl', typ, darst: blockHtml({ t: 'zufallGehe', a, b, y: 170 }), text: 'Bei welcher x-Position kann der Apfel erscheinen?',
+        optionen: shuffle([drin, ...raus].map((x) => ({ html: `x: ${x}`, ok: x === drin }))),
+        tipps: [`Die Zufallszahl liegt zwischen ${a} und ${b}.`, 'Nur eine der Zahlen liegt in diesem Bereich.'],
+        loesung: `<b>x: ${drin}</b> liegt zwischen ${a} und ${b}.`
+      };
+    }
+    if (typ === 'wuerfel') return {
+      art: 'auswahl', typ, blockWahl: true, text: 'Robo soll würfeln wie mit einem normalen Spielwürfel. Welche Zufallszahl passt?',
+      optionen: shuffle([[1, 6], [0, 6], [1, 7], [2, 12]].map(([a, b], i) => ({ html: `<div class="blk aussehen">sage ${zufHtml(a, b)}</div>`, ok: i === 0 }))),
+      tipps: ['Welche Zahlen hat ein Würfel?', 'Die kleinste Zahl ist 1, die größte 6.'],
+      loesung: zufHtml(1, 6)
+    };
+    return {
+      art: 'auswahl', typ, spalte: true, darst: sk([FL, { t: 'zufallGehe', a: -200, b: 200, y: 170 }], pick(DINGE)),
+      text: 'Du klickst zweimal nacheinander auf die grüne Flagge. Erscheint die Figur beide Male an derselben Stelle?',
+      optionen: optionen(pick(['Wahrscheinlich nicht, die Zahl wird jedes Mal neu ausgelost.', 'Meistens nicht, denn jedes Mal kommt eine neue Zufallszahl.']), ziehe(['Ja, immer genau an derselben Stelle.', 'Ja, Scratch merkt sich die erste Zufallszahl.', 'Nein, sie erscheint gar nicht.'], 2)),
+      tipps: ['Bei jedem Start wird die Zufallszahl neu bestimmt.', 'Gleich kann sie zufällig sein, aber das ist selten.'],
+      loesung: 'Jedes Mal wird eine <b>neue Zufallszahl</b> ausgelost. Deshalb steht die Figur fast immer woanders.'
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['wieviele', 'unmoeglich', 'haelfte']);
+    if (typ === 'wieviele') {
+      const a = rnd(1, 5); const b = a + rnd(3, 9);
+      return {
+        art: 'felder', typ, darst: `<div class="blk aussehen">sage ${zufHtml(a, b)}</div>`, text: 'Wie viele verschiedene Zahlen kann Robo sagen?', felder: [{ label: 'Zahlen', ans: b - a + 1 }],
+        tipps: [`Die Zahlen ${a} und ${b} sind mit dabei.`, `Zähle ${a}, ${a + 1}, …, ${b}. Oder rechne ${b} − ${a} + 1.`],
+        loesung: `${b} − ${a} + 1 = <b>${b - a + 1}</b> Zahlen.`
+      };
+    }
+    if (typ === 'unmoeglich') {
+      const a = rnd(1, 4); const b = a + rnd(4, 8); const ok = pick([a - 1, b + 1]); const drin = ziehe(Array.from({ length: b - a + 1 }, (_, i) => a + i), 2);
+      return {
+        art: 'auswahl', typ, darst: `<div class="blk aussehen">sage ${zufHtml(a, b)}</div>`, text: 'Welche Zahl kann Robo <b>nicht</b> sagen?',
+        optionen: shuffle([ok, ...drin].map((x) => ({ html: String(x), ok: x === ok }))),
+        tipps: [`Möglich sind alle ganzen Zahlen von ${a} bis ${b}.`, 'Eine Zahl liegt knapp außerhalb.'],
+        loesung: `<b>${ok}</b> liegt nicht zwischen ${a} und ${b}.`
+      };
+    }
+    const rechts = Math.random() < 0.5;
+    return {
+      art: 'auswahl', typ: typ + rechts, blockWahl: true, text: `Der Stern soll irgendwo in der <b>${rechts ? 'rechten' : 'linken'}</b> Hälfte der Bühne erscheinen (x geht von −240 bis 240). Welcher Block passt?`,
+      optionen: shuffle([[0, 240], [-240, 0], [-240, 240]].map(([a, b]) => ({ html: blockHtml({ t: 'zufallGehe', a, b, y: 0 }), ok: rechts ? a === 0 : b === 0 }))),
+      tipps: ['Die Mitte der Bühne ist x: 0.', `${rechts ? 'Rechts' : 'Links'} von der Mitte ist x ${rechts ? 'größer' : 'kleiner'} als 0.`],
+      loesung: blockHtml({ t: 'zufallGehe', a: rechts ? 0 : -240, b: rechts ? 240 : 0, y: 0 })
+    };
+  }
+  const typ = pick(['groesste', 'kleinste', 'negativ']);
+  if (typ === 'negativ') {
+    const a = pick([10, 20, 50, 100]); const b = pick([10, 20, 50, 100]);
+    return {
+      art: 'felder', typ, darst: `<div class="blk aussehen">sage ${zufHtml(-a, b)}</div>`, text: 'Wie viele verschiedene ganze Zahlen sind möglich? Denk an die 0.', felder: [{ label: 'Zahlen', ans: a + b + 1 }],
+      tipps: [`Von −${a} bis −1 sind es ${a} Zahlen, von 1 bis ${b} sind es ${b}.`, 'Die 0 kommt noch dazu.'],
+      loesung: `${a} + ${b} + 1 = <b>${a + b + 1}</b>`
+    };
+  }
+  const s = pick([-50, 0, 50]); const n = rnd(2, 3); const [a, b] = pick([[1, 3], [1, 5], [2, 4], [0, 10]]);
+  const ans = typ === 'groesste' ? s + n * b : s + n * a;
+  return {
+    art: 'felder', typ, darst: sk([FL, { t: 'gehezu', x: s, y: 0 }, W(n, [{ t: 'aenderex', n: { a, b } }])]),
+    text: `Wo kann die Figur am Ende <b>${typ === 'groesste' ? 'höchstens' : 'mindestens'}</b> stehen? Gib das ${typ === 'groesste' ? 'größte' : 'kleinste'} mögliche x an.`,
+    felder: [{ label: 'x', ans, neg: true }],
+    tipps: [`Jeder Durchlauf ändert x um mindestens ${a} und höchstens ${b}.`, `Rechne ${s} + ${n} · ${typ === 'groesste' ? b : a}.`],
+    loesung: `${s} + ${n} · ${typ === 'groesste' ? b : a} = <b>${ans}</b>`
+  };
+}
+
+// ---------- Teil 4, Station 4: Variablen ----------
+const VAR_BEGRIFF = {
+  ok: ['Ein Speicher mit Namen, in dem sich das Programm eine Zahl merkt.', 'Ein benannter Platz, an dem ein Wert gespeichert wird, zum Beispiel die Punkte.', 'Eine Art Kästchen mit Namen, in dem eine Zahl steht, die sich ändern kann.'],
+  falsch: ['Eine Figur, die man nicht sehen kann.', 'Ein Block, der eine Figur bewegt.', 'Eine Zahl, die sich nie ändert.', 'Ein anderes Wort für Bühnenbild.']
+};
+function neuVariable(stufe) {
+  const v = pick(VARS);
+  if (stufe === 'leicht') {
+    const typ = pick(['wert', 'begriff', 'setze']);
+    if (typ === 'wert') {
+      const a = rnd(0, 5); const b = rnd(1, 5);
+      return {
+        art: 'felder', typ, darst: sk([FL, SETZE(v, a), AENDERE(v, b)]), text: `Welchen Wert hat ${v} am Ende?`, felder: [{ label: v, ans: a + b }],
+        tipps: ['„setze“ legt den Wert fest. „ändere um“ zählt dazu.', `Rechne ${a} + ${b}.`],
+        loesung: `${a} + ${b} = <b>${a + b}</b>`
+      };
+    }
+    if (typ === 'begriff') return {
+      art: 'auswahl', typ, spalte: true, text: 'Was ist eine Variable in Scratch?',
+      optionen: optionen(pick(VAR_BEGRIFF.ok), ziehe(VAR_BEGRIFF.falsch, 2)),
+      tipps: ['Denk an die Punkte in einem Spiel. Wo merkt sich Scratch, wie viele es sind?', 'Eine Variable hat einen Namen und einen Wert.'],
+      loesung: 'Eine <b>Variable</b> ist ein Speicher mit Namen. Darin merkt sich das Programm einen Wert, der sich ändern kann.'
+    };
+    const a = rnd(1, 9); const b = rnd(1, 9); const zweiSetze = Math.random() < 0.5;
+    const ans = zweiSetze ? b : a + b;
+    return {
+      art: 'felder', typ: typ + zweiSetze, darst: sk([FL, SETZE(v, a), zweiSetze ? SETZE(v, b) : AENDERE(v, b)]), text: `Welchen Wert hat ${v} am Ende? Achte genau auf die Blöcke.`, felder: [{ label: v, ans }],
+      tipps: ['„setze auf“ ersetzt den alten Wert. „ändere um“ rechnet dazu.', zweiSetze ? 'Der zweite Block ist auch ein „setze“.' : 'Der zweite Block ist ein „ändere“.'],
+      loesung: zweiSetze ? `„setze“ ersetzt den Wert: <b>${b}</b>` : `${a} + ${b} = <b>${a + b}</b>`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['schleife', 'start', 'minus']);
+    if (typ === 'schleife') {
+      const n = rnd(3, 8); const k = pick([1, 2, 5, 10]);
+      return {
+        art: 'felder', typ, darst: sk([FL, SETZE(v, 0), W(n, [AENDERE(v, k)])]), text: `Welchen Wert hat ${v} am Ende?`, felder: [{ label: v, ans: n * k }],
+        tipps: [`Bei jedem Durchlauf kommen ${k} dazu.`, `Rechne ${n} · ${k}.`],
+        loesung: `${n} · ${k} = <b>${n * k}</b>`
+      };
+    }
+    if (typ === 'start') return {
+      art: 'auswahl', typ, blockWahl: true, darst: sk([FL, FORT([FALLS('Korb', [AENDERE('Punkte', 1)])])], 'Apfel'),
+      text: 'Beim zweiten Spiel fangen die Punkte nicht bei 0 an, sondern zählen einfach weiter. Welcher Block fehlt direkt unter der grünen Flagge?',
+      optionen: shuffle([SETZE('Punkte', 0), AENDERE('Punkte', 0), AENDERE('Punkte', -1), SETZE('Punkte', 1)].map((b, i) => ({ html: blockHtml(b), ok: i === 0 }))),
+      tipps: ['Scratch merkt sich den Wert vom letzten Spiel. Das kennst du schon vom Startbild.', 'Zu Beginn muss der Wert auf einen festen Anfang gesetzt werden.'],
+      loesung: `${blockHtml(SETZE('Punkte', 0))} So beginnt jedes Spiel wieder bei 0.`
+    };
+    const L = rnd(3, 5); const n = rnd(1, L);
+    return {
+      art: 'felder', typ, darst: sk([FL, SETZE('Leben', L), W(n, [AENDERE('Leben', -1), { t: 'warte', n: 1 }])]), text: 'Wie viele Leben sind am Ende übrig?', felder: [{ label: 'Leben', ans: L - n }],
+      tipps: ['„ändere um −1“ nimmt eins weg.', `Rechne ${L} − ${n}.`],
+      loesung: `${L} − ${n} = <b>${L - n}</b>`
+    };
+  }
+  const typ = pick(['spiel', 'gewonnen', 'gemischt']);
+  if (typ === 'spiel') {
+    const g = rnd(3, 9); const f = rnd(1, 3);
+    const darst = `<div class="skripte">${sk([FL, SETZE('Punkte', 0), SETZE('Leben', 3)], 'Bühne')}${sk([FL, FORT([FALLS('Korb', [AENDERE('Punkte', 1)]), FALLS('Boden', [AENDERE('Leben', -1)])])], 'Apfel (vereinfacht)')}</div>`;
+    const frage = pick(['Punkte', 'Leben']);
+    return {
+      art: 'felder', typ: typ + frage, darst, text: `Im Spiel fängst du ${g} Äpfel mit dem Korb und ${f === 1 ? 'einer fällt' : `${f} fallen`} auf den Boden. Wie viele ${frage} hast du am Ende?`,
+      felder: [{ label: frage, ans: frage === 'Punkte' ? g : 3 - f }],
+      tipps: ['Jeder gefangene Apfel gibt einen Punkt. Jeder Apfel auf dem Boden kostet ein Leben.', frage === 'Punkte' ? `Die Punkte starten bei 0.` : `Die Leben starten bei 3.`],
+      loesung: frage === 'Punkte' ? `0 + ${g} = <b>${g}</b> Punkte.` : `3 − ${f} = <b>${3 - f}</b> Leben.`
+    };
+  }
+  if (typ === 'gewonnen') {
+    const s = pick([1, 2, 5]); const k = rnd(3, 8); const z = k * s;
+    return {
+      art: 'felder', typ, darst: `<div class="skripte">${sk([FL, SETZE('Punkte', 0)])}${sk([{ t: 'klick' }, AENDERE('Punkte', s), FALLS({ v: 'Punkte', op: '=', w: z }, [{ t: 'sage', text: 'Gewonnen!', sek: 2 }, { t: 'stoppe' }])], 'Stern')}</div>`,
+      text: 'Wie oft musst du nach dem Start auf den Stern klicken, bis „Gewonnen!“ erscheint?', felder: [{ label: 'Mal', ans: k }],
+      tipps: [`Jeder Klick gibt ${s} Punkt${s === 1 ? '' : 'e'}.`, `Rechne ${z} : ${s}.`],
+      loesung: `${z} : ${s} = <b>${k}</b>-mal.`
+    };
+  }
+  const a = rnd(2, 6); const n = rnd(2, 4); const k = pick([2, 3]); const m = rnd(1, 3);
+  const ans = (a + n * k) - m;
+  return {
+    art: 'felder', typ, darst: sk([FL, SETZE(v, a), W(n, [AENDERE(v, k)]), AENDERE(v, -m)]), text: `Welchen Wert hat ${v} am Ende?`, felder: [{ label: v, ans }],
+    tipps: [`Start ${a}, dann ${n}-mal plus ${k}.`, `Am Ende noch minus ${m}. Rechne ${a} + ${n} · ${k} − ${m}.`],
+    loesung: `${a} + ${n} · ${k} − ${m} = <b>${ans}</b>`
+  };
+}
+
+const STATIONEN_4 = [
+  { id: 's1', titel: 'Steuern mit Tasten', text: 'Pfeiltasten, x und y: Wohin bewegt sich die Figur?', neu: neuSteuern },
+  { id: 's2', titel: 'falls … dann', text: 'Nur wenn etwas stimmt, passiert etwas.', neu: neuFalls },
+  { id: 's3', titel: 'Zufall', text: 'Welche Zahlen sind möglich, welche nicht?', neu: neuZufall },
+  { id: 's4', titel: 'Variablen', text: 'Punkte und Leben: Welcher Wert steht am Ende drin?', neu: neuVariable }
+];
+const KORB_SK = [tasteBl('rechts', 10), tasteBl('links', 10)];
+const APFEL_SK = [FL, { t: 'zufallGehe', a: -200, b: 200, y: 170 }, FORT([{ t: 'aenderey', n: -5 }, FALLS('Korb', [{ t: 'zufallGehe', a: -200, b: 200, y: 170 }]), FALLS('Rand', [{ t: 'zufallGehe', a: -200, b: 200, y: 170 }])])];
+const APFEL_PUNKTE = [FL, SETZE('Punkte', 0), { t: 'zufallGehe', a: -200, b: 200, y: 170 }, FORT([{ t: 'aenderey', n: -5 }, FALLS('Korb', [AENDERE('Punkte', 1), { t: 'zufallGehe', a: -200, b: 200, y: 170 }]), FALLS('Rand', [{ t: 'zufallGehe', a: -200, b: 200, y: 170 }]), FALLS({ v: 'Punkte', op: '=', w: 10 }, [{ t: 'sage', text: 'Gewonnen!', sek: 2 }, { t: 'stoppe' }])])];
+const AUFTRAEGE_4 = [
+  {
+    id: 'a1', titel: 'Steuern mit Tasten', kurz: 'Ein Korb, den man mit den Pfeiltasten hin und her fährt.',
+    schritte: [
+      'Starte ein neues Projekt. Wähle einen Hintergrund und als Figur einen Korb (oder etwas anderes zum Fangen). Ziehe ihn nach unten auf die Bühne.',
+      `Baue für den Korb: ${blockHtml(tasteBl('rechts', 10)[0])} und darunter ${blockHtml(tasteBl('rechts', 10)[1])}`,
+      `Baue ein zweites Skript für links: ${blockHtml(tasteBl('links', 10)[0])} und darunter ${blockHtml(tasteBl('links', 10)[1])} Achte auf das Minus.`,
+      'Teste mit den Pfeiltasten. Schau unter der Figurenliste auf x: Wie ändert sich die Zahl?',
+      `<b>Extra:</b> Steuere den Korb mit der Maus: ${blockHtml(FL)} und ${blockHtml(FORT([{ t: 'maus' }]))} Was ist besser zum Spielen?`
+    ],
+    spickenMehr: KORB_SK, spickenTitel: ['Korb: nach rechts', 'Korb: nach links'],
+    merk: `<ul>
+      <li>Mit ${blockHtml({ t: 'taste', taste: 'Pfeil nach rechts' })} startet ein Skript, wenn man eine <b>Taste</b> drückt. So steuert man Figuren im Spiel.</li>
+      <li>Die Bühne ist ein <b>Koordinatensystem</b>: <b>x</b> geht von links (−240) nach rechts (240), <b>y</b> von unten (−180) nach oben (180). Die Mitte ist x: 0, y: 0.</li>
+      <li>„ändere x um 10“ schiebt die Figur nach rechts, „ändere x um −10“ nach links.</li>
+    </ul>`,
+    checks: ['s1']
+  },
+  {
+    id: 'a2', titel: 'Fallende Äpfel', kurz: 'Äpfel fallen an zufälliger Stelle. Falls der Korb sie fängt, geht es oben weiter.',
+    schritte: [
+      'Füge einen Apfel als zweite Figur hinzu.',
+      `Gib dem Apfel: ${blockHtml(FL)} und ${blockHtml({ t: 'zufallGehe', a: -200, b: 200, y: 170 })} Die grüne „Zufallszahl“ findest du bei <b>Operatoren</b>.`,
+      `Darunter: ${blockHtml(FORT([{ t: 'aenderey', n: -5 }]))} Der Apfel fällt jetzt nach unten.`,
+      `Lege in die Wiederholung ${blockHtml(FALLS('Korb', [{ t: 'zufallGehe', a: -200, b: 200, y: 170 }]))} „falls … dann“ steht bei <b>Steuerung</b>, „wird … berührt?“ bei <b>Fühlen</b>.`,
+      'Lege einen zweiten „falls“-Block dazu: Falls der Apfel den <b>Rand</b> berührt, springt er auch wieder nach oben. Teste mit den Pfeiltasten.'
+    ],
+    spickenMehr: [APFEL_SK], spickenTitel: ['Apfel'],
+    merk: `<ul>
+      <li>${blockHtml(FALLS('Korb', []))} prüft eine <b>Bedingung</b>. Nur wenn sie stimmt, laufen die Blöcke darin. Das nennt man eine <b>Verzweigung</b>.</li>
+      <li>„falls“ prüft nur einmal. In einer Wiederholung wird bei jedem Schritt neu geprüft.</li>
+      <li>${zufHtml(-200, 200)} lost jedes Mal eine neue Zahl aus. So erscheint der Apfel immer woanders.</li>
+    </ul>`,
+    checks: ['s2', 's3']
+  },
+  {
+    id: 'a3', titel: 'Punkte zählen', kurz: 'Eine Variable merkt sich die Punkte. Bei 10 hat man gewonnen.',
+    schritte: [
+      'Klicke bei <b>Variablen</b> auf <b>Neue Variable</b> und nenne sie „Punkte“. Oben links auf der Bühne erscheint eine Anzeige.',
+      `Setze im Apfel-Skript direkt unter die grüne Flagge ${blockHtml(SETZE('Punkte', 0))}`,
+      `Lege in den „falls Korb“-Block zusätzlich ${blockHtml(AENDERE('Punkte', 1))} Fange ein paar Äpfel. Zählen die Punkte mit?`,
+      `Lege in die Wiederholung noch ${blockHtml(FALLS({ v: 'Punkte', op: '=', w: 10 }, [{ t: 'sage', text: 'Gewonnen!', sek: 2 }, { t: 'stoppe' }]))} Das „=“ findest du bei <b>Operatoren</b>.`,
+      '<b>Extra:</b> Baue eine zweite Variable „Leben“. Fällt ein Apfel auf den Boden, wird sie um 1 kleiner. Bei 0 ist das Spiel vorbei.'
+    ],
+    spickenMehr: [APFEL_PUNKTE], spickenTitel: ['Apfel mit Punkten'],
+    merk: `<ul>
+      <li>Eine <b>Variable</b> ist ein Speicher mit Namen. Darin merkt sich das Programm einen Wert, zum Beispiel die Punkte.</li>
+      <li>${blockHtml(SETZE('Punkte', 0))} legt den Wert fest. Das gehört ins Startbild, sonst zählt das nächste Spiel einfach weiter.</li>
+      <li>${blockHtml(AENDERE('Punkte', 1))} rechnet dazu. Mit „ändere um −1“ wird es weniger.</li>
+      <li>Mit einer Bedingung wie ${bedHtml({ v: 'Punkte', op: '=', w: 10 })} kann das Spiel auf die Punkte reagieren.</li>
+    </ul>`,
+    checks: ['s4']
+  }
+];
+function zeigeMerk4() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#4" style="text-decoration:none">‹ Ein eigenes Spiel</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Was ein Spiel braucht</h3>
+    <ul>
+      <li><b>Steuerung:</b> „Wenn Taste … gedrückt wird“ startet ein Skript per Tastatur. x geht nach rechts, y nach oben.</li>
+      <li><b>falls … dann:</b> Die Blöcke darin laufen nur, wenn die Bedingung stimmt. In einer Wiederholung wird immer wieder geprüft.</li>
+      <li><b>Zufall:</b> „Zufallszahl von … bis …“ lost jedes Mal eine neue Zahl aus. Beide Grenzen sind mit dabei.</li>
+      <li><b>Variablen:</b> Speicher mit Namen, zum Beispiel für Punkte oder Leben. „setze“ legt fest, „ändere um“ rechnet dazu.</li>
+      <li><b>Startbild:</b> Beim Start alles zurücksetzen, auch die Variablen.</li>
+    </ul>
+  </div>
+  <div class="karte">
+    <h3>Das ganze Spiel auf einen Blick</h3>
+    ${skripteHtml([[KORB_SK[0], 'Korb'], [KORB_SK[1], 'Korb'], [APFEL_PUNKTE, 'Apfel']])}
+  </div>
+  <a class="btn primaer" href="#4">Zurück zu den Aufträgen</a>`;
+}
+
 const KAPITEL = {
   '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 },
   '2': { titel: 'Figuren spielen Theater', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 },
-  '3': { titel: 'Wiederholungen', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 }
+  '3': { titel: 'Wiederholungen', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 },
+  '4': { titel: 'Ein eigenes Spiel', stationen: STATIONEN_4, auftraege: AUFTRAEGE_4, merk: zeigeMerk4 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -1777,7 +2210,7 @@ function zeigeAufgabe() {
   if (a.darst) h += `<div id="darst">${a.darst}</div>`;
   if (a.art === 'oberflaeche') h += '<div class="oberflaeche" id="ui"></div>';
   if (a.art === 'felder') {
-    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="${f.neg ? 'text' : 'numeric'}" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
   } else if (a.art === 'auswahl') {
     const spalte = a.spalte || a.blockWahl;
     h += `<div class="wahlen${spalte ? ' spalte' : ''}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl${a.blockWahl ? ' block-wahl' : ''}" data-w="${i}">${o.html}</button>`).join('')}</div>`;
