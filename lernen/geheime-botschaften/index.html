@@ -1103,13 +1103,23 @@ function zeigeRundenende() {
   if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
   const auf = auftragVon(lauf.kap, lauf.station.id);
+  // Nach „schwer“ geschafft: deutlicher Knopf zum nächsten Schritt (nächster Check, nächster Auftrag, nächster Teil oder Ergebnis)
+  let weiterLink = '';
+  if (geschafft && !naechste) {
+    const K = KAPITEL[lauf.kap]; const ci = auf.checks.indexOf(lauf.station.id); const ai = K.auftraege.indexOf(auf);
+    const nKap = EINHEIT.kapitel.find((k) => +k.nr === +lauf.kap + 1 && k.aktiv && KAPITEL[k.nr]);
+    if (auf.checks[ci + 1]) { const s = K.stationen.find((x) => x.id === auf.checks[ci + 1]); weiterLink = `<a class="btn primaer" href="#${lauf.kap}/${s.id}">Weiter mit „${s.titel}“ ›</a>`; }
+    else if (K.auftraege[ai + 1]) weiterLink = `<a class="btn primaer" href="#${lauf.kap}/${K.auftraege[ai + 1].id}">Weiter mit Auftrag ${ai + 2} ›</a>`;
+    else if (nKap) weiterLink = `<a class="btn primaer" href="#${nKap.nr}">Weiter mit Teil ${nKap.nr}: ${nKap.titel} ›</a>`;
+    else weiterLink = `<a class="btn primaer" href="#${lauf.kap}/ergebnis">Ergebnis anzeigen ›</a>`;
+  }
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
     <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
     <div class="knopfreihe" style="justify-content:center">
-      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
-      <button class="btn${geschafft && naechste ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : weiterLink}
+      <button class="btn${geschafft ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
       <a class="btn" href="#${lauf.kap}/${auf.id}">Zurück zum Auftrag</a>
     </div></div>`;
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
