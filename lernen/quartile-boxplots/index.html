@@ -184,7 +184,13 @@ input.zahl.falsch { border-color: var(--err); }
 .wertung .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .wertung .emo { font-size: 22px; }
 .hilfe { display: grid; gap: 6px; background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
-.hilfe a { color: var(--minmax); }
+.hilfe { gap: 8px; }
+.hilfe .marke { margin-top: 4px; }
+.hilfe-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 14px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; color: var(--fg); text-decoration: none; }
+.hilfe-link:active, .hilfe-link:hover { border-color: var(--minmax); }
+.hilfe-link b { display: block; font-size: 18px; }
+.hilfe-link small { display: block; font-size: 15px; color: var(--muted); }
+.hilfe-link .pfeil { font-size: 26px; color: var(--minmax); }
 .e-liste { display: grid; gap: 6px; }
 .btn.gross { font-size: 20px; padding: 16px 18px; white-space: normal; text-align: center; }
 .station.plan { grid-template-columns: auto 1fr; }
@@ -2345,8 +2351,10 @@ function zeigeEinschaetzung() {
     h += `<div class="karte e-karte"><p class="aufgabentext" style="margin:0">Ich kann ${k.text}</p>
       ${v ? `<span class="muted klein">Fit-Check: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
       <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
-      ${w && w !== 'gut' ? `<div class="hilfe"><span class="klein"><b>Nachlesen:</b> ${k.merk.map((m) => `<a href="#${m}/merk">Merkwissen ${m}</a>`).join(', ')}</span>
-        <span class="klein"><b>Üben:</b> ${k.ueben.map(([kap, sid]) => `<a href="#${kap}/${sid}">${kap} Station ${stationNr(kap, sid)}: ${stationVon(kap, sid).titel}</a>`).join(', ')}</span></div>` : ''}
+      ${w && w !== 'gut' ? `<div class="hilfe"><span class="marke">Nachlesen</span>
+        ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${m}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
+        <span class="marke">Üben</span>
+        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kap} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
     </div>`;
   });
   h += `</div><div class="knopfreihe"><a class="btn primaer" href="#abschluss/plan">Zum Übungsplan</a><a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a></div>`;
