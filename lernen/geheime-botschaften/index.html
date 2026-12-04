@@ -853,7 +853,7 @@ function werkzeugStarten(kap, a) {
       if (g.size === alle.length) {
         $('wZahl').textContent = `Gefunden: ${g.size} von ${alle.length}`;
         $('wMeld').textContent = `Alle ${alle.length} gefunden! Mehr gibt es mit ${p} Plätzen nicht.`;
-        if (p === 3 && !istErledigt(kap, a.id)) { setzeErledigt(kap, a.id, true); const b = $('erledigtBtn'); b.classList.add('gruen'); b.setAttribute('aria-pressed', true); b.textContent = '✓ Ausprobiert'; $('verstehen').hidden = false; $('verstehen').open = true; }
+        if (p === 3 && !istErledigt(kap, a.id)) { setzeErledigt(kap, a.id, true); const b = $('erledigtBtn'); b.classList.add('gruen'); b.classList.remove('primaer'); b.setAttribute('aria-pressed', true); b.textContent = '✓ Ausprobiert'; $('verstehen').hidden = false; $('verstehen').open = true; }
       } else $('wMeld').textContent = '';
     };
     const neu = (c) => { gefunden[p].add(key(c)); zeig(); };
@@ -902,25 +902,25 @@ function zeigeAuftrag(kap, a) {
     <span class="marke">1 · Ausprobieren</span>
     <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
     ${werkzeugHtml(a.werkzeug)}
-    <button class="btn${ok ? ' gruen' : ''}" type="button" id="erledigtBtn" aria-pressed="${ok}">${ok ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen'}</button>
+    <button class="btn${ok ? ' gruen' : ' primaer'}" type="button" id="erledigtBtn" aria-pressed="${ok}">${ok ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen'}</button>
   </section>
-  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}<button class="btn${vs ? ' gruen' : ''}" type="button" id="verstandenBtn" aria-pressed="${vs}">${vs ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen'}</button></details>
+  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}<button class="btn${vs ? ' gruen' : ' primaer'}" type="button" id="verstandenBtn" aria-pressed="${vs}">${vs ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen'}</button></details>
   <section class="karte" id="pruefen"${ok && vs ? '' : ' hidden'}>
     <span class="marke">3 · Prüfen</span>
     <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
     <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
   </section>
-  <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
+  <div class="knopfreihe">${naechster ? `<a class="btn" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
   werkzeugStarten(kap, a);
   $('verstandenBtn').onclick = () => {
     const neu = !istVerstanden(kap, a.id); setzeVerstanden(kap, a.id, neu);
-    const b = $('verstandenBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen';
+    const b = $('verstandenBtn'); b.classList.toggle('gruen', neu); b.classList.toggle('primaer', !neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen';
     $('pruefen').hidden = !neu;
     if (neu) $('pruefen').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   $('erledigtBtn').onclick = () => {
     const neu = !istErledigt(kap, a.id); setzeErledigt(kap, a.id, neu);
-    const b = $('erledigtBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen';
+    const b = $('erledigtBtn'); b.classList.toggle('gruen', neu); b.classList.toggle('primaer', !neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen';
     $('verstehen').hidden = !neu; $('pruefen').hidden = !(neu && istVerstanden(kap, a.id));
     if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   };
