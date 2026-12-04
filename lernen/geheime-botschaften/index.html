@@ -180,6 +180,30 @@ input.zahl.falsch { border-color: var(--err); }
 .minis .fehlt { opacity: .2; }
 .sammler-kopf { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .sammler-kopf .platz { flex: 1; }
+/* Morse */
+.morse { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .2em; white-space: pre-wrap; }
+.lampe { width: 130px; height: 130px; border-radius: 50%; background: #2a2f37; border: 6px solid #4b5563; }
+.lampe.an { background: #fde047; border-color: #facc15; box-shadow: 0 0 46px 10px rgba(250,204,21,.55); }
+:root[data-thema="hell"] .lampe { background: #cbd5e1; border-color: #94a3b8; }
+:root[data-thema="hell"] .lampe.an { background: #facc15; border-color: #ca8a04; }
+.morsetabelle { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.morsetabelle div { display: flex; gap: 8px; align-items: baseline; background: var(--panel2); border-radius: 10px; padding: 6px 10px; }
+.morsetabelle b { font-size: 19px; min-width: 1.1em; }
+.morsetabelle span { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; font-weight: 700; letter-spacing: .2em; }
+.morse-gross span { background: var(--panel); border-radius: 10px; padding: 2px 12px; }
+.morse-gross { display: flex; flex-wrap: wrap; gap: 10px 12px; align-content: start; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(30px, 6vw, 44px); font-weight: 700; letter-spacing: .3em; background: var(--panel2); border-radius: 14px; padding: 14px 18px; }
+.morse-zeile { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 26px; font-weight: 700; letter-spacing: .2em; min-height: 1.4em; text-align: center; overflow-wrap: anywhere; }
+.morse-zeile .jetzt { color: var(--gelb); }
+.morse-text { font-size: 30px; font-weight: 700; letter-spacing: .1em; min-height: 1.3em; text-align: center; overflow-wrap: anywhere; }
+.morse-text.leer { font-size: 17px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
+.morsetaste { font: inherit; font-size: 22px; font-weight: 700; width: min(100%, 280px); min-height: 110px; border-radius: 22px; border: 3px solid var(--line); background: var(--panel2); color: var(--fg); cursor: pointer;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.morsetaste.gedrueckt { background: var(--fg); color: var(--bg); }
+input.texteingabe { text-transform: uppercase; letter-spacing: .06em; }
+.morse-bau { display: grid; gap: 10px; }
+.morse-anzeige { min-height: 64px; display: flex; align-items: center; background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 8px 14px; font-size: 30px; font-weight: 700; overflow-wrap: anywhere; }
+.morse-anzeige .muted { font-size: 17px; font-weight: 400; }
+.btn.morseknopf { font-size: 34px; min-width: 76px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -306,7 +330,7 @@ const EINHEIT = {
   klasse: 'Informatik · Klasse 5',
   kapitel: [
     { nr: '1', titel: 'Das Biberdorf', text: 'Nachrichten mit Stöcken am Tor: Codes und Codebücher.', aktiv: true },
-    { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: false },
+    { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: true },
     { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: false },
     { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: false },
     { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt.', aktiv: false }
@@ -509,8 +533,265 @@ const AUFTRAEGE_1 = [
     checks: ['s4']
   }
 ];
+
+// =====================================================================
+// ---------- Teil 2: Morsecode ----------
+// Intern: '.' = kurz, '-' = lang, Leerzeichen trennt Buchstaben, ' / ' trennt Wörter. Angezeigt wird · und –.
+const MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..' };
+const VON_MORSE = Object.fromEntries(Object.entries(MORSE).map(([b, c]) => [c, b]));
+const zeigM = (c) => c.replace(/\./g, '•').replace(/-/g, '–');
+const morseVon = (wort) => wort.split(' ').map((w) => [...w].map((b) => MORSE[b]).join(' ')).join(' / ');
+const normText = (s) => String(s).toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS').replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+function morseTabelleHtml() {
+  return `<div class="morsetabelle">${Object.entries(MORSE).map(([b, c]) => `<div><b>${b}</b><span>${zeigM(c)}</span></div>`).join('')}</div>`;
+}
+// Ton: nur wenn eingeschaltet (Standard aus, Wahl bleibt auf dem Gerät)
+let tonAn = !!store.get('geheim-ton', false);
+let audio = null, osz = null, verst = null;
+function tonStart() {
+  if (!tonAn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    osz = audio.createOscillator(); verst = audio.createGain();
+    osz.frequency.value = 620; osz.type = 'sine'; verst.gain.setValueAtTime(0, audio.currentTime); verst.gain.linearRampToValueAtTime(0.25, audio.currentTime + 0.01);
+    osz.connect(verst).connect(audio.destination); osz.start();
+  } catch (e) { osz = null; }
+}
+function tonStopp() {
+  if (!osz) return;
+  try { verst.gain.linearRampToValueAtTime(0, audio.currentTime + 0.01); osz.stop(audio.currentTime + 0.02); } catch (e) {}
+  osz = null;
+}
+const tonKnopf = () => `<button class="btn klein" type="button" data-ton aria-pressed="${tonAn}">${tonAn ? 'Ton: an' : 'Ton: aus'}</button>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ton]'); if (!b) return;
+  tonAn = !tonAn; store.set('geheim-ton', tonAn);
+  document.querySelectorAll('[data-ton]').forEach((x) => { x.setAttribute('aria-pressed', tonAn); x.textContent = tonAn ? 'Ton: an' : 'Ton: aus'; });
+  if (tonAn) { tonStart(); setTimeout(tonStopp, 60); } // iPad: Ton muss einmal per Tippen freigeschaltet werden
+});
+const lampeHtml = (id) => `<div class="lampe" id="${id}" aria-hidden="true"></div>`;
+// Lampe blinken lassen. Ein neuer Aufruf (oder Seitenwechsel) bricht den alten ab.
+const KURZ = 260;
+let blinkNr = 0;
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+async function blinke(code, lampe, beiZeichen) {
+  const nr = ++blinkNr; tonStopp();
+  const lebt = () => nr === blinkNr && lampe.isConnected;
+  await warte(400);
+  const teile = code.split(' ');
+  for (let i = 0; i < teile.length; i++) {
+    const t = teile[i];
+    if (t === '/') { await warte(KURZ * 4); continue; }
+    for (let j = 0; j < t.length; j++) {
+      if (!lebt()) { lampe.classList.remove('an'); tonStopp(); return; }
+      lampe.classList.add('an'); tonStart(); if (beiZeichen) beiZeichen(i, j);
+      await warte(t[j] === '.' ? KURZ : KURZ * 3);
+      lampe.classList.remove('an'); tonStopp();
+      await warte(KURZ);
+    }
+    await warte(KURZ * 2);
+  }
+  if (lebt() && beiZeichen) beiZeichen(-1, -1);
+}
+const stoppeBlinken = () => { blinkNr++; tonStopp(); };
+
+const WOERTER_KURZ = ['SOS', 'JA', 'OK', 'EI', 'TOR', 'ZOO', 'OMA', 'OPA', 'BUS', 'HUT', 'ROT', 'EIS', 'UHR', 'TEE', 'AST'];
+const WOERTER_LANG = ['BIBER', 'HALLO', 'BALL', 'HAUS', 'HUND', 'KATZE', 'STOCK', 'DORF', 'LICHT', 'PAUSE', 'MAUS', 'NACHT', 'FISCH', 'PIRAT', 'SCHATZ', 'BOOT'];
+const ZWEI_WOERTER = ['JA OK', 'SOS HILFE', 'HALLO OMA', 'KOMM HER', 'BIS BALD', 'GUTE NACHT', 'ALLES OK', 'HILFE BOOT'];
+const BUCHSTABEN = Object.keys(MORSE);
+
+// ---------- Station 1: Morse lesen ----------
+// leicht: kurzes Wort als Zeichen · mittel: längeres Wort als Zeichen · schwer: kurzes Wort nur mit der Blinklampe
+function neuMorseLesen(stufe) {
+  const wort = pick(stufe === 'mittel' ? WOERTER_LANG : WOERTER_KURZ);
+  const code = morseVon(wort);
+  const loesung = `${[...wort].map((b) => `<b class="morse">${zeigM(MORSE[b])}</b> = ${b}`).join(', ')} → <b>${wort}</b>`;
+  if (stufe === 'schwer') {
+    return {
+      art: 'felder', text: pick(['Die Lampe morst ein Wort. Welches?', 'Schau genau auf die Lampe. Welches Wort wird gemorst?', 'Jemand blinkt dir ein Wort. Was heißt es?']),
+      darst: `<div class="zwei"><div class="tor-box">${lampeHtml('aufgLampe')}<div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="nochmalBtn">Nochmal abspielen</button>${tonKnopf()}</div></div>${morseTabelleHtml()}</div>`,
+      init() { const l = $('aufgLampe'); blinke(code, l); $('nochmalBtn').onclick = () => blinke(code, l); },
+      felder: [{ label: 'Wort', ans: wort, text: true }],
+      tipps: ['Schreib beim Zuschauen mit: Punkt für kurz, Strich für lang. Eine längere Pause heißt: neuer Buchstabe.', `Das Wort hat ${wort.length} Buchstaben: <b class="morse">${zeigM(code)}</b>`],
+      loesung
+    };
+  }
+  return {
+    art: 'felder', text: pick(['Was heißt diese Nachricht?', 'Übersetze die Morse-Nachricht.', 'Welches Wort ist hier gemorst?']),
+    darst: `<div class="zwei"><div class="morse-gross">${code.split(' ').map((c) => `<span>${zeigM(c)}</span>`).join('')}</div>${morseTabelleHtml()}</div>`,
+    felder: [{ label: 'Wort', ans: wort, text: true }],
+    tipps: ['Lies Buchstabe für Buchstabe. Jede Lücke heißt: neuer Buchstabe.', `Der erste Buchstabe ist <b>${wort[0]}</b> (${zeigM(MORSE[wort[0]])}).`],
+    loesung
+  };
+}
+// ---------- Station 2: Morse schreiben ----------
+function neuMorseSchreiben(stufe) {
+  const wort = stufe === 'leicht' ? pick(BUCHSTABEN) : stufe === 'mittel' ? pick(WOERTER_KURZ) : pick(ZWEI_WOERTER);
+  const ziel = morseVon(wort);
+  const was = stufe === 'leicht' ? `den Buchstaben <b>${wort}</b>` : stufe === 'mittel' ? `das Wort <b>${wort}</b>` : `<b>${wort}</b> (zwei Wörter)`;
+  return {
+    art: 'morsen', ziel, woerter: stufe === 'schwer',
+    text: pick([`Morse ${was}.`, `Schreib ${was} in Morsezeichen.`, `Wie morst man ${was}?`]),
+    darst: morseTabelleHtml(),
+    tipps: [stufe === 'leicht' ? 'Such den Buchstaben in der Tabelle und tippe die Zeichen der Reihe nach.' : 'Nach jedem Buchstaben tippst du „Buchstabe fertig“. Sonst weiß der Empfänger nicht, wo ein Buchstabe aufhört.' + (stufe === 'schwer' ? ' Zwischen den Wörtern kommt „Wort fertig“.' : ''),
+      `Der erste Buchstabe ist ${wort[0]} = <b class="morse">${zeigM(MORSE[wort[0]])}</b>`],
+    loesung: `${wort} = <b class="morse">${zeigM(ziel)}</b>`
+  };
+}
+// ---------- Station 3: Morse verstehen ----------
+const M_WAHR = ['Morsecode besteht aus kurzen und langen Signalen.', 'Morsen kann man mit Licht oder mit Ton.', 'Zwischen zwei Buchstaben macht man eine kleine Pause.',
+  'SOS ist ein bekannter Notruf: kurz kurz kurz, lang lang lang, kurz kurz kurz.', 'Jeder, der die Morsetabelle hat, kann eine Morse-Nachricht lesen.', 'Ein langes Signal dauert ungefähr so lang wie drei kurze.'];
+const M_FALSCH = ['Morsecode besteht nur aus Zahlen.', 'Morsen geht nur mit Ton, nicht mit Licht.', 'Alle Buchstaben haben gleich viele Zeichen.',
+  'Zwischen den Buchstaben macht man beim Morsen keine Pause.', 'Morsecode ist geheim, nur Erfinder können ihn lesen.', 'Kurze und lange Signale dauern genau gleich lang.'];
+function neuMorseVerstehen(stufe) {
+  const opt = (liste, ok) => liste.map((t) => ({ html: esc(t), ok }));
+  if (stufe === 'leicht') return { art: 'auswahl', spalte: true, text: pick(['Welche Aussage stimmt?', 'Was ist richtig?', 'Welcher Satz stimmt?']),
+    optionen: shuffle([...opt(ziehe(M_WAHR, 1), true), ...opt(ziehe(M_FALSCH, 2), false)]),
+    tipps: ['Denk an die Lampe: Wie sah das Blinken aus?', 'Morse besteht aus kurz und lang, mit kleinen Pausen dazwischen.'],
+    loesung: 'Morsecode besteht aus <b>kurzen und langen</b> Signalen, mit Licht oder Ton. Zwischen Buchstaben macht man eine Pause.' };
+  if (stufe === 'mittel') {
+    if (Math.random() < 0.5) return { art: 'auswahl', spalte: true, text: 'Welche Aussage stimmt <b>nicht</b>?',
+      optionen: shuffle([...opt(ziehe(M_WAHR, 3), false), ...opt(ziehe(M_FALSCH, 1), true)]),
+      tipps: ['Drei Sätze stimmen, einer ist falsch.', 'Denk an die Morsetabelle: Wer kann sie benutzen?'],
+      loesung: 'Morse besteht aus kurzen und langen Signalen. Die Tabelle ist nicht geheim, jeder kann sie benutzen.' };
+    return { art: 'auswahl', spalte: true,
+      text: pick(['Lena und Ben morsen sich in der Pause eine Nachricht. Tom hat eine Morsetabelle. Kann Tom mitlesen?', 'Zwei Kinder blinken sich mit Taschenlampen Morse-Nachrichten zu. Ihr Nachbar hat eine Morsetabelle. Kann er mitlesen?']),
+      optionen: shuffle([
+        { html: pick(['Ja, denn die Morsetabelle kann jeder benutzen.', 'Ja, Morsecode ist nicht geheim.', 'Ja, mit der Tabelle kann jeder die Zeichen übersetzen.']), ok: true },
+        ...ziehe(['Nein, Morsecode ist geheim.', 'Nein, man braucht dafür ein Passwort.', 'Nein, nur der Erfinder kann Morse lesen.', 'Nur, wenn er das Codebuch der Biber hat.'], 3).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Ist die Morsetabelle geheim?', 'Beim Biberdorf war das Codebuch geheim. Die Morsetabelle kennt die ganze Welt.'],
+      loesung: 'Morsecode ist ein <b>Code</b>, aber <b>nicht geheim</b>. Die Tabelle kann jeder benutzen.' };
+  }
+  if (Math.random() < 0.5) {
+    const [a, b] = pick([['I', 'EE'], ['S', 'EEE'], ['M', 'TT'], ['A', 'ET'], ['N', 'TE'], ['O', 'TTT']]);
+    return { art: 'auswahl', spalte: true,
+      text: `Jemand morst <b class="morse">${zeigM(MORSE[a])}</b> ohne Pausen. Was ist das Problem?`,
+      optionen: shuffle([
+        { html: pick([`Es könnte ${a} heißen, aber auch ${b}.`, `Man weiß nicht, ob ${a} oder ${b} gemeint ist.`, `Ohne Pausen kann ${a} auch ${b} bedeuten.`]), ok: true },
+        ...ziehe(['Es gibt kein Problem, Morse braucht keine Pausen.', `Es kann nur ${a} heißen, sonst nichts.`, 'Ohne Pausen ist das Signal zu laut.', 'Man muss die Zeichen dann rückwärts lesen.'], 3).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Schau in der Tabelle: Welche Buchstaben haben nur einen einzigen Punkt oder Strich?', `${zeigM(MORSE[b[0]])} ist der Buchstabe ${b[0]}.`],
+      loesung: `${zeigM(MORSE[a])} kann ${a} sein oder ${[...b].join(' + ')}. Darum braucht man die <b>Pausen</b> zwischen den Buchstaben.` };
+  }
+  return { art: 'auswahl', spalte: true,
+    text: pick(['Warum hat E nur einen einzigen kurzen Punkt?', 'E ist im Morsecode nur ein Punkt, Q dagegen vier Zeichen. Warum?']),
+    optionen: shuffle([
+      { html: pick(['Weil E sehr oft vorkommt. So geht das Morsen schneller.', 'Häufige Buchstaben bekamen kurze Zeichen, damit man schneller morsen kann.', 'E kommt in vielen Wörtern vor, darum spart ein kurzes Zeichen Zeit.']), ok: true },
+      ...ziehe(['Weil E am Anfang des Alphabets steht.', 'Weil E ein Vokal ist und Vokale immer kurz sind.', 'Das wurde einfach ausgelost.', 'Weil E der wichtigste Buchstabe im Notruf SOS ist.'], 3).map((t) => ({ html: t, ok: false }))
+    ]),
+    tipps: ['Zähl mal, wie oft E in einem normalen Satz vorkommt.', 'Was oft gebraucht wird, soll schnell gehen.'],
+    loesung: 'E ist der <b>häufigste Buchstabe</b>. Häufige Buchstaben haben kurze Zeichen (E, T, A, I), seltene lange (Q, Y). So geht Morsen schneller.' };
+}
+
+const STATIONEN_2 = [
+  { id: 's1', titel: 'Morse lesen', text: 'Zeichen und Blinken in Wörter übersetzen.', neu: neuMorseLesen },
+  { id: 's2', titel: 'Morse schreiben', text: 'Wörter in kurz und lang verwandeln.', neu: neuMorseSchreiben },
+  { id: 's3', titel: 'Morse verstehen', text: 'Pausen, Notruf und: Ist Morse geheim?', neu: neuMorseVerstehen }
+];
+const AUFTRAEGE_2 = [
+  {
+    id: 'a1', titel: 'Kurz und lang', kurz: 'Die Lampe morst, du liest mit.',
+    schritte: [
+      'Tippe auf <b>SOS</b> und schau auf die Lampe. Wie oft blinkt sie kurz, wie oft lang?',
+      'Tippe auf <b>Rätselwort</b>. Schreib beim Zuschauen mit: Punkt für kurz, Strich für lang. Welches Wort ist es? Mit der Tabelle findest du es heraus.',
+      'Schreib deinen Namen ins Feld und lass ihn morsen. Kann dein Nachbar ihn lesen, ohne aufs Feld zu schauen?',
+      'Wer mag, schaltet den Ton dazu.'
+    ],
+    werkzeug: 'sender',
+    merk: `<ul>
+      <li>Beim <b>Morsecode</b> besteht jeder Buchstabe aus <b>kurzen (•)</b> und <b>langen (–)</b> Signalen. Morsen kann man mit Licht, Ton oder Klopfen.</li>
+      <li>Ein langes Signal ist etwa so lang wie <b>drei kurze</b>. Zwischen zwei Buchstaben kommt eine kleine <b>Pause</b>, zwischen Wörtern eine längere.</li>
+      <li>Erfunden wurde der Code um <b>1840</b> für den <b>Telegrafen</b>: Strom an, Strom aus. So gingen Nachrichten zum ersten Mal in Sekunden über weite Strecken.</li>
+      <li>Der bekannteste Morsecode ist der Notruf <b>SOS</b>: • • • – – – • • •</li>
+    </ul>`,
+    checks: ['s1']
+  },
+  {
+    id: 'a2', titel: 'Selber morsen', kurz: 'Mit der Morsetaste eigene Nachrichten senden.',
+    schritte: [
+      'Drück die <b>Morsetaste</b> kurz für einen Punkt und etwas länger für einen Strich. Lass kurz los, dann erkennt die App den Buchstaben.',
+      'Morse <b>SOS</b>. Erscheint es richtig im Feld?',
+      'Zu zweit: Einer morst ein kurzes Wort, der andere schaut nur auf die Lampe und schreibt mit. Dann tauscht ihr.',
+      '<b>Extra:</b> Stellt das iPad weit weg auf. Klappt das Lesen auch quer durch den Raum?'
+    ],
+    werkzeug: 'taste',
+    merk: `<ul>
+      <li>Wer morst, ist der <b>Sender</b>, wer liest, ist der <b>Empfänger</b>. Wie beim Biberdorf brauchen beide dieselbe Abmachung, hier die <b>Morsetabelle</b>.</li>
+      <li>Ohne Pausen geht es nicht: • • kann <b>I</b> sein oder <b>E E</b>.</li>
+      <li>Häufige Buchstaben haben kurze Zeichen (E = •, T = –), seltene lange (Q = – – • –). So geht das Morsen schneller.</li>
+      <li>Wichtig: Morsecode ist ein <b>Code</b>, aber <b>nicht geheim</b>. Die Tabelle kennt die ganze Welt, jeder kann mitlesen.</li>
+    </ul>`,
+    checks: ['s2', 's3']
+  }
+];
+function zeigeMerk2() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#2" style="text-decoration:none">‹ Morsecode</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Morsecode</h3>
+    <ul>
+      <li>Jeder Buchstabe besteht aus <b>kurzen (•)</b> und <b>langen (–)</b> Signalen, mit Licht, Ton oder Klopfen.</li>
+      <li>Lang = etwa drei kurze. Zwischen Buchstaben eine kleine Pause, zwischen Wörtern eine längere.</li>
+      <li>Erfunden um 1840 für den Telegrafen. Notruf: <b>SOS</b> = • • • – – – • • •</li>
+      <li>Häufige Buchstaben haben kurze Zeichen. Der Code ist <b>nicht geheim</b>: Mit der Tabelle kann jeder mitlesen.</li>
+    </ul>
+  </div>
+  <div class="karte"><h3>Die Morsetabelle</h3>${morseTabelleHtml()}<p class="muted klein">Ä, Ö, Ü und ß schreibt man beim Morsen meist als AE, OE, UE und SS.</p></div>
+  <a class="btn primaer" href="#2">Zurück zu den Aufträgen</a>`;
+}
+// Werkzeug „sender“: Text eingeben, Lampe morst ihn
+function senderHtml() {
+  return `<div class="zwei"><div class="tor-box">${lampeHtml('wLampe')}<div class="morse-zeile" id="wZeile" aria-live="polite"></div>
+      <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="wSos">SOS</button><button class="btn klein" type="button" id="wRaetsel">Rätselwort</button>${tonKnopf()}</div>
+      <div class="knopfreihe" style="width:100%"><input class="zahl texteingabe" id="wText" maxlength="16" placeholder="Dein Name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" style="flex:1 1 160px"><button class="btn primaer" type="button" id="wSenden">Morsen</button></div>
+      <div class="meldung" id="wLoes"></div></div>${morseTabelleHtml()}</div>`;
+}
+function senderStarten() {
+  const spiele = (wort, verdeckt) => {
+    wort = normText(wort); if (!wort) { $('wZeile').textContent = 'Bitte Buchstaben eingeben.'; return; }
+    const code = morseVon(wort); const teile = code.split(' ');
+    $('wLoes').textContent = '';
+    $('wZeile').innerHTML = teile.map((t, i) => `<span data-i="${i}">${t === '/' ? '/' : (verdeckt ? '' : zeigM(t))}</span>`).join(' ');
+    blinke(code, $('wLampe'), (i, j) => {
+      if (i < 0) { if (verdeckt) $('wLoes').innerHTML = `<button class="btn klein" type="button" id="wZeigen">Auflösen</button>`; if ($('wZeigen')) $('wZeigen').onclick = () => { $('wLoes').innerHTML = `Das Wort war <b>${wort}</b>: <span class="morse">${zeigM(code)}</span>`; }; return; }
+      const sp = $('wZeile').querySelector(`[data-i="${i}"]`); if (!sp) return;
+      $('wZeile').querySelectorAll('span').forEach((x) => x.classList.toggle('jetzt', x === sp));
+      if (verdeckt) sp.textContent = zeigM(teile[i].slice(0, j + 1));
+    });
+  };
+  $('wSos').onclick = () => spiele('SOS');
+  $('wRaetsel').onclick = () => spiele(pick(WOERTER_KURZ.filter((w) => w !== 'SOS')), true);
+  $('wSenden').onclick = () => spiele($('wText').value);
+  $('wText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); spiele($('wText').value); } });
+}
+// Werkzeug „taste“: Morsetaste gedrückt halten. Kurz = Punkt, lang = Strich. Pause = Buchstabe fertig.
+function tasteHtml() {
+  return `<div class="zwei"><div class="tor-box">${lampeHtml('wLampe')}
+      <button class="morsetaste" type="button" id="wTaste">Morsetaste</button>
+      <div class="knopfreihe" style="justify-content:center">${tonKnopf()}<button class="btn klein" type="button" id="wLeeren">Löschen</button></div>
+      <div class="morse-zeile" id="wZeichen" aria-live="polite"></div>
+      <div class="morse-text" id="wText" aria-live="polite"></div></div>${morseTabelleHtml()}</div>`;
+}
+function tasteStarten() {
+  let start = 0, jetzt = '', text = '', zeichen = [], uhr = null, wortUhr = null;
+  const zeige = () => { $('wZeichen').textContent = zeigM([...zeichen, jetzt].filter(Boolean).join(' ')) || ' '; $('wText').textContent = text || 'Hier erscheint dein Text.'; $('wText').classList.toggle('leer', !text); };
+  const fertig = () => { if (!jetzt) return; const b = VON_MORSE[jetzt] || '?'; text += b; zeichen.push(jetzt); jetzt = ''; zeige(); wortUhr = setTimeout(() => { if (text && !text.endsWith(' ')) { text += ' '; zeichen.push('/'); zeige(); } }, KURZ * 7); };
+  const runter = (e) => { e.preventDefault(); if (start) return; clearTimeout(uhr); clearTimeout(wortUhr); start = performance.now(); $('wLampe').classList.add('an'); $('wTaste').classList.add('gedrueckt'); tonStart(); };
+  const hoch = (e) => { if (!start) return; e.preventDefault(); const d = performance.now() - start; start = 0; $('wLampe').classList.remove('an'); $('wTaste').classList.remove('gedrueckt'); tonStopp(); jetzt += d < KURZ * 1.6 ? '.' : '-'; if (jetzt.length > 5) jetzt = jetzt.slice(-5); zeige(); uhr = setTimeout(fertig, KURZ * 3.2); };
+  const t = $('wTaste');
+  t.addEventListener('pointerdown', runter); t.addEventListener('pointerup', hoch); t.addEventListener('pointercancel', hoch); t.addEventListener('pointerleave', hoch);
+  t.addEventListener('contextmenu', (e) => e.preventDefault());
+  t.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) runter(e); else e.preventDefault(); } });
+  t.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') hoch(e); });
+  $('wLeeren').onclick = () => { clearTimeout(uhr); clearTimeout(wortUhr); jetzt = ''; text = ''; zeichen = []; zeige(); };
+  zeige();
+}
+
 const KAPITEL = {
-  '1': { titel: 'Das Biberdorf', stationen: STATIONEN_1, auftraege: AUFTRAEGE_1, merk: zeigeMerk1 }
+  '1': { titel: 'Das Biberdorf', stationen: STATIONEN_1, auftraege: AUFTRAEGE_1, merk: zeigeMerk1 },
+  '2': { titel: 'Morsecode', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -528,6 +809,8 @@ const sichern = () => store.set(SPEICHER, stand);
 
 // ---------- Werkzeuge zum Ausprobieren ----------
 function werkzeugHtml(w) {
+  if (w === 'sender') return senderHtml();
+  if (w === 'taste') return tasteHtml();
   if (w === 'lesen') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div></div>
     <div style="display:grid;gap:8px"><span class="marke">Codebuch Biberdorf</span>${codebuchHtml(BIBERDORF, 'bild', 'wCb')}</div>`;
   if (w === 'fremd') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div>
@@ -537,6 +820,8 @@ function werkzeugHtml(w) {
     <div style="display:grid;gap:8px"><span class="marke" id="wZahl"></span><div class="minis" id="wMinis"></div><div class="meldung ok" id="wMeld"></div></div>`;
 }
 function werkzeugStarten(kap, a) {
+  if (a.werkzeug === 'sender') return senderStarten();
+  if (a.werkzeug === 'taste') return tasteStarten();
   if (a.werkzeug === 'lesen') {
     const zeig = (c) => {
       $('wBed').textContent = Gross(beschreibe(c)) + ': ' + bedeutung(BIBERDORF, c);
@@ -648,6 +933,7 @@ function startStation(kap, station, stufe) {
   neueAufgabe();
 }
 function neueAufgabe() {
+  stoppeBlinken();
   lauf.aufgabe = lauf.station.neu(lauf.stufe);
   lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false;
   zeigeAufgabe();
@@ -668,16 +954,17 @@ function zeigeAufgabe() {
   const a = lauf.aufgabe;
   let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
   if (a.art === 'tor') h += '<div class="zwei"><div class="tor-box"><div class="tor" id="aufgTor"></div><span class="hinweis-klein">Tippe die Plätze an.</span></div><div id="darst"></div></div>';
+  else if (a.art === 'morsen') h += `<div class="morse-bau"><div class="morse-anzeige" id="mAnz"></div><div class="knopfreihe"><button class="btn morseknopf" type="button" data-m=".">•</button><button class="btn morseknopf" type="button" data-m="-">–</button><button class="btn" type="button" data-m=" ">Buchstabe fertig</button>${a.woerter ? '<button class="btn" type="button" data-m="/">Wort fertig</button>' : ''}<button class="btn" type="button" data-m="<" aria-label="Löschen">⌫</button></div></div><div id="darst">${a.darst}</div>`;
   else if (a.darst) h += `<div id="darst">${a.darst}</div>`;
   if (a.art === 'felder') {
-    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl${f.text ? ' texteingabe' : ''}" id="f${i}" inputmode="${f.text ? 'text' : 'numeric'}"${f.text ? ' autocapitalize="characters"' : ''} autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
   } else if (a.art === 'auswahl') {
     h += `<div class="wahlen${a.spalte ? ' spalte' : ''}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl" data-w="${i}">${o.html}</button>`).join('')}</div>`;
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
       <button class="btn" type="button" id="tippBtn">Tipp</button>
-      ${a.art === 'felder' || a.art === 'tor' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      ${a.art === 'felder' || a.art === 'tor' || a.art === 'morsen' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
   app.innerHTML = h;
@@ -686,6 +973,8 @@ function zeigeAufgabe() {
   $('weiterBtn').onclick = weiter;
   if (a.art === 'auswahl') initAuswahl();
   if (a.art === 'tor') { $('darst').innerHTML = a.darst; lauf.tor = torMontieren($('aufgTor'), Array(a.ziel.length).fill(0)); $('pruefBtn').onclick = pruefeTor; }
+  if (a.art === 'morsen') { lauf.mz = ''; zeigeMz(); app.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => morseTippen(b.dataset.m); }); $('pruefBtn').onclick = pruefeMorse; }
+  if (a.init) a.init();
   if (a.art === 'felder') {
     $('pruefBtn').onclick = pruefeFelder;
     app.querySelectorAll('input.zahl').forEach((inp) => {
@@ -710,16 +999,35 @@ function pruefeTor() {
   if (key(lauf.tor.code) === key(a.ziel)) { lauf.tor.setze(a.ziel, true); aufgabeGeloest(); return; }
   lauf.fehler++; wahlFalsch(`Du hast ${beschreibe(lauf.tor.code).replace(/^kein /, 'keinen ').replace(/^ein /, 'einen ')} aufgehängt.`); zeigeLoesung();
 }
+// Morsezeichen antippen
+function zeigeMz() { $('mAnz').innerHTML = lauf.mz ? `<span class="morse">${zeigM(lauf.mz)}</span>` : '<span class="muted">Tippe • und –</span>'; }
+function morseTippen(m) {
+  if (lauf.fertig) return;
+  let z = lauf.mz;
+  if (m === '<') z = z.endsWith(' / ') ? z.slice(0, -3) : z.slice(0, -1);
+  else if (m === ' ') { if (z && !z.endsWith(' ')) z += ' '; }
+  else if (m === '/') { if (z) z = z.replace(/ $/, '') + ' / '; }
+  else z += m;
+  lauf.mz = z; zeigeMz(); meldung('', '');
+}
+function pruefeMorse() {
+  if (lauf.fertig) return;
+  const z = lauf.mz.trim().replace(/\s+/g, ' ');
+  if (!z) { meldung('Tippe zuerst Morsezeichen.', ''); return; }
+  if (z === lauf.aufgabe.ziel) { app.querySelectorAll('[data-m]').forEach((b) => { b.disabled = true; }); aufgabeGeloest(); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Prüf jeden Buchstaben mit der Tabelle.' : 'Noch nicht. Hast du nach jedem Buchstaben „Buchstabe fertig“ getippt?', 'err');
+}
 function pruefeFelder() {
   if (lauf.fertig) return;
   const a = lauf.aufgabe; let alle = true;
   a.felder.forEach((f, i) => {
-    const inp = $('f' + i); const ok = parseZahl(inp.value) === f.ans;
+    const inp = $('f' + i); const ok = f.text ? normText(inp.value) === f.ans : parseZahl(inp.value) === f.ans;
     inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
     if (!ok) alle = false;
   });
   if (alle) { aufgabeGeloest(); return; }
-  if (!app.querySelector('input.zahl.falsch')) { meldung('Gib eine Zahl ein.', ''); return; }
+  if (!app.querySelector('input.zahl.falsch')) { meldung(a.felder[0].text ? 'Schreib das Wort ins Feld.' : 'Gib eine Zahl ein.', ''); return; }
   lauf.fehler++;
   meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Schau nochmal genau hin.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
 }
@@ -738,7 +1046,8 @@ function zeigeLoesung() {
   const a = lauf.aufgabe; lauf.loesung = true;
   if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
   if (a.art === 'tor') lauf.tor.setze(lauf.tor.code, true);
-  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (parseZahl(inp.value) !== f.ans) { $('l' + i).textContent = 'richtig: ' + f.ans; inp.classList.add('falsch'); } inp.readOnly = true; });
+  if (a.art === 'morsen') app.querySelectorAll('[data-m]').forEach((b) => { b.disabled = true; });
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if ((f.text ? normText(inp.value) : parseZahl(inp.value)) !== f.ans) { $('l' + i).textContent = 'richtig: ' + f.ans; inp.classList.add('falsch'); } inp.readOnly = true; });
   $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
   abschliessen();
 }
@@ -875,6 +1184,7 @@ app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); 
 
 // ---------- Navigation ----------
 function route() {
+  stoppeBlinken();
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
   const m = h.match(/^(\d+)(?:\/(.+))?$/);
