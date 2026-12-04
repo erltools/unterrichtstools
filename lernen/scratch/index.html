@@ -99,6 +99,8 @@ details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
 details.verstehen[open] > summary b::after { content: " ⌄"; }
 details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
 #verstandenBtn { justify-self: start; margin-top: 6px; }
+.hinweis-weiter { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--panel2); font-size: 17px; }
+.hinweis-weiter a { color: inherit; }
 .zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 
 /* Aufgabe */
@@ -742,7 +744,7 @@ const AUFTRAEGE_41 = [
   {
     id: 'a1', titel: 'Dein erstes Skript', kurz: 'Die Figur bewegt sich, macht ein Geräusch und spricht.',
     schritte: [
-      `Öffne Scratch und klicke auf <b>Entwickeln</b>. Du siehst eine Figur auf der Bühne.`,
+      `Öffne mit dem Knopf unten ein neues Scratch-Projekt. Du siehst eine Figur auf der Bühne.`,
       `Klicke links auf <b>Ereignisse</b> (gelb) und ziehe ${blockHtml({ t: 'flagge' })} in die Mitte.`,
       `Hänge darunter: ${blockHtml({ t: 'gehe', n: 10 })} (Bewegung), dann ${blockHtml({ t: 'klang', name: 'Miau' })} (Klang), dann ${blockHtml({ t: 'sage', text: 'Hallo!' })} (Aussehen).`,
       'Klicke auf die <b>grüne Flagge</b> über der Bühne. Was passiert?',
@@ -757,7 +759,7 @@ const AUFTRAEGE_41 = [
     checks: ['s2', 's3']
   },
   {
-    id: 'a2', titel: 'Klick mich!', kurz: 'Die Figur reagiert, wenn man sie anklickt.',
+    id: 'a2', titel: 'Klick mich!', weiter: 'a1', kurz: 'Die Figur reagiert, wenn man sie anklickt.',
     schritte: [
       `Nimm aus <b>Ereignisse</b> den Block ${blockHtml({ t: 'klick' })}.`,
       `Hänge darunter: ${blockHtml({ t: 'sage', text: 'Autsch!', sek: 2 })}, ${blockHtml({ t: 'drehe', r: true, g: 15 })}, ${blockHtml({ t: 'warte', n: 1 })} (Steuerung) und ${blockHtml({ t: 'drehe', r: false, g: 15 })}.`,
@@ -773,7 +775,7 @@ const AUFTRAEGE_41 = [
     checks: ['s4']
   },
   {
-    id: 'a3', titel: 'Partykarte', kurz: 'Hintergrund, zweite Figur und Kostüme.',
+    id: 'a3', titel: 'Partykarte', weiter: 'a2', kurz: 'Hintergrund, zweite Figur und Kostüme.',
     schritte: [
       'Wähle unten rechts unter <b>Bühnenbild wählen</b> einen Hintergrund, zum Beispiel ein Zimmer.',
       'Füge mit <b>Figur wählen</b> eine zweite Figur hinzu, zum Beispiel einen Ballon. Beide stehen jetzt in der <b>Figurenliste</b>.',
@@ -1196,7 +1198,7 @@ const AUFTRAEGE_2 = [
     checks: ['s1']
   },
   {
-    id: 'a2', titel: 'Stichwort per Nachricht', kurz: 'Die Figuren geben sich Bescheid, statt Sekunden zu zählen.',
+    id: 'a2', titel: 'Stichwort per Nachricht', weiter: 'a1', kurz: 'Die Figuren geben sich Bescheid, statt Sekunden zu zählen.',
     schritte: [
       'Nimm dein Projekt aus Auftrag 1. Entferne beim Hund die grüne Flagge und den warte-Block. Lass „sage“ liegen.',
       `Hänge bei der ersten Figur unter den Sprechblock ${blockHtml({ t: 'sende', msg: 'Nachricht1' })} (Ereignisse). Tippe auf das kleine Dreieck, wähle <b>Neue Nachricht</b> und nenne sie „Bello dran“.`,
@@ -1215,7 +1217,7 @@ const AUFTRAEGE_2 = [
     checks: ['s2']
   },
   {
-    id: 'a3', titel: 'Auftritt mit Startbild', kurz: 'Figuren tauchen auf, die Bühne wechselt, und jeder Start beginnt gleich.',
+    id: 'a3', titel: 'Auftritt mit Startbild', weiter: 'a2', kurz: 'Figuren tauchen auf, die Bühne wechselt, und jeder Start beginnt gleich.',
     schritte: [
       `Der Hund soll erst auftauchen, wenn er dran ist. Setze in seinem Skript direkt unter „Wenn ich Bello dran empfange“ den Block ${blockHtml({ t: 'zeige' })} (Aussehen).`,
       `Gib dem Hund ein zweites Skript: ${blockHtml({ t: 'flagge' })} und darunter ${blockHtml({ t: 'verstecke' })}`,
@@ -1612,7 +1614,7 @@ const AUFTRAEGE_3 = [
     checks: ['s3']
   },
   {
-    id: 'a3', titel: 'Bis zum Ziel', kurz: 'Der Fisch schwimmt, bis er etwas berührt, und dann geht es weiter.',
+    id: 'a3', titel: 'Bis zum Ziel', weiter: 'a2', kurz: 'Der Fisch schwimmt, bis er etwas berührt, und dann geht es weiter.',
     schritte: [
       'Nimm dein Aquarium. Füge eine zweite Figur hinzu, zum Beispiel einen Seestern, und stelle ihn rechts auf die Bühne. Ziehe den Fisch nach links, auf dieselbe Höhe.',
       `Baue für den Fisch ein neues Skript: ${blockHtml(FL)}, ${blockHtml({ t: 'gehezu', x: -180, y: 0 })} und darunter ${blockHtml(BIS('Seestern', [{ t: 'gehe', n: 5 }]))} Die Frage „wird … berührt?“ findest du bei <b>Fühlen</b> (hellblau). Ziehe sie in das Sechseck.`,
@@ -2007,7 +2009,7 @@ const AUFTRAEGE_4 = [
     checks: ['s1']
   },
   {
-    id: 'a2', titel: 'Fallende Äpfel', kurz: 'Äpfel fallen an zufälliger Stelle. Falls der Korb sie fängt, geht es oben weiter.',
+    id: 'a2', titel: 'Fallende Äpfel', weiter: 'a1', kurz: 'Äpfel fallen an zufälliger Stelle. Falls der Korb sie fängt, geht es oben weiter.',
     schritte: [
       'Füge einen Apfel als zweite Figur hinzu.',
       `Gib dem Apfel: ${blockHtml(FL)} und ${blockHtml({ t: 'zufallGehe', a: -200, b: 200, y: 170 })} Die grüne „Zufallszahl“ findest du bei <b>Operatoren</b>.`,
@@ -2024,7 +2026,7 @@ const AUFTRAEGE_4 = [
     checks: ['s2', 's3']
   },
   {
-    id: 'a3', titel: 'Punkte zählen', kurz: 'Eine Variable merkt sich die Punkte. Bei 10 hat man gewonnen.',
+    id: 'a3', titel: 'Punkte zählen', weiter: 'a2', kurz: 'Eine Variable merkt sich die Punkte. Bei 10 hat man gewonnen.',
     schritte: [
       'Klicke bei <b>Variablen</b> auf <b>Neue Variable</b> und nenne sie „Punkte“. Oben links auf der Bühne erscheint eine Anzeige.',
       `Setze im Apfel-Skript direkt unter die grüne Flagge ${blockHtml(SETZE('Punkte', 0))}`,
@@ -2125,7 +2127,8 @@ function zeigeAuftrag(kap, a) {
   <section class="karte">
     <span class="marke">1 · Ausprobieren</span>
     <ol class="schritte-liste">${a.schritte.map((s) => `<li>${s}</li>`).join('')}</ol>
-    <div class="knopfreihe"><a class="btn primaer" href="${SCRATCH_URL}" target="_blank" rel="noopener">Scratch öffnen ↗</a></div>
+    ${a.weiter ? `<p class="hinweis-weiter">Arbeite in deinem Scratch-Tab von <b>Auftrag ${K.auftraege.findIndex((x) => x.id === a.weiter) + 1}</b> weiter. Ist er zu, <a href="${SCRATCH_URL}" target="_blank" rel="noopener">öffne ein neues Projekt</a>.</p>`
+      : `<div class="knopfreihe"><a class="btn primaer" href="${SCRATCH_URL}" target="_blank" rel="noopener">Neues Scratch-Projekt öffnen ↗</a></div>`}
     <details class="spicken"><summary>Spicken: So kann dein Skript aussehen</summary>${spicken}</details>
     <button class="btn${gebaut ? ' gruen' : ' primaer'}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
   </section>
