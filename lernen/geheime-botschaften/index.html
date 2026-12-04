@@ -195,6 +195,7 @@ input.zahl.falsch { border-color: var(--err); }
 .morse-gross { display: flex; flex-wrap: wrap; gap: 10px 12px; align-content: start; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(30px, 6vw, 44px); font-weight: 700; letter-spacing: .3em; background: var(--panel2); border-radius: 14px; padding: 14px 18px; }
 .morse-zeile { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 26px; font-weight: 700; letter-spacing: .2em; min-height: 1.4em; text-align: center; overflow-wrap: anywhere; }
 .morse-zeile .jetzt { color: var(--gelb); }
+body.zeichen-aus .morse-zeile, body.zeichen-aus .morse-text { visibility: hidden; }
 .morse-text { font-size: 30px; font-weight: 700; letter-spacing: .1em; min-height: 1.3em; text-align: center; overflow-wrap: anywhere; }
 .morse-text.leer { font-size: 17px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
 .morsetaste { font: inherit; font-size: 22px; font-weight: 700; width: min(100%, 280px); min-height: 110px; border-radius: 22px; border: 3px solid var(--line); background: var(--panel2); color: var(--fg); cursor: pointer;
@@ -571,6 +572,11 @@ document.addEventListener('click', (e) => {
   document.querySelectorAll('[data-ton]').forEach((x) => { x.setAttribute('aria-pressed', tonAn); x.textContent = tonAn ? 'Ton: an' : 'Ton: aus'; });
   if (tonAn) { tonStart(); setTimeout(tonStopp, 60); } // iPad: Ton muss einmal per Tippen freigeschaltet werden
 });
+// Zeichen unter der Lampe ein- und ausblenden (dann zählt nur das Blinken)
+let zeichenAn = store.get('geheim-zeichen', true) !== false;
+const zeichenKnopf = () => `<button class="btn klein" type="button" data-zeichen aria-pressed="${!zeichenAn}">${zeichenAn ? 'Zeichen ausblenden' : 'Zeichen einblenden'}</button>`;
+const zeichenSetzen = () => { document.body.classList.toggle('zeichen-aus', !zeichenAn); document.querySelectorAll('[data-zeichen]').forEach((x) => { x.setAttribute('aria-pressed', !zeichenAn); x.textContent = zeichenAn ? 'Zeichen ausblenden' : 'Zeichen einblenden'; }); };
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-zeichen]')) return; zeichenAn = !zeichenAn; store.set('geheim-zeichen', zeichenAn); zeichenSetzen(); });
 const lampeHtml = (id) => `<div class="lampe" id="${id}" aria-hidden="true"></div>`;
 // Lampe blinken lassen. Ein neuer Aufruf (oder Seitenwechsel) bricht den alten ab.
 const KURZ = 260;
@@ -696,7 +702,7 @@ const AUFTRAEGE_2 = [
     id: 'a1', titel: 'Kurz und lang', kurz: 'Die Lampe morst, du liest mit.',
     schritte: [
       'Tippe auf <b>SOS</b> und schau auf die Lampe. Unter der Lampe erscheinen die Zeichen: kurz = •, lang = –.',
-      'Tippe auf <b>Rätselwort</b>. Welches Wort wird gemorst? Mit der Tabelle findest du es heraus.',
+      'Tippe auf <b>Rätselwort</b>. Welches Wort wird gemorst? Mit der Tabelle findest du es heraus. Schwerer: Mit „Zeichen ausblenden“ liest du nur am Blinken.',
       'Schreib deinen Namen ins Feld und lass ihn morsen. Kann dein Nachbar ihn lesen, ohne aufs Feld zu schauen?',
       'Wer mag, schaltet den Ton dazu.'
     ],
@@ -745,11 +751,12 @@ function zeigeMerk2() {
 // Werkzeug „sender“: Text eingeben, Lampe morst ihn
 function senderHtml() {
   return `<div class="zwei"><div class="tor-box">${lampeHtml('wLampe')}<div class="morse-zeile" id="wZeile" aria-live="polite"></div>
-      <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="wSos">SOS</button><button class="btn klein" type="button" id="wRaetsel">Rätselwort</button>${tonKnopf()}</div>
+      <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="wSos">SOS</button><button class="btn klein" type="button" id="wRaetsel">Rätselwort</button>${tonKnopf()}${zeichenKnopf()}</div>
       <div class="knopfreihe" style="width:100%"><input class="zahl texteingabe" id="wText" maxlength="16" placeholder="Dein Name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" style="flex:1 1 160px"><button class="btn primaer" type="button" id="wSenden">Morsen</button></div>
       <div class="meldung" id="wLoes"></div></div>${morseTabelleHtml()}</div>`;
 }
 function senderStarten() {
+  zeichenSetzen();
   const spiele = (wort, verdeckt) => {
     wort = normText(wort); if (!wort) { $('wZeile').textContent = 'Bitte Buchstaben eingeben.'; return; }
     const code = morseVon(wort); const teile = code.split(' ');
@@ -771,11 +778,12 @@ function senderStarten() {
 function tasteHtml() {
   return `<div class="zwei"><div class="tor-box">${lampeHtml('wLampe')}
       <button class="morsetaste" type="button" id="wTaste">Morsetaste</button>
-      <div class="knopfreihe" style="justify-content:center">${tonKnopf()}<button class="btn klein" type="button" id="wLeeren">Löschen</button></div>
+      <div class="knopfreihe" style="justify-content:center">${tonKnopf()}${zeichenKnopf()}<button class="btn klein" type="button" id="wLeeren">Löschen</button></div>
       <div class="morse-zeile" id="wZeichen" aria-live="polite"></div>
       <div class="morse-text" id="wText" aria-live="polite"></div></div>${morseTabelleHtml()}</div>`;
 }
 function tasteStarten() {
+  zeichenSetzen();
   let start = 0, jetzt = '', text = '', zeichen = [], uhr = null, wortUhr = null;
   const zeige = () => { $('wZeichen').textContent = zeigM([...zeichen, jetzt].filter(Boolean).join(' ')) || ' '; $('wText').textContent = text || 'Hier erscheint dein Text.'; $('wText').classList.toggle('leer', !text); };
   const fertig = () => { if (!jetzt) return; const b = VON_MORSE[jetzt] || '?'; text += b; zeichen.push(jetzt); jetzt = ''; zeige(); wortUhr = setTimeout(() => { if (text && !text.endsWith(' ')) { text += ' '; zeichen.push('/'); zeige(); } }, KURZ * 7); };
