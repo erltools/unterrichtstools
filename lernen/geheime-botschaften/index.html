@@ -205,6 +205,29 @@ input.texteingabe { text-transform: uppercase; letter-spacing: .06em; }
 .morse-bau { display: grid; gap: 10px; }
 .morse-anzeige { min-height: 64px; display: flex; align-items: center; background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 8px 14px; font-size: 30px; font-weight: 700; overflow-wrap: anywhere; }
 .morse-anzeige .muted { font-size: 17px; font-weight: 400; }
+.zelle { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+.zelle .zelle-grund { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+.zelle .punkt-an { fill: var(--fg); }
+.zelle .punkt-aus { fill: none; stroke: var(--muted); stroke-width: 2; opacity: .55; }
+.zelle .punkt-nr { font-size: 13px; font-weight: 700; fill: var(--muted); font-family: var(--font); }
+.zelle.edit [data-p] { cursor: pointer; }
+.zelle-gross { width: min(190px, 60vw); }
+.zelle-nr { width: 70px; }
+.zelle-nr, .kopfzeile .zelle-nr { display: inline-grid; gap: 4px; }
+.brailletabelle { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+.brailletabelle div { display: grid; justify-items: center; gap: 2px; background: var(--panel2); border-radius: 10px; padding: 6px 4px; }
+.brailletabelle .zelle { width: 26px; }
+.brailletabelle .zelle .zelle-grund { fill: transparent; stroke: none; }
+.brailletabelle b { font-size: 17px; }
+.brailletabelle div.an { box-shadow: 0 0 0 3px var(--gelb); }
+.zellen { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.zellen-feld { display: grid; justify-items: center; gap: 4px; width: 74px; }
+.zellen-feld b { font-size: 20px; }
+.zellen-luecke { width: 24px; }
+.zelle-edit { width: 100%; }
+@media (max-width: 480px) { .zellen-feld { width: 60px; } }
+#bZellen .zellen-feld { width: 112px; }
+@media (max-width: 480px) { #bZellen .zellen-feld { width: 96px; } }
 .btn.morseknopf { font-size: 34px; min-width: 76px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 </style>
 </head>
@@ -333,7 +356,7 @@ const EINHEIT = {
   kapitel: [
     { nr: '1', titel: 'Das Biberdorf', text: 'Nachrichten mit Stöcken am Tor: Codes und Codebücher.', aktiv: true },
     { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: true },
-    { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: false },
+    { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: true },
     { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: false },
     { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt.', aktiv: false }
   ]
@@ -831,9 +854,232 @@ function tasteStarten() {
   zeige();
 }
 
+// =====================================================================
+// ---------- Teil 3: Blindenschrift ----------
+// Punkte 1, 2, 3 = linke Spalte von oben nach unten, 4, 5, 6 = rechte Spalte.
+const BRAILLE = { A: '1', B: '12', C: '14', D: '145', E: '15', F: '124', G: '1245', H: '125', I: '24', J: '245', K: '13', L: '123', M: '134', N: '1345', O: '135', P: '1234', Q: '12345', R: '1235', S: '234', T: '2345', U: '136', V: '1236', W: '2456', X: '1346', Y: '13456', Z: '1356' };
+const VON_BRAILLE = Object.fromEntries(Object.entries(BRAILLE).map(([b, p]) => [p, b]));
+const punkteVon = (b) => [1, 2, 3, 4, 5, 6].map((n) => (BRAILLE[b].includes(String(n)) ? 1 : 0));
+const nummernVon = (p) => p.map((x, i) => (x ? i + 1 : 0)).filter(Boolean).join('');
+const nummernText = (s) => (s.length === 1 ? `Punkt ${s}` : `Punkte ${[...s].slice(0, -1).join(', ')} und ${s.slice(-1)}`);
+// Zelle zeichnen: gesetzte Punkte groß und gefüllt, leere Stellen nur als kleiner Ring
+function zelleSvg(p, opt = {}) {
+  const xs = [26, 74], ys = [26, 74, 122];
+  let s = `<svg viewBox="0 0 100 148" class="zelle${opt.edit ? ' edit' : ''}" role="img" aria-label="${p.some(Boolean) ? nummernText(nummernVon(p)) : 'leere Zelle'}">`;
+  s += '<rect x="2" y="2" width="96" height="144" rx="14" class="zelle-grund"/>';
+  for (let i = 0; i < 6; i++) {
+    const x = xs[Math.floor(i / 3)], y = ys[i % 3];
+    s += `<g${opt.edit ? ` data-p="${i}"` : ''}>${opt.edit ? `<rect x="${x - 24}" y="${y - 24}" width="48" height="48" fill="transparent"/>` : ''}`;
+    s += p[i] ? `<circle cx="${x}" cy="${y}" r="15" class="punkt-an"/>` : `<circle cx="${x}" cy="${y}" r="${opt.edit ? 12 : 6}" class="punkt-aus"/>`;
+    if (opt.nr) s += `<text x="${x + (i < 3 ? -19 : 19)}" y="${y + 5}" class="punkt-nr" text-anchor="middle">${i + 1}</text>`;
+    s += '</g>';
+  }
+  return s + '</svg>';
+}
+// Editierbare Zelle: Antippen setzt oder löscht einen Punkt
+function zelleMontieren(el, p, opt = {}) {
+  const zeichne = () => { el.innerHTML = zelleSvg(p, { edit: !opt.fest, nr: opt.nr }); };
+  el.onclick = (e) => { if (opt.fest) return; const g = e.target.closest('[data-p]'); if (!g) return; const i = +g.dataset.p; p[i] = p[i] ? 0 : 1; zeichne(); if (opt.aenderung) opt.aenderung(p); };
+  zeichne();
+  return { p, setze(neu, fest) { neu.forEach((x, i) => { p[i] = x; }); if (fest !== undefined) opt.fest = fest; zeichne(); } };
+}
+function brailleTabelleHtml(anId) {
+  return `<div class="brailletabelle"${anId ? ` id="${anId}"` : ''}>${Object.keys(BRAILLE).map((b) => `<div data-b="${b}">${zelleSvg(punkteVon(b))}<b>${b}</b></div>`).join('')}</div>`;
+}
+const zellenReihe = (wort, mitBuchstaben) => `<div class="zellen">${[...wort].map((b) => (b === ' ' ? '<div class="zellen-luecke"></div>' : `<div class="zellen-feld">${zelleSvg(punkteVon(b))}${mitBuchstaben ? `<b>${b}</b>` : ''}</div>`)).join('')}</div>`;
+const nurAZ = (s) => normText(s).replace(/ /g, '');
+
+const B_WOERTER_KURZ = ['OMA', 'OPA', 'HUT', 'EIS', 'TOR', 'BUS', 'ZOO', 'BAD', 'TAG', 'ROT', 'HUND', 'BALL', 'HAUS'];
+const B_WOERTER_LANG = ['BIBER', 'PUNKT', 'FINGER', 'LESEN', 'SCHULE', 'BUCH', 'KATZE', 'NACHT', 'BLUME', 'ZEBRA', 'APFEL'];
+
+// ---------- Station 1: Blindenschrift lesen ----------
+function neuBrailleLesen(stufe) {
+  const wort = stufe === 'leicht' ? pick(Object.keys(BRAILLE)) : pick(stufe === 'mittel' ? B_WOERTER_KURZ : B_WOERTER_LANG);
+  return {
+    art: 'felder', typ: 'lesen-' + wort,
+    text: stufe === 'leicht' ? pick(['Welcher Buchstabe ist das?', 'Lies diesen Buchstaben.', 'Welcher Buchstabe steht hier in Blindenschrift?'])
+      : pick(['Welches Wort steht hier in Blindenschrift?', 'Lies das Wort.', 'Was steht hier?']),
+    darst: `<div style="display:grid;gap:14px">${zellenReihe(wort, false)}<details class="spicken" open><summary>Tabelle</summary>${brailleTabelleHtml()}</details></div>`,
+    felder: [{ label: stufe === 'leicht' ? 'Buchstabe' : 'Wort', ans: wort, text: true }],
+    tipps: ['Schau zuerst, welche Punkte gesetzt sind: links 1, 2, 3 von oben nach unten, rechts 4, 5, 6.', `Der erste Buchstabe hat ${nummernText(BRAILLE[wort[0]])}. Das ist ein <b>${wort[0]}</b>.`],
+    loesung: `${[...wort].map((b) => `${b} = ${nummernText(BRAILLE[b])}`).join(', ')} → <b>${wort}</b>`
+  };
+}
+// ---------- Station 2: Blindenschrift schreiben ----------
+function neuBrailleSchreiben(stufe) {
+  const wort = stufe === 'leicht' ? pick(Object.keys(BRAILLE)) : pick(stufe === 'mittel' ? B_WOERTER_KURZ.filter((w) => w.length === 3) : B_WOERTER_KURZ.filter((w) => w.length === 4).concat(['BIBER', 'BUCH', 'LESEN', 'ZEBRA']));
+  const was = wort.length === 1 ? `den Buchstaben <b>${wort}</b>` : `das Wort <b>${wort}</b>`;
+  return {
+    art: 'braille', typ: 'schreiben-' + wort, ziel: wort,
+    text: pick([`Schreib ${was} in Blindenschrift. Tippe die Punkte an.`, `Setze die Punkte für ${was}.`, `Wie sieht ${wort.length === 1 ? `der Buchstabe <b>${wort}</b>` : was} in Blindenschrift aus? Tippe die Punkte an.`]),
+    darst: `<details class="spicken"${stufe === 'schwer' ? '' : ' open'}><summary>Tabelle</summary>${brailleTabelleHtml()}</details>`,
+    tipps: ['Such den Buchstaben in der Tabelle. Dann setze genau die gleichen Punkte. Links ist Spalte 1, 2, 3, rechts 4, 5, 6.', `${wort[0]} hat ${nummernText(BRAILLE[wort[0]])}.`],
+    loesung: `${[...wort].map((b) => `${b} = ${nummernText(BRAILLE[b])}`).join(', ')}`,
+    loesungBild: zellenReihe(wort, true)
+  };
+}
+// ---------- Station 3: Blindenschrift verstehen ----------
+const B_WAHR = ['Blindenschrift liest man mit den Fingerspitzen.', 'Ein Zeichen besteht aus höchstens sechs Punkten.', 'Die Punkte sind erhaben, man kann sie fühlen.',
+  'Erfunden hat sie Louis Braille, ein blinder Schüler aus Frankreich.', 'Die sechs Punkte stehen in zwei Spalten mit je drei Punkten.', 'Blindenschrift findet man zum Beispiel auf Medikamenten-Packungen.'];
+const B_FALSCH = ['Blindenschrift liest man mit den Ohren.', 'Ein Zeichen besteht aus zehn Punkten.', 'Blindenschrift ist eine Geheimschrift für Spione.',
+  'Die Punkte sind nur aufgemalt und ganz flach.', 'Erfunden hat sie Samuel Morse.', 'Die Punkte stehen alle in einer langen Reihe.'];
+function neuBrailleVerstehen(stufe) {
+  const opt = (liste, ok) => liste.map((t) => ({ html: esc(t), ok }));
+  if (stufe === 'leicht') {
+    const w = pick(B_WAHR);
+    return { art: 'auswahl', spalte: true, typ: 'aussage-' + w, text: pick(['Welche Aussage stimmt?', 'Was ist richtig?', 'Welcher Satz stimmt?']),
+      optionen: shuffle([{ html: esc(w), ok: true }, ...opt(ziehe(B_FALSCH, 2), false)]),
+      tipps: ['Denk an das Ausprobieren: Wie viele Punkte hatte eine Zelle?', 'Blindenschrift ist für Menschen, die nicht sehen können. Womit lesen sie?'],
+      loesung: 'Blindenschrift liest man mit den <b>Fingerspitzen</b>. Jedes Zeichen hat bis zu <b>sechs erhabene Punkte</b> in zwei Spalten.' };
+  }
+  if (stufe === 'mittel') {
+    const art = pick(['nummern', 'anzahl', 'geheim']);
+    if (art === 'nummern') {
+      const b = pick(Object.keys(BRAILLE).filter((x) => BRAILLE[x].length >= 2));
+      const richtig = BRAILLE[b];
+      const falsche = new Set();
+      const spiegel = [...richtig].map((n) => ({ 1: 4, 2: 5, 3: 6, 4: 1, 5: 2, 6: 3 }[n])).sort().join('');
+      if (spiegel !== richtig) falsche.add(spiegel);
+      while (falsche.size < 3) { const andere = BRAILLE[pick(Object.keys(BRAILLE))]; if (andere !== richtig) falsche.add(andere); }
+      return { art: 'auswahl', spalte: true, typ: 'nummern-' + b,
+        text: `Welche Punkte gehören zum Buchstaben <b>${b}</b>?`, darst: `<details class="spicken"><summary>Tabelle</summary>${brailleTabelleHtml()}</details><div class="zelle-nr">${zelleSvg([0, 0, 0, 0, 0, 0], { nr: true })}<span class="muted klein">So sind die Punkte nummeriert.</span></div>`,
+        optionen: shuffle([{ html: nummernText(richtig), ok: true }, ...[...falsche].slice(0, 3).map((f) => ({ html: nummernText(f), ok: false }))]),
+        tipps: ['Links stehen 1, 2, 3 von oben nach unten, rechts 4, 5, 6.', `Achtung, nicht spiegeln: Punkt 1 ist links oben, Punkt 4 rechts oben.`],
+        loesung: `${b} hat <b>${nummernText(richtig)}</b>.`, loesungBild: `<div class="zelle-nr">${zelleSvg(punkteVon(b), { nr: true })}</div>` };
+    }
+    if (art === 'anzahl') {
+      const b = pick(Object.keys(BRAILLE));
+      return { art: 'felder', typ: 'anzahl-' + b, text: `Wie viele Punkte hat der Buchstabe <b>${b}</b> in Blindenschrift?`,
+        darst: `<details class="spicken" open><summary>Tabelle</summary>${brailleTabelleHtml()}</details>`,
+        felder: [{ label: 'Punkte', ans: BRAILLE[b].length }],
+        tipps: [`Such ${b} in der Tabelle.`, 'Zähle nur die großen, gefüllten Punkte.'],
+        loesung: `${b} hat ${nummernText(BRAILLE[b])}, also <b>${BRAILLE[b].length}</b>.`, loesungBild: `<div class="zelle-nr">${zelleSvg(punkteVon(b), { nr: true })}</div>` };
+    }
+    return { art: 'auswahl', spalte: true, typ: 'geheim',
+      text: pick(['Ist Blindenschrift eine Geheimschrift?', 'Mia sagt: „Blindenschrift ist eine Geheimschrift.“ Stimmt das?']),
+      optionen: shuffle([
+        { html: pick(['Nein, sie soll Menschen helfen, die nicht sehen können. Jeder darf sie lernen.', 'Nein, die Tabelle ist für alle da. Sie hilft beim Lesen ohne Augen.', 'Nein, sie ist ein Code zum Fühlen, aber nicht geheim.']), ok: true },
+        ...ziehe(['Ja, nur Blinde dürfen sie kennen.', 'Ja, sonst könnte man sie einfach sehen.', 'Ja, man braucht ein geheimes Passwort.', 'Ja, sie wurde für Spione erfunden.'], 3).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Wofür wurde Blindenschrift erfunden?', 'Wie bei Morse: Die Tabelle kennt jeder, der sie lernen will.'],
+      loesung: 'Blindenschrift ist ein <b>Code</b>, aber <b>nicht geheim</b>. Sie soll Menschen helfen, die nicht sehen können.' };
+  }
+  const art = pick(['alle', 'ohneLeer', 'warum6', 'vier']);
+  if (art === 'alle' || art === 'ohneLeer' || art === 'vier') {
+    const p = art === 'vier' ? 4 : 6; const n = art === 'ohneLeer' ? 2 ** p - 1 : 2 ** p;
+    const text = art === 'vier' ? 'Stell dir eine Zelle mit nur <b>4 Punkten</b> vor (2 Spalten, 2 Reihen). Jeder Punkt ist gesetzt oder nicht. Wie viele verschiedene Muster gibt es, die leere Zelle mitgezählt?'
+      : art === 'alle' ? 'Eine Braille-Zelle hat 6 Punkte. Jeder ist gesetzt oder nicht. Wie viele verschiedene Muster gibt es, die leere Zelle mitgezählt?'
+        : 'Eine Braille-Zelle hat 6 Punkte. Wie viele Muster gibt es, wenn die leere Zelle <b>nicht</b> mitzählt (die fühlt man ja nicht)?';
+    return { art: 'felder', typ: 'zaehlen-' + art, text, felder: [{ label: 'Muster', ans: n }],
+      tipps: ['Wie beim Biberdorf: Jeder Platz hat zwei Möglichkeiten. Jeder neue Platz verdoppelt die Anzahl.', `1 Punkt: 2 · 2 Punkte: 4 · 3 Punkte: 8 · … rechne bis ${p} Punkte weiter.`],
+      loesung: `${Array.from({ length: p }, (_, i) => 2 ** (i + 1)).join(' → ')}: Mit ${p} Punkten gibt es ${art === 'ohneLeer' ? `${2 ** p} Muster, ohne leere Zelle <b>${n}</b>` : `<b>${n}</b> Muster`}.` };
+  }
+  return { art: 'auswahl', spalte: true, typ: 'warum6',
+    text: pick(['Warum hat Louis Braille 6 Punkte genommen und nicht nur 3?', 'Mit 3 Punkten wäre die Schrift kleiner. Warum reichen 3 Punkte trotzdem nicht?']),
+    optionen: shuffle([
+      { html: pick(['Mit 3 Punkten gibt es nur 8 Muster, zu wenig für 26 Buchstaben.', 'Mit 3 Punkten gäbe es nur 8 Möglichkeiten, das reicht nicht fürs Alphabet.', '3 Punkte ergeben nur 8 Zeichen, man braucht aber viel mehr.']), ok: true },
+      ...ziehe(['Weil 6 Punkte schöner aussehen.', 'Mit 3 Punkten könnte man nur Zahlen schreiben.', 'Weil Finger genau sechs Stellen haben.', 'Weil 3 Punkte zu groß für das Papier wären.'], 3).map((t) => ({ html: t, ok: false }))
+    ]),
+    tipps: ['Denk an das Tor im Biberdorf: 3 Plätze, wie viele Nachrichten?', 'Das Alphabet hat 26 Buchstaben, dazu kommen Zahlen und Satzzeichen.'],
+    loesung: 'Mit 3 Punkten gibt es nur <b>8 Muster</b>. Mit 6 Punkten sind es <b>64</b>, genug für Buchstaben, Zahlen und Satzzeichen.' };
+}
+
+const STATIONEN_3 = [
+  { id: 's1', titel: 'Blindenschrift lesen', text: 'Punkte in Buchstaben und Wörter übersetzen.', neu: neuBrailleLesen },
+  { id: 's2', titel: 'Blindenschrift schreiben', text: 'Die richtigen Punkte setzen.', neu: neuBrailleSchreiben },
+  { id: 's3', titel: 'Blindenschrift verstehen', text: 'Punktnummern, Muster zählen, wofür sie da ist.', neu: neuBrailleVerstehen }
+];
+const AUFTRAEGE_3 = [
+  {
+    id: 'a1', titel: 'Sechs Punkte', kurz: 'Punkte setzen und Buchstaben finden.',
+    schritte: [
+      'Tippe <b>Punkt 1</b> an (links oben). Welcher Buchstabe ist das?',
+      'Baue <b>B</b> und <b>C</b>. Was ist der Unterschied?',
+      'Baue den <b>Anfangsbuchstaben</b> deines Namens.',
+      'Zu zweit: Einer baut einen Buchstaben, der andere liest ihn. Dann tauscht ihr.'
+    ],
+    werkzeug: 'zelle',
+    merk: `<ul>
+      <li>Die <b>Blindenschrift</b> (auch <b>Brailleschrift</b>) liest man mit den <b>Fingerspitzen</b>. Die Punkte sind ins Papier gedrückt und stehen hervor.</li>
+      <li>Jedes Zeichen hat bis zu <b>6 Punkte</b> in zwei Spalten. Sie sind nummeriert: links <b>1, 2, 3</b> von oben nach unten, rechts <b>4, 5, 6</b>.</li>
+      <li>Erfunden hat sie <b>Louis Braille</b> aus Frankreich. Er war seit einem Unfall als kleines Kind blind und hat die Schrift um <b>1825</b> entwickelt, mit etwa 15 Jahren.</li>
+      <li>Wie beim Biberdorf: Jeder Punkt ist da oder nicht da. 6 Punkte ergeben <b>64 Muster</b>.</li>
+    </ul>`,
+    checks: ['s1']
+  },
+  {
+    id: 'a2', titel: 'Wörter fühlen', kurz: 'Eigene Wörter in Blindenschrift schreiben.',
+    schritte: [
+      'Schreib deinen Namen ins Feld. So sieht er in Blindenschrift aus.',
+      'Tippe auf <b>Rätselwort</b>. Welches Wort ist es? Mit der Tabelle findest du es heraus.',
+      'Zu zweit: Schreibt euch gegenseitig ein Wort und blendet die Buchstaben aus. Kann der andere es lesen?',
+      '<b>Extra:</b> Wo hast du schon einmal Blindenschrift gesehen? Schau zu Hause auf Medikamenten-Packungen oder im Aufzug.'
+    ],
+    werkzeug: 'brailleschreiber',
+    merk: `<ul>
+      <li>Ein Wort besteht aus mehreren <b>Zellen</b> nebeneinander. Geübte Leser fühlen eine Zelle in einem Augenblick.</li>
+      <li>Es gibt auch Zeichen für <b>Zahlen</b> und <b>Satzzeichen</b>. Für häufige Wörter gibt es Abkürzungen, so geht das Lesen schneller.</li>
+      <li>Man findet Blindenschrift auf <b>Medikamenten-Packungen</b>, in <b>Aufzügen</b>, an <b>Geldautomaten</b> und auf manchen Geldscheinen gibt es fühlbare Zeichen.</li>
+      <li>Blindenschrift ist ein <b>Code</b>, aber <b>nicht geheim</b>. Sie soll Menschen helfen, die nicht sehen können.</li>
+    </ul>`,
+    checks: ['s2', 's3']
+  }
+];
+function zeigeMerk3() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#3" style="text-decoration:none">‹ Blindenschrift</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Blindenschrift</h3>
+    <ul>
+      <li>Man liest sie mit den <b>Fingerspitzen</b>. Jedes Zeichen hat bis zu <b>6 erhabene Punkte</b>.</li>
+      <li>Nummern: links 1, 2, 3 von oben nach unten, rechts 4, 5, 6.</li>
+      <li>Erfunden um 1825 von <b>Louis Braille</b>, einem blinden Schüler aus Frankreich.</li>
+      <li>6 Punkte, jeder da oder nicht da: <b>64 Muster</b>. Die Schrift ist ein Code, aber nicht geheim.</li>
+    </ul>
+  </div>
+  <div class="karte"><div class="kopfzeile"><h3 class="platz">Die Tabelle</h3><div class="zelle-nr">${zelleSvg([0, 0, 0, 0, 0, 0], { nr: true })}</div></div>${brailleTabelleHtml()}<p class="muted klein">Für Ä, Ö, Ü und ß gibt es eigene Zeichen. Hier üben wir mit A bis Z.</p></div>
+  <a class="btn" href="#3">Zurück zu den Aufträgen</a>`;
+}
+// Werkzeug „zelle“: eine große Zelle zum Antippen, die Tabelle zeigt den passenden Buchstaben
+function zelleHtml() {
+  return `<div class="zwei"><div class="tor-box"><div class="zelle-gross" id="wZelle"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div>
+    <button class="btn klein" type="button" id="wLeer">Alle Punkte weg</button></div>${brailleTabelleHtml('wTab')}</div>`;
+}
+function zelleStarten() {
+  const zeig = (p) => {
+    const nr = nummernVon(p); const b = VON_BRAILLE[nr];
+    $('wBed').innerHTML = !nr ? 'Tippe die Punkte an.' : b ? `${nummernText(nr)}: <span style="font-size:1.4em">${b}</span>` : `${nummernText(nr)}: kein Buchstabe`;
+    $('wTab').querySelectorAll('[data-b]').forEach((x) => x.classList.toggle('an', x.dataset.b === b));
+  };
+  const z = zelleMontieren($('wZelle'), [0, 0, 0, 0, 0, 0], { aenderung: zeig, nr: true }); zeig(z.p);
+  $('wLeer').onclick = () => { z.setze([0, 0, 0, 0, 0, 0]); zeig(z.p); };
+}
+// Werkzeug „brailleschreiber“: Text eingeben, Zellen erscheinen
+function brailleschreiberHtml() {
+  return `<div style="display:grid;gap:14px">
+    <div class="knopfreihe"><input class="zahl texteingabe" id="wText" maxlength="14" placeholder="Dein Name" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" style="flex:1 1 180px">
+      <button class="btn klein" type="button" id="wRaetsel">Rätselwort</button><button class="btn klein" type="button" id="wBuchst" aria-pressed="false">Buchstaben ausblenden</button></div>
+    <div id="wZellen"></div><div class="meldung" id="wLoes"></div>
+    <details class="spicken"><summary>Tabelle</summary>${brailleTabelleHtml()}</details></div>`;
+}
+function brailleschreiberStarten() {
+  let mitB = true, raetsel = '';
+  const zeig = () => {
+    const t = raetsel || normText($('wText').value);
+    $('wZellen').innerHTML = t ? zellenReihe(t, mitB && !raetsel) : '<p class="muted">Schreib etwas ins Feld.</p>';
+    $('wLoes').innerHTML = raetsel ? '<button class="btn klein" type="button" id="wAuf">Auflösen</button>' : '';
+    if ($('wAuf')) $('wAuf').onclick = () => { $('wLoes').innerHTML = `Das Wort war <b>${raetsel}</b>.`; $('wZellen').innerHTML = zellenReihe(raetsel, true); };
+  };
+  $('wText').addEventListener('input', () => { raetsel = ''; zeig(); });
+  $('wRaetsel').onclick = () => { raetsel = pick(B_WOERTER_KURZ.concat(B_WOERTER_LANG)); zeig(); };
+  $('wBuchst').onclick = () => { mitB = !mitB; $('wBuchst').setAttribute('aria-pressed', !mitB); $('wBuchst').textContent = mitB ? 'Buchstaben ausblenden' : 'Buchstaben einblenden'; zeig(); };
+  zeig();
+}
+
 const KAPITEL = {
   '1': { titel: 'Das Biberdorf', stationen: STATIONEN_1, auftraege: AUFTRAEGE_1, merk: zeigeMerk1 },
-  '2': { titel: 'Morsecode', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 }
+  '2': { titel: 'Morsecode', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 },
+  '3': { titel: 'Blindenschrift', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -855,6 +1101,8 @@ const sichern = () => store.set(SPEICHER, stand);
 function werkzeugHtml(w) {
   if (w === 'sender') return senderHtml();
   if (w === 'taste') return tasteHtml();
+  if (w === 'zelle') return zelleHtml();
+  if (w === 'brailleschreiber') return brailleschreiberHtml();
   if (w === 'lesen') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div></div>
     <div style="display:grid;gap:8px"><span class="marke">Codebuch Biberdorf</span>${codebuchHtml(BIBERDORF, 'bild', 'wCb')}</div>`;
   if (w === 'fremd') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div>
@@ -866,6 +1114,8 @@ function werkzeugHtml(w) {
 function werkzeugStarten(kap, a) {
   if (a.werkzeug === 'sender') return senderStarten();
   if (a.werkzeug === 'taste') return tasteStarten();
+  if (a.werkzeug === 'zelle') return zelleStarten();
+  if (a.werkzeug === 'brailleschreiber') return brailleschreiberStarten();
   if (a.werkzeug === 'lesen') {
     const zeig = (c) => {
       $('wBed').textContent = Gross(beschreibe(c)) + ': ' + bedeutung(BIBERDORF, c);
@@ -1008,6 +1258,7 @@ function zeigeAufgabe() {
   const a = lauf.aufgabe;
   let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
   if (a.art === 'tor') h += '<div class="zwei"><div class="tor-box"><div class="tor" id="aufgTor"></div><span class="hinweis-klein">Tippe die Plätze an.</span></div><div id="darst"></div></div>';
+  else if (a.art === 'braille') h += `<div class="zellen" id="bZellen">${[...a.ziel].map((_, i) => `<div class="zellen-feld"><div class="zelle-edit" id="bz${i}"></div></div>`).join('')}</div><div id="darst">${a.darst}</div>`;
   else if (a.art === 'morsen') h += `<div class="morse-bau"><div class="morse-anzeige" id="mAnz"></div><div class="knopfreihe"><button class="btn morseknopf" type="button" data-m=".">•</button><button class="btn morseknopf" type="button" data-m="-">–</button><button class="btn" type="button" data-m=" ">Buchstabe fertig</button>${a.woerter ? '<button class="btn" type="button" data-m="/">Wort fertig</button>' : ''}<button class="btn" type="button" data-m="<" aria-label="Löschen">⌫</button></div></div><div id="darst">${a.darst}</div>`;
   else if (a.darst) h += `<div id="darst">${a.darst}</div>`;
   if (a.art === 'felder') {
@@ -1018,7 +1269,7 @@ function zeigeAufgabe() {
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
       <button class="btn" type="button" id="tippBtn">Tipp</button>
-      ${a.art === 'felder' || a.art === 'tor' || a.art === 'morsen' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      ${a.art === 'felder' || a.art === 'tor' || a.art === 'morsen' || a.art === 'braille' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
   app.innerHTML = h;
@@ -1028,6 +1279,7 @@ function zeigeAufgabe() {
   if (a.art === 'auswahl') initAuswahl();
   if (a.art === 'tor') { $('darst').innerHTML = a.darst; lauf.tor = torMontieren($('aufgTor'), Array(a.ziel.length).fill(0)); $('pruefBtn').onclick = pruefeTor; }
   if (a.art === 'morsen') { lauf.mz = ''; zeigeMz(); app.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => morseTippen(b.dataset.m); }); $('pruefBtn').onclick = pruefeMorse; }
+  if (a.art === 'braille') { lauf.zellen = [...a.ziel].map((_, i) => zelleMontieren($('bz' + i), [0, 0, 0, 0, 0, 0])); $('pruefBtn').onclick = pruefeBraille; }
   if (a.init) a.init();
   if (a.art === 'felder') {
     $('pruefBtn').onclick = pruefeFelder;
@@ -1063,6 +1315,15 @@ function morseTippen(m) {
   else if (m === '/') { if (z) z = z.replace(/ $/, '') + ' / '; }
   else z += m;
   lauf.mz = z; zeigeMz(); meldung('', '');
+}
+function pruefeBraille() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  const falsch = [...a.ziel].filter((b, i) => nummernVon(lauf.zellen[i].p) !== BRAILLE[b]).length;
+  if (!falsch) { lauf.zellen.forEach((z) => z.setze(z.p, true)); aufgabeGeloest(); return; }
+  if (lauf.zellen.every((z) => !z.p.some(Boolean))) { meldung('Tippe zuerst Punkte an.', ''); return; }
+  lauf.fehler++;
+  meldung(a.ziel.length > 1 ? `${falsch === 1 ? 'Ein Buchstabe stimmt' : `${falsch} Buchstaben stimmen`} noch nicht. Vergleiche mit der Tabelle.` : 'Das stimmt noch nicht. Vergleiche mit der Tabelle.', 'err');
 }
 function pruefeMorse() {
   if (lauf.fertig) return;
@@ -1101,6 +1362,7 @@ function zeigeLoesung() {
   if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
   if (a.art === 'tor') lauf.tor.setze(lauf.tor.code, true);
   if (a.art === 'morsen') app.querySelectorAll('[data-m]').forEach((b) => { b.disabled = true; });
+  if (a.art === 'braille') lauf.zellen.forEach((z) => z.setze(z.p, true));
   if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if ((f.text ? normText(inp.value) : parseZahl(inp.value)) !== f.ans) { $('l' + i).textContent = 'richtig: ' + f.ans; inp.classList.add('falsch'); } inp.readOnly = true; });
   $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
   abschliessen();
