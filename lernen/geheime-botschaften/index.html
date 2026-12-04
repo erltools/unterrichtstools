@@ -231,6 +231,11 @@ input.texteingabe { text-transform: uppercase; letter-spacing: .06em; }
 figure.bild { margin: 0; display: grid; gap: 6px; }
 figure.bild svg { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
 figure.bild figcaption { font-size: 16px; color: var(--muted); }
+figure.bild img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; background: var(--line); }
+figure.bild .quelle { display: block; margin-top: 2px; font-size: 13px; opacity: .85; }
+figure.bild .quelle a { color: inherit; }
+.bilder-paar { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start; max-width: 560px; }
+@media (max-width: 480px) { .bilder-paar { grid-template-columns: 1fr; } .bilder-paar figure:last-child img { max-width: 200px; } }
 .btn.morseknopf { font-size: 34px; min-width: 76px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 </style>
 </head>
@@ -765,7 +770,7 @@ const AUFTRAEGE_2 = [
       'Schreib deinen Namen ins Feld und lass ihn morsen. Kann dein Nachbar ihn lesen, ohne aufs Feld zu schauen?',
       'Wer mag, schaltet den Ton dazu.'
     ],
-    werkzeug: 'sender', bild: () => bildMorsetaste(),
+    werkzeug: 'sender', bild: () => fotoMorsetaste(),
     merk: `<ul>
       <li>Beim <b>Morsecode</b> besteht jeder Buchstabe aus <b>kurzen (•)</b> und <b>langen (–)</b> Signalen. Morsen kann man mit Licht, Ton oder Klopfen.</li>
       <li>Ein langes Signal ist etwa so lang wie <b>drei kurze</b>. Zwischen zwei Buchstaben kommt eine kleine <b>Pause</b>, zwischen Wörtern eine längere.</li>
@@ -782,7 +787,7 @@ const AUFTRAEGE_2 = [
       'Zu zweit: Einer morst ein kurzes Wort, der andere schaut nur auf die Lampe und schreibt mit. Dann tauscht ihr.',
       '<b>Extra:</b> Stellt das iPad weit weg auf. Klappt das Lesen auch quer durch den Raum?'
     ],
-    werkzeug: 'taste', bild: () => bildSchiff(),
+    werkzeug: 'taste', bild: () => fotoSignallampe(),
     merk: `<ul>
       <li>Wer morst, ist der <b>Sender</b>, wer liest, ist der <b>Empfänger</b>. Wie beim Biberdorf brauchen beide dieselbe Abmachung, hier die <b>Morsetabelle</b>.</li>
       <li>Ohne Pausen geht es nicht: • • kann <b>I</b> sein oder <b>E E</b>.</li>
@@ -1001,7 +1006,7 @@ const AUFTRAEGE_3 = [
       'Baue den <b>Anfangsbuchstaben</b> deines Namens.',
       'Zu zweit: Einer baut einen Buchstaben, der andere liest ihn. Dann tauscht ihr.'
     ],
-    werkzeug: 'zelle', bild: () => bildBrailleFinger(),
+    werkzeug: 'zelle', bild: () => fotoBrailleFinger(),
     merk: `<ul>
       <li>Die <b>Blindenschrift</b> (auch <b>Brailleschrift</b>) liest man mit den <b>Fingerspitzen</b>. Die Punkte sind ins Papier gedrückt und stehen hervor.</li>
       <li>Jedes Zeichen hat bis zu <b>6 Punkte</b> in zwei Spalten. Sie sind nummeriert: links <b>1, 2, 3</b> von oben nach unten, rechts <b>4, 5, 6</b>.</li>
@@ -1079,6 +1084,17 @@ function brailleschreiberStarten() {
   zeig();
 }
 
+// Echte Fotos von Wikimedia Commons, frei lizenziert, mit Bildnachweis
+const foto = (datei, alt, text, w, h, urheber, lizenz, commons) => `<figure class="bild"><img src="bilder/${datei}" alt="${alt}" width="${w}" height="${h}" loading="lazy"><figcaption>${text}<span class="quelle">Foto: ${urheber}, ${lizenz}, <a href="https://commons.wikimedia.org/wiki/File:${commons}" target="_blank" rel="noopener">Wikimedia Commons</a></span></figcaption></figure>`;
+function fotoBrailleFinger() {
+  return `<div class="bilder-paar">${foto('braille-finger.jpg', 'Ein Zeigefinger liest Blindenschrift auf Papier', 'So liest man Blindenschrift: Die Fingerspitze gleitet über die erhabenen Punkte.', 800, 600, 'Eddau', 'CC0', 'IMG_0086_Braille_finger.JPG')}${foto('louis-braille.jpg', 'Kupferstich: Porträt von Louis Braille', 'Louis Braille, der Erfinder der Blindenschrift.', 420, 543, 'Henri Thiriat (1887)', 'gemeinfrei', 'Engraving_of_Louis_Braille_by_Henri_Thiriat.jpg')}</div>`;
+}
+function fotoMorsetaste() {
+  return foto('morsetaste.jpg', 'Alte Morsetaste aus Holz und Messing', 'Eine alte Morsetaste. Drückt man den Hebel, fließt Strom durch die Leitung. Kurz drücken ist ein Punkt, lang ein Strich.', 800, 332, 'Miniwark', '<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>', 'Manipulateur_Morse_cropped.jpg');
+}
+function fotoSignallampe() {
+  return foto('signallampe.jpg', 'Zwei Matrosen an einer großen Signallampe, einer schreibt mit', 'Auf Schiffen wird mit großen Signallampen gemorst. Rechts der Sender an der Lampe, links schreibt ein Empfänger mit (um 1944).', 740, 571, 'U.S. Navy, National Archives', 'gemeinfrei', 'Signal_lamp_training_color.jpg');
+}
 // ---------- Bilder zum Verstehen (selbst gezeichnet) ----------
 const figur = (svg, text) => `<figure class="bild">${svg}<figcaption>${text}</figcaption></figure>`;
 // Blindenschrift-Punkte als Prägung auf Papier: Wort für Wort, echte Zeichen
@@ -1096,29 +1112,6 @@ function praegung(text, x0, y0, d, farbe) {
   }
   return s;
 }
-function bildBrailleFinger() {
-  const svg = `<svg viewBox="0 0 480 270" role="img" aria-label="Ein Zeigefinger gleitet über Blindenschrift auf Papier">
-    <defs><linearGradient id="gTisch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a35"/><stop offset="1" stop-color="#6b4226"/></linearGradient>
-      <linearGradient id="gHaut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6cfae"/><stop offset="1" stop-color="#e3a985"/></linearGradient></defs>
-    <rect width="480" height="270" fill="url(#gTisch)"/>
-    <g transform="rotate(-4 240 140)">
-      <rect x="40" y="30" width="400" height="230" rx="6" fill="#00000033" transform="translate(6 8)"/>
-      <rect x="40" y="30" width="400" height="230" rx="6" fill="#fbf6ea"/>
-      ${praegung('LESEN MIT', 70, 66, 11, '#e4d6b8')}
-      ${praegung('DEN FINGERN', 70, 120, 11, '#e4d6b8')}
-      ${praegung('IST TOLL', 70, 174, 11, '#e4d6b8')}
-    </g>
-    <g transform="translate(250 118) rotate(28)">
-      <path d="M0 0 h150 a40 40 0 0 1 40 40 v70 h-230 v-70 a40 40 0 0 1 40 -40z" transform="translate(40 -6)" fill="url(#gHaut)" stroke="#c98d6b" stroke-width="2.5"/>
-      <rect x="-118" y="-6" width="200" height="46" rx="23" fill="url(#gHaut)" stroke="#c98d6b" stroke-width="2.5"/>
-      <rect x="-112" y="2" width="38" height="30" rx="13" fill="#f9dfcb" stroke="#d9a283" stroke-width="2"/>
-      <path d="M-30 6 q4 14 0 28 M10 6 q4 14 0 28" fill="none" stroke="#c98d6b" stroke-width="2" stroke-linecap="round" opacity=".7"/>
-      <rect x="70" y="40" width="150" height="40" rx="20" fill="url(#gHaut)" stroke="#c98d6b" stroke-width="2.5"/>
-      <rect x="80" y="76" width="140" height="38" rx="19" fill="url(#gHaut)" stroke="#c98d6b" stroke-width="2.5"/>
-    </g>
-  </svg>`;
-  return figur(svg, 'So liest man Blindenschrift: Die Fingerspitze gleitet langsam über die erhabenen Punkte.');
-}
 function bildPackung() {
   const svg = `<svg viewBox="0 0 480 270" role="img" aria-label="Medikamenten-Packung mit Blindenschrift auf dem Deckel">
     <rect width="480" height="270" fill="#dbeafe"/><rect y="200" width="480" height="70" fill="#bfdbfe"/>
@@ -1134,41 +1127,6 @@ function bildPackung() {
     <text x="310" y="30" font-size="15" font-weight="700" fill="#1d4ed8" font-family="system-ui, sans-serif">Blindenschrift</text>
   </svg>`;
   return figur(svg, 'Auf Medikamenten-Packungen steht der Name auch in Blindenschrift. So findet jeder das richtige Mittel.');
-}
-function bildMorsetaste() {
-  const svg = `<svg viewBox="0 0 480 270" role="img" aria-label="Alte Morsetaste aus Holz und Messing mit Papierstreifen">
-    <defs><linearGradient id="gMess" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#b45309"/></linearGradient>
-      <linearGradient id="gHolz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#92400e"/><stop offset="1" stop-color="#5b2a0a"/></linearGradient></defs>
-    <rect width="480" height="270" fill="#1e293b"/><rect y="190" width="480" height="80" fill="#334155"/>
-    <ellipse cx="200" cy="214" rx="170" ry="12" fill="#00000055"/>
-    <rect x="40" y="168" width="320" height="42" rx="8" fill="url(#gHolz)"/><rect x="40" y="168" width="320" height="8" rx="4" fill="#b45309" opacity=".6"/>
-    <rect x="82" y="138" width="26" height="34" rx="4" fill="url(#gMess)"/><rect x="250" y="146" width="22" height="26" rx="4" fill="url(#gMess)"/>
-    <circle cx="261" cy="146" r="6" fill="#fcd34d"/>
-    <path d="M70 128 L330 118 L332 128 L72 140 Z" fill="url(#gMess)" stroke="#92400e" stroke-width="1.5"/>
-    <circle cx="95" cy="134" r="9" fill="#fcd34d" stroke="#92400e" stroke-width="2"/>
-    <rect x="300" y="90" width="12" height="32" fill="#78350f"/>
-    <ellipse cx="306" cy="88" rx="30" ry="12" fill="#111827"/><ellipse cx="306" cy="84" rx="30" ry="11" fill="#1f2937"/><ellipse cx="298" cy="81" rx="12" ry="4" fill="#4b5563"/>
-    <path d="M150 176 q-40 30 -100 22" fill="none" stroke="#111827" stroke-width="5"/><path d="M270 176 q30 26 70 30" fill="none" stroke="#b91c1c" stroke-width="5"/>
-    <g transform="rotate(-6 400 80)"><rect x="360" y="20" width="96" height="190" rx="4" fill="#f8fafc"/>
-      ${['• – • •', '– – –', '• • •', '– • –', '• –'].map((t, i) => `<text x="374" y="${52 + i * 34}" font-size="17" font-weight="700" fill="#1e293b" font-family="ui-monospace, monospace">${t}</text>`).join('')}</g>
-  </svg>`;
-  return figur(svg, 'Mit so einer Morsetaste aus Holz und Messing wurden früher Nachrichten über Telegrafen-Leitungen geschickt. Am anderen Ende schrieb ein Gerät Punkte und Striche auf einen Papierstreifen.');
-}
-function bildSchiff() {
-  let sterne = ''; let s = 7;
-  for (let i = 0; i < 40; i++) { s = s * 16807 % 2147483647; const x = s % 480; s = s * 16807 % 2147483647; const y = s % 120; sterne += `<circle cx="${x}" cy="${y}" r="${(s % 3) * 0.5 + 0.6}" fill="#fff" opacity=".7"/>`; }
-  const svg = `<svg viewBox="0 0 480 270" role="img" aria-label="Zwei Schiffe morsen sich nachts mit Lampen zu">
-    <defs><linearGradient id="gNacht" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="#1e3a5f"/></linearGradient>
-      <radialGradient id="gLicht"><stop offset="0" stop-color="#fde047"/><stop offset=".4" stop-color="#fde047" stop-opacity=".5"/><stop offset="1" stop-color="#fde047" stop-opacity="0"/></radialGradient></defs>
-    <rect width="480" height="270" fill="url(#gNacht)"/>${sterne}<circle cx="400" cy="46" r="18" fill="#f1f5f9"/><circle cx="408" cy="40" r="16" fill="#0f1733"/>
-    <rect y="186" width="480" height="84" fill="#0c2340"/>
-    ${[0, 1, 2, 3].map((i) => `<path d="M${-20 + i * 140} ${206 + (i % 2) * 22} q35 -8 70 0 t70 0" fill="none" stroke="#38bdf8" stroke-width="2" opacity=".35"/>`).join('')}
-    <path d="M30 168 L170 168 L150 198 L46 198 Z" fill="#111827"/><rect x="70" y="140" width="56" height="28" fill="#1f2937"/><rect x="84" y="148" width="10" height="8" fill="#fde68a"/><rect x="100" y="148" width="10" height="8" fill="#fde68a"/>
-    <rect x="114" y="96" width="4" height="44" fill="#374151"/><circle cx="116" cy="94" r="34" fill="url(#gLicht)"/><circle cx="116" cy="94" r="7" fill="#fef9c3"/>
-    <path d="M330 176 L440 176 L428 196 L342 196 Z" fill="#111827"/><rect x="360" y="156" width="40" height="20" fill="#1f2937"/><rect x="386" y="122" width="3" height="34" fill="#374151"/><circle cx="387" cy="120" r="4" fill="#475569"/>
-    <text x="170" y="84" font-size="26" font-weight="700" fill="#fde047" font-family="ui-monospace, monospace" opacity=".9">• • •  – – –  • • •</text>
-  </svg>`;
-  return figur(svg, 'Schiffe morsen sich nachts mit Lampen zu. Kurz aufblinken ist ein Punkt, lang ist ein Strich. So geht es auch ohne Funk.');
 }
 
 const KAPITEL = {
