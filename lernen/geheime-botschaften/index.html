@@ -228,6 +228,31 @@ input.texteingabe { text-transform: uppercase; letter-spacing: .06em; }
 @media (max-width: 480px) { .zellen-feld { width: 60px; } }
 #bZellen .zellen-feld { width: 112px; }
 @media (max-width: 480px) { #bZellen .zellen-feld { width: 96px; } }
+/* Caesar-Scheibe */
+.scheibe { width: min(340px, 82vw); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.scheibe-svg { display: block; width: 100%; height: auto; }
+.sch-aussen { fill: var(--panel2); stroke: var(--line); stroke-width: 3; }
+.sch-innen-grund { fill: #1e3a5f; stroke: var(--merk-rand); stroke-width: 3; }
+.sch-strich line { stroke: var(--line); stroke-width: 1.5; }
+.sch-klar { font: 700 25px var(--font); fill: var(--fg); }
+.sch-geheim { font: 700 23px var(--font); fill: #fde68a; }
+.sch-klar.an, .sch-geheim.an { fill: var(--gelb); font-size: 30px; }
+.sch-fenster { fill: none; stroke: var(--gelb); stroke-width: 4; stroke-linejoin: round; }
+.sch-mitte { fill: var(--panel); stroke: var(--line); stroke-width: 3; }
+.sch-mitte-klein { font: 700 20px var(--font); fill: var(--muted); }
+.sch-mitte-zahl { font: 700 58px var(--font); fill: var(--fg); }
+:root[data-thema="hell"] .sch-innen-grund { fill: #dbeafe; }
+:root[data-thema="hell"] .sch-geheim { fill: #1e3a8a; }
+:root[data-thema="hell"] .sch-klar.an, :root[data-thema="hell"] .sch-geheim.an { fill: #b45309; }
+.paare { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.paare div { display: grid; justify-items: center; background: var(--panel2); border-radius: 8px; padding: 4px 0; font-weight: 700; }
+.paare span { font-size: 17px; } .paare b { font-size: 17px; color: var(--akzent); border-top: 2px solid var(--line); width: 70%; text-align: center; }
+.paare div.an { box-shadow: 0 0 0 3px var(--gelb); }
+.wortpaare { display: flex; flex-wrap: wrap; gap: 6px; }
+.wortpaare div { display: grid; justify-items: center; min-width: 40px; background: var(--panel2); border-radius: 8px; padding: 4px 6px; font-weight: 700; font-size: 20px; }
+.wortpaare b { color: var(--akzent); border-top: 2px solid var(--line); width: 100%; text-align: center; }
+.wortpaare i { width: 14px; }
+.geheimwort { letter-spacing: .12em; color: var(--akzent); }
 figure.bild { margin: 0; display: grid; gap: 6px; }
 figure.bild svg { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
 figure.bild figcaption { font-size: 16px; color: var(--muted); }
@@ -365,7 +390,7 @@ const EINHEIT = {
     { nr: '1', titel: 'Das Biberdorf', text: 'Nachrichten mit Stöcken am Tor: Codes und Codebücher.', aktiv: true },
     { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: true },
     { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: true },
-    { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: false },
+    { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: true },
     { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt.', aktiv: false }
   ]
 };
@@ -1084,6 +1109,322 @@ function brailleschreiberStarten() {
   zeig();
 }
 
+// =====================================================================
+// ---------- Teil 4: Die Caesar-Scheibe ----------
+// Außen steht der Klartext (fest), innen der Geheimtext (drehbar). Schlüssel k: A wird zum k-ten Buchstaben danach.
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const mod26 = (n) => ((n % 26) + 26) % 26;
+const verschiebe = (t, k) => [...t].map((c) => { const i = ABC.indexOf(c); return i < 0 ? c : ABC[mod26(i + k)]; }).join('');
+const SCHRITT = 360 / 26;
+// Scheibe zeichnen und drehbar machen (Pfeile und Finger). Gibt ein Objekt mit k und setze(k) zurück.
+function scheibeSvg() {
+  const ring = (r, cls) => [...ABC].map((b, i) => {
+    const w = i * SCHRITT, rad = (w - 90) * Math.PI / 180;
+    return `<text x="${(r * Math.cos(rad)).toFixed(1)}" y="${(r * Math.sin(rad)).toFixed(1)}" transform="rotate(${w.toFixed(2)} ${(r * Math.cos(rad)).toFixed(1)} ${(r * Math.sin(rad)).toFixed(1)})" class="${cls}" data-b="${b}" text-anchor="middle" dominant-baseline="central">${b}</text>`;
+  }).join('');
+  const striche = (r1, r2) => [...ABC].map((_, i) => { const rad = ((i + 0.5) * SCHRITT - 90) * Math.PI / 180; return `<line x1="${(r1 * Math.cos(rad)).toFixed(1)}" y1="${(r1 * Math.sin(rad)).toFixed(1)}" x2="${(r2 * Math.cos(rad)).toFixed(1)}" y2="${(r2 * Math.sin(rad)).toFixed(1)}"/>`; }).join('');
+  return `<svg viewBox="-200 -200 400 400" class="scheibe-svg" role="img" aria-label="Caesar-Scheibe">
+    <circle r="197" class="sch-aussen"/><g class="sch-strich">${striche(152, 197)}</g>${ring(175, 'sch-klar')}
+    <g class="sch-innen"><circle r="150" class="sch-innen-grund"/><g class="sch-strich">${striche(100, 150)}</g>${ring(126, 'sch-geheim')}</g>
+    <path d="M${(-12 * 1.02).toFixed(1)} -199 L12.2 -199 L9 -101 L-9 -101 Z" class="sch-fenster"/>
+    <circle r="98" class="sch-mitte"/><text y="-18" class="sch-mitte-klein" text-anchor="middle">Schlüssel</text><text y="30" class="sch-mitte-zahl" text-anchor="middle">0</text>
+  </svg>`;
+}
+function scheibeMontieren(el, opt = {}) {
+  el.innerHTML = scheibeSvg();
+  const svg = el.querySelector('svg'), innen = svg.querySelector('.sch-innen'), zahl = svg.querySelector('.sch-mitte-zahl');
+  let pos = opt.k || 0; let mark = null;
+  const s = {
+    get k() { return mod26(pos); },
+    zeichne(sanft) {
+      innen.style.transition = sanft ? 'transform .25s ease-out' : 'none';
+      innen.style.transform = `rotate(${-pos * SCHRITT}deg)`; zahl.textContent = mod26(pos);
+      svg.querySelectorAll('.an').forEach((x) => x.classList.remove('an'));
+      if (mark) { const kl = svg.querySelector(`.sch-klar[data-b="${mark}"]`); const ge = svg.querySelector(`.sch-geheim[data-b="${verschiebe(mark, mod26(pos))}"]`); if (kl) kl.classList.add('an'); if (ge) ge.classList.add('an'); }
+    },
+    setze(k, sanft = true) { pos += mod26(k - pos + 13) - 13; this.zeichne(sanft); },
+    drehe(d) { pos += d; this.zeichne(true); if (opt.aenderung) opt.aenderung(mod26(pos)); },
+    markiere(b) { mark = b && ABC.includes(b) ? b : null; this.zeichne(false); }
+  };
+  // Mit dem Finger drehen: Winkel zur Mitte, in ganzen Buchstaben einrasten
+  if (!opt.fest) {
+    let start = null;
+    const winkel = (e) => { const r = svg.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+    svg.addEventListener('pointerdown', (e) => { start = { w: winkel(e), pos }; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      let d = winkel(e) - start.w; d = ((d + 540) % 360) - 180;
+      if (Math.abs(d) > 170) { start = { w: winkel(e), pos }; return; }
+      const neu = start.pos - Math.round(d / SCHRITT);
+      if (neu !== pos) { pos = neu; s.zeichne(false); if (opt.aenderung) opt.aenderung(mod26(pos)); }
+      if (Math.abs(d) > 90) start = { w: winkel(e), pos };
+    });
+    const ende = () => { start = null; };
+    svg.addEventListener('pointerup', ende); svg.addEventListener('pointercancel', ende);
+  }
+  s.zeichne(false);
+  return s;
+}
+// Zuordnung als Leiste: oben Klartext, darunter Geheimtext (bricht am Handy um)
+const paareHtml = (k, nur) => `<div class="paare">${[...ABC].map((b) => `<div${nur && nur.includes(b) ? ' class="an"' : ''}><span>${b}</span><b>${verschiebe(b, k)}</b></div>`).join('')}</div>`;
+const paareLegende = '<p class="hinweis-klein" style="margin:0">Oben Klartext, unten Geheimtext.</p>';
+// Wort mit Buchstabenpaaren für Lösungen und Werkzeug
+const wortPaare = (klar, geheim) => `<div class="wortpaare">${[...klar].map((b, i) => (b === ' ' ? '<i></i>' : `<div><span>${b}</span><b>${geheim[i]}</b></div>`)).join('')}</div>`;
+
+const C_WOERTER_KURZ = ['ROM', 'OMA', 'EIS', 'TOR', 'HUT', 'ZOO', 'BUS', 'UHR', 'AST', 'TAG', 'SEE', 'HUND', 'BALL', 'HAUS', 'MAUS', 'GOLD', 'BURG', 'WALD', 'BOOT', 'BROT'];
+const C_WOERTER_LANG = ['CAESAR', 'BIBER', 'SCHATZ', 'GEHEIM', 'PIRAT', 'KOENIG', 'RITTER', 'SCHWERT', 'LEGION', 'SOLDAT', 'FESTUNG', 'KARTE', 'INSEL', 'SCHULE', 'ZAUBER', 'WINTER', 'XYLOFON'];
+const C_SAETZE = ['KOMM SOFORT', 'SCHATZ IM WALD', 'TREFFEN AM TOR', 'HILFE KOMMT', 'GOLD IM TURM', 'WIR SIEGEN', 'ALLES KLAR', 'BIS MORGEN'];
+// Wörter mit Buchstaben am Ende des Alphabets: dort muss man über Z hinaus weiterzählen
+const mitUeberlauf = (w, k) => [...w].some((b) => ABC.indexOf(b) + k > 25);
+function caesarWort(stufe, k) {
+  if (stufe === 'leicht') return pick(C_WOERTER_KURZ.filter((w) => w.length === 3));
+  if (stufe === 'mittel') return pick(C_WOERTER_KURZ);
+  const kand = C_WOERTER_LANG.concat(C_SAETZE).filter((w) => mitUeberlauf(w.replace(/ /g, ''), k));
+  return pick(kand.length ? kand : C_WOERTER_LANG);
+}
+const scheibeHilfe = (stufe, k) => stufe === 'leicht'
+  ? `<div style="display:grid;gap:8px"><span class="marke">Schlüssel ${k}</span>${paareHtml(k)}${paareLegende}</div>`
+  : `<details class="spicken"${stufe === 'schwer' ? '' : ' open'}><summary>Caesar-Scheibe</summary><div class="tor-box"><div class="scheibe" id="aufgScheibe"></div><div class="knopfreihe"><button class="btn klein" type="button" id="aufgL" aria-label="Scheibe nach links drehen">◀</button><button class="btn klein" type="button" id="aufgR" aria-label="Scheibe nach rechts drehen">▶</button></div><span class="hinweis-klein">Stell den Schlüssel selbst ein.</span></div></details>`;
+function scheibeInit() {
+  if (!$('aufgScheibe')) return;
+  const s = scheibeMontieren($('aufgScheibe'), { k: 0 });
+  $('aufgL').onclick = () => s.drehe(-1); $('aufgR').onclick = () => s.drehe(1);
+}
+
+// ---------- Station 1: Verschlüsseln ----------
+function neuVerschluesseln(stufe) {
+  const k = stufe === 'leicht' ? rnd(1, 3) : stufe === 'mittel' ? rnd(1, 6) : rnd(4, 25);
+  const wort = caesarWort(stufe, k); const geheim = verschiebe(wort, k);
+  return {
+    art: 'felder', typ: 'ver-' + wort,
+    text: pick([`Verschlüssele <b>${wort}</b> mit Schlüssel <b>${k}</b>.`, `Caesar will <b>${wort}</b> verschicken. Der Schlüssel ist <b>${k}</b>. Wie lautet der Geheimtext?`, `Mach aus <b>${wort}</b> einen Geheimtext. Schlüssel: <b>${k}</b>.`]),
+    darst: scheibeHilfe(stufe, k), init: scheibeInit,
+    felder: [{ label: 'Geheimtext', ans: geheim, text: true }],
+    tipps: [stufe === 'leicht' ? 'Such jeden Buchstaben oben in der Leiste. Darunter steht der Geheimbuchstabe.' : `Dreh die innere Scheibe, bis unter dem A ein <b>${ABC[k]}</b> steht. Das ist Schlüssel ${k}. Dann lies außen den Klartext und innen den Geheimtext.`,
+      `Verschlüsseln heißt vorwärts zählen. ${wort[0]} + ${k} Stellen = <b>${geheim[0]}</b>.${stufe === 'schwer' ? ' Nach Z geht es mit A weiter.' : ''}`],
+    loesung: `Jeder Buchstabe ${k} Stellen weiter: <b>${geheim}</b>`, loesungBild: wortPaare(wort, geheim)
+  };
+}
+// ---------- Station 2: Entschlüsseln ----------
+function neuEntschluesseln(stufe) {
+  const k = stufe === 'leicht' ? rnd(1, 3) : stufe === 'mittel' ? rnd(1, 6) : rnd(4, 25);
+  const wort = caesarWort(stufe, k); const geheim = verschiebe(wort, k);
+  return {
+    art: 'felder', typ: 'ent-' + wort,
+    text: pick([`Entschlüssele <b class="geheimwort">${geheim}</b>. Der Schlüssel ist <b>${k}</b>.`, `Ein Bote bringt die Nachricht <b class="geheimwort">${geheim}</b>. Ihr habt Schlüssel <b>${k}</b> abgemacht. Was steht da?`, `Geheimtext: <b class="geheimwort">${geheim}</b>, Schlüssel <b>${k}</b>. Wie heißt der Klartext?`]),
+    darst: scheibeHilfe(stufe, k), init: scheibeInit,
+    felder: [{ label: 'Klartext', ans: wort, text: true }],
+    tipps: [stufe === 'leicht' ? 'Such jeden Geheimbuchstaben <b>unten</b> in der Leiste. Darüber steht der Klartext.' : `Stell Schlüssel ${k} ein. Such jetzt jeden Buchstaben <b>innen</b> und lies außen den Klartext ab.`,
+      `Entschlüsseln heißt rückwärts zählen. ${geheim[0]} − ${k} Stellen = <b>${wort[0]}</b>.${stufe === 'schwer' ? ' Vor A kommt wieder Z.' : ''}`],
+    loesung: `Jeder Buchstabe ${k} Stellen zurück: <b>${wort}</b>`, loesungBild: wortPaare(wort, geheim)
+  };
+}
+// ---------- Station 3: Verschlüsselung verstehen ----------
+const C_WAHR = ['Bei der Caesar-Verschlüsselung wird jeder Buchstabe um gleich viele Stellen verschoben.', 'Der Schlüssel sagt, um wie viele Stellen verschoben wird.', 'Wer den Schlüssel kennt, kann die Nachricht entschlüsseln.',
+  'Nach Z geht es auf der Scheibe wieder mit A weiter.', 'Zum Entschlüsseln zählt man genauso viele Stellen zurück.', 'Julius Caesar war ein römischer Feldherr.'];
+const C_FALSCH = ['Bei der Caesar-Verschlüsselung wird jeder Buchstabe anders verschoben.', 'Zum Entschlüsseln braucht man einen anderen Schlüssel als zum Verschlüsseln, den keiner kennt.', 'Der Geheimtext hat mehr Buchstaben als der Klartext.',
+  'Die Caesar-Scheibe wurde vor 10 Jahren für Handys erfunden.', 'Mit der Caesar-Scheibe kann man nur Zahlen verschlüsseln.', 'Nach Z ist Schluss, Z kann man nicht verschlüsseln.'];
+function neuCaesarVerstehen(stufe) {
+  const opt = (liste, ok) => liste.map((t) => ({ html: esc(t), ok }));
+  if (stufe === 'leicht') {
+    const art = pick(['aussage', 'aussage', 'begriff']);
+    if (art === 'begriff') {
+      const fall = pick([
+        { f: 'Wie nennt man die Nachricht, die jeder lesen kann?', r: 'Klartext' },
+        { f: 'Wie nennt man die verschlüsselte Nachricht?', r: 'Geheimtext' },
+        { f: 'Wie nennt man die Zahl, um die verschoben wird?', r: 'Schlüssel' }
+      ]);
+      return { art: 'auswahl', typ: 'begriff-' + fall.r, text: fall.f,
+        optionen: shuffle(['Klartext', 'Geheimtext', 'Schlüssel'].map((t) => ({ html: t, ok: t === fall.r }))),
+        tipps: ['Klar = lesbar, geheim = verschlüsselt.', 'Der Schlüssel ist bei Caesar eine Zahl.'],
+        loesung: '<b>Klartext</b> kann jeder lesen. <b>Geheimtext</b> ist verschlüsselt. Der <b>Schlüssel</b> sagt, um wie viele Stellen verschoben wird.' };
+    }
+    const w = pick(C_WAHR);
+    return { art: 'auswahl', spalte: true, typ: 'aussage-' + w, text: pick(['Welche Aussage stimmt?', 'Was ist richtig?', 'Welcher Satz stimmt?']),
+      optionen: shuffle([{ html: esc(w), ok: true }, ...opt(ziehe(C_FALSCH, 2), false)]),
+      tipps: ['Denk an die Scheibe: Was passiert mit allen Buchstaben, wenn du drehst?', 'Alle Buchstaben werden gleich weit verschoben.'],
+      loesung: 'Jeder Buchstabe wird um <b>gleich viele Stellen</b> verschoben. Wer den <b>Schlüssel</b> kennt, zählt zurück und kann lesen.' };
+  }
+  if (stufe === 'mittel') {
+    const art = pick(['schluessel', 'geheim', 'code', 'nichtGeheim']);
+    if (art === 'schluessel') {
+      const k = rnd(2, 9); const b = pick([...ABC].slice(0, 26 - k));
+      return { art: 'felder', typ: 'schl-' + k, text: `Aus <b>${b}</b> wird beim Verschlüsseln <b>${verschiebe(b, k)}</b>. Welcher Schlüssel wurde benutzt?`,
+        darst: `<details class="spicken"><summary>Alphabet</summary><div class="paare">${[...ABC].map((x) => `<div><span>${x}</span></div>`).join('')}</div></details>`,
+        felder: [{ label: 'Schlüssel', ans: k }],
+        tipps: [`Zähle im Alphabet von ${b} bis ${verschiebe(b, k)}.`, `${b} → ${verschiebe(b, 1)} ist 1 Stelle, ${b} → ${verschiebe(b, 2)} sind 2 Stellen …`],
+        loesung: `Von ${b} bis ${verschiebe(b, k)} sind es <b>${k}</b> Stellen.` };
+    }
+    if (art === 'geheim') {
+      return { art: 'auswahl', spalte: true, typ: 'geheim',
+        text: pick(['Was muss bei der Caesar-Verschlüsselung geheim bleiben?', 'Jeder kennt die Caesar-Scheibe. Was darf ein Spion trotzdem nicht erfahren?']),
+        optionen: shuffle([{ html: pick(['Der Schlüssel, also um wie viele Stellen verschoben wird.', 'Nur die Zahl, um die man dreht.']), ok: true },
+          ...ziehe(['Wie die Scheibe aussieht.', 'Dass man Buchstaben verschiebt.', 'Das Alphabet.', 'Die Farbe der Scheibe.'], 3).map((t) => ({ html: t, ok: false }))]),
+        tipps: ['Was braucht man, um eine Nachricht zu entschlüsseln?', 'Das Verfahren (verschieben) kennt jeder. Fehlt nur noch eine Zahl.'],
+        loesung: 'Geheim bleiben muss nur der <b>Schlüssel</b>. Wie das Verschieben funktioniert, darf jeder wissen.' };
+    }
+    if (art === 'code') {
+      const r = pick(['Caesar-Scheibe']);
+      return { art: 'auswahl', typ: 'code', text: pick(['Welches Verfahren ist eine echte <b>Verschlüsselung</b> mit einem geheimen Schlüssel?', 'Bei welchem Verfahren kann man <b>ohne Schlüssel</b> nicht mitlesen, obwohl man die Regel kennt?']),
+        optionen: shuffle([{ html: r, ok: true }, ...['Morsecode', 'Blindenschrift'].map((t) => ({ html: t, ok: false }))]),
+        tipps: ['Morsetabelle und Brailletabelle kann jeder nachschlagen.', 'Bei welchem Verfahren gibt es eine geheime Zahl?'],
+        loesung: 'Bei der <b>Caesar-Scheibe</b> braucht man den Schlüssel. Morse und Blindenschrift sind Codes, die jeder mit der Tabelle lesen kann.' };
+    }
+    return { art: 'auswahl', spalte: true, typ: 'nichtGeheim',
+      text: pick(['Warum ist Schlüssel <b>26</b> keine gute Idee?', 'Lena verschlüsselt mit Schlüssel <b>26</b>. Was passiert?']),
+      optionen: shuffle([{ html: pick(['Die Scheibe dreht sich einmal ganz herum. Der Geheimtext ist genau der Klartext.', 'Nach 26 Stellen ist man wieder beim selben Buchstaben. Nichts ist verschlüsselt.']), ok: true },
+        ...ziehe(['Schlüssel 26 ist der sicherste Schlüssel.', 'Dann werden alle Buchstaben zu Z.', 'Dann ist der Geheimtext rückwärts geschrieben.', 'Das geht nicht, die Scheibe bleibt stecken.'], 3).map((t) => ({ html: t, ok: false }))]),
+      tipps: ['Wie viele Buchstaben hat das Alphabet?', 'Dreh die Scheibe 26 Stellen weiter. Wo landest du?'],
+      loesung: 'Das Alphabet hat 26 Buchstaben. Mit Schlüssel 26 dreht sich die Scheibe einmal herum: <b>A bleibt A</b>. Darum gibt es nur <b>25</b> sinnvolle Schlüssel.' };
+  }
+  const art = pick(['knacken', 'knacken', 'versuche', 'zurueck']);
+  if (art === 'knacken') {
+    const k = rnd(1, 25); const wort = pick(C_WOERTER_KURZ.filter((w) => w.length >= 4).concat(['CAESAR', 'BIBER', 'SCHATZ', 'PIRAT'])); const geheim = verschiebe(wort, k);
+    return { art: 'felder', typ: 'knack-' + wort,
+      text: pick([`Ihr fangt die Nachricht <b class="geheimwort">${geheim}</b> ab. Den Schlüssel kennt ihr nicht. Knackt sie!`, `Ein Spion hat <b class="geheimwort">${geheim}</b> geschickt, mit Caesar verschlüsselt. Der Schlüssel ist unbekannt. Was steht da?`]),
+      darst: scheibeHilfe('mittel', k).replace('Stell den Schlüssel selbst ein.', 'Probier die Schlüssel der Reihe nach.'), init: scheibeInit,
+      felder: [{ label: 'Klartext', ans: wort, text: true }],
+      tipps: ['Probier Schlüssel 1, 2, 3 … nacheinander. Entschlüssele nur den ersten Buchstaben, bis ein Wort entstehen könnte.', `Der Schlüssel ist <b>${k}</b>. Unter A steht innen ein ${ABC[k]}.`],
+      loesung: `Mit Schlüssel ${k}: <b>${wort}</b>`, loesungBild: wortPaare(wort, geheim) };
+  }
+  if (art === 'versuche') {
+    return { art: 'felder', typ: 'versuche',
+      text: pick(['Du kennst den Schlüssel nicht und probierst einfach alle aus. Wie viele Versuche brauchst du <b>höchstens</b>, um jede Caesar-Nachricht zu knacken?', 'Wie viele sinnvolle Schlüssel gibt es bei der Caesar-Scheibe?']),
+      felder: [{ label: 'Anzahl', ans: 25 }],
+      tipps: ['Das Alphabet hat 26 Buchstaben.', 'Schlüssel 0 und Schlüssel 26 ändern nichts. Die zählen nicht.'],
+      loesung: 'Schlüssel 1 bis 25: Es gibt nur <b>25</b> sinnvolle Schlüssel. Darum ist die Caesar-Scheibe schnell geknackt.' };
+  }
+  const k = rnd(3, 11);
+  return { art: 'felder', typ: 'zurueck-' + k,
+    text: `Eine Nachricht wurde mit Schlüssel <b>${k}</b> verschlüsselt. Mit welchem Schlüssel musst du sie noch einmal <b>verschlüsseln</b> (also vorwärts drehen), damit wieder der Klartext herauskommt?`,
+    felder: [{ label: 'Schlüssel', ans: 26 - k }],
+    tipps: ['Insgesamt muss die Scheibe einmal ganz herum, also 26 Stellen.', `${k} Stellen sind schon gedreht. Wie viele fehlen bis 26?`],
+    loesung: `${k} + ${26 - k} = 26, einmal ganz herum. Mit Schlüssel <b>${26 - k}</b> kommt der Klartext heraus.` };
+}
+
+const STATIONEN_4 = [
+  { id: 's1', titel: 'Verschlüsseln', text: 'Klartext in Geheimtext verwandeln.', neu: neuVerschluesseln },
+  { id: 's2', titel: 'Entschlüsseln', text: 'Geheimtext mit dem Schlüssel lesen.', neu: neuEntschluesseln },
+  { id: 's3', titel: 'Knacken und verstehen', text: 'Schlüssel finden, Begriffe, warum Caesar unsicher ist.', neu: neuCaesarVerstehen }
+];
+const AUFTRAEGE_4 = [
+  {
+    id: 'a1', titel: 'Die Scheibe drehen', kurz: 'Mit dem Schlüssel ver- und entschlüsseln.',
+    schritte: [
+      'Dreh die innere Scheibe mit den Pfeilen oder mit dem Finger. Stell <b>Schlüssel 3</b> ein: Unter dem A steht dann ein D.',
+      'Schreib <b>HALLO</b> ins Feld. Prüfe zwei Buchstaben selbst an der Scheibe: außen suchen, innen ablesen.',
+      'Tippe auf <b>Rätsel</b>. Stell den Schlüssel ein, schalte auf <b>Entschlüsseln</b> und finde das Wort mit der Scheibe heraus.',
+      'Zu zweit: Macht einen Schlüssel aus. Einer verschlüsselt ein Wort auf Papier, der andere entschlüsselt es.'
+    ],
+    werkzeug: 'scheibe', bild: () => fotoCaesar(),
+    merk: `<ul>
+      <li><b>Gaius Julius Caesar</b> war ein römischer Feldherr vor über 2000 Jahren. Er schrieb geheime Briefe und verschob dabei jeden Buchstaben um <b>3 Stellen</b>: aus A wurde D, aus B wurde E.</li>
+      <li>Die lesbare Nachricht heißt <b>Klartext</b>, die verschlüsselte <b>Geheimtext</b>. Um wie viele Stellen verschoben wird, ist der <b>Schlüssel</b>.</li>
+      <li><b>Verschlüsseln</b> heißt vorwärts zählen, <b>entschlüsseln</b> gleich viele Stellen zurück. Nach Z geht es wieder mit A weiter, wie auf der Scheibe.</li>
+      <li>Das ist neu: Morse und Blindenschrift kann jeder mit der Tabelle lesen. Hier braucht man den <b>geheimen Schlüssel</b>. Das ist eine echte <b>Verschlüsselung</b>.</li>
+    </ul>`,
+    checks: ['s1', 's2']
+  },
+  {
+    id: 'a2', titel: 'Den Schlüssel knacken', kurz: 'Eine abgefangene Nachricht ohne Schlüssel lesen.',
+    schritte: [
+      'Ihr habt eine geheime Nachricht abgefangen. Den Schlüssel kennt ihr nicht.',
+      'Dreh die Scheibe Schritt für Schritt weiter. Unter der Nachricht siehst du, was mit diesem Schlüssel herauskommt.',
+      'Sobald ein echtes Wort erscheint, tippe auf <b>Das ist ein Wort!</b> Wie viele Schlüssel hast du gebraucht?',
+      '<b>Extra:</b> Wettrennen zu zweit. Wer knackt die nächste Nachricht schneller?'
+    ],
+    werkzeug: 'knacker', bild: () => fotoChiffrierscheibe(),
+    merk: `<ul>
+      <li>Es gibt nur <b>25 sinnvolle Schlüssel</b>. Schlüssel 26 dreht die Scheibe einmal herum, dann ändert sich nichts.</li>
+      <li>Wer einfach <b>alle Schlüssel ausprobiert</b>, knackt jede Caesar-Nachricht in wenigen Minuten. Sobald ein echtes Wort erscheint, hat man den Schlüssel.</li>
+      <li>Wie das Verfahren funktioniert, darf jeder wissen. Geheim bleiben muss nur der <b>Schlüssel</b>. Das gilt bis heute.</li>
+      <li>Heute verschlüsseln <b>Computer</b>, zum Beispiel Nachrichten im Messenger. Dort gibt es so unvorstellbar viele Schlüssel, dass selbst Computer nicht alle ausprobieren können.</li>
+    </ul>`,
+    checks: ['s3']
+  }
+];
+function zeigeMerk4() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#4" style="text-decoration:none">‹ Die Caesar-Scheibe</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Die Caesar-Scheibe</h3>
+    <ul>
+      <li><b>Klartext</b> kann jeder lesen, <b>Geheimtext</b> ist verschlüsselt. Der <b>Schlüssel</b> sagt, um wie viele Stellen jeder Buchstabe verschoben wird.</li>
+      <li>Verschlüsseln: vorwärts zählen. Entschlüsseln: zurück zählen. Nach Z kommt wieder A.</li>
+      <li>Caesar selbst nahm Schlüssel 3, vor über 2000 Jahren.</li>
+      <li>Es gibt nur 25 sinnvolle Schlüssel. Wer alle ausprobiert, knackt die Nachricht. Geheim bleiben muss der Schlüssel, nicht das Verfahren.</li>
+    </ul>
+  </div>
+  <div class="karte"><h3 class="platz">Caesars Schlüssel 3</h3>${paareHtml(3)}${paareLegende}</div>
+  <a class="btn" href="#4">Zurück zu den Aufträgen</a>`;
+}
+// Werkzeug „scheibe“: Scheibe drehen, Text ver- oder entschlüsseln, Rätsel
+const scheibeBox = (id) => `<div class="tor-box"><div class="scheibe" id="${id}"></div>
+  <div class="knopfreihe"><button class="btn" type="button" id="wL" aria-label="Scheibe nach links drehen">◀</button><button class="btn" type="button" id="wR" aria-label="Scheibe nach rechts drehen">▶</button></div>
+  <span class="hinweis-klein">Außen Klartext, innen Geheimtext. Drehen mit den Pfeilen oder mit dem Finger.</span></div>`;
+function scheibeWerkzeugHtml() {
+  return `<div class="zwei">${scheibeBox('wScheibe')}
+    <div style="display:grid;gap:12px;align-content:start">
+      <div class="stufenwahl"><button class="btn klein" type="button" data-modus="ver" aria-pressed="true">Verschlüsseln</button><button class="btn klein" type="button" data-modus="ent" aria-pressed="false">Entschlüsseln</button></div>
+      <input class="zahl texteingabe" id="wText" maxlength="16" placeholder="Klartext" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" style="width:100%">
+      <div id="wAus" aria-live="polite"></div>
+      <div class="knopfreihe"><button class="btn klein" type="button" id="wRaetsel">Rätsel</button></div>
+      <div class="meldung" id="wLoes"></div>
+    </div></div>`;
+}
+function scheibeWerkzeugStarten() {
+  let modus = 'ver', raetsel = null;
+  const zeig = () => {
+    const t = normText($('wText').value); const k = s.k;
+    s.markiere(modus === 'ver' ? t.replace(/ /g, '').slice(-1) : verschiebe(t.replace(/ /g, '').slice(-1), -k));
+    if (!t) { $('wAus').innerHTML = `<p class="muted" style="margin:0">Schreib etwas ins Feld. Schlüssel ${k}.</p>`; return; }
+    const klar = modus === 'ver' ? t : verschiebe(t, -k), geheim = modus === 'ver' ? verschiebe(t, k) : t;
+    $('wAus').innerHTML = `<div class="tor-bedeutung" style="text-align:left">${modus === 'ver' ? 'Geheimtext' : 'Klartext'}: <span class="geheimwort">${modus === 'ver' ? geheim : klar}</span></div>${wortPaare(klar, geheim)}`;
+  };
+  const s = scheibeMontieren($('wScheibe'), { k: 3, aenderung: zeig });
+  $('wL').onclick = () => s.drehe(-1); $('wR').onclick = () => s.drehe(1);
+  app.querySelectorAll('[data-modus]').forEach((b) => { b.onclick = () => { modus = b.dataset.modus; app.querySelectorAll('[data-modus]').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('wText').placeholder = modus === 'ver' ? 'Klartext' : 'Geheimtext'; zeig(); }; });
+  $('wText').addEventListener('input', zeig);
+  $('wRaetsel').onclick = () => {
+    const k = rnd(1, 6); const wort = pick(C_WOERTER_KURZ.concat(['CAESAR', 'BIBER', 'SCHATZ', 'PIRAT']).filter((w) => w !== (raetsel && raetsel.wort))); raetsel = { wort, k };
+    $('wLoes').innerHTML = `Rätsel: <b class="geheimwort">${verschiebe(wort, k)}</b> mit Schlüssel <b>${k}</b>. Was steht da? <button class="btn klein" type="button" id="wAuf">Auflösen</button>`;
+    $('wAuf').onclick = () => { $('wLoes').innerHTML = `Rätsel mit Schlüssel ${k}: <b class="geheimwort">${verschiebe(wort, k)}</b> heißt <b>${wort}</b>.`; };
+  };
+  zeig();
+}
+// Werkzeug „knacker“: abgefangene Nachricht, alle Schlüssel durchprobieren
+function knackerHtml() {
+  return `<div class="zwei">${scheibeBox('wScheibe')}
+    <div style="display:grid;gap:12px;align-content:start">
+      <span class="marke">Abgefangene Nachricht</span><div class="tor-bedeutung geheimwort" id="wGeheim" style="text-align:left"></div>
+      <span class="marke" id="wMitK"></span><div class="tor-bedeutung" id="wVersuch" style="text-align:left"></div>
+      <div class="knopfreihe"><button class="btn primaer" type="button" id="wWort">Das ist ein Wort!</button><button class="btn klein" type="button" id="wNeu">Neue Nachricht</button></div>
+      <div class="meldung" id="wMeld" aria-live="polite"></div><span class="hinweis-klein" id="wZahl"></span>
+    </div></div>`;
+}
+function knackerStarten() {
+  let wort, k, probiert, fertig;
+  const zeig = (neuK) => {
+    if (neuK !== undefined && !fertig) probiert.add(neuK);
+    const versuch = verschiebe(verschiebe(wort, k), -s.k);
+    $('wMitK').textContent = `Mit Schlüssel ${s.k} entschlüsselt:`; $('wVersuch').textContent = versuch;
+    $('wZahl').textContent = `Ausprobiert: ${probiert.size} von 25 Schlüsseln`;
+  };
+  const s = scheibeMontieren($('wScheibe'), { k: 0, aenderung: (x) => { if (x) zeig(x); else zeig(); } });
+  const neu = () => {
+    const alt = wort; do { wort = pick(C_WOERTER_KURZ.filter((w) => w.length >= 4).concat(['CAESAR', 'BIBER', 'SCHATZ', 'PIRAT', 'RITTER', 'INSEL', 'KARTE'])); } while (wort === alt);
+    k = rnd(3, 23); probiert = new Set(); fertig = false; s.setze(0, false);
+    $('wGeheim').textContent = verschiebe(wort, k); $('wMeld').textContent = ''; $('wMeld').className = 'meldung'; zeig();
+  };
+  $('wL').onclick = () => s.drehe(-1); $('wR').onclick = () => s.drehe(1);
+  $('wWort').onclick = () => {
+    if (s.k === k) { fertig = true; $('wMeld').className = 'meldung ok'; $('wMeld').textContent = `Geknackt! Der Schlüssel war ${k}. Du hast ${probiert.size} ${probiert.size === 1 ? 'Schlüssel' : 'Schlüssel'} ausprobiert.`; }
+    else { $('wMeld').className = 'meldung err'; $('wMeld').textContent = s.k === 0 ? 'Das ist noch der Geheimtext. Dreh die Scheibe weiter.' : 'Das ist noch kein Wort. Probier den nächsten Schlüssel.'; }
+  };
+  $('wNeu').onclick = neu;
+  neu();
+}
+
 // Echte Fotos von Wikimedia Commons, frei lizenziert, mit Bildnachweis
 const foto = (datei, alt, text, w, h, urheber, lizenz, commons) => `<figure class="bild"><img src="bilder/${datei}" alt="${alt}" width="${w}" height="${h}" loading="lazy"><figcaption>${text}<span class="quelle">Foto: ${urheber}, ${lizenz}, <a href="https://commons.wikimedia.org/wiki/File:${commons}" target="_blank" rel="noopener">Wikimedia Commons</a></span></figcaption></figure>`;
 function fotoBrailleFinger() {
@@ -1094,6 +1435,12 @@ function fotoMorsetaste() {
 }
 function fotoSignallampe() {
   return foto('signallampe.jpg', 'Zwei Matrosen an einer großen Signallampe, einer schreibt mit', 'Auf Schiffen wird mit großen Signallampen gemorst. Rechts der Sender an der Lampe, links schreibt ein Empfänger mit (um 1944).', 740, 571, 'U.S. Navy, National Archives', 'gemeinfrei', 'Signal_lamp_training_color.jpg');
+}
+function fotoCaesar() {
+  return `<div style="max-width:300px">${foto('caesar.jpg', 'Marmorkopf von Julius Caesar', 'Julius Caesar als Marmorkopf, gemacht noch zu seinen Lebzeiten.', 420, 560, 'Ángel M. Felicísimo', '<a href="https://creativecommons.org/licenses/by/2.0/deed.de" target="_blank" rel="noopener">CC BY 2.0</a>', 'Retrato_de_Julio_César_(26724093101).jpg')}</div>`;
+}
+function fotoChiffrierscheibe() {
+  return `<div style="max-width:400px">${foto('enigma.jpg', 'Verschlüsselungsmaschine Enigma mit Tastatur, Lampenfeld und Walzen', 'Die Enigma, eine Verschlüsselungsmaschine von vor etwa 80 Jahren. Ihre Walzen drehen sich bei jedem Tastendruck weiter, so wird jeder Buchstabe anders verschoben. Viel schwerer zu knacken als Caesar, aber auch sie wurde geknackt.', 700, 763, 'Alessandro Nassiri', '<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>', 'Enigma_(crittografia)_-_Museo_scienza_e_tecnologia_Milano.jpg')}</div>`;
 }
 // ---------- Bilder zum Verstehen (selbst gezeichnet) ----------
 const figur = (svg, text) => `<figure class="bild">${svg}<figcaption>${text}</figcaption></figure>`;
@@ -1132,7 +1479,8 @@ function bildPackung() {
 const KAPITEL = {
   '1': { titel: 'Das Biberdorf', stationen: STATIONEN_1, auftraege: AUFTRAEGE_1, merk: zeigeMerk1 },
   '2': { titel: 'Morsecode', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 },
-  '3': { titel: 'Blindenschrift', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 }
+  '3': { titel: 'Blindenschrift', stationen: STATIONEN_3, auftraege: AUFTRAEGE_3, merk: zeigeMerk3 },
+  '4': { titel: 'Die Caesar-Scheibe', stationen: STATIONEN_4, auftraege: AUFTRAEGE_4, merk: zeigeMerk4 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -1156,6 +1504,8 @@ function werkzeugHtml(w) {
   if (w === 'taste') return tasteHtml();
   if (w === 'zelle') return zelleHtml();
   if (w === 'brailleschreiber') return brailleschreiberHtml();
+  if (w === 'scheibe') return scheibeWerkzeugHtml();
+  if (w === 'knacker') return knackerHtml();
   if (w === 'lesen') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div></div>
     <div style="display:grid;gap:8px"><span class="marke">Codebuch Biberdorf</span>${codebuchHtml(BIBERDORF, 'bild', 'wCb')}</div>`;
   if (w === 'fremd') return `<div class="tor-box"><div class="tor" id="wTor"></div><div class="tor-bedeutung" id="wBed" aria-live="polite"></div>
@@ -1169,6 +1519,8 @@ function werkzeugStarten(kap, a) {
   if (a.werkzeug === 'taste') return tasteStarten();
   if (a.werkzeug === 'zelle') return zelleStarten();
   if (a.werkzeug === 'brailleschreiber') return brailleschreiberStarten();
+  if (a.werkzeug === 'scheibe') return scheibeWerkzeugStarten();
+  if (a.werkzeug === 'knacker') return knackerStarten();
   if (a.werkzeug === 'lesen') {
     const zeig = (c) => {
       $('wBed').textContent = Gross(beschreibe(c)) + ': ' + bedeutung(BIBERDORF, c);
