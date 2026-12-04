@@ -842,7 +842,7 @@ function werkzeugStarten(kap, a) {
       if (g.size === alle.length) {
         $('wZahl').textContent = `Gefunden: ${g.size} von ${alle.length}`;
         $('wMeld').textContent = `Alle ${alle.length} gefunden! Mehr gibt es mit ${p} Plätzen nicht.`;
-        if (p === 3 && !istErledigt(kap, a.id)) { setzeErledigt(kap, a.id, true); const b = $('erledigtBtn'); b.classList.add('gruen'); b.setAttribute('aria-pressed', true); b.textContent = '✓ Ausprobiert'; }
+        if (p === 3 && !istErledigt(kap, a.id)) { setzeErledigt(kap, a.id, true); const b = $('erledigtBtn'); b.classList.add('gruen'); b.setAttribute('aria-pressed', true); b.textContent = '✓ Ausprobiert'; $('verstehen').hidden = false; $('verstehen').open = true; }
       } else $('wMeld').textContent = '';
     };
     const neu = (c) => { gefunden[p].add(key(c)); zeig(); };
@@ -893,7 +893,7 @@ function zeigeAuftrag(kap, a) {
     ${werkzeugHtml(a.werkzeug)}
     <button class="btn${ok ? ' gruen' : ''}" type="button" id="erledigtBtn" aria-pressed="${ok}">${ok ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen'}</button>
   </section>
-  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
+  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
   <section class="karte">
     <span class="marke">3 · Prüfen</span>
     <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
@@ -904,6 +904,7 @@ function zeigeAuftrag(kap, a) {
   $('erledigtBtn').onclick = () => {
     const neu = !istErledigt(kap, a.id); setzeErledigt(kap, a.id, neu);
     const b = $('erledigtBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen';
+    $('verstehen').hidden = !neu;
     if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   };
 }
