@@ -98,6 +98,7 @@ details.verstehen > summary b { font-size: 21px; }
 details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
 details.verstehen[open] > summary b::after { content: " ⌄"; }
 details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
+#verstandenBtn { justify-self: start; margin-top: 6px; }
 .zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 
 /* Aufgabe */
@@ -269,6 +270,12 @@ function blockHtml(b) {
     case 'klang': return `<div class="blk klang">spiele Klang ${ein(b.name, true)}</div>`;
     case 'kostuem': return `<div class="blk aussehen">wechsle zu Kostüm ${ein(b.name, true)}</div>`;
     case 'naechstes': return '<div class="blk aussehen">wechsle zum nächsten Kostüm</div>';
+    case 'empfange': return `<div class="blk ereignis hat">Wenn ich ${ein(b.msg, true)} empfange</div>`;
+    case 'sende': return `<div class="blk ereignis">sende ${ein(b.msg, true)} an alle</div>`;
+    case 'zeige': return '<div class="blk aussehen">zeige dich</div>';
+    case 'verstecke': return '<div class="blk aussehen">verstecke dich</div>';
+    case 'bild': return `<div class="blk aussehen">wechsle zu Bühnenbild ${ein(b.name, true)}</div>`;
+    case 'gehezu': return `<div class="blk bewegung">gehe zu x: ${ein(b.x)} y: ${ein(b.y)}</div>`;
   }
   return '';
 }
@@ -283,6 +290,12 @@ function beschreibe(b) {
     case 'klang': return `spielt den Klang „${b.name}“`;
     case 'kostuem': return `wechselt zum Kostüm „${b.name}“`;
     case 'naechstes': return 'wechselt zum nächsten Kostüm';
+    case 'empfange': return `Start, wenn die Nachricht „${b.msg}“ ankommt`;
+    case 'sende': return `sendet die Nachricht „${b.msg}“`;
+    case 'zeige': return 'zeigt sich';
+    case 'verstecke': return 'versteckt sich';
+    case 'bild': return `wechselt zum Bühnenbild „${b.name}“`;
+    case 'gehezu': return `springt an die Stelle x: ${b.x}, y: ${b.y}`;
   }
   return '';
 }
@@ -368,7 +381,7 @@ const EINHEIT = {
   klasse: 'Informatik · Klasse 6',
   kapitel: [
     { nr: '1', titel: 'Erste Schritte', text: 'Figuren, Blöcke, Skripte und die Bühne kennenlernen.', aktiv: true },
-    { nr: '2', titel: 'Figuren spielen Theater', text: 'Kostüme, Bühnenbilder, zeigen und verstecken, Nachrichten.', aktiv: false },
+    { nr: '2', titel: 'Figuren spielen Theater', text: 'Gespräche, Nachrichten, Auftritte und das Startbild.', aktiv: true },
     { nr: '3', titel: 'Wiederholungen', text: 'Warten und Wiederholungen.', aktiv: false },
     { nr: '4', titel: 'Ein eigenes Spiel', text: 'Steuerung, Regeln mit „falls … dann“ und Variablen.', aktiv: false }
   ]
@@ -550,6 +563,11 @@ function auftrag(b) { // was die Figur tun soll, als Infinitiv
     case 'klang': return `den Klang „${b.name}“ spielen`;
     case 'kostuem': return `zum Kostüm „${b.name}“ wechseln`;
     case 'naechstes': return 'zum nächsten Kostüm wechseln';
+    case 'sende': return `die Nachricht „${b.msg}“ senden`;
+    case 'zeige': return 'sich zeigen';
+    case 'verstecke': return 'sich verstecken';
+    case 'bild': return `zum Bühnenbild „${b.name}“ wechseln`;
+    case 'gehezu': return `an die Stelle x: ${b.x}, y: ${b.y} springen`;
   }
   return '';
 }
@@ -714,8 +732,472 @@ const AUFTRAEGE_41 = [
     checks: ['s1']
   }
 ];
+// =====================================================================
+// ---------- Teil 2: Figuren spielen Theater ----------
+// =====================================================================
+const FIGUREN = ['Robo', 'Bello', 'Erna', 'Kiko'];
+const gen = (n) => n + 's'; // Robos, Bellos, Ernas, Kikos
+const DIALOGE = [
+  ['Hallo! Wer bist du?', 'Ich bin neu hier.', 'Schön, dich zu sehen!', 'Finde ich auch!'],
+  ['Wie spät ist es?', 'Zeit fürs Mittagessen!', 'Oh, ich habe Hunger!', 'Ich auch!'],
+  ['Was machst du hier?', 'Ich übe für das Theater.', 'Darf ich mitspielen?', 'Na klar!'],
+  ['Hörst du das?', 'Das ist nur der Wind.', 'Puh, zum Glück!', 'Du Angsthase!'],
+  ['Wo ist mein Ball?', 'Hinter dem Baum!', 'Danke dir!', 'Gern geschehen!'],
+  ['Kommst du mit zum See?', 'Klar, ich hole mein Handtuch.', 'Super, bis gleich!', 'Bis gleich!'],
+  ['Magst du Pizza?', 'Am liebsten mit Käse!', 'Ich backe uns eine.', 'Lecker!'],
+  ['Es regnet!', 'Dann holen wir den Schirm.', 'Wo ist er denn?', 'Im Flur!']
+];
+const NACHRICHTEN = ['Antwort', 'Vorhang auf', 'Szene 2', 'Auftritt', 'Weiter', 'Jetzt du', 'Stichwort', 'Licht an'];
+const BILDER = ['Zimmer', 'Park', 'Wald', 'Strand', 'Schloss', 'Weltall'];
+const zwei = () => ziehe(FIGUREN, 2);
+const spruch = (e) => `${e.wer}: „${e.text}“`;
+const skripteHtml = (liste) => `<div class="skripte">${liste.map(([bl, titel]) => skriptHtml(bl, titel)).join('')}</div>`;
+const optionen = (richtig, falsche) => shuffle([{ html: richtig, ok: true }, ...falsche.map((f) => ({ html: f, ok: false }))]);
+
+// Ein Gespräch nach Muster (z. B. 'ABAB'): Sätze laufen nacheinander, jede Figur wartet, bis sie dran ist.
+function gespraech(muster, sekAus = [1, 2, 3]) {
+  const [A, B] = zwei(); const wer = { A, B };
+  const zeilen = muster.length <= 4 && /^(AB)+A?$|^(BA)+B?$/.test(muster) ? pick(DIALOGE).slice(0, muster.length) : ziehe([...new Set(DIALOGE.flat())], muster.length);
+  const ev = []; let t = 0;
+  muster.split('').forEach((m, i) => { const sek = pick(sekAus); ev.push({ fig: m, wer: wer[m], text: zeilen[i], start: t, sek }); t += sek; });
+  const skripte = {};
+  for (const m of ['A', 'B']) {
+    const bl = [{ t: 'flagge' }]; let c = 0;
+    ev.filter((e) => e.fig === m).forEach((e) => { if (e.start > c) bl.push({ t: 'warte', n: e.start - c }); bl.push({ t: 'sage', text: e.text, sek: e.sek }); c = e.start + e.sek; });
+    skripte[m] = bl;
+  }
+  return { A, B, ev, skripte, dauer: t };
+}
+const zeitplan = (ev) => '<ol class="ablauf">' + ev.map((e) => `<li>ab Sekunde ${e.start}: ${e.wer} sagt „${e.text}“ (${e.sek} s)</li>`).join('') + '</ol>';
+const gespraechHtml = (g, ersetze) => skripteHtml([['A', g.A], ['B', g.B]].map(([m, n]) => [ersetze && ersetze[m] ? ersetze[m] : g.skripte[m], n]));
+
+// ---------- Teil 2, Station 1: Wer spricht wann? ----------
+function neuDialog(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['zuerst', 'zuletzt', 'start', 'warte']);
+    if (typ === 'zuerst' || typ === 'zuletzt') {
+      const g = gespraech(pick(['AB', 'BA', 'ABA', 'BAB'])); const e = typ === 'zuerst' ? g.ev[0] : g.ev[g.ev.length - 1];
+      return {
+        art: 'auswahl', typ, darst: gespraechHtml(g),
+        text: typ === 'zuerst' ? pick(['Wer spricht zuerst, wenn man auf die grüne Flagge klickt?', 'Wer sagt als Erstes etwas?']) : pick(['Wer spricht als Letztes?', 'Wer sagt den letzten Satz?']),
+        optionen: optionen(e.wer, [e.wer === g.A ? g.B : g.A, 'Beide gleichzeitig']),
+        tipps: ['Beide Skripte starten gleichzeitig mit der grünen Flagge. Wer zuerst „warte“ hat, muss sich gedulden.', `Rechne für jeden Satz aus, ab welcher Sekunde er kommt.`],
+        loesung: `<b>${e.wer}</b>.` + zeitplan(g.ev)
+      };
+    }
+    const g = gespraech('AB');
+    if (typ === 'start') {
+      return {
+        art: 'auswahl', typ, spalte: true, darst: gespraechHtml(g), text: 'Wann starten die beiden Skripte?',
+        optionen: optionen(pick(['Beide gleichzeitig, wenn man auf die grüne Flagge klickt.', 'Zur selben Zeit, sobald die grüne Flagge angeklickt wird.', 'Beide auf einmal beim Klick auf die grüne Flagge.']),
+          ziehe([`Erst das Skript von ${g.A}, danach das von ${g.B}.`, `Das Skript von ${g.B} startet erst, wenn ${g.A} fertig ist.`, 'Erst wenn man die Figuren anklickt.', `Nur ${gen(g.A)} Skript startet, ${g.B} muss man anklicken.`], 2)),
+        tipps: ['Schau dir die gelben Startblöcke an. Beide sind gleich.', 'Die grüne Flagge startet alle Skripte, die mit ihr beginnen, auf einmal.'],
+        loesung: 'Beide Skripte beginnen mit der grünen Flagge. Sie starten also <b>gleichzeitig</b>.'
+      };
+    }
+    const s = g.ev[0].sek;
+    return {
+      art: 'auswahl', typ, spalte: true, darst: gespraechHtml(g), text: `Warum steht in ${gen(g.B)} Skript „warte ${s} Sekunde${s === 1 ? '' : 'n'}“?`,
+      optionen: optionen(pick([`Damit ${g.B} erst spricht, wenn ${g.A} fertig ist.`, `${g.B} soll warten, bis ${g.A} ausgeredet hat.`, `Damit die beiden nicht gleichzeitig reden.`]),
+        ziehe([`Damit ${g.B} langsamer spricht.`, `Damit ${g.A} zweimal spricht.`, 'Damit das Programm erst laden kann.', `Damit ${g.B} sich so lange versteckt.`], 2)),
+      tipps: ['Beide Skripte starten gleichzeitig. Was würde ohne „warte“ passieren?', `${g.A} spricht ${s} Sekunde${s === 1 ? '' : 'n'} lang.`],
+      loesung: `${g.A} spricht ${s} Sekunde${s === 1 ? '' : 'n'} lang. So lange wartet ${g.B}, damit <b>niemand durcheinanderredet</b>.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['reihe', 'sekunde', 'warteWert']);
+    if (typ === 'reihe') {
+      const g = gespraech(pick(['ABAB', 'BABA', 'ABA']));
+      return {
+        art: 'reihe', typ, anzeige: 'liste', darst: gespraechHtml(g), text: 'In welcher Reihenfolge wird gesprochen? Tippe die Sätze der Reihe nach an.',
+        teile: g.ev.map((e) => ({ html: spruch(e) })),
+        tipps: ['Beide Skripte starten gleichzeitig. „warte“ schiebt einen Satz nach hinten.', 'Der nächste passende Satz ist gelb gestrichelt.'],
+        loesung: zeitplan(g.ev)
+      };
+    }
+    if (typ === 'sekunde') {
+      const g = gespraech(pick(['ABA', 'BAB', 'ABAB']), [2, 3]); const e = pick(g.ev); const n = e.start + rnd(1, e.sek);
+      return {
+        art: 'auswahl', typ, spalte: true, darst: gespraechHtml(g), text: `Was steht in der <b>${n}. Sekunde</b> in einer Sprechblase?`,
+        optionen: g.ev.map((x) => ({ html: spruch(x), ok: x === e })),
+        tipps: ['Rechne für jeden Satz aus, von welcher bis zu welcher Sekunde er zu sehen ist.', `Die ${n}. Sekunde geht von ${n - 1} bis ${n}.`],
+        loesung: `<b>${spruch(e)}</b>` + zeitplan(g.ev)
+      };
+    }
+    const g = gespraech(pick(['AB', 'ABA', 'BA', 'BAB']));
+    const m = g.ev.length === 3 && Math.random() < 0.5 ? g.ev[2].fig : g.ev[1].fig; // wessen warte gefragt ist
+    const bl = g.skripte[m].map((b) => (b.t === 'warte' ? { t: 'warte', n: '?' } : b)); const ans = g.skripte[m].find((b) => b.t === 'warte').n;
+    const wer = m === 'A' ? g.A : g.B;
+    return {
+      art: 'felder', typ, darst: gespraechHtml(g, { [m]: bl }), text: `Welche Zahl gehört in ${gen(wer)} warte-Block, damit ${wer} genau dann spricht, wenn der andere fertig ist?`,
+      felder: [{ label: 'Sekunden', ans }],
+      tipps: ['Die Figur muss so lange warten, wie der Satz davor dauert.', 'Schau beim anderen Skript, wie viele Sekunden der Satz davor zu sehen ist.'],
+      loesung: `<b>${ans}</b> Sekunden.` + zeitplan(g.ev)
+    };
+  }
+  const typ = pick(['zeitpunkt', 'warteWert', 'fehler']);
+  if (typ === 'zeitpunkt') {
+    const g = gespraech(pick(['ABAB', 'BABA', 'ABBA', 'AABA'])); const e = g.ev[rnd(2, 3)];
+    return {
+      art: 'felder', typ, darst: gespraechHtml(g), text: `Nach wie vielen Sekunden fängt ${e.wer} an, „${e.text}“ zu sagen?`,
+      felder: [{ label: 'Sekunden', ans: e.start }],
+      tipps: ['Alle Sätze kommen nacheinander. Zähle die Zeiten der Sätze davor zusammen.', `Davor: ${g.ev.slice(0, g.ev.indexOf(e)).map((x) => x.sek).join(' + ')}.`],
+      loesung: `${g.ev.slice(0, g.ev.indexOf(e)).map((x) => x.sek).join(' + ')} = <b>${e.start}</b> Sekunden.` + zeitplan(g.ev)
+    };
+  }
+  if (typ === 'warteWert') {
+    const g = gespraech(pick(['AAB', 'AABA', 'ABBA', 'BBA', 'AABB']));
+    let m = 'A', ans = 0;
+    for (const x of ['A', 'B']) { const w = g.skripte[x].filter((b) => b.t === 'warte'); w.forEach((b) => { if (b.n > ans) { ans = b.n; m = x; } }); }
+    let ersetzt = false; const bl = g.skripte[m].map((b) => { if (!ersetzt && b.t === 'warte' && b.n === ans) { ersetzt = true; return { t: 'warte', n: '?' }; } return b; });
+    const wer = m === 'A' ? g.A : g.B;
+    return {
+      art: 'felder', typ, darst: gespraechHtml(g, { [m]: bl }), text: `Welche Zahl gehört in den warte-Block mit dem Fragezeichen bei ${wer}? Es soll niemand durcheinanderreden und keine Pause entstehen.`,
+      felder: [{ label: 'Sekunden', ans }],
+      tipps: ['Die Figur wartet, solange die andere spricht. Spricht die andere zweimal hintereinander, zählen beide Sätze.', 'Zähle die Sekunden der Sätze, die zwischen den beiden Sätzen dieser Figur liegen (oder davor).'],
+      loesung: `<b>${ans}</b> Sekunden.` + zeitplan(g.ev)
+    };
+  }
+  const g = gespraech(pick(['AB', 'ABA']), [2, 3]); const richtig = g.ev[0].sek;
+  const zuKurz = Math.random() < 0.5; const falsch = zuKurz ? richtig - 1 : richtig + 2;
+  const bl = g.skripte.B.map((b, i) => (b.t === 'warte' && i === 1 ? { t: 'warte', n: falsch } : b));
+  const andere = [...new Set([richtig + 1, richtig - 1, richtig + 3].filter((x) => x > 0 && x !== richtig && x !== falsch))].slice(0, 2);
+  return {
+    art: 'auswahl', typ, spalte: true, darst: gespraechHtml(g, { B: bl }),
+    text: zuKurz ? `${g.A} und ${g.B} reden kurz gleichzeitig. Was musst du ändern?` : `Zwischen den ersten beiden Sätzen entsteht eine lange Pause. Was musst du ändern?`,
+    optionen: optionen(`Bei ${g.B} „warte ${richtig} Sekunden“ statt ${falsch}.`, [...andere.map((x) => `Bei ${g.B} „warte ${x} Sekunden“ statt ${falsch}.`), `Bei ${g.A} ganz oben „warte ${falsch} Sekunden“ einbauen.`].slice(0, 3)),
+    tipps: [`${g.B} muss genau so lange warten, wie ${gen(g.A)} erster Satz dauert.`, `${gen(g.A)} erster Satz dauert ${richtig} Sekunden.`],
+    loesung: `${gen(g.A)} erster Satz dauert ${richtig} Sekunden. Also muss ${g.B} <b>${richtig} Sekunden</b> warten.`
+  };
+}
+
+// ---------- Teil 2, Station 2: Nachrichten verfolgen ----------
+// Kette: jede Figur spricht, wenn ihre Nachricht ankommt, und sendet danach die nächste.
+function kette(n, figuren) {
+  const figs = figuren || ziehe(FIGUREN, n > 3 ? 3 : 2);
+  const msgs = ziehe(NACHRICHTEN, n); const zeilen = pick(DIALOGE).slice(0, n);
+  const schritte = []; let letzte = '';
+  for (let i = 0; i < n; i++) { const w = pick(figs.filter((f) => f !== letzte)); letzte = w; schritte.push({ wer: w, text: zeilen[i] }); }
+  const skripte = schritte.map((s, i) => [[i === 0 ? { t: 'flagge' } : { t: 'empfange', msg: msgs[i - 1] }, { t: 'sage', text: s.text, sek: 2 }, ...(i < n - 1 ? [{ t: 'sende', msg: msgs[i] }] : [])], s.wer]);
+  return { schritte, msgs, skripte };
+}
+const ketteHtml = (k) => skripteHtml(shuffle(k.skripte));
+const BEGRIFF_NACHRICHT = {
+  ok: ['Alle Skripte, die mit „Wenn ich … empfange“ und genau dieser Nachricht beginnen, starten.', 'Jede Figur mit dem passenden Empfangen-Block legt los.', 'Jedes Skript, das auf genau diese Nachricht wartet, startet.'],
+  falsch: ['Die Nachricht erscheint als Sprechblase auf der Bühne.', 'Alle Skripte im Projekt starten noch einmal von vorne.', 'Nur die Figur, die sendet, macht etwas.', 'Das Programm hält an, bis jemand klickt.']
+};
+function neuNachricht(stufe) {
+  if (stufe === 'leicht') {
+    const typ = pick(['welches', 'endeBlock', 'startBlock', 'begriff']);
+    const [A, B] = zwei(); const [m, m2] = ziehe(NACHRICHTEN, 2); const [s1, s2, s3] = ziehe([...new Set(DIALOGE.flat())], 3);
+    if (typ === 'welches') {
+      const bl = [[{ t: 'empfange', msg: m }, { t: 'sage', text: s1, sek: 2 }], [{ t: 'empfange', msg: m2 }, { t: 'sage', text: s2, sek: 2 }], [{ t: pick(['flagge', 'klick']) }, { t: 'sage', text: s3, sek: 2 }]];
+      return {
+        art: 'auswahl', typ, blockWahl: true, text: `${A} sendet die Nachricht „${m}“. Welches Skript von ${B} startet dann?`,
+        optionen: shuffle(bl.map((x, i) => ({ html: skriptHtml(x), ok: i === 0 }))),
+        tipps: ['Eine Nachricht startet nur Skripte, die mit „Wenn ich … empfange“ beginnen.', `Es muss genau „${m}“ im Startblock stehen.`],
+        loesung: `Das Skript mit <b>„Wenn ich ${m} empfange“</b>.`
+      };
+    }
+    if (typ === 'endeBlock') {
+      return {
+        art: 'auswahl', typ, blockWahl: true, darst: skripteHtml([[[{ t: 'flagge' }, { t: 'sage', text: s1, sek: 2 }, { t: 'sage', text: '?' }].slice(0, 2), A], [[{ t: 'empfange', msg: m }, { t: 'sage', text: s2, sek: 2 }], B]]),
+        text: `${B} soll antworten, sobald ${A} fertig ist. Welcher Block gehört ans Ende von ${gen(A)} Skript?`,
+        optionen: shuffle([{ t: 'sende', msg: m }, { t: 'sende', msg: m2 }, { t: 'empfange', msg: m }, { t: 'warte', n: 2 }].map((x, i) => ({ html: blockHtml(x), ok: i === 0 }))),
+        tipps: [`${A} muss ${B} Bescheid geben. Dafür gibt es einen Block, der eine Nachricht verschickt.`, `${B} wartet auf „${m}“.`],
+        loesung: `${blockHtml({ t: 'sende', msg: m })} ${A} schickt das Stichwort, auf das ${B} wartet.`
+      };
+    }
+    if (typ === 'startBlock') {
+      return {
+        art: 'auswahl', typ, blockWahl: true, darst: skripteHtml([[[{ t: 'flagge' }, { t: 'sage', text: s1, sek: 2 }, { t: 'sende', msg: m }], A], [[{ t: 'sage', text: s2, sek: 2 }], `${B} (Startblock fehlt)`]]),
+        text: `${B} soll antworten, sobald ${A} fertig ist. Mit welchem Block muss ${gen(B)} Skript beginnen?`,
+        optionen: shuffle([{ t: 'empfange', msg: m }, { t: 'empfange', msg: m2 }, { t: 'flagge' }, { t: 'sende', msg: m }].map((x, i) => ({ html: blockHtml(x), ok: i === 0 }))),
+        tipps: ['Ein Skript, das auf eine Nachricht reagiert, beginnt mit einem gelben Empfangen-Block.', `${A} sendet „${m}“.`],
+        loesung: `${blockHtml({ t: 'empfange', msg: m })} Mit der grünen Flagge würde ${B} gleichzeitig mit ${A} reden.`
+      };
+    }
+    return {
+      art: 'auswahl', typ, spalte: true, text: `${pick(['Was passiert, wenn eine Figur eine Nachricht sendet?', 'Eine Figur benutzt den Block „sende … an alle“. Was passiert?'])}<br>${blockHtml({ t: 'sende', msg: m })}`,
+      optionen: optionen(pick(BEGRIFF_NACHRICHT.ok), ziehe(BEGRIFF_NACHRICHT.falsch, 2)),
+      tipps: ['Eine Nachricht sieht man nicht auf der Bühne. Sie ist wie ein Stichwort im Theater.', 'Wer reagiert auf ein Stichwort? Nur die, die darauf warten.'],
+      loesung: 'Jedes Skript, das mit <b>„Wenn ich … empfange“</b> und genau dieser Nachricht beginnt, startet. Auf der Bühne sieht man die Nachricht nicht.'
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['kette', 'danach', 'zwei']);
+    if (typ === 'kette') {
+      const k = kette(rnd(3, 4));
+      return {
+        art: 'reihe', typ, anzeige: 'liste', darst: ketteHtml(k), text: 'Du klickst auf die grüne Flagge. In welcher Reihenfolge wird gesprochen? Tippe die Sätze der Reihe nach an.',
+        teile: k.schritte.map((s) => ({ html: spruch(s) })),
+        tipps: ['Fang beim Skript mit der grünen Flagge an. Dann folge den Nachrichten: Wer sendet was, und wer wartet darauf?', 'Der nächste passende Satz ist gelb gestrichelt.'],
+        loesung: '<ol class="ablauf">' + k.schritte.map((s, i) => `<li>${spruch(s)}${i < k.schritte.length - 1 ? ` → sendet „${k.msgs[i]}“` : ''}</li>`).join('') + '</ol>'
+      };
+    }
+    if (typ === 'danach') {
+      const k = kette(4); const i = rnd(0, 2);
+      return {
+        art: 'auswahl', typ, spalte: true, darst: ketteHtml(k), text: `Was wird direkt gesagt, nachdem ${k.schritte[i].wer} „${k.schritte[i].text}“ gesagt hat?`,
+        optionen: k.schritte.filter((_, j) => j !== i).map((s) => ({ html: spruch(s), ok: s === k.schritte[i + 1] })),
+        tipps: [`Welche Nachricht sendet ${k.schritte[i].wer} nach diesem Satz?`, `Suche das Skript mit „Wenn ich ${k.msgs[i]} empfange“.`],
+        loesung: `${k.schritte[i].wer} sendet „${k.msgs[i]}“. Darauf wartet ${k.schritte[i + 1].wer}: <b>${spruch(k.schritte[i + 1])}</b>`
+      };
+    }
+    const [A, B, C] = ziehe(FIGUREN, 3); const [m, m2] = ziehe(NACHRICHTEN, 2); const [s0, s1, s2] = ziehe([...new Set(DIALOGE.flat())], 3);
+    const fall = pick(['beide', 'nurB', 'nurC', 'keiner']);
+    const mB = fall === 'beide' || fall === 'nurB' ? m : m2; const mC = fall === 'beide' || fall === 'nurC' ? m : m2;
+    const richtig = { beide: `${B} und ${C} gleichzeitig`, nurB: `Nur ${B}`, nurC: `Nur ${C}`, keiner: 'Niemand' }[fall];
+    return {
+      art: 'auswahl', typ: 'zwei', darst: skripteHtml([[[{ t: 'flagge' }, { t: 'sage', text: s0, sek: 2 }, { t: 'sende', msg: m }], A], [[{ t: 'empfange', msg: mB }, { t: 'sage', text: s1, sek: 2 }], B], [[{ t: 'empfange', msg: mC }, { t: 'sage', text: s2, sek: 2 }], C]]),
+      text: `Wer spricht, nachdem ${A} die Nachricht gesendet hat?`,
+      optionen: [`${B} und ${C} gleichzeitig`, `Nur ${B}`, `Nur ${C}`, 'Niemand'].map((x) => ({ html: x, ok: x === richtig })),
+      tipps: [`${A} sendet „${m}“. Prüfe bei jeder anderen Figur, auf welche Nachricht sie wartet.`, 'Warten mehrere Figuren auf dieselbe Nachricht, starten sie alle gleichzeitig.'],
+      loesung: `<b>${richtig}</b>. ${B} wartet auf „${mB}“, ${C} wartet auf „${mC}“.`
+    };
+  }
+  const typ = pick(['falsch', 'fehlt', 'zaehlen']);
+  if (typ === 'falsch') {
+    const k = kette(3); const [mFalsch] = ziehe(NACHRICHTEN.filter((x) => !k.msgs.includes(x)), 1); const i = rnd(1, 2);
+    k.skripte[i][0][0] = { t: 'empfange', msg: mFalsch };
+    const X = k.schritte[i].wer, S = k.schritte[i - 1].wer, m = k.msgs[i - 1];
+    return {
+      art: 'auswahl', typ, spalte: true, darst: ketteHtml(k), text: `Ab „${k.schritte[i - 1].text}“ passiert nichts mehr. Woran liegt das?`,
+      optionen: optionen(pick([`${S} sendet „${m}“, aber ${X} wartet auf „${mFalsch}“.`, `Die Nachricht „${m}“ passt nicht zum Startblock „Wenn ich ${mFalsch} empfange“.`]),
+        ziehe([`${X} braucht zusätzlich eine grüne Flagge.`, `${S} spricht zu lange, die Nachricht geht verloren.`, 'Nachrichten funktionieren nur auf der Bühne.', `${X} muss vorher angeklickt werden.`], 2)),
+      tipps: [`Welche Nachricht sendet ${S} nach „${k.schritte[i - 1].text}“?`, 'Vergleiche den Namen der Nachricht beim Senden und beim Empfangen. Er muss genau gleich sein.'],
+      loesung: `${S} sendet „${m}“, aber ${X} wartet auf „${mFalsch}“. Die Namen müssen <b>genau gleich</b> sein.`
+    };
+  }
+  if (typ === 'fehlt') {
+    const k = kette(3); const i = rnd(0, 1); const m = k.msgs[i]; k.skripte[i][0] = k.skripte[i][0].slice(0, -1);
+    const X = k.schritte[i].wer; const [m2] = ziehe(NACHRICHTEN.filter((x) => !k.msgs.includes(x)), 1);
+    return {
+      art: 'auswahl', typ, blockWahl: true, darst: ketteHtml(k), text: `Nach „${k.schritte[i].text}“ passiert nichts mehr. Welcher Block fehlt am Ende von ${gen(X)} Skript?`,
+      optionen: shuffle([{ t: 'sende', msg: m }, { t: 'empfange', msg: m }, { t: 'sende', msg: m2 }, { t: 'warte', n: 2 }].map((x, j) => ({ html: blockHtml(x), ok: j === 0 }))),
+      tipps: [`Wer soll nach ${X} sprechen? Auf welche Nachricht wartet diese Figur?`, 'Am Ende muss eine Nachricht gesendet werden, die genau so heißt.'],
+      loesung: `${blockHtml({ t: 'sende', msg: m })} Darauf wartet ${k.schritte[i + 1].wer}.`
+    };
+  }
+  // zählen: wie viele Sätze werden gesagt?
+  const [A, B, C] = ziehe(FIGUREN, 3); const [m1, m2, m3] = ziehe(NACHRICHTEN, 3); const S = ziehe([...new Set(DIALOGE.flat())], 4);
+  const cMsg = pick([m1, m3]); const aMsg = pick([m2, m3]);
+  const sk = [[[{ t: 'flagge' }, { t: 'sage', text: S[0], sek: 2 }, { t: 'sende', msg: m1 }], A], [[{ t: 'empfange', msg: m1 }, { t: 'sage', text: S[1], sek: 2 }, { t: 'sende', msg: m2 }], B], [[{ t: 'empfange', msg: cMsg }, { t: 'sage', text: S[2], sek: 2 }], C], [[{ t: 'empfange', msg: aMsg }, { t: 'sage', text: S[3], sek: 2 }], A + ' (2. Skript)']];
+  const ans = 2 + (cMsg === m1 ? 1 : 0) + (aMsg === m2 ? 1 : 0);
+  return {
+    art: 'felder', typ, darst: skripteHtml(shuffle(sk)), text: 'Du klickst auf die grüne Flagge. Wie viele Sätze werden insgesamt gesagt?',
+    felder: [{ label: 'Sätze', ans }],
+    tipps: ['Folge den Nachrichten vom Flaggen-Skript aus. Welche Nachrichten werden wirklich gesendet?', `Gesendet werden nur „${m1}“ und „${m2}“. Ein Skript, das auf eine andere Nachricht wartet, startet nie.`],
+    loesung: `<b>${ans}</b> Sätze. Gesendet werden „${m1}“ und „${m2}“${[cMsg, aMsg].includes(m3) ? `, „${m3}“ sendet niemand` : ''}.`
+  };
+}
+
+// ---------- Teil 2, Station 3: Auftritt und Startbild ----------
+const JA_V = (n) => pick([`Ja, ${n} ist zu sehen.`, `Ja, ${n} steht sichtbar auf der Bühne.`]);
+const NEIN_V = (n) => pick([`Nein, ${n} ist versteckt.`, `Nein, ${n} ist unsichtbar.`]);
+const STARTBILD = {
+  ok: ['Es stellt beim Start alles zurück: Bühnenbild, Platz, Kostüm, sichtbar oder versteckt.', 'Damit jeder Durchlauf gleich anfängt, egal wie der letzte geendet hat.', 'Es bringt alle Figuren und die Bühne wieder in den Anfangszustand.'],
+  falsch: ['Es speichert das Projekt automatisch.', 'Es macht das Programm schneller.', 'Es löscht die Skripte vom letzten Mal.', 'Es zeigt alle Figuren gleichzeitig an.']
+};
+function neuAuftritt(stufe) {
+  const [A, B] = zwei();
+  if (stufe === 'leicht') {
+    const typ = pick(['sichtbar', 'welcherBlock', 'bild']);
+    if (typ === 'sichtbar') {
+      const bl = [{ t: 'flagge' }, ...shuffle([{ t: pick(['zeige', 'verstecke']) }, { t: pick(['zeige', 'verstecke']) }, { t: 'warte', n: rnd(1, 2) }, { t: 'sage', text: pick(SAETZE), sek: 2 }]).slice(0, rnd(3, 4))];
+      if (!bl.some((b) => b.t === 'zeige' || b.t === 'verstecke')) bl.push({ t: pick(['zeige', 'verstecke']) });
+      const letzt = bl.filter((b) => b.t === 'zeige' || b.t === 'verstecke').pop().t; const sicht = letzt === 'zeige';
+      return {
+        art: 'auswahl', typ: typ + sicht, spalte: true, darst: skriptHtml(bl, B), text: `Du klickst auf die grüne Flagge. Ist ${B} am Ende zu sehen?`,
+        optionen: optionen(sicht ? JA_V(B) : NEIN_V(B), [sicht ? NEIN_V(B) : JA_V(B), 'Das kann man nicht sagen.']),
+        tipps: ['Nur „zeige dich“ und „verstecke dich“ ändern, ob man die Figur sieht.', 'Es zählt der letzte dieser beiden Blöcke.'],
+        loesung: `Der letzte Block dieser Art ist ${blockHtml({ t: letzt })} Also ist ${B} <b>${sicht ? 'zu sehen' : 'versteckt'}</b>.`
+      };
+    }
+    if (typ === 'welcherBlock') {
+      const ziel = pick(['verstecke', 'zeige', 'bild']); const bild = pick(BILDER);
+      const frage = { verstecke: `${B} soll von der Bühne verschwinden. Welchen Block brauchst du?`, zeige: `${B} soll auf der Bühne auftauchen. Welchen Block brauchst du?`, bild: `Der Hintergrund soll zu „${bild}“ wechseln. Welchen Block brauchst du?` }[ziel];
+      return {
+        art: 'auswahl', typ: typ + ziel, blockWahl: true, text: frage,
+        optionen: shuffle([{ t: 'zeige' }, { t: 'verstecke' }, { t: 'bild', name: bild }, { t: 'naechstes' }].map((x) => ({ html: blockHtml(x), ok: x.t === ziel }))),
+        tipps: ['Alle diese Blöcke findest du bei „Aussehen“ (lila).', ziel === 'bild' ? 'Der Hintergrund heißt in Scratch „Bühnenbild“.' : 'Ein Kostüm ändert nur das Aussehen. Hier geht es um sichtbar oder unsichtbar.'],
+        loesung: blockHtml({ t: ziel, name: bild })
+      };
+    }
+    const bilder = ziehe(BILDER, 3); const n = rnd(2, 3); const bl = [{ t: 'flagge' }];
+    for (let i = 0; i < n; i++) { if (i) bl.push({ t: 'warte', n: rnd(1, 3) }); bl.push({ t: 'bild', name: bilder[i] }); }
+    const ende = bilder[n - 1];
+    return {
+      art: 'auswahl', typ, darst: skriptHtml(bl, 'Bühne'), text: 'Das ist ein Skript der Bühne. Welches Bühnenbild ist am Ende zu sehen?',
+      optionen: shuffle(bilder.map((x) => ({ html: x, ok: x === ende }))),
+      tipps: ['Die Bühne arbeitet das Skript von oben nach unten ab.', 'Es zählt der letzte Bühnenbild-Block.'],
+      loesung: `<b>${ende}</b>, das ist der letzte Bühnenbild-Block.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const typ = pick(['nochmal', 'fehlt', 'begriff']);
+    if (typ === 'nochmal') {
+      const m = pick(NACHRICHTEN); const art = pick(['abgang', 'auftritt']); const mitStart = Math.random() < 0.5;
+      const sk2 = art === 'abgang' ? [{ t: 'empfange', msg: m }, { t: 'verstecke' }] : [{ t: 'empfange', msg: m }, { t: 'zeige' }];
+      const startBl = art === 'abgang' ? { t: 'zeige' } : { t: 'verstecke' };
+      const sk1 = [{ t: 'flagge' }, ...(mitStart ? [startBl] : []), { t: 'gehezu', x: -100, y: -50 }];
+      // nach dem 1. Durchlauf: abgang → versteckt, auftritt → sichtbar. Zweite Flagge setzt nur zurück, wenn der Startblock da ist.
+      const sicht = art === 'abgang' ? mitStart : !mitStart;
+      return {
+        art: 'auswahl', typ: typ + art + mitStart, spalte: true, darst: skripteHtml([[sk1, B], [sk2, B]]),
+        text: `Du klickst auf die grüne Flagge. Später sendet ${A} „${m}“, und ${B} ${art === 'abgang' ? 'versteckt' : 'zeigt'} sich. Jetzt klickst du <b>noch einmal</b> auf die grüne Flagge. Ist ${B} direkt danach zu sehen?`,
+        optionen: optionen(sicht ? JA_V(B) : NEIN_V(B), [sicht ? NEIN_V(B) : JA_V(B)]),
+        tipps: ['Scratch merkt sich, wie es beim letzten Mal aufgehört hat.', `Schau, ob das Flaggen-Skript von ${B} etwas an „zeige dich“ oder „verstecke dich“ ändert.`],
+        loesung: mitStart ? `Das Flaggen-Skript enthält ${blockHtml(startBl)} Es stellt den Anfang wieder her. ${B} ist also <b>${sicht ? 'zu sehen' : 'versteckt'}</b>.`
+          : `Im Flaggen-Skript fehlt ein Block für sichtbar oder versteckt. ${B} bleibt so wie am Ende des letzten Durchlaufs: <b>${sicht ? 'zu sehen' : 'versteckt'}</b>.`
+      };
+    }
+    if (typ === 'fehlt') {
+      const prob = pick(['bild', 'platz', 'versteckt']); const [b1, b2] = ziehe(BILDER, 2); const m = pick(NACHRICHTEN);
+      let darst, text, ziel;
+      if (prob === 'bild') {
+        darst = skripteHtml([[[{ t: 'empfange', msg: m }, { t: 'bild', name: b2 }], 'Bühne'], [[{ t: 'flagge' }, { t: 'sage', text: pick(SAETZE), sek: 2 }, { t: 'sende', msg: m }], A]]);
+        text = `Am Anfang soll immer „${b1}“ zu sehen sein. Beim zweiten Start ist aber noch „${b2}“ zu sehen. Welcher Block fehlt in einem Flaggen-Skript der Bühne?`; ziel = { t: 'bild', name: b1 };
+      } else if (prob === 'platz') {
+        darst = skripteHtml([[[{ t: 'flagge' }, { t: 'zeige' }, { t: 'gehe', n: 50 }, { t: 'sage', text: pick(SAETZE), sek: 2 }], B]]);
+        text = `${B} soll immer bei x: −100, y: 0 anfangen. Bei jedem Start steht ${B} aber weiter rechts. Welcher Block fehlt oben im Skript?`; ziel = { t: 'gehezu', x: -100, y: 0 };
+      } else {
+        darst = skripteHtml([[[{ t: 'flagge' }, { t: 'gehezu', x: -100, y: 0 }, { t: 'sage', text: pick(SAETZE), sek: 2 }], B], [[{ t: 'klick' }, { t: 'verstecke' }], B]]);
+        text = `Man klickt ${B} an, ${B} verschwindet. Beim nächsten Start mit der grünen Flagge bleibt ${B} unsichtbar. Welcher Block fehlt im Flaggen-Skript?`; ziel = { t: 'zeige' };
+      }
+      const alle = [{ t: 'bild', name: b1 }, { t: 'gehezu', x: -100, y: 0 }, { t: 'zeige' }, { t: 'verstecke' }];
+      return {
+        art: 'auswahl', typ: typ + prob, blockWahl: true, darst, text,
+        optionen: shuffle(alle.map((x) => ({ html: blockHtml(x), ok: x.t === ziel.t }))),
+        tipps: ['Ein Flaggen-Skript muss alles auf den Anfang zurückstellen, was sich später ändert.', `Was hat sich beim letzten Durchlauf geändert? ${prob === 'bild' ? 'Der Hintergrund.' : prob === 'platz' ? 'Der Platz der Figur.' : 'Ob man die Figur sieht.'}`],
+        loesung: `${blockHtml(ziel)} So fängt jeder Durchlauf gleich an. Das nennt man <b>Startbild</b>.`
+      };
+    }
+    return {
+      art: 'auswahl', typ, spalte: true, text: pick(['Wozu braucht ein Projekt ein Skript mit der grünen Flagge, das alles einstellt?', 'Was macht ein gutes Startskript (Startbild)?']),
+      optionen: optionen(pick(STARTBILD.ok), ziehe(STARTBILD.falsch, 2)),
+      tipps: ['Scratch merkt sich alles vom letzten Durchlauf: Platz, Kostüm, Bühnenbild, sichtbar oder nicht.', 'Beim nächsten Start soll alles wieder so sein wie am Anfang.'],
+      loesung: 'Ein Startskript stellt beim Start <b>alles zurück</b>, damit jeder Durchlauf gleich anfängt.'
+    };
+  }
+  const typ = pick(['puzzle', 'ablauf']);
+  if (typ === 'puzzle') {
+    const bild = pick(BILDER); const x = pick([-150, -100, 0, 100]); const y = pick([-50, 0, 50]); const sicht = pick(['zeige', 'verstecke']);
+    const ak = shuffle([{ t: 'bild', name: bild }, { t: 'gehezu', x, y }, { t: sicht }]); const bl = [{ t: 'flagge' }, ...ak];
+    const extra = [{ t: 'empfange', msg: pick(NACHRICHTEN) }, pick([{ t: sicht === 'zeige' ? 'verstecke' : 'zeige' }, { t: 'bild', name: pick(BILDER.filter((b) => b !== bild)) }, { t: 'gehezu', x: -x || 50, y }])];
+    return {
+      art: 'reihe', typ, anzeige: 'skript',
+      text: `Baue das Startskript für ${B}. Tippe die Blöcke in der richtigen Reihenfolge an.<br>Wenn die grüne Flagge angeklickt wird, soll ${B} nacheinander:<ol class="ablauf">${ak.map((b) => `<li>${auftrag(b)}</li>`).join('')}</ol><span class="hinweis-klein">Achtung: Zwei Blöcke brauchst du nicht.</span>`,
+      teile: bl.map((b) => ({ html: blockHtml(b), block: b })), extra: extra.map((b) => ({ html: blockHtml(b), block: b })),
+      tipps: ['Ein Startskript beginnt mit der grünen Flagge. Achte genau auf Zahlen und Namen.', 'Der nächste passende Block ist gelb gestrichelt.'],
+      loesung: 'So sieht das fertige Startskript aus:' + skriptHtml(bl, B)
+    };
+  }
+  // Ablauf mit Nachrichten und Startbild: was ist am Ende zu sehen?
+  const [b1, b2] = ziehe(BILDER, 2); const [m1, m2] = ziehe(NACHRICHTEN, 2);
+  const mB = pick([m1, m2]); const mS = pick([m1, m2]); const bStart = pick(['verstecke', 'zeige']); const bSpaeter = bStart === 'zeige' ? 'verstecke' : 'zeige';
+  const ereignisse = pick([['flagge'], ['flagge', 'klick'], ['flagge', 'klick', 'flagge']]);
+  let bild = '', sicht = null;
+  const sende = (m) => { if (mB === m) sicht = bSpaeter === 'zeige'; if (mS === m) bild = b2; };
+  ereignisse.forEach((e) => { if (e === 'flagge') { sicht = bStart === 'zeige'; bild = b1; sende(m1); } else sende(m2); });
+  const sk = [[[{ t: 'flagge' }, { t: 'sage', text: pick(SAETZE), sek: 2 }, { t: 'sende', msg: m1 }], A], [[{ t: 'klick' }, { t: 'sende', msg: m2 }], A], [[{ t: 'flagge' }, { t: bStart }], B], [[{ t: 'empfange', msg: mB }, { t: bSpaeter }], B], [[{ t: 'flagge' }, { t: 'bild', name: b1 }], 'Bühne'], [[{ t: 'empfange', msg: mS }, { t: 'bild', name: b2 }], 'Bühne']];
+  const kombi = (bi, si) => `Bühnenbild „${bi}“, ${B} ist ${si ? 'zu sehen' : 'versteckt'}.`;
+  const richtig = kombi(bild, sicht);
+  return {
+    art: 'auswahl', typ: typ + ereignisse.length, spalte: true, darst: skripteHtml(sk),
+    text: `Du klickst nacheinander:<ol class="ablauf">${ereignisse.map((e) => `<li>${e === 'flagge' ? 'auf die grüne Flagge' : `auf ${A}`}</li>`).join('')}</ol>Was ist am Ende zu sehen? (Warte, bis alles fertig ist.)`,
+    optionen: [b1, b2].flatMap((bi) => [true, false].map((si) => kombi(bi, si))).map((x) => ({ html: x, ok: x === richtig })),
+    tipps: ['Die grüne Flagge startet alle Flaggen-Skripte: Sie stellen den Anfang ein. Danach sendet ' + A + ` „${m1}“.`, `Ein Klick auf ${A} sendet „${m2}“. Prüfe, wer auf welche Nachricht wartet.`],
+    loesung: `<b>${richtig}</b>`
+  };
+}
+
+const STATIONEN_2 = [
+  { id: 's1', titel: 'Wer spricht wann?', text: 'Zwei Skripte mit „warte“ lesen und den Ablauf herausfinden.', neu: neuDialog },
+  { id: 's2', titel: 'Nachrichten verfolgen', text: 'Wer sendet, wer empfängt, wer spricht als Nächstes?', neu: neuNachricht },
+  { id: 's3', titel: 'Auftritt und Startbild', text: 'Zeigen, verstecken, Bühnenbild und alles auf Anfang.', neu: neuAuftritt }
+];
+const AUFTRAEGE_2 = [
+  {
+    id: 'a1', titel: 'Zwei Figuren reden', kurz: 'Ein kurzes Gespräch, bei dem niemand durcheinanderredet.',
+    schritte: [
+      'Öffne Scratch. Füge mit <b>Figur wählen</b> eine zweite Figur hinzu, zum Beispiel einen Hund. Wähle unter <b>Bühnenbild wählen</b> einen Hintergrund.',
+      `Klicke die <b>erste Figur</b> in der Figurenliste an und baue: ${blockHtml({ t: 'flagge' })} und darunter ${blockHtml({ t: 'sage', text: 'Hallo! Wer bist du?', sek: 2 })}`,
+      `Klicke den <b>Hund</b> an und baue: ${blockHtml({ t: 'flagge' })}, darunter ${blockHtml({ t: 'warte', n: 2 })} und ${blockHtml({ t: 'sage', text: 'Ich bin Bello!', sek: 2 })}`,
+      'Klicke auf die <b>grüne Flagge</b>. Reden die beiden nacheinander? Was passiert, wenn du beim Hund „warte“ weglässt?',
+      '<b>Extra:</b> Die erste Figur soll danach noch „Schön, dich zu sehen!“ sagen. Wie lange muss sie vorher warten?'
+    ],
+    spickenMehr: [[{ t: 'flagge' }, { t: 'sage', text: 'Hallo! Wer bist du?', sek: 2 }, { t: 'warte', n: 2 }, { t: 'sage', text: 'Schön, dich zu sehen!', sek: 2 }], [{ t: 'flagge' }, { t: 'warte', n: 2 }, { t: 'sage', text: 'Ich bin Bello!', sek: 2 }]],
+    spickenTitel: ['Erste Figur (mit Extra)', 'Hund'],
+    merk: `<ul>
+      <li>Jede Figur hat ihr eigenes Skript. Die grüne Flagge startet <b>alle</b> Flaggen-Skripte <b>gleichzeitig</b>.</li>
+      <li>Damit die Figuren nicht durcheinanderreden, <b>wartet</b> die zweite Figur genau so lange, wie die erste spricht.</li>
+      <li>Das klappt, ist aber mühsam: Wird ein Satz länger, musst du alle Wartezeiten neu ausrechnen.</li>
+    </ul>`,
+    checks: ['s1']
+  },
+  {
+    id: 'a2', titel: 'Stichwort per Nachricht', kurz: 'Die Figuren geben sich Bescheid, statt Sekunden zu zählen.',
+    schritte: [
+      'Nimm dein Projekt aus Auftrag 1. Entferne beim Hund die grüne Flagge und den warte-Block. Lass „sage“ liegen.',
+      `Hänge bei der ersten Figur unter den Sprechblock ${blockHtml({ t: 'sende', msg: 'Nachricht1' })} (Ereignisse). Tippe auf das kleine Dreieck, wähle <b>Neue Nachricht</b> und nenne sie „Bello dran“.`,
+      `Setze beim Hund ${blockHtml({ t: 'empfange', msg: 'Bello dran' })} über „sage Ich bin Bello!“.`,
+      'Klicke auf die <b>grüne Flagge</b>. Ändere den ersten Satz und mach ihn länger. Passt der Ablauf trotzdem?',
+      '<b>Extra:</b> Der Hund sendet danach „Robo dran“. Die erste Figur bekommt ein zweites Skript, das darauf antwortet.'
+    ],
+    spickenMehr: [[{ t: 'flagge' }, { t: 'sage', text: 'Hallo! Wer bist du?', sek: 2 }, { t: 'sende', msg: 'Bello dran' }], [{ t: 'empfange', msg: 'Bello dran' }, { t: 'sage', text: 'Ich bin Bello!', sek: 2 }, { t: 'sende', msg: 'Robo dran' }], [{ t: 'empfange', msg: 'Robo dran' }, { t: 'sage', text: 'Schön, dich zu sehen!', sek: 2 }]],
+    spickenTitel: ['Erste Figur', 'Hund (mit Extra)', 'Erste Figur, 2. Skript (Extra)'],
+    merk: `<ul>
+      <li>Mit ${blockHtml({ t: 'sende', msg: 'Bello dran' })} verschickt eine Figur eine <b>Nachricht</b>, wie ein Stichwort im Theater. Auf der Bühne sieht man davon nichts.</li>
+      <li>Jedes Skript, das mit ${blockHtml({ t: 'empfange', msg: 'Bello dran' })} beginnt, startet dann. Der Name muss <b>genau gleich</b> sein. Warten mehrere Figuren darauf, starten alle gleichzeitig.</li>
+      <li>Vorteil: Du musst keine Sekunden mehr ausrechnen. Wird ein Satz länger, stimmt der Ablauf trotzdem.</li>
+      <li>Für einen längeren Dialog gibst du jedem Einsatz eine <b>neue Nachricht</b> (zum Beispiel „Bello dran“, „Robo dran 2“ …). Eine Figur bekommt dann für jeden Einsatz ein eigenes Skript.</li>
+    </ul>`,
+    checks: ['s2']
+  },
+  {
+    id: 'a3', titel: 'Auftritt mit Startbild', kurz: 'Figuren tauchen auf, die Bühne wechselt, und jeder Start beginnt gleich.',
+    schritte: [
+      `Der Hund soll erst auftauchen, wenn er dran ist. Setze in seinem Skript direkt unter „Wenn ich Bello dran empfange“ den Block ${blockHtml({ t: 'zeige' })} (Aussehen).`,
+      `Gib dem Hund ein zweites Skript: ${blockHtml({ t: 'flagge' })} und darunter ${blockHtml({ t: 'verstecke' })}`,
+      `Klicke rechts unten auf die <b>Bühne</b>. Füge ein zweites Bühnenbild hinzu und gib der Bühne: ${blockHtml({ t: 'empfange', msg: 'Bello dran' })} und darunter ${blockHtml({ t: 'bild', name: 'Park' })}`,
+      'Klicke <b>zweimal nacheinander</b> auf die grüne Flagge. Was stimmt beim zweiten Mal nicht?',
+      `Repariere es: Die Bühne bekommt ${blockHtml({ t: 'flagge' })} und darunter „wechsle zu Bühnenbild“ mit dem ersten Hintergrund. <b>Extra:</b> Setze den Hund mit ${blockHtml({ t: 'gehezu', x: 100, y: -50 })} beim Start an seinen Platz.`
+    ],
+    spickenMehr: [[{ t: 'flagge' }, { t: 'gehezu', x: 100, y: -50 }, { t: 'verstecke' }], [{ t: 'empfange', msg: 'Bello dran' }, { t: 'zeige' }, { t: 'sage', text: 'Ich bin Bello!', sek: 2 }], [{ t: 'flagge' }, { t: 'bild', name: 'Zimmer' }], [{ t: 'empfange', msg: 'Bello dran' }, { t: 'bild', name: 'Park' }]],
+    spickenTitel: ['Hund: Startbild', 'Hund: Auftritt', 'Bühne: Startbild', 'Bühne: Szenenwechsel'],
+    merk: `<ul>
+      <li>${blockHtml({ t: 'zeige' })} und ${blockHtml({ t: 'verstecke' })} lassen eine Figur auftauchen und verschwinden, wie ein Auftritt im Theater.</li>
+      <li>Auch die <b>Bühne</b> hat eigene Skripte. Mit „wechsle zu Bühnenbild“ ändert sich der Hintergrund.</li>
+      <li>Scratch merkt sich alles vom letzten Durchlauf. Darum braucht ein Projekt ein <b>Startbild</b>: Flaggen-Skripte stellen am Anfang alles zurück, also Bühnenbild, Platz, Kostüm und sichtbar oder versteckt.</li>
+    </ul>`,
+    checks: ['s3']
+  }
+];
+function zeigeMerk2() {
+  document.title = 'Zum Nachlesen';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#2" style="text-decoration:none">‹ Figuren spielen Theater</a><h1>Zum Nachlesen</h1></header>
+  <div class="merk">
+    <h3>Mehrere Figuren, ein Theaterstück</h3>
+    <ul>
+      <li>Jede Figur und die Bühne haben <b>eigene Skripte</b>. Die grüne Flagge startet alle Flaggen-Skripte <b>gleichzeitig</b>.</li>
+      <li>Mit <b>warte</b> kann eine Figur warten, bis die andere fertig ist. Dafür musst du die Sekunden genau ausrechnen.</li>
+      <li>Einfacher geht es mit <b>Nachrichten</b>: „sende … an alle“ verschickt ein Stichwort. Jedes Skript, das mit „Wenn ich … empfange“ und genau diesem Namen beginnt, startet dann.</li>
+      <li><b>zeige dich</b> und <b>verstecke dich</b> lassen Figuren auftauchen und verschwinden. <b>wechsle zu Bühnenbild</b> ändert den Hintergrund.</li>
+      <li>Scratch merkt sich alles vom letzten Durchlauf. Ein <b>Startbild</b> stellt beim Start mit der grünen Flagge alles zurück: Bühnenbild, Platz, Kostüm und sichtbar oder versteckt.</li>
+    </ul>
+  </div>
+  <div class="karte">
+    <h3>Beispiel: ein kleines Theaterstück</h3>
+    <p class="muted klein">Robo fängt an und gibt das Stichwort „Bello dran“. Dann taucht Bello auf, und die Bühne wechselt in den Park.</p>
+    ${skripteHtml([[[{ t: 'flagge' }, { t: 'sage', text: 'Hallo! Wer bist du?', sek: 2 }, { t: 'sende', msg: 'Bello dran' }], 'Robo'], [[{ t: 'flagge' }, { t: 'gehezu', x: 100, y: -50 }, { t: 'verstecke' }], 'Bello: Startbild'], [[{ t: 'empfange', msg: 'Bello dran' }, { t: 'zeige' }, { t: 'sage', text: 'Ich bin Bello!', sek: 2 }], 'Bello: Auftritt'], [[{ t: 'flagge' }, { t: 'bild', name: 'Zimmer' }], 'Bühne: Startbild'], [[{ t: 'empfange', msg: 'Bello dran' }, { t: 'bild', name: 'Park' }], 'Bühne: Szenenwechsel']])}
+  </div>
+  <a class="btn primaer" href="#2">Zurück zu den Aufträgen</a>`;
+}
+
 const KAPITEL = {
-  '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 }
+  '1': { titel: 'Erste Schritte', stationen: STATIONEN_41, auftraege: AUFTRAEGE_41, merk: zeigeMerk41 },
+  '2': { titel: 'Figuren spielen Theater', stationen: STATIONEN_2, auftraege: AUFTRAEGE_2, merk: zeigeMerk2 }
 };
 const auftragVon = (kap, sid) => KAPITEL[kap].auftraege.find((a) => a.checks.includes(sid));
 
@@ -730,6 +1212,8 @@ function stStand(kap, sid) {
 const istGebaut = (kap, aid) => !!(stand[kap] && stand[kap].gebaut && stand[kap].gebaut[aid]);
 function setzeGebaut(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].gebaut = stand[kap].gebaut || {}; stand[kap].gebaut[aid] = wert; sichern(); }
 const sichern = () => store.set(SPEICHER, stand);
+const istVerstanden = (kap, aid) => !!(stand[kap] && stand[kap].verstanden && stand[kap].verstanden[aid]);
+function setzeVerstanden(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].verstanden = stand[kap].verstanden || {}; stand[kap].verstanden[aid] = wert; sichern(); }
 
 // ---------- Ansichten ----------
 function zeigeUebersicht() {
@@ -762,7 +1246,7 @@ function zeigeKapitel(kap) {
   app.innerHTML = h;
 }
 function zeigeAuftrag(kap, a) {
-  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const gebaut = istGebaut(kap, a.id);
+  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const gebaut = istGebaut(kap, a.id); const vs = istVerstanden(kap, a.id);
   document.title = `Auftrag ${nr}: ${a.titel}`;
   laufNr++;
   const spicken = a.spicken ? spielerHtml('sp' + a.id, a.spicken)
@@ -776,8 +1260,8 @@ function zeigeAuftrag(kap, a) {
     <details class="spicken"><summary>Spicken: So kann dein Skript aussehen</summary>${spicken}</details>
     <button class="btn${gebaut ? ' gruen' : ' primaer'}" type="button" id="gebautBtn" aria-pressed="${gebaut}">${gebaut ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!'}</button>
   </section>
-  <details class="merk verstehen" id="verstehen"${gebaut ? ' open' : ''}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
-  <section class="karte">
+  <details class="merk verstehen" id="verstehen"${gebaut ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}<button class="btn${vs ? ' gruen' : ' primaer'}" type="button" id="verstandenBtn" aria-pressed="${vs}">${vs ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen'}</button></details>
+  <section class="karte" id="pruefen"${gebaut && vs ? '' : ' hidden'}>
     <span class="marke">3 · Prüfen</span>
     <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
     <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
@@ -787,7 +1271,14 @@ function zeigeAuftrag(kap, a) {
   $('gebautBtn').onclick = () => {
     const neu = !istGebaut(kap, a.id); setzeGebaut(kap, a.id, neu);
     const b = $('gebautBtn'); b.classList.toggle('gruen', neu); b.classList.toggle('primaer', !neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Geschafft, es läuft!' : 'Geschafft, es läuft!';
+    $('verstehen').hidden = !neu; $('pruefen').hidden = !(neu && istVerstanden(kap, a.id));
     if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+  $('verstandenBtn').onclick = () => {
+    const neu = !istVerstanden(kap, a.id); setzeVerstanden(kap, a.id, neu);
+    const b = $('verstandenBtn'); b.classList.toggle('gruen', neu); b.classList.toggle('primaer', !neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen';
+    $('pruefen').hidden = !neu;
+    if (neu) $('pruefen').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 }
 const MERK_SKRIPT = [{ t: 'flagge' }, { t: 'sage', text: 'Hallo!', sek: 2 }, { t: 'gehe', n: 50 }, { t: 'drehe', r: true, g: 15 }, { t: 'warte', n: 1 }, { t: 'drehe', r: false, g: 15 }, { t: 'naechstes' }, { t: 'klang', name: 'Pop' }, { t: 'sage', text: 'Tschüss!', sek: 2 }];
@@ -820,12 +1311,15 @@ let lauf = null;
 function startStation(kap, station, stufe) {
   const st = stStand(kap, station.id);
   if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
-  lauf = { kap, station, stufe, nr: 0, ergebnisse: [] };
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [], gesehen: [] };
   neueAufgabe();
 }
 function neueAufgabe() {
   laufNr++;
-  lauf.aufgabe = lauf.station.neu(lauf.stufe);
+  // Innerhalb einer Runde dieselbe Frage nicht zweimal: neu würfeln, solange es geht
+  let a, k, n = 0;
+  do { a = lauf.station.neu(lauf.stufe); k = a.typ || a.loesung + (a.optionen ? a.optionen.filter((o) => o.ok).map((o) => o.html).join() : ''); } while (lauf.gesehen.includes(k) && ++n < 30);
+  lauf.gesehen.push(k); lauf.aufgabe = a;
   lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false; lauf.gelegt = [];
   zeigeAufgabe();
 }
