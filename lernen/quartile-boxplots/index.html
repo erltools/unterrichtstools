@@ -394,8 +394,8 @@ const STATIONEN_31 = [
 function neuRangliste(stufe) {
   let werte, k = null;
   if (stufe === 'leicht') werte = zahlen(rnd(7, 9), 1, 40, { verschieden: true });
-  else if (stufe === 'mittel') werte = zahlen(rnd(10, 12), 1, 60, { doppelte: true });
-  else { const d = kontextDaten(rnd(12, 15), true); werte = d.werte; k = d.k; }
+  else if (stufe === 'mittel' && Math.random() < 0.5) werte = zahlen(rnd(10, 12), 1, 60, { doppelte: true });
+  else { const d = kontextDaten(stufe === 'mittel' ? rnd(8, 10) : rnd(12, 15), true); werte = d.werte; k = d.k; } // Kommazahlen wie in der Klassenarbeit
   return {
     art: 'rangliste', werte,
     text: k ? `${esc(k.satz)} Erstelle eine Rangliste: Tippe die Werte vom kleinsten zum größten an.` : 'Erstelle eine Rangliste: Tippe die Werte vom kleinsten zum größten an.',
@@ -408,7 +408,8 @@ function neuRangliste(stufe) {
 function neuMinMax(stufe) {
   let werte, k = null, sortiert = true;
   if (stufe === 'leicht') werte = zahlen(rnd(7, 10), 1, 40, { doppelte: true });
-  else if (stufe === 'mittel') werte = zahlen(rnd(11, 15), 20, 250, { doppelte: true });
+  else if (stufe === 'mittel' && Math.random() < 0.5) werte = zahlen(rnd(11, 15), 20, 250, { doppelte: true });
+  else if (stufe === 'mittel') { const d = kontextDaten(rnd(8, 10), true); werte = d.werte; k = d.k; } // Kommazahlen, schon als Rangliste
   else { const d = kontextDaten(rnd(10, 14), true); werte = d.werte; k = d.k; sortiert = false; }
   const kg = kenngroessen(werte);
   const darst = sortiert ? ranglisteHtml(kg.a) : `<p class="rechnung">${werte.map((v) => mitEinheit(v, k)).join(';  ')}</p>`;
@@ -480,10 +481,14 @@ function neuAlle(stufe) {
   if (stufe === 'leicht') n = pick([7, 9, 11]);
   else if (stufe === 'mittel') n = pick([8, 10, 12, 14]);
   else n = rnd(13, 20);
-  const werte = stufe === 'schwer' ? zahlen(n, 10, 120, { doppelte: true }) : zahlen(n, 1, 50, { doppelte: true });
+  // „mittel“: jede zweite Aufgabe mit Kommazahlen (eine Nachkommastelle). Bei ungeradem n ist kein Rangplatz ganzzahlig,
+  // die Kenngrößen sind dann Werte aus der Liste.
+  const komma = stufe === 'mittel' && Math.random() < 0.5;
+  if (komma) n = pick([9, 11, 13]);
+  const werte = stufe === 'schwer' ? zahlen(n, 10, 120, { doppelte: true }) : komma ? zahlen(n, 55, 105, { doppelte: true, faktor: 0.1 }) : zahlen(n, 1, 50, { doppelte: true });
   const kg = kenngroessen(werte);
   return {
-    art: 'felder', text: 'Bestimme die Kenngrößen aus der Rangliste.', darst: ranglisteHtml(kg.a),
+    art: 'felder', text: komma ? 'Die Rangliste zeigt, wie viele Stunden einige Jugendliche in der Nacht geschlafen haben. Bestimme die Kenngrößen.' : 'Bestimme die Kenngrößen aus der Rangliste.', darst: ranglisteHtml(kg.a, komma ? { titel: 'Schlaf (h)' } : {}),
     felder: [
       { label: 'unteres Quartil ' + QU, ans: kg.qu.wert },
       { label: 'Median ' + MED, ans: kg.med.wert },
@@ -501,8 +506,10 @@ function neuAlle(stufe) {
 
 // Station 5: Sachaufgaben mit Urliste
 function neuSach(stufe) {
-  const n = stufe === 'leicht' ? rnd(9, 11) : stufe === 'mittel' ? rnd(12, 15) : rnd(14, 18);
-  const d = kontextDaten(n, stufe === 'schwer');
+  // „mittel“: jede zweite Aufgabe mit Kommazahlen, dann mit ungeradem n (kein Mittelwert aus zwei Kommazahlen nötig)
+  const komma = stufe === 'schwer' || (stufe === 'mittel' && Math.random() < 0.5);
+  const n = stufe === 'leicht' ? rnd(9, 11) : stufe === 'mittel' ? (komma ? pick([11, 13, 15]) : rnd(12, 15)) : rnd(14, 18);
+  const d = kontextDaten(n, komma);
   const kg = kenngroessen(d.werte);
   const liste = d.namen.map((nm, i) => `${nm} (${mitEinheit(d.werte[i], d.k)})`).join(', ');
   return {
