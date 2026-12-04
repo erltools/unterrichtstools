@@ -443,7 +443,7 @@ function neuVerstehen(stufe) {
   if (stufe === 'mittel') {
     const e = pick(BIBERDORF.eintraege.filter((x) => anzahl(x.c) > 0));
     const andere = ziehe(BIBERDORF.eintraege.filter((x) => x !== e && anzahl(x.c) > 0), 1)[0];
-    return { art: 'auswahl', spalte: true,
+    return { art: 'auswahl', spalte: true, typ: 'fuchs',
       text: `${pick(['Ein Fuchs schleicht am Biberdorf vorbei.', 'Ein Fuchs kommt nachts zum Biberdorf.', 'Ein Fuchs steht vor dem Tor vom Biberdorf.'])} Am Tor ${haengt(e.c)}. Der Fuchs kennt das Codebuch nicht. Was weiß er jetzt?`,
       optionen: shuffle([
         { html: pick(['Nichts, denn er kennt die Abmachung nicht.', 'Er sieht Stöcke, weiß aber nicht, was sie bedeuten.', 'Nur, dass dort Stöcke hängen, sonst nichts.']), ok: true },
@@ -454,8 +454,32 @@ function neuVerstehen(stufe) {
       tipps: ['Hat der Fuchs das Codebuch?', 'Ohne Codebuch sind die Stöcke nur Holz.'],
       loesung: 'Ohne Codebuch kann der Fuchs die Nachricht nicht lesen. Er sieht nur Stöcke.' };
   }
-  if (Math.random() < 0.5) {
-    return { art: 'auswahl', spalte: true,
+  const art = pick(['gefunden', 'neunte', 'anderesDorf', 'eindeutig']);
+  if (art === 'anderesDorf') {
+    const e = pick(BIBERDORF.eintraege.filter((x) => anzahl(x.c) > 0)); const d = pick(DOERFER);
+    return { art: 'auswahl', spalte: true, typ: 'anderesDorf',
+      text: `Im Biberdorf heißt ${beschreibe(e.c)}: „${esc(e.m)}“ Ein Biber kommt ins ${d.name}. Dort ${haengt(e.c)} auch am Tor. Was bedeutet das?`,
+      optionen: shuffle([
+        { html: pick(['Das weiß er nicht. Das andere Dorf hat vielleicht ein anderes Codebuch.', 'Kann man nicht sagen, jedes Dorf hat eigene Abmachungen.', 'Das kann etwas ganz anderes heißen. Er braucht das Codebuch dieses Dorfes.']), ok: true },
+        { html: `Bestimmt auch „${esc(e.m)}“`, ok: false },
+        ...ziehe(['Gleiche Stöcke heißen in jedem Dorf dasselbe.', 'Er muss nur die Stöcke zählen, dann weiß er es.', 'Gar nichts, Stöcke haben nie eine Bedeutung.'], 2).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Wer bestimmt, was die Stöcke bedeuten?', 'Jedes Dorf macht seine eigenen Abmachungen.'],
+      loesung: 'Die Bedeutung steht nur im <b>Codebuch</b>. Ein anderes Dorf kann für dieselben Stöcke etwas ganz anderes abgemacht haben.' };
+  }
+  if (art === 'eindeutig') {
+    const [e1, e2] = ziehe(BIBERDORF.eintraege, 2);
+    return { art: 'auswahl', spalte: true, typ: 'eindeutig',
+      text: `Ein Biber schlägt vor: Bei „${esc(e1.m)}“ und bei „${esc(e2.m)}“ ${haengt(e1.c)} am Tor. Ist das eine gute Idee?`,
+      optionen: shuffle([
+        { html: pick(['Nein, dann weiß niemand, welche Nachricht gemeint ist.', 'Nein, jede Nachricht braucht ihre eigene Anordnung.', 'Nein, sonst kann der Empfänger die Nachrichten nicht unterscheiden.']), ok: true },
+        ...ziehe(['Ja, dann spart man Stöcke.', 'Ja, das merkt sowieso keiner.', 'Ja, dann ist die Nachricht noch geheimer.', 'Ja, wenn man die Stöcke fester bindet.'], 3).map((t) => ({ html: t, ok: false }))
+      ]),
+      tipps: ['Stell dir vor, du kommst ans Tor und siehst die Stöcke. Was machst du jetzt?', 'Eine Anordnung, zwei Bedeutungen: Welche ist gemeint?'],
+      loesung: 'Jede Nachricht braucht eine <b>eigene Anordnung</b>. Sonst weiß der Empfänger nicht, was gemeint ist.' };
+  }
+  if (art === 'gefunden') {
+    return { art: 'auswahl', spalte: true, typ: 'gefunden',
       text: pick(['Die Füchse haben das Codebuch des Biberdorfs gefunden. Was sollten die Biber jetzt tun?', 'Ein Fuchs hat das Codebuch der Biber abgeschrieben. Was sollten die Biber tun?']),
       optionen: shuffle([
         { html: pick(['Sich ein neues Codebuch ausdenken und es geheim halten.', 'Neue Abmachungen treffen, die die Füchse nicht kennen.', 'Ein neues, geheimes Codebuch vereinbaren.']), ok: true },
@@ -465,7 +489,7 @@ function neuVerstehen(stufe) {
       loesung: 'Das Geheimnis steckt im <b>Codebuch</b>. Kennen es die Füchse, brauchen die Biber ein neues.' };
   }
   const neu = pick(['Ich bin bei Oma.', 'Wir feiern am Teich, komm dazu!', 'Ich baue am Damm.', 'Ich suche Beeren.']);
-  return { art: 'auswahl', spalte: true,
+  return { art: 'auswahl', spalte: true, typ: 'neunte',
     text: `Alle 8 Möglichkeiten am Tor sind schon vergeben. Die Biber wollen eine neue Nachricht: „${esc(neu)}“ Was können sie tun?`,
     optionen: shuffle([
       { html: pick(['Einen vierten Platz am Tor dazunehmen.', 'Das Tor um einen weiteren Platz erweitern.', 'Mehr Plätze für Stöcke schaffen.']), ok: true },
@@ -662,7 +686,7 @@ function neuMorseVerstehen(stufe) {
       optionen: shuffle([...opt(ziehe(M_WAHR, 3), false), ...opt(ziehe(M_FALSCH, 1), true)]),
       tipps: ['Drei Sätze stimmen, einer ist falsch.', 'Denk an die Morsetabelle: Wer kann sie benutzen?'],
       loesung: 'Morse besteht aus kurzen und langen Signalen. Die Tabelle ist nicht geheim, jeder kann sie benutzen.' };
-    return { art: 'auswahl', spalte: true,
+    return { art: 'auswahl', spalte: true, typ: 'mitlesen',
       text: pick(['Lena und Ben morsen sich in der Pause eine Nachricht. Tom hat eine Morsetabelle. Kann Tom mitlesen?', 'Zwei Kinder blinken sich mit Taschenlampen Morse-Nachrichten zu. Ihr Nachbar hat eine Morsetabelle. Kann er mitlesen?']),
       optionen: shuffle([
         { html: pick(['Ja, denn die Morsetabelle kann jeder benutzen.', 'Ja, Morsecode ist nicht geheim.', 'Ja, mit der Tabelle kann jeder die Zeichen übersetzen.']), ok: true },
@@ -671,9 +695,18 @@ function neuMorseVerstehen(stufe) {
       tipps: ['Ist die Morsetabelle geheim?', 'Beim Biberdorf war das Codebuch geheim. Die Morsetabelle kennt die ganze Welt.'],
       loesung: 'Morsecode ist ein <b>Code</b>, aber <b>nicht geheim</b>. Die Tabelle kann jeder benutzen.' };
   }
-  if (Math.random() < 0.5) {
+  const mArt = pick(['pausen', 'haeufig', 'sos']);
+  if (mArt === 'sos') return { art: 'auswahl', spalte: true, typ: 'sos',
+    text: pick(['Warum ist gerade SOS der Notruf geworden?', 'Der Notruf SOS ist • • • – – – • • •. Warum passt er so gut als Notruf?']),
+    optionen: shuffle([
+      { html: pick(['Er ist kurz, leicht zu merken und auch bei Störungen gut zu erkennen.', 'Das Muster aus kurz und lang ist einfach und fällt sofort auf.', 'Man kann ihn leicht senden und auch schlecht hörbar noch erkennen.']), ok: true },
+      ...ziehe(['Weil SOS das längste Wort im Morsecode ist.', 'Weil man ihn nur mit Licht senden kann.', 'Weil er geheim ist und nur Retter ihn kennen.', 'Weil er aus lauter langen Zeichen besteht.'], 3).map((t) => ({ html: t, ok: false }))
+    ]),
+    tipps: ['Was ist in einer Notlage wichtig: schnell senden oder lange überlegen?', 'Schau dir das Muster an: drei kurz, drei lang, drei kurz.'],
+    loesung: 'SOS ist <b>kurz, einfach und auffällig</b>: drei kurz, drei lang, drei kurz. Das erkennt man auch bei Störungen.' };
+  if (mArt === 'pausen') {
     const [a, b] = pick([['I', 'EE'], ['S', 'EEE'], ['M', 'TT'], ['A', 'ET'], ['N', 'TE'], ['O', 'TTT']]);
-    return { art: 'auswahl', spalte: true,
+    return { art: 'auswahl', spalte: true, typ: 'pausen',
       text: `Jemand morst <b class="morse">${zeigM(MORSE[a])}</b> ohne Pausen. Was ist das Problem?`,
       optionen: shuffle([
         { html: pick([`Es könnte ${a} heißen, aber auch ${b}.`, `Man weiß nicht, ob ${a} oder ${b} gemeint ist.`, `Ohne Pausen kann ${a} auch ${b} bedeuten.`]), ok: true },
@@ -682,7 +715,7 @@ function neuMorseVerstehen(stufe) {
       tipps: ['Schau in der Tabelle: Welche Buchstaben haben nur einen einzigen Punkt oder Strich?', `${zeigM(MORSE[b[0]])} ist der Buchstabe ${b[0]}.`],
       loesung: `${zeigM(MORSE[a])} kann ${a} sein oder ${[...b].join(' + ')}. Darum braucht man die <b>Pausen</b> zwischen den Buchstaben.` };
   }
-  return { art: 'auswahl', spalte: true,
+  return { art: 'auswahl', spalte: true, typ: 'haeufig',
     text: pick(['Warum hat E nur einen einzigen kurzen Punkt?', 'E ist im Morsecode nur ein Punkt, Q dagegen vier Zeichen. Warum?']),
     optionen: shuffle([
       { html: pick(['Weil E sehr oft vorkommt. So geht das Morsen schneller.', 'Häufige Buchstaben bekamen kurze Zeichen, damit man schneller morsen kann.', 'E kommt in vielen Wörtern vor, darum spart ein kurzes Zeichen Zeit.']), ok: true },
@@ -947,12 +980,15 @@ let lauf = null;
 function startStation(kap, station, stufe) {
   const st = stStand(kap, station.id);
   if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
-  lauf = { kap, station, stufe, nr: 0, ergebnisse: [] };
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [], gesehen: [] };
   neueAufgabe();
 }
 function neueAufgabe() {
   stoppeBlinken();
-  lauf.aufgabe = lauf.station.neu(lauf.stufe);
+  // Innerhalb einer Runde dieselbe Frage nicht zweimal: neu würfeln, solange es geht
+  let a, k, n = 0;
+  do { a = lauf.station.neu(lauf.stufe); k = a.typ || a.loesung + (a.optionen ? a.optionen.filter((o) => o.ok).map((o) => o.html).join() : ''); } while (lauf.gesehen.includes(k) && ++n < 30);
+  lauf.gesehen.push(k); lauf.aufgabe = a;
   lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false;
   zeigeAufgabe();
 }
