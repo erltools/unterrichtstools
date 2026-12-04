@@ -94,6 +94,7 @@ details.spicken > summary { cursor: pointer; font-weight: 700; }
 details.spicken[open] > summary { margin-bottom: 12px; }
 details.verstehen > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
 details.verstehen > summary::-webkit-details-marker { display: none; }
+#verstandenBtn { justify-self: start; margin-top: 6px; }
 details.verstehen > summary b { font-size: 21px; }
 details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
 details.verstehen[open] > summary b::after { content: " ⌄"; }
@@ -803,6 +804,8 @@ function stStand(kap, sid) {
   stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
   return stand[kap][sid];
 }
+const istVerstanden = (kap, aid) => !!(stand[kap] && stand[kap].verstanden && stand[kap].verstanden[aid]);
+function setzeVerstanden(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].verstanden = stand[kap].verstanden || {}; stand[kap].verstanden[aid] = wert; sichern(); }
 const istErledigt = (kap, aid) => !!(stand[kap] && stand[kap].erledigt && stand[kap].erledigt[aid]);
 function setzeErledigt(kap, aid, wert) { stand[kap] = stand[kap] || {}; stand[kap].erledigt = stand[kap].erledigt || {}; stand[kap].erledigt[aid] = wert; sichern(); }
 const sichern = () => store.set(SPEICHER, stand);
@@ -883,7 +886,7 @@ function zeigeKapitel(kap) {
   app.innerHTML = h;
 }
 function zeigeAuftrag(kap, a) {
-  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const ok = istErledigt(kap, a.id);
+  const K = KAPITEL[kap]; const nr = K.auftraege.indexOf(a) + 1; const ok = istErledigt(kap, a.id); const vs = istVerstanden(kap, a.id);
   document.title = `Auftrag ${nr}: ${a.titel}`;
   const naechster = K.auftraege[nr];
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a><h1>Auftrag ${nr}: ${a.titel}</h1></header>
@@ -893,18 +896,24 @@ function zeigeAuftrag(kap, a) {
     ${werkzeugHtml(a.werkzeug)}
     <button class="btn${ok ? ' gruen' : ''}" type="button" id="erledigtBtn" aria-pressed="${ok}">${ok ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen'}</button>
   </section>
-  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}</details>
-  <section class="karte">
+  <details class="merk verstehen" id="verstehen"${ok ? ' open' : ' hidden'}><summary><span class="marke">2 · Verstehen</span><b>Das steckt dahinter</b></summary>${a.merk}<button class="btn${vs ? ' gruen' : ''}" type="button" id="verstandenBtn" aria-pressed="${vs}">${vs ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen'}</button></details>
+  <section class="karte" id="pruefen"${ok && vs ? '' : ' hidden'}>
     <span class="marke">3 · Prüfen</span>
     <p class="muted klein">Ein kurzer Check mit drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
     <div class="stationen">${a.checks.map((sid) => { const s = K.stationen.find((x) => x.id === sid); return `<a class="station" href="#${kap}/${sid}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, sid)}</a>`; }).join('')}</div>
   </section>
   <div class="knopfreihe">${naechster ? `<a class="btn primaer" href="#${kap}/${naechster.id}">Weiter mit Auftrag ${nr + 1} ›</a>` : `<a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>`}<a class="btn" href="#${kap}">Zur Übersicht</a></div>`;
   werkzeugStarten(kap, a);
+  $('verstandenBtn').onclick = () => {
+    const neu = !istVerstanden(kap, a.id); setzeVerstanden(kap, a.id, neu);
+    const b = $('verstandenBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Verstanden' : 'Verstanden, weiter zum Prüfen';
+    $('pruefen').hidden = !neu;
+    if (neu) $('pruefen').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   $('erledigtBtn').onclick = () => {
     const neu = !istErledigt(kap, a.id); setzeErledigt(kap, a.id, neu);
     const b = $('erledigtBtn'); b.classList.toggle('gruen', neu); b.setAttribute('aria-pressed', neu); b.textContent = neu ? '✓ Ausprobiert' : 'Ausprobiert, weiter zum Verstehen';
-    $('verstehen').hidden = !neu;
+    $('verstehen').hidden = !neu; $('pruefen').hidden = !(neu && istVerstanden(kap, a.id));
     if (neu) { $('verstehen').open = true; $('verstehen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   };
 }
