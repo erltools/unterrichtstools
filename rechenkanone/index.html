@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rechenkanone</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Rechenkanone: Oben sinken Kugeln mit Zahlen langsam nach unten. Unten steht eine Kanone,
+   die sich nur dreht. Wer auf die Kugel mit dem richtigen Ergebnis tippt, schießt sie ab,
+   und ihre Nachbarn platzen mit. Kommen die Kugeln unten an, ist die Runde vorbei.
+   Gezeichnet wird nur, solange gespielt wird; Effekte sind kurz und sparsam (AirPlay). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --gruen: #16a34a; --gruen-dunkel: #15803d; --rot: #ef4444; --gut: #4ade80;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --rot: #dc2626; --gut: #15803d; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+html { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "kopf" "seite" "feld";
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld seite"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.kopf h1 { margin: 0; font-size: 22px; white-space: nowrap; }
+.kopf .leer { flex: 1; }
+.zeit { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.zeit.knapp { color: var(--rot); }
+.kopf .teilen-knopf { min-height: 40px; padding: 0 12px; font-size: 15px; }
+.teilen-breit { justify-content: center; min-height: 52px; font-size: 17px; white-space: normal !important; text-align: center; line-height: 1.25 !important; padding: 8px 14px !important; }
+.kopf-knopf { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+.seite { grid-area: seite; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.dran-zeile { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; min-height: 26px; }
+.dran-zeile i { width: 20px; height: 20px; border-radius: 50%; display: block; border: 3px solid #0b0d10; flex-shrink: 0; }
+.dran-zeile .kugeln { margin-left: auto; color: var(--muted); font-size: 17px; }
+.dran-zeile .kugeln b { color: var(--fg); font-size: 22px; font-variant-numeric: tabular-nums; }
+.aufgabe {
+  display: flex; align-items: center; justify-content: center; height: 110px; border-radius: 16px;
+  background: var(--panel); border: 3px solid var(--line); font-size: 60px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+}
+.aufgabe .gleich { color: var(--muted); }
+.meldung { height: 3.1em; font-size: 18px; line-height: 1.35; color: var(--muted); overflow: hidden; }
+.meldung b { color: var(--fg); }
+.meldung .gut { color: var(--gut); font-weight: 700; }
+.meldung .schlecht { color: var(--rot); font-weight: 700; }
+.teams { display: grid; gap: 6px; }
+.teams div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 17px; }
+.teams div.dran { border-color: var(--fg); }
+.teams i { width: 14px; height: 14px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.teams span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.feld { grid-area: feld; position: relative; min-height: 0; min-width: 0; }
+canvas { display: block; position: absolute; inset: 0; border-radius: 16px; touch-action: none; }
+
+/* Hochformat: Aufgabe als breite Leiste über dem Spielfeld */
+@media (max-aspect-ratio: 5/4) {
+  .seite { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "dran dran" "auf meld"; gap: 8px 12px; align-items: center; }
+  .dran-zeile { grid-area: dran; }
+  .aufgabe { grid-area: auf; height: 76px; font-size: 44px; }
+  .meldung { grid-area: meld; font-size: 16px; height: 4.1em; }
+  .teams { display: none; }
+}
+@media (max-width: 560px) {
+  .kopf { gap: 8px; }
+  .kopf h1 { display: none; }
+  .kopf-knopf { min-height: 38px; padding: 0 9px; font-size: 14px; }
+  .kopf .teilen-knopf { font-size: 0; gap: 0; min-height: 38px; padding: 0 9px; }
+  .zeit { font-size: 19px; }
+  .app { gap: 8px; }
+}
+@media (max-aspect-ratio: 5/4) and (max-width: 560px) {
+  .seite { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dran" "auf" "meld"; }
+  .aufgabe { height: 64px; font-size: 40px; }
+  .meldung { height: 2.8em; font-size: 15px; }
+}
+
+/* Einstellungen, Rundenende, Auswertung, Pause */
+.schicht { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 32px; box-sizing: border-box; }
+.schicht.halb { background: rgba(8, 10, 13, .76); align-items: center; padding-top: 16px; }
+.karte { width: 100%; max-width: 640px; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; box-sizing: border-box; display: grid; gap: 18px; }
+.karte h2 { margin: 0; font-size: 30px; }
+.titel { display: flex; align-items: center; gap: 12px; font-size: 36px !important; }
+.titel .logo { width: 56px; height: 56px; flex-shrink: 0; }
+.karte p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.wahl button { min-height: 52px; min-width: 64px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
+.wahl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.wahl-info { font-size: 16px !important; }
+.start { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.start:disabled { opacity: .4; }
+.zweit { min-height: 52px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+.knopfreihe > * { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+td.summe, th.summe { font-weight: 700; }
+.teamname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.teamname i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.sieger { font-size: 24px !important; color: var(--fg) !important; font-weight: 700; }
+</style>
+
+<div class="app" id="app">
+  <header class="kopf">
+    <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+    <h1>Rechenkanone</h1>
+    <span class="leer"></span>
+    <span class="zeit" id="zeit"></span>
+    <button class="kopf-knopf" id="pauseKnopf">Pause</button>
+    <button class="teilen-knopf" type="button" id="teilenKopf">Teilen</button>
+    <button class="kopf-knopf" id="neuKnopf">Neu</button>
+  </header>
+  <section class="seite">
+    <div class="dran-zeile"><i id="dranFarbe"></i><span id="dranName"></span><span class="kugeln"><b id="kugeln">0</b> Kugeln</span></div>
+    <div class="aufgabe" id="aufgabe" aria-live="polite"></div>
+    <div class="meldung" id="meldung"></div>
+    <div class="teams" id="teams"></div>
+  </section>
+  <div class="feld" id="feld"><canvas id="cv" aria-label="Spielfeld mit Zahlenkugeln"></canvas></div>
+</div>
+
+<div class="schicht" id="einstellungen">
+  <div class="karte">
+    <h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><circle cx="15" cy="13" r="5.5" fill="#2563eb"/><circle cx="27" cy="11" r="5.5" fill="#ea580c"/><circle cx="36" cy="18" r="5.5" fill="#0d9488"/><circle cx="21" cy="23" r="5.5" fill="#7c3aed"/><path d="M24 40l5-12" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M15 42a9 9 0 0 1 18 0z" fill="#cbd5e1"/></svg>Rechenkanone</h2>
+    <p>Tippe auf die Kugel mit dem richtigen Ergebnis, bevor die Kugeln unten ankommen.</p>
+    <div class="gruppe"><span>Rechenarten</span>
+      <div class="wahl" id="wahlArten">
+        <button data-v="plus" aria-pressed="true">Plus +</button>
+        <button data-v="minus" aria-pressed="true">Minus −</button>
+        <button data-v="mal" aria-pressed="false">Mal ·</button>
+        <button data-v="geteilt" aria-pressed="false">Geteilt :</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Schwierigkeit</span>
+      <div class="wahl" id="wahlStufe">
+        <button data-v="leicht" aria-pressed="true">Leicht</button>
+        <button data-v="mittel" aria-pressed="false">Mittel</button>
+        <button data-v="schwer" aria-pressed="false">Schwer</button>
+      </div>
+      <p class="wahl-info" id="stufeInfo"></p>
+    </div>
+    <div class="gruppe"><span>Tempo</span>
+      <div class="wahl" id="wahlTempo">
+        <button data-v="langsam" aria-pressed="true">Langsam</button>
+        <button data-v="normal" aria-pressed="false">Normal</button>
+        <button data-v="schnell" aria-pressed="false">Schnell</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Zeit pro Runde</span>
+      <div class="wahl" id="wahlZeit">
+        <button data-v="120" aria-pressed="false">2 min</button>
+        <button data-v="180" aria-pressed="true">3 min</button>
+        <button data-v="300" aria-pressed="false">5 min</button>
+        <button data-v="0" aria-pressed="false">Bis unten</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Teams</span>
+      <div class="wahl" id="wahlTeams">
+        <button data-v="1" aria-pressed="true">Allein</button>
+        <button data-v="2" aria-pressed="false">2</button>
+        <button data-v="3" aria-pressed="false">3</button>
+        <button data-v="4" aria-pressed="false">4</button>
+      </div>
+      <p class="wahl-info" id="teamsInfo"></p>
+    </div>
+    <button class="start" id="startKnopf">Los geht’s</button>
+    <button class="teilen-knopf teilen-breit" type="button" id="teilenEinst">Mit diesen Einstellungen an die Klasse schicken</button>
+  </div>
+</div>
+
+<div class="schicht halb" id="pause" hidden>
+  <div class="karte">
+    <h2>Pause</h2>
+    <p>Die Kugeln warten, die Zeit steht.</p>
+    <div class="knopfreihe">
+      <button class="start" id="weiterKnopf">Weiter</button>
+      <button class="zweit" id="abbrechenKnopf">Runde beenden</button>
+    </div>
+  </div>
+</div>
+
+<div class="schicht halb" id="rundeEnde" hidden>
+  <div class="karte">
+    <h2 id="rundeEndeTitel"></h2>
+    <p id="rundeEndeText"></p>
+    <button class="start" id="naechsteKnopf"></button>
+  </div>
+</div>
+
+<div class="schicht" id="auswertung" hidden>
+  <div class="karte">
+    <h2 id="auswertungTitel">Auswertung</h2>
+    <p class="sieger" id="sieger"></p>
+    <div id="auswertungTabelle"></div>
+    <div class="knopfreihe">
+      <button class="start" id="nochmalKnopf">Nochmal</button>
+      <button class="zweit" id="einstellKnopf">Einstellungen</button>
+    </div>
+  </div>
+</div>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var FARBEN = [
+    { name: 'Blau', f: '#3b82f6' }, { name: 'Orange', f: '#f97316' },
+    { name: 'Pink', f: '#ec4899' }, { name: 'Gelb', f: '#facc15' }
+  ];
+  // Kugelfarben: kräftig, weiße Zahl gut lesbar (auch auf dem Beamer)
+  var KUGELFARBEN = ['#2563eb', '#ea580c', '#7c3aed', '#0f766e', '#be185d', '#4d7c0f'];
+  var TEMPO = { langsam: 1 / 14, normal: 1 / 9, schnell: 1 / 6 }; // Reihen pro Sekunde
+  var STUFE_INFO = {
+    leicht: 'Plus und Minus bis 20. Mal und Geteilt mit den Reihen 2, 5 und 10.',
+    mittel: 'Plus und Minus bis 100. Mal und Geteilt im kleinen Einmaleins.',
+    schwer: 'Plus und Minus bis 1000. Mal und Geteilt mit Zahlen bis 20, z. B. 14 · 7 oder 98 : 7.'
+  };
+  var REIHEN_SICHTBAR = 9.5, WURZEL3 = Math.sqrt(3);
+
+  // ---------- Einstellungen (aus dem Link oder Standard) ----------
+  var einst = { arten: ['plus', 'minus'], stufe: 'leicht', tempo: 'langsam', zeit: 180, teams: 1 };
+  (function ausLink() {
+    var q = new URLSearchParams(location.search);
+    // Kurzer Link, damit der QR-Code gut scannbar bleibt: ?s=mittel&r=mal,geteilt&t=normal&z=300
+    if (q.get('r')) {
+      var a = q.get('r').split(',').filter(function (x) { return ['plus', 'minus', 'mal', 'geteilt'].indexOf(x) >= 0; });
+      if (a.length) einst.arten = a;
+    }
+    if (STUFE_INFO[q.get('s')]) einst.stufe = q.get('s');
+    if (TEMPO[q.get('t')]) einst.tempo = q.get('t');
+    if (['0', '120', '180', '300'].indexOf(q.get('z')) >= 0) einst.zeit = +q.get('z');
+  })();
+
+  function wahlSetzen(id, wert, mehrfach) {
+    var knoepfe = $(id).querySelectorAll('button');
+    for (var i = 0; i < knoepfe.length; i++) {
+      var v = knoepfe[i].dataset.v;
+      knoepfe[i].setAttribute('aria-pressed', mehrfach ? String(wert.indexOf(v) >= 0) : String(v === String(wert)));
+    }
+  }
+  function einstZeigen() {
+    wahlSetzen('wahlArten', einst.arten, true);
+    wahlSetzen('wahlStufe', einst.stufe);
+    wahlSetzen('wahlTempo', einst.tempo);
+    wahlSetzen('wahlZeit', einst.zeit);
+    wahlSetzen('wahlTeams', einst.teams);
+    $('stufeInfo').textContent = STUFE_INFO[einst.stufe];
+    $('teamsInfo').textContent = einst.teams === 1
+      ? 'Allein spielen, z. B. auf dem eigenen Handy.'
+      : 'Die Teams spielen nacheinander je eine Runde mit denselben Kugeln. Die meisten Kugeln gewinnen.';
+    $('startKnopf').disabled = einst.arten.length === 0;
+  }
+  $('wahlArten').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var i = einst.arten.indexOf(b.dataset.v);
+    if (i >= 0) einst.arten.splice(i, 1); else einst.arten.push(b.dataset.v);
+    einstZeigen();
+  });
+  [['wahlStufe', 'stufe', false], ['wahlTempo', 'tempo', false], ['wahlZeit', 'zeit', true], ['wahlTeams', 'teams', true]].forEach(function (w) {
+    $(w[0]).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      einst[w[1]] = w[2] ? +b.dataset.v : b.dataset.v;
+      einstZeigen();
+    });
+  });
+
+  // ---------- Teilen ----------
+  var ARTNAME = { plus: 'Plus', minus: 'Minus', mal: 'Mal', geteilt: 'Geteilt' };
+  function teilen() {
+    var reihenfolge = ['plus', 'minus', 'mal', 'geteilt'].filter(function (a) { return einst.arten.indexOf(a) >= 0; });
+    var url = location.href.split('#')[0].split('?')[0] + '?s=' + einst.stufe + '&r=' + reihenfolge.join(',') +
+      (einst.tempo !== 'langsam' ? '&t=' + einst.tempo : '') + (einst.zeit !== 180 ? '&z=' + einst.zeit : '');
+    var namen = reihenfolge.map(function (a) { return ARTNAME[a]; });
+    var liste = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] : namen[0] || '';
+    var stufe = einst.stufe.charAt(0).toUpperCase() + einst.stufe.slice(1);
+    teilenZeigen('Rechenkanone', url, 'Scannen und allein auf dem eigenen Gerät spielen: ' + stufe + ', ' + liste + '. Die Einstellungen lassen sich dort noch ändern.');
+  }
+  $('teilenEinst').onclick = teilen;
+  $('teilenKopf').onclick = function () { if (zustand !== 'ende' && zustand !== 'aus') pausieren(); teilen(); };
+
+  // ---------- Zufall ----------
+  function zz(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function wahl(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  // Kugeln: für alle Teams derselbe Aufbau (gleiche Startzahl je Spiel)
+  var spielSamen = 1;
+  function samenZufall(samen) {
+    var s = samen >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0; var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- Aufgaben ----------
+  function aufgabeMachen(z) {
+    var Z = function (a, b) { return a + Math.floor(z() * (b - a + 1)); };
+    var W = function (arr) { return arr[Math.floor(z() * arr.length)]; };
+    var art = W(einst.arten), s = einst.stufe, a, b;
+    if (art === 'plus') {
+      if (s === 'leicht') { a = Z(1, 18); b = Z(1, 20 - a); }
+      else if (s === 'mittel') { a = Z(8, 88); b = Z(3, 100 - a); }
+      else { a = Z(90, 880); b = Z(15, 1000 - a); }
+      return { text: a + ' + ' + b, zahl: a + b };
+    }
+    if (art === 'minus') {
+      if (s === 'leicht') { a = Z(3, 20); b = Z(1, a - 1); }
+      else if (s === 'mittel') { a = Z(15, 100); b = Z(3, a - 2); }
+      else { a = Z(150, 1000); b = Z(15, a - 10); }
+      return { text: a + ' − ' + b, zahl: a - b };
+    }
+    var f1, f2;
+    if (s === 'leicht') { f1 = W([2, 5, 10]); f2 = Z(1, 10); }
+    else if (s === 'mittel') { f1 = Z(2, 10); f2 = Z(2, 10); }
+    else { f1 = Z(3, 9); f2 = Z(11, 20); }
+    if (art === 'mal') return z() < 0.5 ? { text: f1 + ' · ' + f2, zahl: f1 * f2 } : { text: f2 + ' · ' + f1, zahl: f1 * f2 };
+    return { text: (f1 * f2) + ' : ' + f1, zahl: f2 };
+  }
+
+  // ---------- Spiel ----------
+  var spiel = null;        // { teams: [...], dran }
+  var zustand = 'aus';     // aus | zielen | schuss | rueckmeldung | pause | ende
+  var vorPause = 'zielen';
+  var kugeln = [], karte = {}, minReihe = 0, fall = 0, strafe = 0, spalten = 9;
+  var aufgabe = null, letzteAufgabe = '', restzeit = 0, spielzeit = 0, wartenBis = 0, jetzt = 0;
+  var schuss = null, partikel = [], blinken = null, kanone = { w: 0, ziel: 0 };
+
+  function team() { return spiel.teams[spiel.dran]; }
+  function ungerade(r) { return ((r % 2) + 2) % 2 === 1; }
+  function schluessel(r, c) { return r + ',' + c; }
+
+  function reiheAnlegen(r) {
+    var z = samenZufall(spielSamen * 7919 + (r + 1000) * 104729);
+    var n = ungerade(r) ? spalten - 1 : spalten;
+    for (var c = 0; c < n; c++) {
+      var a = aufgabeMachen(z);
+      var k = { r: r, c: c, zahl: a.zahl, text: a.text, farbe: KUGELFARBEN[Math.floor(z() * KUGELFARBEN.length)], wackel: 0 };
+      kugeln.push(k); karte[schluessel(r, c)] = k;
+    }
+    if (r < minReihe) minReihe = r;
+  }
+
+  function spielStarten() {
+    spiel = { teams: [], dran: 0 };
+    spielSamen = zz(1, 1e9);
+    for (var i = 0; i < einst.teams; i++) {
+      spiel.teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + FARBEN[i].name, farbe: FARBEN[i].f, kugeln: 0, richtig: 0, falsch: 0, grund: '' });
+    }
+    ['einstellungen', 'auswertung', 'rundeEnde', 'pause'].forEach(function (id) { $(id).hidden = true; });
+    rundeStarten();
+  }
+
+  function rundeStarten() {
+    groesse();
+    spalten = Math.max(6, Math.min(11, Math.floor(feldB / (2 * (feldH / hoehenTeiler())))));
+    groesse();
+    kugeln = []; karte = {}; minReihe = 0; fall = 0; strafe = 0;
+    var start = Math.max(5, Math.floor((gefahrY - oben) * 0.42 / reiheH));
+    for (var r = 0; r < start; r++) reiheAnlegen(r);
+    nachfuellen();
+    partikel = []; schuss = null; blinken = null; aufgabe = null; letzteAufgabe = '';
+    kanone.w = kanone.ziel = 0;
+    restzeit = einst.zeit; spielzeit = 0;
+    $('meldung').innerHTML = einst.teams > 1 ? '<b>' + team().name + '</b> ist dran.' : 'Tippe auf die Kugel mit dem Ergebnis.';
+    zustand = 'zielen';
+    neueAufgabe();
+    kopfZeigen();
+    schleifeStarten();
+  }
+
+  function nachfuellen() {
+    // oben immer eine Reihe in Reserve, damit von oben neue Kugeln hereinrutschen
+    while (minReihe + fall > -1) reiheAnlegen(minReihe - 1);
+  }
+
+  function sichtbar(k) { return k.r + fall >= -0.05; }
+
+  function neueAufgabe() {
+    var kand = [], summe = 0;
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (!sichtbar(k)) continue;
+      if (k.text === letzteAufgabe && kugeln.length > 3) continue;
+      var g = Math.pow(k.r + fall + 1.5, 1.6); // untere Kugeln häufiger dran
+      kand.push([k, g]); summe += g;
+    }
+    if (!kand.length) { aufgabe = null; $('aufgabe').innerHTML = '…'; return; }
+    var x = Math.random() * summe, gew = kand[0][0];
+    for (var j = 0; j < kand.length; j++) { x -= kand[j][1]; if (x <= 0) { gew = kand[j][0]; break; } }
+    aufgabe = { text: gew.text, zahl: gew.zahl };
+    letzteAufgabe = gew.text;
+    aufgabeZeigen(aufgabe.text + '<span class="gleich"> = ?</span>');
+  }
+
+  // Aufgabe so groß wie möglich, lange Aufgaben (z. B. 733 − 243 = 490) werden kleiner statt abgeschnitten
+  function aufgabeZeigen(html) {
+    var el = $('aufgabe');
+    el.style.fontSize = '';
+    el.innerHTML = '<span>' + html + '</span>';
+    var innen = el.firstChild, fs = parseFloat(getComputedStyle(el).fontSize);
+    while (innen.offsetWidth > el.clientWidth - 20 && fs > 18) { fs -= 2; el.style.fontSize = fs + 'px'; }
+  }
+  function kopfZeigen() {
+    var t = team();
+    $('dranFarbe').style.background = t.farbe;
+    $('dranFarbe').hidden = einst.teams === 1;
+    $('dranName').textContent = einst.teams === 1 ? '' : t.name;
+    $('kugeln').textContent = t.kugeln;
+    zeitZeigen();
+    var h = '';
+    if (einst.teams > 1) spiel.teams.forEach(function (tm, i) {
+      h += '<div' + (i === spiel.dran ? ' class="dran"' : '') + '><i style="background:' + tm.farbe + '"></i>' + tm.name + '<span>' + (i < spiel.dran || i === spiel.dran ? tm.kugeln : '–') + '</span></div>';
+    });
+    $('teams').innerHTML = h;
+  }
+  function zeitZeigen() {
+    var z = $('zeit');
+    if (!einst.zeit) { z.textContent = ''; return; }
+    var s = Math.max(0, Math.ceil(restzeit));
+    z.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    z.classList.toggle('knapp', s <= 15);
+  }
+
+  // ---------- Maße ----------
+  var cv = $('cv'), ctx = cv.getContext('2d'), feldB = 300, feldH = 400, dpr = 1;
+  var rad = 20, reiheH = 34, x0 = 0, oben = 6, gefahrY = 300;
+  function hoehenTeiler() { return 2 + REIHEN_SICHTBAR * WURZEL3 + 4.6; }
+  function groesse() {
+    var f = $('feld');
+    feldB = Math.max(200, f.clientWidth); feldH = Math.max(200, f.clientHeight);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(feldB * dpr); cv.height = Math.round(feldH * dpr);
+    cv.style.width = feldB + 'px'; cv.style.height = feldH + 'px';
+    rad = Math.min((feldH - oben) / hoehenTeiler(), feldB / (2 * spalten + 0.4));
+    reiheH = rad * WURZEL3;
+    x0 = (feldB - 2 * rad * spalten) / 2;
+    gefahrY = feldH - 4.4 * rad;
+    farbenLesen();
+    var auf = $('aufgabe').firstChild; if (auf && auf.nodeType === 1) aufgabeZeigen(auf.innerHTML);
+    zeichnen();
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { groesse(); }).observe($('feld'));
+  else window.addEventListener('resize', groesse);
+
+  function kx(k) { return x0 + rad + k.c * 2 * rad + (ungerade(k.r) ? rad : 0); }
+  function ky(k) { return oben + rad + (k.r + fall) * reiheH; }
+
+  // ---------- Schleife ----------
+  var laeuft = false, letzteZeit = 0;
+  function schleifeStarten() {
+    if (laeuft) return;
+    laeuft = true; letzteZeit = performance.now();
+    requestAnimationFrame(schritt);
+  }
+  function schritt(t) {
+    if (zustand === 'aus' || zustand === 'pause' || zustand === 'ende') { laeuft = false; zeichnen(); return; }
+    var dt = Math.min(0.05, (t - letzteZeit) / 1000); letzteZeit = t; jetzt = t / 1000;
+    aktualisieren(dt);
+    zeichnen();
+    if (zustand === 'ende') { laeuft = false; return; }
+    requestAnimationFrame(schritt);
+  }
+
+  function untersteKugel() {
+    var m = -Infinity;
+    for (var i = 0; i < kugeln.length; i++) if (kugeln[i].r > m) m = kugeln[i].r;
+    return m;
+  }
+
+  function aktualisieren(dt) {
+    spielzeit += dt;
+    if (einst.zeit) {
+      var vorher = Math.ceil(restzeit);
+      restzeit -= dt;
+      if (Math.ceil(restzeit) !== vorher) zeitZeigen();
+      if (restzeit <= 0) { rundeEnde('zeit'); return; }
+    }
+    // Sinken: wird mit der Zeit etwas schneller. Ist unten viel frei, rutscht Nachschub zügig nach.
+    var tempo = TEMPO[einst.tempo] * (1 + spielzeit / 240);
+    var unten = untersteKugel();
+    if (unten === -Infinity || oben + rad + (unten + fall) * reiheH < feldH * 0.38) tempo = Math.max(tempo, 1.5);
+    var plus = tempo * dt;
+    if (strafe > 0) { var s = Math.min(strafe, dt * 2.2); strafe -= s; plus += s; }
+    fall += plus;
+    nachfuellen();
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (k.wackel > 0) k.wackel = Math.max(0, k.wackel - dt);
+      if (ky(k) + rad > gefahrY) { rundeEnde('unten'); return; }
+    }
+    // Kanone dreht sich weich zum Ziel
+    kanone.w += (kanone.ziel - kanone.w) * Math.min(1, dt * 18);
+    // Schuss
+    if (schuss) {
+      schuss.p += dt / schuss.dauer;
+      if (schuss.p >= 1) treffer();
+    }
+    // Partikel
+    for (var j = partikel.length - 1; j >= 0; j--) {
+      var p = partikel[j]; p.t += dt;
+      if (p.t >= p.leben) { partikel.splice(j, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt * (rad / 30);
+    }
+    if (blinken && jetzt > blinken.bis) blinken = null;
+    if (zustand === 'rueckmeldung' && jetzt >= wartenBis) {
+      zustand = 'zielen';
+      neueAufgabe();
+    }
+    if (zustand === 'zielen' && !aufgabe) neueAufgabe();
+  }
+
+  // ---------- Tippen ----------
+  cv.addEventListener('pointerdown', function (e) {
+    if (zustand !== 'zielen' || !aufgabe) return;
+    var b = cv.getBoundingClientRect();
+    var x = e.clientX - b.left, y = e.clientY - b.top, best = null, bd = Infinity;
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (ky(k) < oben) continue;
+      var d = Math.hypot(kx(k) - x, ky(k) - y);
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (!best || bd > rad * 1.15) return;
+    e.preventDefault();
+    var px = feldB / 2, py = feldH - 1.2 * rad;
+    var w = Math.atan2(kx(best) - px, py - ky(best));
+    kanone.ziel = Math.max(-1.35, Math.min(1.35, w));
+    var dist = Math.hypot(kx(best) - px, ky(best) - py);
+    schuss = { k: best, p: 0, dauer: Math.max(0.16, Math.min(0.38, dist / (feldH * 2.6))), richtig: best.zahl === aufgabe.zahl };
+    zustand = 'schuss';
+  });
+
+  function entfernen(k) {
+    var i = kugeln.indexOf(k); if (i >= 0) kugeln.splice(i, 1);
+    delete karte[schluessel(k.r, k.c)];
+  }
+  function nachbarn(k) {
+    var r = k.r, c = k.c, liste = [[r, c - 1], [r, c + 1]];
+    var d = ungerade(r) ? [c, c + 1] : [c - 1, c];
+    liste.push([r - 1, d[0]], [r - 1, d[1]], [r + 1, d[0]], [r + 1, d[1]]);
+    var out = [];
+    liste.forEach(function (p) { var n = karte[schluessel(p[0], p[1])]; if (n) out.push(n); });
+    return out;
+  }
+  function platzen(k, verzoegert) {
+    var x = kx(k), y = ky(k);
+    for (var i = 0; i < 7; i++) {
+      var w = Math.random() * Math.PI * 2, v = rad * (5 + Math.random() * 5);
+      partikel.push({ x: x, y: y, vx: Math.cos(w) * v, vy: Math.sin(w) * v - rad * 3, t: -verzoegert, leben: 0.42, farbe: k.farbe, r: rad * (0.22 + Math.random() * 0.16) });
+    }
+    partikel.push({ ring: true, x: x, y: y, vx: 0, vy: 0, t: -verzoegert, leben: 0.3, farbe: k.farbe, r: rad });
+  }
+
+  function treffer() {
+    var k = schuss.k, t = team(), a = aufgabe;
+    var richtig = schuss.richtig;
+    schuss = null;
+    if (kugeln.indexOf(k) < 0) richtig = false; // Kugel war schon weg (kommt praktisch nicht vor)
+    if (richtig) {
+      var weg = [k].concat(nachbarn(k));
+      weg.forEach(function (n, i) { platzen(n, i ? 0.06 : 0); entfernen(n); });
+      t.kugeln += weg.length; t.richtig++;
+      $('kugeln').textContent = t.kugeln;
+      $('meldung').innerHTML = '<span class="gut">Richtig!</span> ' + a.text + ' = <b>' + a.zahl + '</b> &nbsp;+' + weg.length + ' Kugeln';
+      wartenBis = jetzt + 0.35;
+      if (einst.teams > 1) kopfZeigen();
+    } else {
+      k.wackel = 0.5;
+      t.falsch++;
+      var ziele = kugeln.filter(function (n) { return n.zahl === a.zahl; });
+      blinken = { kugeln: ziele, bis: jetzt + 1.7 };
+      strafe += 0.6;
+      $('meldung').innerHTML = '<span class="schlecht">Leider nicht.</span> ' + a.text + ' = <b>' + a.zahl + '</b>, nicht ' + k.zahl + '. Die Kugeln sacken ab.';
+      wartenBis = jetzt + 1.7;
+    }
+    zustand = 'rueckmeldung';
+    aufgabe = null;
+    aufgabeZeigen(a.text + '<span class="gleich"> = ' + a.zahl + '</span>');
+  }
+
+  // ---------- Zeichnen ----------
+  var F = {};
+  function farbenLesen() {
+    var hell = document.documentElement.getAttribute('data-thema') === 'hell';
+    F = hell
+      ? { feld: '#ffffff', rand: '#c4ccd5', linie: '#94a3b8', gefahr: '#dc2626', kanone: '#334155', rohr: '#1e293b', kugel: '#11161c', ring: '#15803d' }
+      : { feld: '#141a21', rand: '#2c333d', linie: '#4b5563', gefahr: '#ef4444', kanone: '#cbd5e1', rohr: '#e2e8f0', kugel: '#f8fafc', ring: '#4ade80' };
+  }
+  document.addEventListener('themawechsel', function () { farbenLesen(); zeichnen(); });
+
+  function zeichnen() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, feldB, feldH);
+    ctx.fillStyle = F.feld; ctx.fillRect(0, 0, feldB, feldH);
+    if (zustand === 'aus') return;
+
+    // Gefahrenlinie: rot, wenn die Kugeln nah dran sind
+    var unten = untersteKugel(), nah = unten !== -Infinity && oben + rad + (unten + fall) * reiheH + rad > gefahrY - reiheH * 1.6;
+    ctx.save();
+    ctx.strokeStyle = nah ? F.gefahr : F.linie; ctx.lineWidth = nah ? 4 : 2;
+    ctx.setLineDash([rad * 0.5, rad * 0.4]);
+    ctx.beginPath(); ctx.moveTo(0, gefahrY); ctx.lineTo(feldB, gefahrY); ctx.stroke();
+    ctx.restore();
+
+    // Kugeln
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i], y = ky(k);
+      if (y < -rad) continue;
+      var x = kx(k);
+      if (k.wackel > 0) x += Math.sin(k.wackel * 60) * rad * 0.18;
+      ctx.fillStyle = k.farbe;
+      ctx.beginPath(); ctx.arc(x, y, rad * 0.94, 0, Math.PI * 2); ctx.fill();
+      if (k.wackel > 0) { ctx.strokeStyle = F.gefahr; ctx.lineWidth = rad * 0.18; ctx.stroke(); }
+      var s = String(k.zahl), fs = rad * (s.length <= 2 ? 0.98 : s.length === 3 ? 0.8 : 0.64);
+      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(s, x, y + fs * 0.05);
+    }
+    // Richtige Kugeln nach einem Fehler zeigen
+    if (blinken) {
+      var a = 0.55 + 0.45 * Math.sin(jetzt * 12);
+      ctx.strokeStyle = F.ring; ctx.lineWidth = rad * 0.26; ctx.globalAlpha = a;
+      blinken.kugeln.forEach(function (b) {
+        if (kugeln.indexOf(b) < 0) return;
+        ctx.beginPath(); ctx.arc(kx(b), ky(b), rad * 1.08, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+    // Partikel
+    for (var j = 0; j < partikel.length; j++) {
+      var p = partikel[j]; if (p.t < 0) continue;
+      var q = p.t / p.leben;
+      ctx.globalAlpha = 1 - q;
+      if (p.ring) {
+        ctx.strokeStyle = p.farbe; ctx.lineWidth = rad * 0.2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 + q * 0.9), 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = p.farbe;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 - q * 0.6), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Kanone (dreht sich nur)
+    var px = feldB / 2, py = feldH - 1.2 * rad, laenge = rad * 2.7;
+    if (schuss) {
+      var sx = px + Math.sin(kanone.w) * laenge, sy = py - Math.cos(kanone.w) * laenge;
+      var p2 = Math.min(1, schuss.p), zx = kx(schuss.k), zy = ky(schuss.k);
+      ctx.fillStyle = F.kugel;
+      ctx.beginPath(); ctx.arc(sx + (zx - sx) * p2, sy + (zy - sy) * p2, rad * 0.36, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(px, py); ctx.rotate(kanone.w);
+    ctx.fillStyle = F.rohr;
+    rundRechteck(-rad * 0.48, -laenge, rad * 0.96, laenge, rad * 0.3); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = F.kanone;
+    ctx.beginPath(); ctx.arc(px, py + rad * 0.25, rad * 1.45, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillRect(px - rad * 2.1, py + rad * 0.25, rad * 4.2, feldH - py);
+  }
+  function rundRechteck(x, y, b, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + b - r, y); ctx.quadraticCurveTo(x + b, y, x + b, y + r);
+    ctx.lineTo(x + b, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // ---------- Pause ----------
+  function pausieren() {
+    if (zustand === 'aus' || zustand === 'ende' || zustand === 'pause') return;
+    vorPause = zustand; zustand = 'pause';
+  }
+  $('pauseKnopf').onclick = function () { if (zustand === 'aus' || zustand === 'ende') return; pausieren(); $('pause').hidden = false; };
+  $('weiterKnopf').onclick = function () { $('pause').hidden = true; fortsetzen(); };
+  $('abbrechenKnopf').onclick = function () { $('pause').hidden = true; zustand = vorPause; rundeEnde('abbruch'); };
+  function fortsetzen() { if (zustand !== 'pause') return; zustand = vorPause; schleifeStarten(); }
+  document.addEventListener('teilenzu', function () { if ($('pause').hidden && $('einstellungen').hidden) fortsetzen(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && zustand !== 'aus' && zustand !== 'ende' && zustand !== 'pause') { pausieren(); $('pause').hidden = false; }
+  });
+  $('neuKnopf').onclick = function () { pausieren(); einstZeigen(); $('einstellungen').hidden = false; };
+
+  // ---------- Rundenende und Auswertung ----------
+  function rundeEnde(grund) {
+    if (zustand === 'ende') return;
+    zustand = 'ende'; schuss = null; blinken = null;
+    var t = team(); t.grund = grund;
+    zeitZeigen(); kopfZeigen(); zeichnen();
+    var text = grund === 'zeit' ? 'Die Zeit ist um.' : grund === 'unten' ? 'Die Kugeln sind unten angekommen.' : 'Runde beendet.';
+    if (spiel.dran < spiel.teams.length - 1) {
+      var n = spiel.teams[spiel.dran + 1];
+      $('rundeEndeTitel').textContent = t.name + ': ' + t.kugeln + ' Kugeln';
+      $('rundeEndeText').textContent = text + ' ' + t.richtig + ' richtig, ' + t.falsch + ' falsch. Als Nächstes ist ' + n.name + ' dran.';
+      $('naechsteKnopf').textContent = n.name + ' startet';
+      $('rundeEnde').hidden = false;
+    } else {
+      auswerten(text);
+    }
+  }
+  $('naechsteKnopf').onclick = function () { $('rundeEnde').hidden = true; spiel.dran++; rundeStarten(); };
+
+  function rekordSchluessel() { return [einst.stufe, einst.arten.slice().sort().join('+'), einst.tempo, einst.zeit].join('|'); }
+  function auswerten(text) {
+    var teams = spiel.teams, h;
+    if (teams.length === 1) {
+      var t = teams[0], rekorde = {}, alt = 0;
+      try { rekorde = JSON.parse(localStorage.getItem('klassenkit-rechenkanone-rekord') || '{}'); } catch (e) { rekorde = {}; }
+      alt = rekorde[rekordSchluessel()] || 0;
+      if (t.kugeln > alt) { rekorde[rekordSchluessel()] = t.kugeln; try { localStorage.setItem('klassenkit-rechenkanone-rekord', JSON.stringify(rekorde)); } catch (e) {} }
+      $('auswertungTitel').textContent = text;
+      $('sieger').textContent = t.kugeln + ' Kugeln abgeschossen' + (t.kugeln > alt && alt > 0 ? ': neuer Rekord!' : '');
+      h = '<p>' + t.richtig + ' richtig, ' + t.falsch + ' falsch.' + (alt && t.kugeln <= alt ? ' Dein Rekord mit diesen Einstellungen: ' + alt + ' Kugeln.' : '') + '</p>';
+    } else {
+      var best = Math.max.apply(null, teams.map(function (x) { return x.kugeln; }));
+      var sieger = teams.filter(function (x) { return x.kugeln === best; });
+      $('auswertungTitel').textContent = 'Auswertung';
+      $('sieger').textContent = sieger.length > 1 ? 'Unentschieden: ' + sieger.map(function (x) { return x.name; }).join(' und ') : sieger[0].name + ' gewinnt!';
+      h = '<table><tr><th>Team</th><th class="summe">Kugeln</th><th>Richtig</th><th>Falsch</th></tr>';
+      teams.forEach(function (x) {
+        h += '<tr><td><span class="teamname"><i style="background:' + x.farbe + '"></i>' + x.name + '</span></td><td class="summe">' + x.kugeln + '</td><td>' + x.richtig + '</td><td>' + x.falsch + '</td></tr>';
+      });
+      h += '</table>';
+    }
+    $('auswertungTabelle').innerHTML = h;
+    $('auswertung').hidden = false;
+  }
+  $('nochmalKnopf').onclick = spielStarten;
+  $('einstellKnopf').onclick = function () { $('auswertung').hidden = true; zustand = 'aus'; zeichnen(); einstZeigen(); $('einstellungen').hidden = false; };
+  $('startKnopf').onclick = function () { if (einst.arten.length) spielStarten(); };
+
+  einstZeigen();
+  farbenLesen();
+  groesse();
+})();
+</script>
+</html>
