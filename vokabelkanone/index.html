@@ -285,6 +285,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
 
 <script src="../gemeinsam/qrcode.js"></script>
 <script src="../gemeinsam/teilen.js"></script>
+<script src="../gemeinsam/kanone-grafik.js"></script>
 <script>
 (function () {
   'use strict';
@@ -558,7 +559,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
   var vorPause = 'zielen';
   var kugeln = [], karte = {}, minReihe = 0, fall = 0, strafe = 0, spalten = 6;
   var aufgabe = null, letzteFrage = '', restzeit = 0, spielzeit = 0, wartenBis = 0, jetzt = 0;
-  var schuss = null, partikel = [], blinken = null, kanone = { w: 0, ziel: 0 };
+  var schuss = null, partikel = [], blinken = null, kanone = { w: 0, ziel: 0, seit: 9 };
 
   function team() { return spiel.teams[spiel.dran]; }
   function ungerade(r) { return ((r % 2) + 2) % 2 === 1; }
@@ -598,7 +599,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     for (var r = 0; r < start; r++) reiheAnlegen(r);
     nachfuellen();
     partikel = []; schuss = null; blinken = null; aufgabe = null; letzteFrage = '';
-    kanone.w = kanone.ziel = 0;
+    kanone.w = kanone.ziel = 0; kanone.seit = 9;
     restzeit = einst.zeit; spielzeit = 0;
     $('meldung').innerHTML = einst.teams > 1 ? '<b>' + team().name + '</b> ist dran.' : 'Tippe auf die Kugel mit der Übersetzung.';
     zustand = 'zielen';
@@ -678,6 +679,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     x0 = (feldB - 2 * rx * spalten) / 2;
     gefahrY = feldH - 4.4 * ry;
     schriftCache = {};
+    KanoneGrafik.leeren();
     farbenLesen();
     var auf = $('aufgabe').firstChild; if (auf && auf.nodeType === 1) aufgabeZeigen(auf.innerHTML);
     zeichnen();
@@ -763,6 +765,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     }
     // Kanone dreht sich weich zum Ziel
     kanone.w += (kanone.ziel - kanone.w) * Math.min(1, dt * 18);
+    kanone.seit += dt;
     // Schuss
     if (schuss) {
       schuss.p += dt / schuss.dauer;
@@ -800,6 +803,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     kanone.ziel = Math.max(-1.35, Math.min(1.35, w));
     var dist = Math.hypot(kx(best) - px, ky(best) - py);
     schuss = { k: best, p: 0, dauer: Math.max(0.16, Math.min(0.38, dist / (feldH * 2.6))), richtig: passt(best, aufgabe) };
+    kanone.seit = 0;
     zustand = 'schuss';
   });
 
@@ -856,15 +860,15 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
   function farbenLesen() {
     var hell = document.documentElement.getAttribute('data-thema') === 'hell';
     F = hell
-      ? { feld: '#ffffff', rand: '#c4ccd5', linie: '#94a3b8', gefahr: '#dc2626', kanone: '#334155', rohr: '#1e293b', kugel: '#11161c', ring: '#15803d' }
-      : { feld: '#141a21', rand: '#2c333d', linie: '#4b5563', gefahr: '#ef4444', kanone: '#cbd5e1', rohr: '#e2e8f0', kugel: '#f8fafc', ring: '#4ade80' };
+      ? { hell: true, feld: '#ffffff', rand: '#c4ccd5', linie: '#94a3b8', gefahr: '#dc2626', kanone: '#334155', rohr: '#1e293b', kugel: '#11161c', ring: '#15803d' }
+      : { hell: false, feld: '#141a21', rand: '#2c333d', linie: '#4b5563', gefahr: '#ef4444', kanone: '#cbd5e1', rohr: '#e2e8f0', kugel: '#f8fafc', ring: '#4ade80' };
   }
-  document.addEventListener('themawechsel', function () { farbenLesen(); zeichnen(); });
+  document.addEventListener('themawechsel', function () { KanoneGrafik.leeren(); farbenLesen(); zeichnen(); });
 
   function zeichnen() {
+    var hell = F.hell;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, feldB, feldH);
-    ctx.fillStyle = F.feld; ctx.fillRect(0, 0, feldB, feldH);
+    KanoneGrafik.hintergrund(ctx, feldB, feldH, gefahrY, dpr, hell);
     if (zustand === 'aus') return;
 
     // Gefahrenlinie: rot, wenn die Kugeln nah dran sind
@@ -882,13 +886,11 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
       if (y < -ry) continue;
       var x = kx(k);
       if (k.wackel > 0) x += Math.sin(k.wackel * 60) * rx * 0.12;
-      ctx.fillStyle = k.farbe;
-      ctx.beginPath(); ctx.ellipse(x, y, rx * 0.96, ry * 0.94, 0, 0, Math.PI * 2); ctx.fill();
-      if (k.wackel > 0) { ctx.strokeStyle = F.gefahr; ctx.lineWidth = ry * 0.18; ctx.stroke(); }
+      KanoneGrafik.kugel(ctx, x, y, rx, ry, k.farbe, dpr);
+      if (k.wackel > 0) { ctx.strokeStyle = F.gefahr; ctx.lineWidth = ry * 0.18; ctx.beginPath(); ctx.ellipse(x, y, rx * 0.96, ry * 0.94, 0, 0, Math.PI * 2); ctx.stroke(); }
       var satz = wortSatz(k.text), n = satz.zeilen.length, zh = satz.fs * 1.08;
       ctx.font = '700 ' + satz.fs.toFixed(1) + 'px ' + SCHRIFT;
-      ctx.fillStyle = '#fff';
-      for (var z = 0; z < n; z++) ctx.fillText(satz.zeilen[z], x, y + (z - (n - 1) / 2) * zh + satz.fs * 0.05);
+      for (var z = 0; z < n; z++) KanoneGrafik.kugelText(ctx, satz.zeilen[z], x, y + (z - (n - 1) / 2) * zh + satz.fs * 0.05, satz.fs);
     }
     // Richtige Kugeln nach einem Fehler zeigen
     if (blinken) {
@@ -915,28 +917,17 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     }
     ctx.globalAlpha = 1;
 
-    // Kanone (dreht sich nur)
-    var rad = ry * 1.05, px = feldB / 2, py = feldH - 1.2 * ry, laenge = rad * 2.7;
+    // Kanone (dreht sich nur), Geschoss fliegt aus der Mündung
+    var rad = ry * 1.05, px = feldB / 2, py = feldH - 1.25 * rad;
     if (schuss) {
-      var sx = px + Math.sin(kanone.w) * laenge, sy = py - Math.cos(kanone.w) * laenge;
+      var m = KanoneGrafik.muendung(px, py, rad, kanone.w);
       var p2 = Math.min(1, schuss.p), zx = kx(schuss.k), zy = ky(schuss.k);
-      ctx.fillStyle = F.kugel;
-      ctx.beginPath(); ctx.arc(sx + (zx - sx) * p2, sy + (zy - sy) * p2, rad * 0.36, 0, Math.PI * 2); ctx.fill();
+      KanoneGrafik.geschoss(ctx, m.x + (zx - m.x) * p2, m.y + (zy - m.y) * p2, rad * 0.34, zx - m.x, zy - m.y, hell);
     }
-    ctx.save();
-    ctx.translate(px, py); ctx.rotate(kanone.w);
-    ctx.fillStyle = F.rohr;
-    rundRechteck(-rad * 0.48, -laenge, rad * 0.96, laenge, rad * 0.3); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = F.kanone;
-    ctx.beginPath(); ctx.arc(px, py + rad * 0.25, rad * 1.45, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillRect(px - rad * 2.1, py + rad * 0.25, rad * 4.2, feldH - py);
-  }
-  function rundRechteck(x, y, b, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.lineTo(x + b - r, y); ctx.quadraticCurveTo(x + b, y, x + b, y + r);
-    ctx.lineTo(x + b, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
+    KanoneGrafik.kanone(ctx, px, py, rad, kanone.w, {
+      hell: hell, akzent: spiel ? team().farbe : '#22c55e',
+      rueck: Math.max(0, 1 - kanone.seit / 0.22), blitz: Math.max(0, 1 - kanone.seit / 0.13)
+    });
   }
 
   // ---------- Pause ----------
