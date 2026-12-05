@@ -240,7 +240,7 @@ td.summe, th.summe { font-weight: 700; }
     mittel: 'Plus und Minus bis 100. Mal und Geteilt im kleinen Einmaleins.',
     schwer: 'Plus und Minus bis 1000. Mal und Geteilt mit Zahlen bis 20, z. B. 14 · 7 oder 98 : 7.'
   };
-  var REIHEN_SICHTBAR = 11, WURZEL3 = Math.sqrt(3);
+  var REIHEN_SICHTBAR = 9.5, WURZEL3 = Math.sqrt(3);
 
   // ---------- Einstellungen (aus dem Link oder Standard) ----------
   var einst = { arten: ['plus', 'minus'], stufe: 'leicht', tempo: 'langsam', zeit: 180, teams: 1 };
@@ -377,7 +377,7 @@ td.summe, th.summe { font-weight: 700; }
 
   function rundeStarten() {
     groesse();
-    spalten = Math.max(7, Math.min(13, Math.floor(feldB / (2 * (feldH / hoehenTeiler())))));
+    spalten = Math.max(6, Math.min(11, Math.floor(feldB / (2 * (feldH / hoehenTeiler())))));
     groesse();
     kugeln = []; karte = {}; minReihe = 0; fall = 0; strafe = 0;
     var start = Math.max(5, Math.floor((gefahrY - oben) * 0.42 / reiheH));
