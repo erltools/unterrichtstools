@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Winkelputt</title>
+<title>Winkel-Golf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
@@ -13,7 +13,7 @@
 <script src="../gemeinsam/qrcode.js"></script>
 <script src="../gemeinsam/teilen.js"></script>
 <style>
-/* Winkelputt: Winkel eingeben, abschlagen, einlochen.
+/* Winkel-Golf: Winkel eingeben, abschlagen, einlochen.
    Winkel wie im Matheunterricht: 0° zeigt nach rechts, gemessen gegen den Uhrzeigersinn.
    Gezeichnet wird nur bei Bedarf; animiert wird nur der rollende Ball. */
 :root {
@@ -147,7 +147,7 @@ td.summe, th.summe { font-weight: 700; }
 <div class="app" id="app">
   <header class="kopf">
     <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
-    <h1>Winkelputt</h1>
+    <h1>Winkel-Golf</h1>
     <span class="bahn"><span class="bahn-lang">Bahn </span><span id="bahnText"></span></span>
     <span class="leer"></span>
     <div class="punkte" id="punkte"></div>
@@ -178,7 +178,7 @@ td.summe, th.summe { font-weight: 700; }
 
 <div class="schicht" id="einstellungen">
   <div class="karte">
-    <div class="titelzeile"><h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M22 34a12 12 0 0 0-3.5-8.5" stroke="#facc15" stroke-width="3" fill="none"/><path d="M10 34L30 14" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="34" r="4" fill="#3b82f6" stroke="#0b0d10" stroke-width="1.5"/><path d="M33 26V8l9 3.5-9 3.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="33" cy="27" rx="4" ry="2" fill="#0b0d10"/></svg>Winkelputt</h2><button class="teilen-knopf" type="button" data-teilen="Winkelputt">Teilen</button></div>
+    <div class="titelzeile"><h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M22 34a12 12 0 0 0-3.5-8.5" stroke="#facc15" stroke-width="3" fill="none"/><path d="M10 34L30 14" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="34" r="4" fill="#3b82f6" stroke="#0b0d10" stroke-width="1.5"/><path d="M33 26V8l9 3.5-9 3.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="33" cy="27" rx="4" ry="2" fill="#0b0d10"/></svg>Winkel-Golf</h2><button class="teilen-knopf" type="button" data-teilen="Winkel-Golf">Teilen</button></div>
     <p>Gib den Winkel ein, in den der Ball rollen soll, und schlag ab. Gemessen wird ab der gestrichelten 0°-Linie nach rechts, gegen den Uhrzeigersinn. Wer die wenigsten Schläge braucht, gewinnt.</p>
     <div class="gruppe"><span>Schwierigkeit</span>
       <div class="wahl" id="wahlStufe">
