@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vokabelkanone</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Vokabelkanone (Geschwister der Rechenkanone): Oben steht ein Wort, die Kugeln tragen Übersetzungen.
+   Wer die Kugel mit der richtigen Übersetzung antippt, schießt sie ab, und ihre Nachbarn platzen mit.
+   Kommen die Kugeln unten an, ist die Runde vorbei. Die Kugeln sind breiter als hoch, damit auch
+   lange Wörter lesbar bleiben. Vokabellisten wie in Vokabelfußball (gleicher Speicher auf dem Gerät,
+   Teilen per 5-stelligem Code über ../vokabelfussball/api.php).
+   Gezeichnet wird nur, solange gespielt wird; Effekte sind kurz und sparsam (AirPlay). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --gruen: #16a34a; --gruen-dunkel: #15803d; --rot: #ef4444; --gut: #4ade80;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --rot: #dc2626; --gut: #15803d; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+html { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "kopf" "seite" "feld";
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld seite"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.kopf h1 { margin: 0; font-size: 22px; white-space: nowrap; }
+.kopf .leer { flex: 1; }
+.zeit { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.zeit.knapp { color: var(--rot); }
+.kopf .teilen-knopf { min-height: 40px; padding: 0 12px; font-size: 15px; }
+.teilen-breit { justify-content: center; min-height: 52px; font-size: 17px; white-space: normal !important; text-align: center; line-height: 1.25 !important; padding: 8px 14px !important; }
+.kopf-knopf { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+.seite { grid-area: seite; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.dran-zeile { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; min-height: 26px; }
+.dran-zeile i { width: 20px; height: 20px; border-radius: 50%; display: block; border: 3px solid #0b0d10; flex-shrink: 0; }
+.dran-zeile .kugeln { margin-left: auto; color: var(--muted); font-size: 17px; }
+.dran-zeile .kugeln b { color: var(--fg); font-size: 22px; font-variant-numeric: tabular-nums; }
+.aufgabe {
+  display: flex; align-items: center; justify-content: center; height: 110px; border-radius: 16px;
+  background: var(--panel); border: 3px solid var(--line); font-size: 60px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; padding: 0 10px;
+}
+.aufgabe .sprache { font-size: .42em; color: var(--muted); font-weight: 700; margin-left: .5em; }
+.aufgabe .gleich { color: var(--muted); }
+.meldung { height: 3.1em; font-size: 18px; line-height: 1.35; color: var(--muted); overflow: hidden; }
+.meldung b { color: var(--fg); }
+.meldung .gut { color: var(--gut); font-weight: 700; }
+.meldung .schlecht { color: var(--rot); font-weight: 700; }
+.teams { display: grid; gap: 6px; }
+.teams div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 17px; }
+.teams div.dran { border-color: var(--fg); }
+.teams i { width: 14px; height: 14px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.teams span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.feld { grid-area: feld; position: relative; min-height: 0; min-width: 0; }
+canvas { display: block; position: absolute; inset: 0; border-radius: 16px; touch-action: none; }
+
+/* Hochformat: Aufgabe als breite Leiste über dem Spielfeld */
+@media (max-aspect-ratio: 5/4) {
+  .seite { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "dran dran" "auf meld"; gap: 8px 12px; align-items: center; }
+  .dran-zeile { grid-area: dran; }
+  .aufgabe { grid-area: auf; height: 76px; font-size: 44px; }
+  .meldung { grid-area: meld; font-size: 16px; height: 4.1em; }
+  .teams { display: none; }
+}
+@media (max-width: 560px) {
+  .kopf { gap: 8px; }
+  .kopf h1 { display: none; }
+  .kopf-knopf { min-height: 38px; padding: 0 9px; font-size: 14px; }
+  .kopf .teilen-knopf { font-size: 0; gap: 0; min-height: 38px; padding: 0 9px; }
+  .zeit { font-size: 19px; }
+  .app { gap: 8px; }
+}
+@media (max-aspect-ratio: 5/4) and (max-width: 560px) {
+  .seite { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dran" "auf" "meld"; }
+  .aufgabe { height: 64px; font-size: 40px; }
+  .meldung { height: 2.8em; font-size: 15px; }
+}
+
+/* Einstellungen, Rundenende, Auswertung, Pause */
+.schicht { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 32px; box-sizing: border-box; }
+.schicht.halb { background: rgba(8, 10, 13, .76); align-items: center; padding-top: 16px; }
+.karte { width: 100%; max-width: 640px; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; box-sizing: border-box; display: grid; gap: 18px; }
+.karte h2 { margin: 0; font-size: 30px; }
+.titel { display: flex; align-items: center; gap: 12px; font-size: 36px !important; }
+.titel .logo { width: 56px; height: 56px; flex-shrink: 0; }
+.karte p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.wahl button { min-height: 52px; min-width: 64px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
+.wahl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.wahl-info { font-size: 16px !important; }
+.start { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.start:disabled { opacity: .4; }
+.zweit { min-height: 52px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+.knopfreihe > * { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+td.summe, th.summe { font-weight: 700; }
+.teamname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.teamname i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.sieger { font-size: 24px !important; color: var(--fg) !important; font-weight: 700; }
+
+/* Listen und Listen-Editor */
+.listen { display: grid; gap: 8px; max-height: 300px; overflow: auto; }
+.listen button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
+.listen button small { font-weight: 400; font-size: 15px; opacity: .75; white-space: nowrap; }
+.listen button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.listen-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+.listen-knoepfe .zweit { flex: 1; min-width: 150px; font-size: 16px; }
+label.feldgruppe, .feldgruppe { display: grid; gap: 6px; }
+label.feldgruppe > span, .zwei span { font-weight: 700; font-size: 15px; color: var(--muted); }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.zwei label { display: grid; gap: 6px; }
+input[type=text], textarea { font: inherit; font-size: 18px; color: var(--fg); background: var(--panel2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
+input[type=text]:focus, textarea:focus { outline: none; border-color: var(--fg); }
+textarea { min-height: 220px; resize: vertical; line-height: 1.45; font-size: 17px; }
+.karte p.hinweis { font-size: 16px; }
+.karte p.hinweis b { color: var(--fg); }
+.karte p.fehler, .fehler { color: var(--rot) !important; }
+.code { text-align: center; font-weight: 700; font-size: clamp(44px, 11vw, 80px) !important; letter-spacing: .18em; color: var(--fg) !important; line-height: 1.1 !important; }
+input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; text-align: center; }
+.warn { color: var(--rot); border-color: var(--rot) !important; }
+.schicht.oben { z-index: 30; }
+@media (max-width: 520px) { .zwei { grid-template-columns: 1fr; } }
+</style>
+
+<div class="app" id="app">
+  <header class="kopf">
+    <a class="zurueck im-fluss" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+    <h1>Vokabelkanone</h1>
+    <span class="leer"></span>
+    <span class="zeit" id="zeit"></span>
+    <button class="kopf-knopf" id="pauseKnopf">Pause</button>
+    <button class="teilen-knopf" type="button" id="teilenKopf">Teilen</button>
+    <button class="kopf-knopf" id="neuKnopf">Neu</button>
+  </header>
+  <section class="seite">
+    <div class="dran-zeile"><i id="dranFarbe"></i><span id="dranName"></span><span class="kugeln"><b id="kugeln">0</b> Kugeln</span></div>
+    <div class="aufgabe" id="aufgabe" aria-live="polite"></div>
+    <div class="meldung" id="meldung"></div>
+    <div class="teams" id="teams"></div>
+  </section>
+  <div class="feld" id="feld"><canvas id="cv" aria-label="Spielfeld mit Wortkugeln"></canvas></div>
+</div>
+
+<div class="schicht" id="einstellungen">
+  <div class="karte">
+    <h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><ellipse cx="15" cy="13" rx="7.5" ry="5" fill="#2563eb"/><ellipse cx="31" cy="12" rx="7.5" ry="5" fill="#ea580c"/><ellipse cx="23" cy="22" rx="7.5" ry="5" fill="#7c3aed"/><path d="M24 40l5-12" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M15 42a9 9 0 0 1 18 0z" fill="#cbd5e1"/></svg>Vokabelkanone</h2>
+    <p>Tippe auf die Kugel mit der richtigen Übersetzung, bevor die Kugeln unten ankommen.</p>
+    <div class="gruppe"><span>Vokabelliste</span>
+      <div class="listen" id="listen"></div>
+      <div class="listen-knoepfe">
+        <button class="zweit" type="button" id="neueListe">+ Neue Liste</button>
+        <button class="zweit" type="button" id="listeBearbeiten">Liste bearbeiten</button>
+        <button class="zweit" type="button" id="codeLaden">Liste mit Code laden</button>
+      </div>
+      <p class="wahl-info" id="listenInfo"></p>
+    </div>
+    <div class="gruppe"><span>Richtung</span>
+      <div class="wahl" id="wahlRichtung">
+        <button data-v="hin" aria-pressed="true"></button>
+        <button data-v="her" aria-pressed="false"></button>
+        <button data-v="mix" aria-pressed="false">Gemischt</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Tempo</span>
+      <div class="wahl" id="wahlTempo">
+        <button data-v="langsam" aria-pressed="true">Langsam</button>
+        <button data-v="normal" aria-pressed="false">Normal</button>
+        <button data-v="schnell" aria-pressed="false">Schnell</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Zeit pro Runde</span>
+      <div class="wahl" id="wahlZeit">
+        <button data-v="120" aria-pressed="false">2 min</button>
+        <button data-v="180" aria-pressed="true">3 min</button>
+        <button data-v="300" aria-pressed="false">5 min</button>
+        <button data-v="0" aria-pressed="false">Bis unten</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Teams</span>
+      <div class="wahl" id="wahlTeams">
+        <button data-v="1" aria-pressed="true">Allein</button>
+        <button data-v="2" aria-pressed="false">2</button>
+        <button data-v="3" aria-pressed="false">3</button>
+        <button data-v="4" aria-pressed="false">4</button>
+      </div>
+      <p class="wahl-info" id="teamsInfo"></p>
+    </div>
+    <button class="start" id="startKnopf">Los geht’s</button>
+    <button class="teilen-knopf teilen-breit" type="button" id="teilenEinst">Mit dieser Liste an die Klasse schicken</button>
+  </div>
+</div>
+
+<div class="schicht halb oben" id="editor" hidden>
+  <div class="karte" role="dialog" aria-modal="true" aria-labelledby="eTitel">
+    <h2 id="eTitel">Neue Liste</h2>
+    <label class="feldgruppe"><span>Name der Liste</span>
+      <input type="text" id="eName" placeholder="z. B. Unit 3: My family" autocomplete="off" maxlength="60"></label>
+    <div class="zwei">
+      <label><span>Sprache links</span><input type="text" id="eA" placeholder="Deutsch" autocomplete="off" maxlength="20"></label>
+      <label><span>Sprache rechts</span><input type="text" id="eB" placeholder="Englisch" autocomplete="off" maxlength="20"></label>
+    </div>
+    <label class="feldgruppe"><span>Wörter, eins pro Zeile</span>
+      <textarea id="eText" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="der Hund = dog&#10;die Katze = cat&#10;das Pferd = horse"></textarea></label>
+    <p class="hinweis">Links und rechts mit <b>=</b> trennen, also <b>der Hund = dog</b>. Auch Tabulator (beim Einfügen aus Excel oder Word), Strichpunkt oder Gedankenstrich gehen. Die Liste gibt es dann auch in Vokabelfußball.</p>
+    <p class="hinweis" id="eInfo"></p>
+    <div class="knopfreihe">
+      <button class="zweit warn" type="button" id="eLoeschen">Liste löschen</button>
+      <button class="zweit" type="button" id="eAbbrechen">Abbrechen</button>
+      <button class="start" type="button" id="eSpeichern">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<div class="schicht halb oben" id="codeDialog" hidden>
+  <div class="karte" role="dialog" aria-modal="true" aria-labelledby="cTitel">
+    <h2 id="cTitel">Liste mit Code laden</h2>
+    <label class="feldgruppe"><span>Code eingeben</span>
+      <input type="text" id="cEingabe" class="codefeld" maxlength="7" placeholder="z. B. K7M4P" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+    <p class="hinweis">Den Code bekommst du von deiner Lehrkraft. Er funktioniert auch mit Listen aus Vokabelfußball.</p>
+    <p class="hinweis" id="cMeldung"></p>
+    <div class="knopfreihe">
+      <button class="zweit" type="button" id="cSchliessen">Schließen</button>
+      <button class="start" type="button" id="cLos">Laden</button>
+    </div>
+  </div>
+</div>
+
+<div class="schicht halb" id="pause" hidden>
+  <div class="karte">
+    <h2>Pause</h2>
+    <p>Die Kugeln warten, die Zeit steht.</p>
+    <div class="knopfreihe">
+      <button class="start" id="weiterKnopf">Weiter</button>
+      <button class="zweit" id="abbrechenKnopf">Runde beenden</button>
+    </div>
+  </div>
+</div>
+
+<div class="schicht halb" id="rundeEnde" hidden>
+  <div class="karte">
+    <h2 id="rundeEndeTitel"></h2>
+    <p id="rundeEndeText"></p>
+    <button class="start" id="naechsteKnopf"></button>
+  </div>
+</div>
+
+<div class="schicht" id="auswertung" hidden>
+  <div class="karte">
+    <h2 id="auswertungTitel">Auswertung</h2>
+    <p class="sieger" id="sieger"></p>
+    <div id="auswertungTabelle"></div>
+    <div class="knopfreihe">
+      <button class="start" id="nochmalKnopf">Nochmal</button>
+      <button class="zweit" id="einstellKnopf">Einstellungen</button>
+    </div>
+  </div>
+</div>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
+<script src="../gemeinsam/kanone-grafik.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var FARBEN = [
+    { name: 'Blau', f: '#3b82f6' }, { name: 'Orange', f: '#f97316' },
+    { name: 'Pink', f: '#ec4899' }, { name: 'Gelb', f: '#facc15' }
+  ];
+  // Kugelfarben: kräftig, weiße Schrift gut lesbar (auch auf dem Beamer)
+  var KUGELFARBEN = ['#2563eb', '#ea580c', '#7c3aed', '#0f766e', '#be185d', '#4d7c0f'];
+  var TEMPO = { langsam: 1 / 16, normal: 1 / 11, schnell: 1 / 7 }; // Reihen pro Sekunde (Wörter lesen dauert länger als Zahlen)
+  var REIHEN_SICHTBAR = 8, WURZEL3 = Math.sqrt(3), MIN_WOERTER = 4;
+  var EIGENE_KEY = 'vokabelfussball';             // eigene Listen teilen sich Vokabelfußball und Vokabelkanone
+  var EINST_KEY = 'klassenkit-vokabelkanone';
+  var REKORD_KEY = 'klassenkit-vokabelkanone-rekord';
+  var API = '../vokabelfussball/api.php';
+
+  // ---------- Beispiellisten (wie in Vokabelfußball; fest eingebaut, Bearbeiten legt eine Kopie an) ----------
+  function zeilen(txt) { return txt.trim().split('\n').map(function (z) { return z.split(' = '); }); }
+  var BEISPIELE = [
+    { id: 'b-schule', name: 'Englisch: In der Schule', a: 'Deutsch', b: 'Englisch', paare: zeilen('der Bleistift = pencil\nder Kuli = pen\ndas Heft = exercise book\ndie Schultasche = schoolbag\ndas Lineal = ruler\nder Radiergummi = rubber\nder Spitzer = pencil sharpener\ndie Schere = scissors\nder Kleber = glue\ndie Tafel = board\ndas Klassenzimmer = classroom\nder Lehrer, die Lehrerin = teacher\ndie Hausaufgaben = homework\ndas Wörterbuch = dictionary\nder Stundenplan = timetable\ndie Pause = break\ndas Schulfach = subject\nlernen = to learn\nschreiben = to write\nlesen = to read\nfragen = to ask\nantworten = to answer') },
+    { id: 'b-tiere', name: 'Englisch: Tiere', a: 'Deutsch', b: 'Englisch', paare: zeilen('der Hund = dog\ndie Katze = cat\ndas Pferd = horse\ndie Kuh = cow\ndas Schwein = pig\ndas Schaf = sheep\ndie Maus = mouse\nder Vogel = bird\nder Fisch = fish\ndas Kaninchen = rabbit\ndas Meerschweinchen = guinea pig\nder Elefant = elephant\ndie Schlange = snake\nder Frosch = frog\ndie Ente = duck\ndas Huhn = chicken\nder Bär = bear\nder Affe = monkey\ndie Biene = bee\nder Schmetterling = butterfly\ndie Schildkröte = turtle\nder Wellensittich = budgie') },
+    { id: 'b-verben', name: 'Englisch: Unregelmäßige Verben', a: 'Deutsch', b: 'Englisch', paare: zeilen('sein = be – was/were – been\nhaben = have – had – had\ngehen = go – went – gone\nsehen = see – saw – seen\nessen = eat – ate – eaten\ntrinken = drink – drank – drunk\nschreiben = write – wrote – written\nnehmen = take – took – taken\ngeben = give – gave – given\nkommen = come – came – come\nmachen = make – made – made\nfinden = find – found – found\nkaufen = buy – bought – bought\ndenken = think – thought – thought\nschwimmen = swim – swam – swum\nfliegen = fly – flew – flown\nsprechen = speak – spoke – spoken\nlesen = read – read – read\nschlafen = sleep – slept – slept\nlaufen, rennen = run – ran – run') },
+    { id: 'b-franz', name: 'Französisch: Farben und Zahlen', a: 'Deutsch', b: 'Französisch', paare: zeilen('rot = rouge\nblau = bleu\ngrün = vert\ngelb = jaune\nschwarz = noir\nweiß = blanc\ngrau = gris\nbraun = marron\nrosa = rose\nlila = violet\neins = un\nzwei = deux\ndrei = trois\nvier = quatre\nfünf = cinq\nsechs = six\nsieben = sept\nacht = huit\nneun = neuf\nzehn = dix') }
+  ];
+
+  // ---------- Eigene Listen: nur auf diesem Gerät, im selben Speicher wie Vokabelfußball ----------
+  function speicherLesen() { try { var g = JSON.parse(localStorage.getItem(EIGENE_KEY) || 'null'); return g && typeof g === 'object' ? g : null; } catch (e) { return null; } }
+  function eigeneLesen() { var g = speicherLesen(); return g && Array.isArray(g.eigene) ? g.eigene : []; }
+  function eigeneSchreiben(liste) {
+    var g = speicherLesen() || {};
+    g.eigene = liste;
+    if (!g.cfg) g.cfg = {}; // ohne cfg würde Vokabelfußball den Speicher nicht übernehmen
+    try { localStorage.setItem(EIGENE_KEY, JSON.stringify(g)); } catch (e) {}
+  }
+  var eigene = eigeneLesen();
+  function alleListen() { return eigene.concat(BEISPIELE); }
+  function istBeispiel(l) { return l.id.indexOf('b-') === 0; }
+  function liste() { var id = einst.liste; return alleListen().filter(function (l) { return l.id === id; })[0] || BEISPIELE[1]; }
+  function inhalt(l) { return JSON.stringify([l.name, l.a, l.b, l.paare]); }
+
+  // ---------- Einstellungen (gemerkt, aus dem Link oder Standard) ----------
+  var einst = { liste: 'b-tiere', richtung: 'hin', tempo: 'langsam', zeit: 180, teams: 1 };
+  try {
+    var gemerkt = JSON.parse(localStorage.getItem(EINST_KEY) || 'null');
+    if (gemerkt) ['liste', 'richtung', 'tempo', 'zeit'].forEach(function (k) { if (gemerkt[k] != null) einst[k] = gemerkt[k]; });
+  } catch (e) {}
+  function einstMerken() {
+    try { localStorage.setItem(EINST_KEY, JSON.stringify({ liste: einst.liste, richtung: einst.richtung, tempo: einst.tempo, zeit: einst.zeit })); } catch (e) {}
+  }
+  var linkCode = '';
+  (function ausLink() {
+    // Kurzer Link, damit der QR-Code gut scannbar bleibt: ?l=b-tiere oder ?c=K7M4P, dazu &r=her&t=normal&z=300
+    var q = new URLSearchParams(location.search);
+    var l = q.get('l');
+    if (l && BEISPIELE.some(function (b) { return b.id === l; })) einst.liste = l;
+    var c = (q.get('c') || '').toUpperCase().replace(/[^23456789A-Z]/g, '');
+    if (c.length === 5) linkCode = c;
+    if (['hin', 'her', 'mix'].indexOf(q.get('r')) >= 0) einst.richtung = q.get('r');
+    else if (l || c) einst.richtung = 'hin';
+    if (TEMPO[q.get('t')]) einst.tempo = q.get('t');
+    if (['0', '120', '180', '300'].indexOf(q.get('z')) >= 0) einst.zeit = +q.get('z');
+  })();
+
+  function wahlSetzen(id, wert) {
+    var knoepfe = $(id).querySelectorAll('button');
+    for (var i = 0; i < knoepfe.length; i++) knoepfe[i].setAttribute('aria-pressed', String(knoepfe[i].dataset.v === String(wert)));
+  }
+  var listenMeldung = '';
+  function einstZeigen() {
+    var l = liste();
+    if (l.id !== einst.liste) einst.liste = l.id;
+    var box = $('listen'); box.textContent = '';
+    alleListen().forEach(function (x) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.dataset.id = x.id;
+      b.setAttribute('aria-pressed', String(x.id === l.id));
+      b.innerHTML = '<span>' + esc(x.name) + '</span><small>' + x.paare.length + ' Wörter' + (istBeispiel(x) ? ' · Beispiel' : '') + '</small>';
+      box.appendChild(b);
+    });
+    $('listeBearbeiten').textContent = istBeispiel(l) ? 'Als eigene Liste kopieren' : 'Liste bearbeiten';
+    var zuWenig = l.paare.length < MIN_WOERTER;
+    $('listenInfo').innerHTML = listenMeldung || (zuWenig ? '<span class="fehler">Für die Vokabelkanone braucht die Liste mindestens ' + MIN_WOERTER + ' Wörter.</span>' : '');
+    var r = $('wahlRichtung').children;
+    r[0].textContent = l.a + ' → ' + l.b; r[1].textContent = l.b + ' → ' + l.a;
+    wahlSetzen('wahlRichtung', einst.richtung);
+    wahlSetzen('wahlTempo', einst.tempo);
+    wahlSetzen('wahlZeit', einst.zeit);
+    wahlSetzen('wahlTeams', einst.teams);
+    $('teamsInfo').textContent = einst.teams === 1
+      ? 'Allein spielen, z. B. auf dem eigenen Handy.'
+      : 'Die Teams spielen nacheinander je eine Runde mit denselben Kugeln. Die meisten Kugeln gewinnen.';
+    $('startKnopf').disabled = zuWenig;
+    einstMerken();
+  }
+  $('listen').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    einst.liste = b.dataset.id; listenMeldung = ''; einstZeigen();
+  });
+  [['wahlRichtung', 'richtung', false], ['wahlTempo', 'tempo', false], ['wahlZeit', 'zeit', true], ['wahlTeams', 'teams', true]].forEach(function (w) {
+    $(w[0]).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      einst[w[1]] = w[2] ? +b.dataset.v : b.dataset.v;
+      einstZeigen();
+    });
+  });
+
+  // ---------- Listen-Editor (wie Vokabelfußball) ----------
+  // Eingefügten Text in Wortpaare zerlegen. Getrennt wird beim ersten passenden Zeichen,
+  // damit z. B. "gehen = go – went – gone" heil bleibt.
+  function zerlegen(txt) {
+    var paare = [], fehler = [];
+    txt.split(/\r?\n/).forEach(function (roh) {
+      var z = roh.trim(); if (!z) return;
+      var teile = null, trenner = ['\t', '=', ';', ' – ', ' — ', ' - '];
+      for (var i = 0; i < trenner.length; i++) {
+        var p = z.indexOf(trenner[i]);
+        if (p > 0) { teile = [z.slice(0, p).trim(), z.slice(p + trenner[i].length).trim()]; break; }
+      }
+      if (teile && teile[0] && teile[1]) paare.push(teile); else fehler.push(z);
+    });
+    return { paare: paare, fehler: fehler };
+  }
+  var bearbeite = null;
+  function editorOeffnen(l, kopie) {
+    bearbeite = l && !kopie ? l.id : null;
+    $('eTitel').textContent = bearbeite ? 'Liste bearbeiten' : 'Neue Liste';
+    $('eName').value = l ? (kopie ? l.name + ' (Kopie)' : l.name) : '';
+    $('eA').value = l ? l.a : 'Deutsch'; $('eB').value = l ? l.b : 'Englisch';
+    $('eText').value = l ? l.paare.map(function (p) { return p.join(' = '); }).join('\n') : '';
+    $('eLoeschen').hidden = !bearbeite; delete $('eLoeschen').dataset.sicher; $('eLoeschen').textContent = 'Liste löschen';
+    editorInfo();
+    $('editor').hidden = false;
+  }
+  function editorInfo() {
+    var z = zerlegen($('eText').value), n = z.paare.length;
+    var t = '<b>' + n + '</b> ' + (n === 1 ? 'Wortpaar' : 'Wortpaare') + ' erkannt.';
+    if (z.fehler.length) t += ' <span class="fehler">' + (z.fehler.length === 1 ? 'Eine Zeile hat' : z.fehler.length + ' Zeilen haben') + ' kein Trennzeichen: ' + esc(z.fehler.slice(0, 3).join(', ')) + (z.fehler.length > 3 ? ' …' : '') + '</span>';
+    $('eInfo').innerHTML = t;
+    $('eSpeichern').disabled = !n;
+  }
+  $('eText').oninput = editorInfo;
+  $('neueListe').onclick = function () { editorOeffnen(null); };
+  $('listeBearbeiten').onclick = function () { var l = liste(); editorOeffnen(l, istBeispiel(l)); };
+  $('eAbbrechen').onclick = function () { $('editor').hidden = true; };
+  $('eSpeichern').onclick = function () {
+    var paare = zerlegen($('eText').value).paare; if (!paare.length) return;
+    var daten = { name: $('eName').value.trim() || 'Meine Liste', a: $('eA').value.trim() || 'Deutsch', b: $('eB').value.trim() || 'Englisch', paare: paare };
+    eigene = eigeneLesen();
+    var alt = bearbeite && eigene.filter(function (x) { return x.id === bearbeite; })[0];
+    if (alt) Object.assign(alt, daten);
+    else { var id = 'e-' + Date.now().toString(36); daten.id = id; eigene.push(daten); einst.liste = id; }
+    eigeneSchreiben(eigene);
+    $('editor').hidden = true; listenMeldung = ''; einstZeigen();
+  };
+  $('eLoeschen').onclick = function () {
+    if (!bearbeite) return;
+    var btn = $('eLoeschen');
+    if (!btn.dataset.sicher) { btn.dataset.sicher = '1'; btn.textContent = 'Wirklich löschen?'; return; }
+    eigene = eigeneLesen().filter(function (x) { return x.id !== bearbeite; });
+    eigeneSchreiben(eigene);
+    if (einst.liste === bearbeite) einst.liste = BEISPIELE[1].id;
+    $('editor').hidden = true; einstZeigen();
+  };
+
+  // ---------- Listen per Code (gleicher Server wie Vokabelfußball; nur Name, Sprachen und Wortpaare) ----------
+  function api(daten) {
+    if (window.VOKABEL_API) return window.VOKABEL_API(daten); // nur in der Vorschau
+    var anfrage = daten.action === 'laden'
+      ? fetch(API + '?action=laden&code=' + encodeURIComponent(daten.code), { cache: 'no-store' })
+      : fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+    return anfrage.then(function (res) {
+      return res.json().catch(function () { return null; });
+    }, function () { throw new Error('Keine Verbindung zum Server. Bitte Internetverbindung prüfen.'); }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'Der Server antwortet gerade nicht. Bitte später erneut versuchen.');
+      return j;
+    });
+  }
+  function listeMitCode(code) {
+    return api({ action: 'laden', code: code }).then(function (j) {
+      var x = j.liste;
+      var daten = { name: x.name, a: x.a, b: x.b, paare: x.paare, code: code };
+      daten.codeStand = inhalt(daten);
+      eigene = eigeneLesen();
+      var schon = eigene.filter(function (e) { return e.code === code; })[0];
+      if (schon) { Object.assign(schon, daten); einst.liste = schon.id; }
+      else { daten.id = 'e-' + Date.now().toString(36); eigene.push(daten); einst.liste = daten.id; }
+      eigeneSchreiben(eigene);
+    });
+  }
+  function codeMeldung(t, fehler) { $('cMeldung').textContent = t; $('cMeldung').className = 'hinweis' + (fehler ? ' fehler' : ''); }
+  function laden() {
+    var code = $('cEingabe').value.toUpperCase().replace(/[\s-]/g, '');
+    if (code.length !== 5) { codeMeldung('Der Code hat 5 Zeichen.', true); return; }
+    $('cLos').disabled = true; codeMeldung('Liste wird geladen …');
+    listeMitCode(code).then(function () {
+      $('codeDialog').hidden = true; listenMeldung = ''; einstZeigen();
+    }, function (e) { codeMeldung(e.message, true); }).then(function () { $('cLos').disabled = false; });
+  }
+  $('codeLaden').onclick = function () { $('cEingabe').value = ''; codeMeldung(''); $('cLos').disabled = false; $('codeDialog').hidden = false; setTimeout(function () { $('cEingabe').focus(); }, 50); };
+  $('cLos').onclick = laden;
+  $('cEingabe').onkeydown = function (e) { if (e.key === 'Enter') laden(); };
+  $('cEingabe').oninput = function () { codeMeldung(''); };
+  $('cSchliessen').onclick = function () { $('codeDialog').hidden = true; };
+
+  // Link mit ?c=CODE: Liste vom Server holen, bevor gespielt wird
+  if (linkCode) {
+    listenMeldung = 'Liste wird geladen …';
+    listeMitCode(linkCode).then(function () { listenMeldung = ''; einstZeigen(); },
+      function (e) { listenMeldung = '<span class="fehler">' + esc(e.message) + '</span>'; einstZeigen(); });
+  }
+
+  // ---------- Teilen: Link trägt Liste (Beispiel-Name oder 5-stelliger Code) und Richtung ----------
+  function teilen() {
+    var l = liste();
+    var basis = location.href.split('#')[0].split('?')[0];
+    var rest = (einst.richtung !== 'hin' ? '&r=' + einst.richtung : '') + (einst.tempo !== 'langsam' ? '&t=' + einst.tempo : '') + (einst.zeit !== 180 ? '&z=' + einst.zeit : '');
+    var richtung = einst.richtung === 'hin' ? l.a + ' → ' + l.b : einst.richtung === 'her' ? l.b + ' → ' + l.a : l.a + ' und ' + l.b + ' gemischt';
+    var hinweis = 'Scannen und allein auf dem eigenen Gerät spielen: „' + l.name + '“, ' + richtung + '. Die Einstellungen lassen sich dort noch ändern.';
+    if (istBeispiel(l)) { teilenZeigen('Vokabelkanone', basis + '?l=' + l.id + rest, hinweis); return; }
+    var fertig = function (code) { teilenZeigen('Vokabelkanone', basis + '?c=' + code + rest, hinweis + ' Listen-Code: ' + code); };
+    if (l.code && l.codeStand === inhalt(l)) { fertig(l.code); return; }
+    listenMeldung = 'Liste wird zum Teilen gespeichert …'; einstZeigen();
+    api({ action: 'teilen', name: l.name, a: l.a, b: l.b, paare: l.paare }).then(function (j) {
+      eigene = eigeneLesen();
+      var x = eigene.filter(function (e) { return e.id === l.id; })[0] || l;
+      x.code = j.code; x.codeStand = inhalt(x);
+      eigeneSchreiben(eigene);
+      listenMeldung = ''; einstZeigen();
+      fertig(j.code);
+    }, function (e) {
+      listenMeldung = '<span class="fehler">' + esc(e.message) + '</span>'; einstZeigen();
+      if (!$('einstellungen').hidden) return;
+      $('meldung').innerHTML = '<span class="schlecht">' + esc(e.message) + '</span>';
+      document.dispatchEvent(new CustomEvent('teilenzu'));
+    });
+  }
+  $('teilenEinst').onclick = teilen;
+  $('teilenKopf').onclick = function () { if (zustand !== 'ende' && zustand !== 'aus') pausieren(); teilen(); };
+
+  // ---------- Zufall ----------
+  function zz(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  // Kugeln: für alle Teams derselbe Aufbau (gleiche Startzahl je Spiel)
+  var spielSamen = 1;
+  function samenZufall(samen) {
+    var s = samen >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0; var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- Wörter ----------
+  // Jede Kugel trägt ein Wort (text); oben gefragt wird das Gegenstück (frage).
+  var spielListe = null;
+  function wortMachen(z, links) {
+    var l = spielListe, n = l.paare.length;
+    var i = Math.floor(z() * n);
+    if (links && links.i === i && n > 1) i = (i + 1 + Math.floor(z() * (n - 1))) % n; // nicht zweimal dasselbe Wort nebeneinander
+    var hin = einst.richtung === 'hin' || (einst.richtung === 'mix' && z() < 0.5);
+    var p = l.paare[i];
+    return hin ? { i: i, frage: p[0], text: p[1], nach: l.b } : { i: i, frage: p[1], text: p[0], nach: l.a };
+  }
+  function passt(k, a) { return k.frage === a.frage || k.text === a.text; }
+
+  // ---------- Spiel ----------
+  var spiel = null;        // { teams: [...], dran }
+  var zustand = 'aus';     // aus | zielen | schuss | rueckmeldung | pause | ende
+  var vorPause = 'zielen';
+  var kugeln = [], karte = {}, minReihe = 0, fall = 0, strafe = 0, spalten = 6;
+  var aufgabe = null, letzteFrage = '', restzeit = 0, spielzeit = 0, wartenBis = 0, jetzt = 0;
+  var schuss = null, partikel = [], blinken = null, kanone = { w: 0, ziel: 0, seit: 9 };
+
+  function team() { return spiel.teams[spiel.dran]; }
+  function ungerade(r) { return ((r % 2) + 2) % 2 === 1; }
+  function schluessel(r, c) { return r + ',' + c; }
+
+  function reiheAnlegen(r) {
+    var z = samenZufall(spielSamen * 7919 + (r + 1000) * 104729);
+    var n = ungerade(r) ? spalten - 1 : spalten, links = null;
+    for (var c = 0; c < n; c++) {
+      var w = wortMachen(z, links); links = w;
+      var k = { r: r, c: c, text: w.text, frage: w.frage, nach: w.nach, farbe: KUGELFARBEN[Math.floor(z() * KUGELFARBEN.length)], wackel: 0 };
+      kugeln.push(k); karte[schluessel(r, c)] = k;
+    }
+    if (r < minReihe) minReihe = r;
+  }
+
+  function spielStarten() {
+    var l = liste();
+    if (l.paare.length < MIN_WOERTER) return;
+    spielListe = l;
+    spiel = { teams: [], dran: 0 };
+    spielSamen = zz(1, 1e9);
+    for (var i = 0; i < einst.teams; i++) {
+      spiel.teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + FARBEN[i].name, farbe: FARBEN[i].f, kugeln: 0, richtig: 0, falsch: 0, grund: '' });
+    }
+    ['einstellungen', 'auswertung', 'rundeEnde', 'pause'].forEach(function (id) { $(id).hidden = true; });
+    rundeStarten();
+  }
+
+  function rundeStarten() {
+    groesse();
+    // Breite Kugeln für Wörter: etwa 125 px pro Kugel, 4 bis 8 nebeneinander (Handy 4, iPad quer 6)
+    spalten = Math.max(4, Math.min(8, Math.floor(feldB / 125)));
+    groesse();
+    kugeln = []; karte = {}; minReihe = 0; fall = 0; strafe = 0;
+    var start = Math.max(4, Math.floor((gefahrY - oben) * 0.42 / reiheH));
+    for (var r = 0; r < start; r++) reiheAnlegen(r);
+    nachfuellen();
+    partikel = []; schuss = null; blinken = null; aufgabe = null; letzteFrage = '';
+    kanone.w = kanone.ziel = 0; kanone.seit = 9;
+    restzeit = einst.zeit; spielzeit = 0;
+    $('meldung').innerHTML = einst.teams > 1 ? '<b>' + team().name + '</b> ist dran.' : 'Tippe auf die Kugel mit der Übersetzung.';
+    zustand = 'zielen';
+    neueAufgabe();
+    kopfZeigen();
+    schleifeStarten();
+  }
+
+  function nachfuellen() {
+    // oben immer eine Reihe in Reserve, damit von oben neue Kugeln hereinrutschen
+    while (minReihe + fall > -1) reiheAnlegen(minReihe - 1);
+  }
+
+  function sichtbar(k) { return k.r + fall >= -0.05; }
+
+  function neueAufgabe() {
+    var kand = [], summe = 0;
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (!sichtbar(k)) continue;
+      if (k.frage === letzteFrage && kugeln.length > 3) continue;
+      var g = Math.pow(k.r + fall + 1.5, 1.6); // untere Kugeln häufiger dran
+      kand.push([k, g]); summe += g;
+    }
+    if (!kand.length) { aufgabe = null; $('aufgabe').innerHTML = '…'; return; }
+    var x = Math.random() * summe, gew = kand[0][0];
+    for (var j = 0; j < kand.length; j++) { x -= kand[j][1]; if (x <= 0) { gew = kand[j][0]; break; } }
+    aufgabe = { frage: gew.frage, text: gew.text, nach: gew.nach };
+    letzteFrage = gew.frage;
+    aufgabeZeigen(esc(aufgabe.frage) + '<span class="sprache">auf ' + esc(aufgabe.nach) + '</span>');
+  }
+
+  // Wort so groß wie möglich, lange Wörter werden kleiner statt abgeschnitten
+  function aufgabeZeigen(html) {
+    var el = $('aufgabe');
+    el.style.fontSize = '';
+    el.innerHTML = '<span>' + html + '</span>';
+    var innen = el.firstChild, fs = parseFloat(getComputedStyle(el).fontSize);
+    while (innen.offsetWidth > el.clientWidth - 20 && fs > 16) { fs -= 2; el.style.fontSize = fs + 'px'; }
+  }
+  function kopfZeigen() {
+    var t = team();
+    $('dranFarbe').style.background = t.farbe;
+    $('dranFarbe').hidden = einst.teams === 1;
+    $('dranName').textContent = einst.teams === 1 ? '' : t.name;
+    $('kugeln').textContent = t.kugeln;
+    zeitZeigen();
+    var h = '';
+    if (einst.teams > 1) spiel.teams.forEach(function (tm, i) {
+      h += '<div' + (i === spiel.dran ? ' class="dran"' : '') + '><i style="background:' + tm.farbe + '"></i>' + tm.name + '<span>' + (i <= spiel.dran ? tm.kugeln : '–') + '</span></div>';
+    });
+    $('teams').innerHTML = h;
+  }
+  function zeitZeigen() {
+    var z = $('zeit');
+    if (!einst.zeit) { z.textContent = ''; return; }
+    var s = Math.max(0, Math.ceil(restzeit));
+    z.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    z.classList.toggle('knapp', s <= 15);
+  }
+
+  // ---------- Maße ----------
+  // Die Kugeln sind breiter als hoch (rx > ry), damit Wörter Platz haben. Das Wabenmuster bleibt
+  // erhalten: Reihenabstand ry·√3, jede zweite Reihe um rx versetzt.
+  var cv = $('cv'), ctx = cv.getContext('2d'), feldB = 300, feldH = 400, dpr = 1;
+  var rx = 40, ry = 25, reiheH = 43, x0 = 0, oben = 6, gefahrY = 300;
+  function hoehenTeiler() { return 2 + REIHEN_SICHTBAR * WURZEL3 + 4.6; }
+  function groesse() {
+    var f = $('feld');
+    feldB = Math.max(200, f.clientWidth); feldH = Math.max(200, f.clientHeight);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(feldB * dpr); cv.height = Math.round(feldH * dpr);
+    cv.style.width = feldB + 'px'; cv.style.height = feldH + 'px';
+    rx = feldB / (2 * spalten + 0.4);
+    ry = Math.min(rx * 0.7, (feldH - oben) / hoehenTeiler());
+    reiheH = ry * WURZEL3;
+    x0 = (feldB - 2 * rx * spalten) / 2;
+    gefahrY = feldH - 4.4 * ry;
+    schriftCache = {};
+    KanoneGrafik.leeren();
+    farbenLesen();
+    var auf = $('aufgabe').firstChild; if (auf && auf.nodeType === 1) aufgabeZeigen(auf.innerHTML);
+    zeichnen();
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { groesse(); }).observe($('feld'));
+  else window.addEventListener('resize', groesse);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { schriftCache = {}; zeichnen(); });
+
+  function kx(k) { return x0 + rx + k.c * 2 * rx + (ungerade(k.r) ? rx : 0); }
+  function ky(k) { return oben + ry + (k.r + fall) * reiheH; }
+
+  // ---------- Wörter in die Kugel setzen: 1 bis 3 Zeilen, so groß wie möglich ----------
+  var schriftCache = {};
+  var SCHRIFT = '"Atkinson Hyperlegible", system-ui, sans-serif';
+  function breite(t) { return ctx.measureText(t).width; }
+  function wortSatz(text) {
+    var c = schriftCache[text]; if (c) return c;
+    ctx.font = '700 100px ' + SCHRIFT;
+    var B = rx * 1.68, H = ry * 1.5, max = Math.min(ry * 0.78, 30);
+    var woerter = [], best = null;
+    // Gedankenstriche bleiben am Wort davor („go –“ / „went –“ / „gone“), damit keine Zeile mit – beginnt
+    text.split(/\s+/).filter(Boolean).forEach(function (w) {
+      if (/^[–—-]$/.test(w) && woerter.length) woerter[woerter.length - 1] += ' ' + w; else woerter.push(w);
+    });
+    function pruefe(zeilen) {
+      var w = 0; zeilen.forEach(function (z) { w = Math.max(w, breite(z)); });
+      // In der Ellipse ist oben und unten weniger Platz: mehrere Zeilen etwas schmaler rechnen
+      var bZeile = B * (zeilen.length === 1 ? 1 : zeilen.length === 2 ? 0.9 : 0.8);
+      var fs = Math.min(max, bZeile / w * 100, H / (zeilen.length * 1.08));
+      if (!best || fs > best.fs * (1 + 0.12 * (zeilen.length - best.zeilen.length))) best = { fs: fs, zeilen: zeilen };
+    }
+    pruefe([woerter.join(' ')]);
+    for (var i = 1; i < woerter.length; i++) {
+      pruefe([woerter.slice(0, i).join(' '), woerter.slice(i).join(' ')]);
+      for (var j = i + 1; j < woerter.length; j++) pruefe([woerter.slice(0, i).join(' '), woerter.slice(i, j).join(' '), woerter.slice(j).join(' ')]);
+    }
+    schriftCache[text] = best;
+    return best;
+  }
+
+  // ---------- Schleife ----------
+  var laeuft = false, letzteZeit = 0;
+  function schleifeStarten() {
+    if (laeuft) return;
+    laeuft = true; letzteZeit = performance.now();
+    requestAnimationFrame(schritt);
+  }
+  function schritt(t) {
+    if (zustand === 'aus' || zustand === 'pause' || zustand === 'ende') { laeuft = false; zeichnen(); return; }
+    var dt = Math.min(0.05, (t - letzteZeit) / 1000); letzteZeit = t; jetzt = t / 1000;
+    aktualisieren(dt);
+    zeichnen();
+    if (zustand === 'ende') { laeuft = false; return; }
+    requestAnimationFrame(schritt);
+  }
+
+  function untersteKugel() {
+    var m = -Infinity;
+    for (var i = 0; i < kugeln.length; i++) if (kugeln[i].r > m) m = kugeln[i].r;
+    return m;
+  }
+
+  function aktualisieren(dt) {
+    spielzeit += dt;
+    if (einst.zeit) {
+      var vorher = Math.ceil(restzeit);
+      restzeit -= dt;
+      if (Math.ceil(restzeit) !== vorher) zeitZeigen();
+      if (restzeit <= 0) { rundeEnde('zeit'); return; }
+    }
+    // Sinken: wird mit der Zeit etwas schneller. Ist unten viel frei, rutscht Nachschub zügig nach.
+    var tempo = TEMPO[einst.tempo] * (1 + spielzeit / 240);
+    var unten = untersteKugel();
+    if (unten === -Infinity || oben + ry + (unten + fall) * reiheH < feldH * 0.38) tempo = Math.max(tempo, 1.5);
+    var plus = tempo * dt;
+    if (strafe > 0) { var s = Math.min(strafe, dt * 2.2); strafe -= s; plus += s; }
+    fall += plus;
+    nachfuellen();
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (k.wackel > 0) k.wackel = Math.max(0, k.wackel - dt);
+      if (ky(k) + ry > gefahrY) { rundeEnde('unten'); return; }
+    }
+    // Kanone dreht sich weich zum Ziel
+    kanone.w += (kanone.ziel - kanone.w) * Math.min(1, dt * 18);
+    kanone.seit += dt;
+    // Schuss
+    if (schuss) {
+      schuss.p += dt / schuss.dauer;
+      if (schuss.p >= 1) treffer();
+    }
+    // Partikel
+    for (var j = partikel.length - 1; j >= 0; j--) {
+      var p = partikel[j]; p.t += dt;
+      if (p.t >= p.leben) { partikel.splice(j, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt * (ry / 30);
+    }
+    if (blinken && jetzt > blinken.bis) blinken = null;
+    if (zustand === 'rueckmeldung' && jetzt >= wartenBis) {
+      zustand = 'zielen';
+      neueAufgabe();
+    }
+    if (zustand === 'zielen' && !aufgabe) neueAufgabe();
+  }
+
+  // ---------- Tippen ----------
+  cv.addEventListener('pointerdown', function (e) {
+    if (zustand !== 'zielen' || !aufgabe) return;
+    var b = cv.getBoundingClientRect();
+    var x = e.clientX - b.left, y = e.clientY - b.top, best = null, bd = Infinity;
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i];
+      if (ky(k) < oben) continue;
+      var d = Math.hypot((kx(k) - x) / rx, (ky(k) - y) / ry);
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (!best || bd > 1.15) return;
+    e.preventDefault();
+    var px = feldB / 2, py = feldH - 1.2 * ry;
+    var w = Math.atan2(kx(best) - px, py - ky(best));
+    kanone.ziel = Math.max(-1.35, Math.min(1.35, w));
+    var dist = Math.hypot(kx(best) - px, ky(best) - py);
+    schuss = { k: best, p: 0, dauer: Math.max(0.16, Math.min(0.38, dist / (feldH * 2.6))), richtig: passt(best, aufgabe) };
+    kanone.seit = 0;
+    zustand = 'schuss';
+  });
+
+  function entfernen(k) {
+    var i = kugeln.indexOf(k); if (i >= 0) kugeln.splice(i, 1);
+    delete karte[schluessel(k.r, k.c)];
+  }
+  function nachbarn(k) {
+    var r = k.r, c = k.c, liste = [[r, c - 1], [r, c + 1]];
+    var d = ungerade(r) ? [c, c + 1] : [c - 1, c];
+    liste.push([r - 1, d[0]], [r - 1, d[1]], [r + 1, d[0]], [r + 1, d[1]]);
+    var out = [];
+    liste.forEach(function (p) { var n = karte[schluessel(p[0], p[1])]; if (n) out.push(n); });
+    return out;
+  }
+  function platzen(k, verzoegert) {
+    var x = kx(k), y = ky(k);
+    for (var i = 0; i < 7; i++) {
+      var w = Math.random() * Math.PI * 2, v = ry * (5 + Math.random() * 5);
+      partikel.push({ x: x, y: y, vx: Math.cos(w) * v, vy: Math.sin(w) * v - ry * 3, t: -verzoegert, leben: 0.42, farbe: k.farbe, r: ry * (0.24 + Math.random() * 0.16) });
+    }
+    partikel.push({ ring: true, x: x, y: y, vx: 0, vy: 0, t: -verzoegert, leben: 0.3, farbe: k.farbe, r: 1 });
+  }
+
+  function treffer() {
+    var k = schuss.k, t = team(), a = aufgabe;
+    var richtig = schuss.richtig;
+    schuss = null;
+    if (kugeln.indexOf(k) < 0) richtig = false; // Kugel war schon weg (kommt praktisch nicht vor)
+    if (richtig) {
+      var weg = [k].concat(nachbarn(k));
+      weg.forEach(function (n, i) { platzen(n, i ? 0.06 : 0); entfernen(n); });
+      t.kugeln += weg.length; t.richtig++;
+      $('kugeln').textContent = t.kugeln;
+      $('meldung').innerHTML = '<span class="gut">Richtig!</span> ' + esc(a.frage) + ' = <b>' + esc(k.text) + '</b> &nbsp;+' + weg.length + ' Kugeln';
+      wartenBis = jetzt + 0.45;
+      if (einst.teams > 1) kopfZeigen();
+    } else {
+      k.wackel = 0.5;
+      t.falsch++;
+      var ziele = kugeln.filter(function (n) { return passt(n, a); });
+      blinken = { kugeln: ziele, bis: jetzt + 2 };
+      strafe += 0.6;
+      $('meldung').innerHTML = '<span class="schlecht">Leider nicht.</span> ' + esc(a.frage) + ' = <b>' + esc(a.text) + '</b>, nicht „' + esc(k.text) + '“. Die Kugeln sacken ab.';
+      wartenBis = jetzt + 2;
+    }
+    zustand = 'rueckmeldung';
+    aufgabe = null;
+    aufgabeZeigen(esc(a.frage) + '<span class="gleich"> = ' + esc(richtig ? k.text : a.text) + '</span>');
+  }
+
+  // ---------- Zeichnen ----------
+  var F = {};
+  function farbenLesen() {
+    var hell = document.documentElement.getAttribute('data-thema') === 'hell';
+    F = hell
+      ? { hell: true, feld: '#ffffff', rand: '#c4ccd5', linie: '#94a3b8', gefahr: '#dc2626', kanone: '#334155', rohr: '#1e293b', kugel: '#11161c', ring: '#15803d' }
+      : { hell: false, feld: '#141a21', rand: '#2c333d', linie: '#4b5563', gefahr: '#ef4444', kanone: '#cbd5e1', rohr: '#e2e8f0', kugel: '#f8fafc', ring: '#4ade80' };
+  }
+  document.addEventListener('themawechsel', function () { KanoneGrafik.leeren(); farbenLesen(); zeichnen(); });
+
+  function zeichnen() {
+    var hell = F.hell;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    KanoneGrafik.hintergrund(ctx, feldB, feldH, gefahrY, dpr, hell);
+    if (zustand === 'aus') return;
+
+    // Gefahrenlinie: rot, wenn die Kugeln nah dran sind
+    var unten = untersteKugel(), nah = unten !== -Infinity && oben + ry + (unten + fall) * reiheH + ry > gefahrY - reiheH * 1.6;
+    ctx.save();
+    ctx.strokeStyle = nah ? F.gefahr : F.linie; ctx.lineWidth = nah ? 4 : 2;
+    ctx.setLineDash([ry * 0.5, ry * 0.4]);
+    ctx.beginPath(); ctx.moveTo(0, gefahrY); ctx.lineTo(feldB, gefahrY); ctx.stroke();
+    ctx.restore();
+
+    // Kugeln mit Wörtern
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (var i = 0; i < kugeln.length; i++) {
+      var k = kugeln[i], y = ky(k);
+      if (y < -ry) continue;
+      var x = kx(k);
+      if (k.wackel > 0) x += Math.sin(k.wackel * 60) * rx * 0.12;
+      KanoneGrafik.kugel(ctx, x, y, rx, ry, k.farbe, dpr);
+      if (k.wackel > 0) { ctx.strokeStyle = F.gefahr; ctx.lineWidth = ry * 0.18; ctx.beginPath(); ctx.ellipse(x, y, rx * 0.96, ry * 0.94, 0, 0, Math.PI * 2); ctx.stroke(); }
+      var satz = wortSatz(k.text), n = satz.zeilen.length, zh = satz.fs * 1.08;
+      ctx.font = '700 ' + satz.fs.toFixed(1) + 'px ' + SCHRIFT;
+      for (var z = 0; z < n; z++) KanoneGrafik.kugelText(ctx, satz.zeilen[z], x, y + (z - (n - 1) / 2) * zh + satz.fs * 0.05, satz.fs);
+    }
+    // Richtige Kugeln nach einem Fehler zeigen
+    if (blinken) {
+      var a = 0.55 + 0.45 * Math.sin(jetzt * 12);
+      ctx.strokeStyle = F.ring; ctx.lineWidth = ry * 0.26; ctx.globalAlpha = a;
+      blinken.kugeln.forEach(function (b) {
+        if (kugeln.indexOf(b) < 0) return;
+        ctx.beginPath(); ctx.ellipse(kx(b), ky(b), rx * 1.06, ry * 1.1, 0, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+    // Partikel
+    for (var j = 0; j < partikel.length; j++) {
+      var p = partikel[j]; if (p.t < 0) continue;
+      var q = p.t / p.leben;
+      ctx.globalAlpha = 1 - q;
+      if (p.ring) {
+        ctx.strokeStyle = p.farbe; ctx.lineWidth = ry * 0.2;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, rx * (1 + q * 0.6), ry * (1 + q * 0.9), 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = p.farbe;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 - q * 0.6), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Kanone (dreht sich nur), Geschoss fliegt aus der Mündung
+    var rad = ry * 1.05, px = feldB / 2, py = feldH - 1.25 * rad;
+    if (schuss) {
+      var m = KanoneGrafik.muendung(px, py, rad, kanone.w);
+      var p2 = Math.min(1, schuss.p), zx = kx(schuss.k), zy = ky(schuss.k);
+      KanoneGrafik.geschoss(ctx, m.x + (zx - m.x) * p2, m.y + (zy - m.y) * p2, rad * 0.34, zx - m.x, zy - m.y, hell);
+    }
+    KanoneGrafik.kanone(ctx, px, py, rad, kanone.w, {
+      hell: hell, akzent: spiel ? team().farbe : '#22c55e',
+      rueck: Math.max(0, 1 - kanone.seit / 0.22), blitz: Math.max(0, 1 - kanone.seit / 0.13)
+    });
+  }
+
+  // ---------- Pause ----------
+  function pausieren() {
+    if (zustand === 'aus' || zustand === 'ende' || zustand === 'pause') return;
+    vorPause = zustand; zustand = 'pause';
+  }
+  $('pauseKnopf').onclick = function () { if (zustand === 'aus' || zustand === 'ende') return; pausieren(); $('pause').hidden = false; };
+  $('weiterKnopf').onclick = function () { $('pause').hidden = true; fortsetzen(); };
+  $('abbrechenKnopf').onclick = function () { $('pause').hidden = true; zustand = vorPause; rundeEnde('abbruch'); };
+  function fortsetzen() { if (zustand !== 'pause') return; zustand = vorPause; schleifeStarten(); }
+  document.addEventListener('teilenzu', function () { if ($('pause').hidden && $('einstellungen').hidden) fortsetzen(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && zustand !== 'aus' && zustand !== 'ende' && zustand !== 'pause') { pausieren(); $('pause').hidden = false; }
+  });
+  $('neuKnopf').onclick = function () { pausieren(); einstZeigen(); $('einstellungen').hidden = false; };
+
+  // ---------- Rundenende und Auswertung ----------
+  function rundeEnde(grund) {
+    if (zustand === 'ende') return;
+    zustand = 'ende'; schuss = null; blinken = null;
+    var t = team(); t.grund = grund;
+    zeitZeigen(); kopfZeigen(); zeichnen();
+    var text = grund === 'zeit' ? 'Die Zeit ist um.' : grund === 'unten' ? 'Die Kugeln sind unten angekommen.' : 'Runde beendet.';
+    if (spiel.dran < spiel.teams.length - 1) {
+      var n = spiel.teams[spiel.dran + 1];
+      $('rundeEndeTitel').textContent = t.name + ': ' + t.kugeln + ' Kugeln';
+      $('rundeEndeText').textContent = text + ' ' + t.richtig + ' richtig, ' + t.falsch + ' falsch. Als Nächstes ist ' + n.name + ' dran.';
+      $('naechsteKnopf').textContent = n.name + ' startet';
+      $('rundeEnde').hidden = false;
+    } else {
+      auswerten(text);
+    }
+  }
+  $('naechsteKnopf').onclick = function () { $('rundeEnde').hidden = true; spiel.dran++; rundeStarten(); };
+
+  function rekordSchluessel() { return [spielListe.code || spielListe.id, einst.richtung, einst.tempo, einst.zeit].join('|'); }
+  function auswerten(text) {
+    var teams = spiel.teams, h;
+    if (teams.length === 1) {
+      var t = teams[0], rekorde = {}, alt = 0;
+      try { rekorde = JSON.parse(localStorage.getItem(REKORD_KEY) || '{}'); } catch (e) { rekorde = {}; }
+      alt = rekorde[rekordSchluessel()] || 0;
+      if (t.kugeln > alt) { rekorde[rekordSchluessel()] = t.kugeln; try { localStorage.setItem(REKORD_KEY, JSON.stringify(rekorde)); } catch (e) {} }
+      $('auswertungTitel').textContent = text;
+      $('sieger').textContent = t.kugeln + ' Kugeln abgeschossen' + (t.kugeln > alt && alt > 0 ? ': neuer Rekord!' : '');
+      h = '<p>' + t.richtig + ' richtig, ' + t.falsch + ' falsch.' + (alt && t.kugeln <= alt ? ' Dein Rekord mit dieser Liste: ' + alt + ' Kugeln.' : '') + '</p>';
+    } else {
+      var best = Math.max.apply(null, teams.map(function (x) { return x.kugeln; }));
+      var sieger = teams.filter(function (x) { return x.kugeln === best; });
+      $('auswertungTitel').textContent = 'Auswertung';
+      $('sieger').textContent = sieger.length > 1 ? 'Unentschieden: ' + sieger.map(function (x) { return x.name; }).join(' und ') : sieger[0].name + ' gewinnt!';
+      h = '<table><tr><th>Team</th><th class="summe">Kugeln</th><th>Richtig</th><th>Falsch</th></tr>';
+      teams.forEach(function (x) {
+        h += '<tr><td><span class="teamname"><i style="background:' + x.farbe + '"></i>' + x.name + '</span></td><td class="summe">' + x.kugeln + '</td><td>' + x.richtig + '</td><td>' + x.falsch + '</td></tr>';
+      });
+      h += '</table>';
+    }
+    $('auswertungTabelle').innerHTML = h;
+    $('auswertung').hidden = false;
+  }
+  $('nochmalKnopf').onclick = spielStarten;
+  $('einstellKnopf').onclick = function () { $('auswertung').hidden = true; zustand = 'aus'; zeichnen(); einstZeigen(); $('einstellungen').hidden = false; };
+  $('startKnopf').onclick = spielStarten;
+
+  einstZeigen();
+  farbenLesen();
+  groesse();
+})();
+</script>
+</html>
