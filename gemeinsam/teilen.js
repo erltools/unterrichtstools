@@ -1,6 +1,8 @@
 /* Gemeinsamer Teilen-Knopf (Link + QR-Code) für Spiele, die Schüler selbst ausprobieren können.
    Braucht ../gemeinsam/qrcode.js und ../gemeinsam/teilen.css. Jeder Knopf mit data-teilen="Titel"
-   öffnet das Fenster. Geteilt wird die Seite ohne #-Teil und ohne ?-Teil. */
+   öffnet das Fenster. Geteilt wird die Seite ohne #-Teil und ohne ?-Teil, außer der Knopf hat
+   data-teilen-link="…" (z. B. Link mit Einstellungen). Aus dem Code: teilenZeigen(titel, url, hinweis).
+   Beim Schließen feuert document das Ereignis 'teilenzu' (z. B. um ein pausiertes Spiel fortzusetzen). */
 (function () {
   var SYMBOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 11v8.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>';
   var fenster, link = '', name = '';
@@ -24,15 +26,20 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !fenster.hidden) zu(); });
   }
-  function zu() { fenster.hidden = true; }
+  function zu() {
+    if (fenster.hidden) return;
+    fenster.hidden = true;
+    document.dispatchEvent(new CustomEvent('teilenzu'));
+  }
 
-  function zeige(titel) {
+  function zeige(titel, url, hinweis) {
     if (!fenster) baue();
-    link = location.href.split('#')[0].split('?')[0]; name = titel;
+    link = url || location.href.split('#')[0].split('?')[0]; name = titel || document.title;
+    fenster.querySelector('.hinweis').textContent = hinweis || 'QR-Code scannen oder Link schicken';
     var svg = '';
     try { var qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(link)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
     catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
-    fenster.querySelector('h2').textContent = titel;
+    fenster.querySelector('h2').textContent = name;
     fenster.querySelector('.qr').innerHTML = svg;
     fenster.querySelector('.url').textContent = link.replace(/^https?:\/\//, '');
     fenster.querySelector('[data-t="kopieren"]').textContent = 'Link kopieren';
@@ -61,7 +68,7 @@
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-teilen]');
-    if (b) { e.preventDefault(); zeige(b.dataset.teilen || document.title); }
+    if (b) { e.preventDefault(); zeige(b.dataset.teilen, b.dataset.teilenLink ? new URL(b.dataset.teilenLink, location.href).href : ''); }
   });
   window.teilenZeigen = zeige;
 })();
