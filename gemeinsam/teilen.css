@@ -1,0 +1,31 @@
+/* Gemeinsamer Teilen-Knopf für Spiele, die Schüler selbst am Handy ausprobieren können.
+   Einbinden (zusätzlich ../gemeinsam/qrcode.js und ../gemeinsam/teilen.js):
+   <link rel="stylesheet" href="../gemeinsam/teilen.css">
+   <button class="teilen-knopf" type="button" data-teilen="Spielname">Teilen</button>
+   teilen.js setzt das Symbol davor und öffnet beim Tippen das QR-Fenster mit Link. */
+.teilen-knopf {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+  font: inherit; font-size: 16px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer;
+  color: var(--muted, #9aa4b1); background: transparent; border: 2px solid var(--line, #2c333d); border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.teilen-knopf svg { width: 20px; height: 20px; flex-shrink: 0; }
+.teilen-knopf:hover, .teilen-knopf:focus-visible { color: var(--fg, #f3f5f7); border-color: var(--fg, #f3f5f7); }
+.teilen-knopf:focus-visible { outline: 3px solid var(--fg, #f3f5f7); outline-offset: 2px; }
+
+/* QR-Fenster: immer dunkel mit weißem QR-Feld, damit es am Beamer gut scannbar ist. */
+.teilen-fenster { position: fixed; inset: 0; z-index: 100; background: rgba(5,7,10,.94); color: #f3f5f7;
+  display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top,0px)) 16px 16px; box-sizing: border-box; overflow: auto;
+  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif; -webkit-user-select: text; user-select: text; }
+.teilen-fenster[hidden] { display: none; }
+.teilen-fenster .inhalt { display: grid; gap: 16px; justify-items: center; text-align: center; max-width: 92vw; }
+.teilen-fenster h2 { margin: 0; font-size: clamp(24px, 4vw, 36px); }
+.teilen-fenster .hinweis { margin: 0; font-size: 18px; color: #c3cad3; }
+.teilen-fenster .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(58vh, 80vw, 520px); box-sizing: border-box; }
+.teilen-fenster .qr svg { width: 100%; height: auto; display: block; }
+.teilen-fenster .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
+.teilen-fenster .reihe { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.teilen-fenster button { min-height: 52px; padding: 0 20px; border-radius: 12px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  color: #f3f5f7; background: #232a33; border: 2px solid #3a434f; -webkit-tap-highlight-color: transparent; }
+.teilen-fenster button.primaer { background: #f3f5f7; color: #11161c; border-color: #f3f5f7; }
+@media print { .teilen-knopf, .teilen-fenster { display: none !important; } }
