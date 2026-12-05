@@ -1,10 +1,10 @@
 /* Gemeinsamer Zurück-Link zur Übersicht. Einbinden in jedem Tool:
    <link rel="stylesheet" href="../gemeinsam/zurueck.css">
    <a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
-   Standard: klein und blass oben links in der Ecke. Mit class="zurueck im-fluss" sitzt er
+   Standard: klein und blass oben links in der Ecke, scrollt mit der Seite weg. Mit class="zurueck im-fluss" sitzt er
    stattdessen im normalen Layout (z. B. in einer Kopfzeile). */
 .zurueck {
-  position: fixed; z-index: 30;
+  position: absolute; z-index: 30; /* scrollt mit, liegt nie über dem Text */
   top: calc(8px + env(safe-area-inset-top, 0px));
   left: max(8px, env(safe-area-inset-left, 0px));
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
