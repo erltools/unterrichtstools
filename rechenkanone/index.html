@@ -121,10 +121,6 @@ td.summe, th.summe { font-weight: 700; }
 .teamname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .teamname i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
 .sieger { font-size: 24px !important; color: var(--fg) !important; font-weight: 700; }
-.fehlerliste { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 18px; }
-.fehlerliste li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.fehlerliste b { font-variant-numeric: tabular-nums; }
-.fehlerliste small { color: var(--muted); font-size: 15px; }
 </style>
 
 <div class="app" id="app">
@@ -219,7 +215,6 @@ td.summe, th.summe { font-weight: 700; }
     <h2 id="auswertungTitel">Auswertung</h2>
     <p class="sieger" id="sieger"></p>
     <div id="auswertungTabelle"></div>
-    <div class="gruppe" id="fehlerBox"><span>Zum Besprechen</span><ul class="fehlerliste" id="fehlerListe"></ul></div>
     <div class="knopfreihe">
       <button class="start" id="nochmalKnopf">Nochmal</button>
       <button class="zweit" id="einstellKnopf">Einstellungen</button>
@@ -374,7 +369,7 @@ td.summe, th.summe { font-weight: 700; }
     spiel = { teams: [], dran: 0 };
     spielSamen = zz(1, 1e9);
     for (var i = 0; i < einst.teams; i++) {
-      spiel.teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + FARBEN[i].name, farbe: FARBEN[i].f, kugeln: 0, richtig: 0, falsch: 0, fehler: [], grund: '' });
+      spiel.teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + FARBEN[i].name, farbe: FARBEN[i].f, kugeln: 0, richtig: 0, falsch: 0, grund: '' });
     }
     ['einstellungen', 'auswertung', 'rundeEnde', 'pause'].forEach(function (id) { $(id).hidden = true; });
     rundeStarten();
@@ -597,7 +592,6 @@ td.summe, th.summe { font-weight: 700; }
     } else {
       k.wackel = 0.5;
       t.falsch++;
-      t.fehler.push({ text: a.text, zahl: a.zahl, getippt: k.zahl });
       var ziele = kugeln.filter(function (n) { return n.zahl === a.zahl; });
       blinken = { kugeln: ziele, bis: jetzt + 1.7 };
       strafe += 0.6;
@@ -754,16 +748,6 @@ td.summe, th.summe { font-weight: 700; }
       h += '</table>';
     }
     $('auswertungTabelle').innerHTML = h;
-    // Fehler zum Besprechen (je Aufgabe nur einmal)
-    var li = '', gesehen = {};
-    teams.forEach(function (x) {
-      x.fehler.forEach(function (f) {
-        if (gesehen[f.text]) return; gesehen[f.text] = 1;
-        li += '<li><b>' + f.text + ' = ' + f.zahl + '</b><small>getippt: ' + f.getippt + (teams.length > 1 ? ' · ' + x.name : '') + '</small></li>';
-      });
-    });
-    $('fehlerListe').innerHTML = li;
-    $('fehlerBox').hidden = !li;
     $('auswertung').hidden = false;
   }
   $('nochmalKnopf').onclick = spielStarten;
