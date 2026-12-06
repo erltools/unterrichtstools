@@ -124,6 +124,16 @@ input.term.fehler { border-color: var(--err); }
   .zeile .lhs:empty { display: none; }
   .zeile .lhs:empty + .f { grid-column: 1 / -1; }
 }
+.zeile.nach-pfeil { border-top: 0; padding-top: 4px; }
+/* Pfeil zwischen zwei Zeilen: zeigt kurz, was im nächsten Schritt passiert */
+.pfeil { display: flex; align-items: center; gap: 12px; padding: 4px 0 0 94px; color: var(--akzent); font-weight: 700; font-size: 17px; }
+.pfeil .spitze { position: relative; width: 3px; height: 34px; background: currentColor; border-radius: 2px; flex-shrink: 0; margin-left: 10px; }
+.pfeil .spitze::after { content: ""; position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); border: 8px solid transparent; border-top: 10px solid currentColor; border-bottom: 0; }
+.pfeil .schild { border: 2px solid currentColor; border-radius: 999px; padding: 2px 12px; white-space: nowrap; }
+.pfeil.jetzt { animation: auf .18s ease-out; }
+@media (max-width: 760px) { .pfeil { padding-left: 4px; } }
+@media (max-width: 480px) { .zeile .f, .zeile .lhs { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .pfeil.jetzt { animation: none; } }
 .zeile .marke-ok { color: var(--ok); font-weight: 700; }
 .schrittnav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
   background: var(--panel); border-top: 2px solid var(--line); padding: 12px 0 calc(4px + env(safe-area-inset-bottom, 0px)); }
@@ -428,7 +438,7 @@ function wegZurSPF(a, b, c) {
   const { d, e } = kennzahlen([c, b, a]);
   w.push({ term: nfHtml(a, b, c), warum: 'Das ist die Normalform. Ziel ist die Scheitelpunktform f(x) = a · (x − d)² + e.' });
   if (qNull(b)) {
-    w.push({ term: vor(a) + '(x ' + m('− 0') + ')²' + glied(c, ''), warum: 'Hier gibt es kein Glied mit x. Dann ist d = 0, denn x² = (x − 0)². Der Term ist damit schon in Scheitelpunktform.' });
+    w.push({ pfeil: 'd = 0', term: vor(a) + '(x ' + m('− 0') + ')²' + glied(c, ''), warum: 'Hier gibt es kein Glied mit x. Dann ist d = 0, denn x² = (x − 0)². Der Term ist damit schon in Scheitelpunktform.' });
     return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
   }
   const p = qDurch(b, a), h = qDurch(p, ZWEI), ha = qAbs(h), hq = qMal(h, h);
@@ -438,23 +448,23 @@ function wegZurSPF(a, b, c) {
   const kl = (innen) => mitA ? (qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '[' + innen + ']' : innen;
   const rest = glied(c, '');
   if (mitA) {
-    w.push({ term: kl(m('x²' + glied(p, 'x'))) + rest, warum: qGleich(a, Q(-1))
+    w.push({ pfeil: qGleich(a, Q(-1)) ? 'Minus ausklammern' : `${Z(a)} ausklammern`, term: kl(m('x²' + glied(p, 'x'))) + rest, warum: qGleich(a, Q(-1))
       ? `Das Minus vor x² aus den beiden Gliedern mit x ausklammern. In der Klammer dreht sich das Vorzeichen um: aus ${glied(b, 'x', true)} wird ${glied(p, 'x', true)}.`
       : `Den Faktor ${Z(a)} vor x² aus den beiden Gliedern mit x ausklammern. Dazu ${Z(b)} durch ${Zk(a)} teilen: ${Z(b)} : ${Zk(a)} = ${Z(p)}.${qNull(c) ? '' : ` Die Zahl ${Z(c)} ohne x bleibt draußen.`}` });
   }
-  w.push({ term: kl(`x² ${op} ${m('2 · ' + Z(ha))} · x ${m('+ ' + hoch2(ha) + ' − ' + hoch2(ha), 'e')}`) + rest,
+  w.push({ pfeil: `+ ${hoch2(ha)} − ${hoch2(ha)} ergänzen`, term: kl(`x² ${op} ${m('2 · ' + Z(ha))} · x ${m('+ ' + hoch2(ha) + ' − ' + hoch2(ha), 'e')}`) + rest,
     warum: `Quadratische Ergänzung: Die Hälfte von ${Z(qAbs(p))} ist ${Z(ha)}. Also ${hoch2(ha)} dazurechnen und gleich wieder abziehen. Zusammen ist das 0, der Wert ändert sich nicht. Jetzt passt die ${binomNr} binomische Formel.` });
-  w.push({ term: kl(m('(' + lin(qNeg(h)) + ')²') + ' − ' + hoch2(ha)) + rest,
+  w.push({ pfeil: `${binomNr} binomische Formel`, term: kl(m('(' + lin(qNeg(h)) + ')²') + ' − ' + hoch2(ha)) + rest,
     warum: `Die ersten drei Glieder mit der ${binomNr} binomischen Formel zusammenfassen: x² ${op} 2 · ${Z(ha)} · x + ${hoch2(ha)} = (${lin(qNeg(h))})².` });
-  w.push({ term: kl('(' + lin(d) + ')² ' + m('− ' + Z(hq))) + rest, warum: `${hoch2(ha)} = ${Z(hq)} ausrechnen.` });
+  w.push({ pfeil: `${hoch2(ha)} = ${Z(hq)}`, term: kl('(' + lin(d) + ')² ' + m('− ' + Z(hq))) + rest, warum: `${hoch2(ha)} = ${Z(hq)} ausrechnen.` });
   const ahq = qNeg(qMal(a, hq));
   if (mitA) {
-    w.push({ term: vor(a) + '(' + lin(d) + ')²' + m(glied(ahq, '')) + rest,
+    w.push({ pfeil: qGleich(a, Q(-1)) ? 'Vorzeichen umdrehen' : `${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}`, term: vor(a) + '(' + lin(d) + ')²' + m(glied(ahq, '')) + rest,
       warum: qGleich(a, Q(-1)) ? `Die eckige Klammer auflösen: Das Minus davor dreht das Vorzeichen um, aus − ${Z(hq)} wird ${Z(ahq)}.`
         : `Die eckige Klammer auflösen: ${Z(a)} mal jedes Glied. ${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}.` });
   }
   if (!qNull(c)) {
-    w.push({ term: vor(a) + '(' + lin(d) + ')²' + m(glied(e, '')), warum: `Die Zahlen zusammenfassen: ${Z(ahq)}${glied(c, '')} = ${Z(e)}.` });
+    w.push({ pfeil: `${Z(ahq)}${glied(c, '')} = ${Z(e)}`, term: vor(a) + '(' + lin(d) + ')²' + m(glied(e, '')), warum: `Die Zahlen zusammenfassen: ${Z(ahq)}${glied(c, '')} = ${Z(e)}.` });
   }
   return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
 }
@@ -464,23 +474,23 @@ function wegZurNF(a, d, e) {
   const [c, b] = polyAusSPF(a, d, e);
   w.push({ term: spfHtml(a, d, e), warum: `Das ist die Scheitelpunktform mit dem Scheitelpunkt ${S(d, e)}. Ziel ist die Normalform f(x) = ax² + bx + c.` });
   if (qNull(d)) {
-    w.push({ term: nfHtml(a, b, c), warum: 'Hier ist d = 0. Dann ist es schon die Normalform mit b = 0.' });
+    w.push({ pfeil: 'd = 0', term: nfHtml(a, b, c), warum: 'Hier ist d = 0. Dann ist es schon die Normalform mit b = 0.' });
     return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = 0, c = ${Z(c)}` };
   }
   const da = qAbs(d), op = d.n > 0 ? '−' : '+', binomNr = d.n > 0 ? '2.' : '1.';
   const kl = (innen) => (qEins(a) ? '' : qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '(' + innen + ')';
   const rest = glied(e, '');
-  w.push({ term: kl(m(`x² ${op} 2 · ${Z(da)} · x + ${hoch2(da)}`)) + rest,
+  w.push({ pfeil: `${binomNr} binomische Formel`, term: kl(m(`x² ${op} 2 · ${Z(da)} · x + ${hoch2(da)}`)) + rest,
     warum: `Die Klammer (${lin(d)})² mit der ${binomNr} binomischen Formel auflösen.` });
   const zwei = qMal(ZWEI, da), dq = qMal(d, d);
-  w.push({ term: kl(`x² ${op} ${m(Z(zwei))}x + ${m(Z(dq))}`) + rest, warum: `Ausrechnen: 2 · ${Z(da)} = ${Z(zwei)} und ${hoch2(da)} = ${Z(dq)}.` });
+  w.push({ pfeil: 'ausrechnen', term: kl(`x² ${op} ${m(Z(zwei))}x + ${m(Z(dq))}`) + rest, warum: `Ausrechnen: 2 · ${Z(da)} = ${Z(zwei)} und ${hoch2(da)} = ${Z(dq)}.` });
   const b2 = qMal(qMal(Q(-2), a), d), c2 = qMal(a, dq);
-  w.push({ term: m(glied(a, 'x²', true) + glied(b2, 'x') + glied(c2, '')) + rest,
+  w.push({ pfeil: qEins(a) ? 'Klammer weglassen' : qGleich(a, Q(-1)) ? 'Vorzeichen umdrehen' : `alles · ${Zk(a)}`, term: m(glied(a, 'x²', true) + glied(b2, 'x') + glied(c2, '')) + rest,
     warum: qEins(a) ? 'Vor der Klammer steht kein Faktor. Die Klammer kann einfach wegfallen.'
       : qGleich(a, Q(-1)) ? 'Minus vor der Klammer: Klammer weglassen und dabei alle Vorzeichen in der Klammer umdrehen.'
       : `Die Klammer auflösen: Jedes Glied in der Klammer mit ${Z(a)} multiplizieren.` });
   if (!qNull(e)) {
-    w.push({ term: glied(a, 'x²', true) + glied(b, 'x') + m(glied(c, '')), warum: `Die Zahlen zusammenfassen: ${Z(c2)}${glied(e, '')} = ${Z(c)}.` });
+    w.push({ pfeil: `${Z(c2)}${glied(e, '')} = ${Z(c)}`, term: glied(a, 'x²', true) + glied(b, 'x') + m(glied(c, '')), warum: `Die Zahlen zusammenfassen: ${Z(c2)}${glied(e, '')} = ${Z(c)}.` });
   }
   return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = ${Z(b)}, c = ${Z(c)}. Die Parabel schneidet die y-Achse bei ${Z(c)}.` };
 }
@@ -672,7 +682,8 @@ function zeigeWeg() {
   let h = erk.notiz ? `<p class="meldung info">${erk.notiz}</p>` : '';
   h += '<div class="schritte">';
   W.weg.slice(0, erk.schritt + 1).forEach((z, i) => {
-    h += `<div class="zeile${i === erk.schritt ? ' jetzt' : ''}"><span class="lhs">${i === 0 ? 'f(x)' : ''}</span><span class="f">= ${z.term}</span><span class="warum">${z.warum}</span></div>`;
+    if (i > 0 && z.pfeil) h += `<div class="pfeil${i === erk.schritt ? ' jetzt' : ''}"><span class="spitze" aria-hidden="true"></span><span class="schild">${z.pfeil}</span></div>`;
+    h += `<div class="zeile${i === erk.schritt ? ' jetzt' : ''}${i > 0 && z.pfeil ? ' nach-pfeil' : ''}"><span class="lhs">${i === 0 ? 'f(x)' : ''}</span><span class="f">= ${z.term}</span><span class="warum">${z.warum}</span></div>`;
   });
   h += '</div>';
   if (erk.schritt < n - 1) h += '<div><button class="btn klein" type="button" id="eAlle">Alle Schritte zeigen</button></div>';
