@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scheitelpunktform und Normalform</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<link rel="stylesheet" href="../../gemeinsam/teilen.css">
+<script src="../../gemeinsam/thema.js"></script>
+<style>
+/* Lerneinheit Mathematik Klasse 9: Quadratische Funktionen umformen,
+   Scheitelpunktform f(x) = a · (x − d)² + e  ⇄  Normalform f(x) = ax² + bx + c.
+   Erklären: eigene Funktion eingeben, die Rechnung baut sich Zeile für Zeile mit Begründung auf (vor/zurück).
+   Üben: zufällige Aufgaben in Runden zu 3, Stufen leicht/mittel/schwer. Jede eingegebene Zeile wird geprüft:
+   gleichwertig (✓, weiter umformen), fertig (richtige Form) oder Fehler (mit Hinweis). Gemeinsam am Beamer nutzbar.
+   Eigene Texte und Aufgaben. Nichts geht an einen Server, nur Häkchen liegen im Browser (localStorage). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --ok: #22c55e; --err: #f87171; --gelb: #facc15; --orange: #fb923c;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --merk: #13263d; --merk-rand: #3b6ea5; --auf-gruen: #06210f;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207; --orange: #c2410c;
+  --merk: #e3eefc; --merk-rand: #2563eb; --auf-gruen: #ffffff;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; min-height: 100%; }
+body {
+  min-height: 100vh; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
+main > *, .karte > * { min-width: 0; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.klein { font-size: 16px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 16px; }
+@media (max-width: 480px) { .karte { padding: 14px; } body { font-size: 18px; } }
+.marke { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.kapitelkopf { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+button.btn, a.btn {
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: 14px; min-height: 52px; padding: 0 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center;
+}
+button.btn:focus-visible, a.btn:focus-visible, input:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+button.btn:disabled { opacity: .35; cursor: default; }
+.btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+/* Übersicht */
+.kapitel { display: grid; gap: 12px; }
+.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
+.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
+.kap a.titel:hover { text-decoration: underline; }
+.kap .knopfreihe { justify-content: flex-end; }
+.stufen { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
+.stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Merkkasten */
+.merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 16px 20px; display: grid; gap: 10px; }
+.merk .formeln { display: grid; gap: 6px 28px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); font-size: 21px; }
+details.merk > summary { cursor: pointer; font-weight: 700; font-size: 20px; }
+details.merk[open] > summary { margin-bottom: 4px; }
+
+/* Formeln */
+.f { font-size: clamp(22px, 3.2vw, 32px); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: .72em; line-height: 1.05; margin: 0 .08em; }
+.bruch > span:first-child { border-bottom: 2px solid currentColor; padding: 0 .12em; }
+.bruch > span:last-child { padding: 0 .12em; }
+.n { color: var(--akzent); }
+.e { color: var(--orange); }
+
+/* Eingabe */
+.eingabe { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.eingabe .lhs { font-size: clamp(22px, 3.2vw, 30px); font-weight: 700; white-space: nowrap; }
+input.term {
+  font: inherit; font-size: clamp(22px, 3.2vw, 30px); font-weight: 700; color: var(--fg); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 60px; padding: 0 14px; width: 100%; min-width: 0;
+}
+input.term.fehler { border-color: var(--err); }
+.tasten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 620px; }
+.tasten button {
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--fg); background: var(--panel2); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 54px; cursor: pointer; padding: 0;
+}
+.tasten button.op { color: var(--akzent); }
+.tasten button.leise { font-size: 18px; color: var(--muted); }
+.tasten button:active { background: var(--line); }
+@media (max-width: 480px) { .tasten { gap: 6px; } .tasten button { min-height: 48px; font-size: 21px; } }
+
+/* Richtung */
+.richtung { display: flex; gap: 8px; flex-wrap: wrap; }
+.richtung .btn { font-size: 17px; }
+
+/* Schritte (Erklären) und Rechenweg (Üben) */
+.schritte { display: grid; gap: 0; }
+.zeile { display: grid; grid-template-columns: 74px minmax(0, auto) minmax(220px, 1fr); gap: 4px 20px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.zeile:first-child { border-top: 0; }
+.zeile .lhs { font-size: clamp(22px, 3.2vw, 32px); font-weight: 700; white-space: nowrap; }
+.zeile .f { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.zeile .warum { color: var(--muted); font-size: 18px; line-height: 1.4; }
+.zeile.jetzt .warum { color: var(--fg); }
+.zeile.jetzt { animation: auf .18s ease-out; }
+@keyframes auf { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .zeile.jetzt { animation: none; } }
+@media (max-width: 760px) {
+  .zeile { grid-template-columns: auto minmax(0, 1fr); }
+  .zeile .warum { grid-column: 1 / -1; }
+  .zeile .lhs:empty { display: none; }
+  .zeile .lhs:empty + .f { grid-column: 1 / -1; }
+}
+.zeile .marke-ok { color: var(--ok); font-weight: 700; }
+.schrittnav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+  background: var(--panel); border-top: 2px solid var(--line); padding: 12px 0 calc(4px + env(safe-area-inset-bottom, 0px)); }
+.schrittnav .zaehler { text-align: center; color: var(--muted); font-weight: 700; }
+.schrittnav .btn { min-width: 120px; }
+.schrittnav .btn, .schrittnav .zaehler { white-space: nowrap; }
+@media (max-width: 480px) { .schrittnav { gap: 8px; } .schrittnav .btn { min-width: 0; padding: 0 12px; font-size: 17px; } .schrittnav .zaehler { font-size: 15px; } }
+.ergebnis { border: 3px solid var(--ok); border-radius: 14px; padding: 14px 18px; display: grid; gap: 6px; }
+.ergebnis strong { font-size: clamp(22px, 3vw, 28px); }
+
+/* Üben */
+.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.fortschritt i.jetzt { border-color: var(--fg); }
+.fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
+.fortschritt i.halb { background: var(--gelb); border-color: var(--gelb); }
+.fortschritt i.nein { background: var(--err); border-color: var(--err); }
+.stufenwahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.kopfzeile { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; justify-content: space-between; }
+.meldung { font-weight: 700; font-size: 20px; }
+.meldung:empty { display: none; }
+.meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); } .meldung.info { color: var(--akzent); }
+.tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; display: grid; gap: 8px; }
+.ziel { color: var(--muted); }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../" aria-label="Zurück zu den Lerneinheiten">‹ Lerneinheiten</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
+<main id="app"></main>
+<script src="../../gemeinsam/qrcode.js"></script>
+<script src="../../gemeinsam/teilen.js"></script>
+<script>
+'use strict';
+// ==== RECHENKERN (ohne Seite, auch einzeln testbar) ====
+// Bruchzahlen {n, d}: exakt rechnen, damit 1,5 oder 1/3 ohne Rundungsfehler bleiben.
+function ggT(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a || 1; }
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = ggT(n, d); return { n: n / g, d: d / g }; }
+const qPlus = (a, b) => Q(a.n * b.d + b.n * a.d, a.d * b.d);
+const qMinus = (a, b) => Q(a.n * b.d - b.n * a.d, a.d * b.d);
+const qMal = (a, b) => Q(a.n * b.n, a.d * b.d);
+const qDurch = (a, b) => Q(a.n * b.d, a.d * b.n);
+const qNeg = (a) => Q(-a.n, a.d);
+const qAbs = (a) => Q(Math.abs(a.n), a.d);
+const qGleich = (a, b) => a.n === b.n && a.d === b.d;
+const qNull = (a) => a.n === 0;
+const qEins = (a) => a.n === 1 && a.d === 1;
+const NULL = Q(0), EINS = Q(1), ZWEI = Q(2);
+
+function zahlTeile(q) {
+  // → { minus, text, bruch: [zähler, nenner] | null }
+  const a = Math.abs(q.n), d = q.d, minus = q.n < 0;
+  if (d === 1) return { minus, text: String(a), bruch: null };
+  let r = d; while (r % 2 === 0) r /= 2; while (r % 5 === 0) r /= 5;
+  if (r === 1) {
+    const t = (a / d).toFixed(6).replace(/0+$/, '');
+    if (t.split('.')[1].length <= 4) return { minus, text: t.replace('.', ','), bruch: null };
+  }
+  return { minus, text: a + '/' + d, bruch: [a, d] };
+}
+// Zahl als HTML (mit Vorzeichen); Brüche gestapelt
+function Z(q) { const t = zahlTeile(q); return (t.minus ? '−' : '') + (t.bruch ? `<span class="bruch"><span>${t.bruch[0]}</span><span>${t.bruch[1]}</span></span>` : t.text); }
+// Zahl in Klammern, wenn negativ (für Rechnungen wie 2 · (−3))
+const Zk = (q) => q.n < 0 ? '(' + Z(q) + ')' : Z(q);
+// Zahl als Text zum Eintippen (1,5 oder 1/3)
+function zahlText(q) { const t = zahlTeile(q); return (t.minus ? '-' : '') + t.text; }
+// Quadrat einer positiven Zahl hinschreiben: 3² oder (1/3)²
+function hoch2(q) { const t = zahlTeile(q); return (t.bruch ? '(' + Z(q) + ')' : Z(q)) + '²'; }
+
+// Polynome bis Grad 2: [c0, c1, c2]
+const pNull = () => [NULL, NULL, NULL];
+const pPlus = (p, q) => p.map((c, i) => qPlus(c, q[i]));
+const pMinus = (p, q) => p.map((c, i) => qMinus(c, q[i]));
+function pMal(p, q) {
+  const r = [NULL, NULL, NULL, NULL, NULL];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i + j] = qPlus(r[i + j], qMal(p[i], q[j]));
+  if (!qNull(r[3]) || !qNull(r[4])) throw new Error('Hier geht es nur um quadratische Funktionen: höchstens x².');
+  return r.slice(0, 3);
+}
+const pGrad = (p) => !qNull(p[2]) ? 2 : !qNull(p[1]) ? 1 : 0;
+const pGleich = (p, q) => p.every((c, i) => qGleich(c, q[i]));
+const pKonst = (p) => qNull(p[1]) && qNull(p[2]);
+
+// ---- Termleser: macht aus Text einen Baum (für Form-Prüfung) und ein Polynom (für Gleichwertigkeit) ----
+function zerlege(text) {
+  let s = String(text).replace(/\s+/g, '');
+  const gl = s.lastIndexOf('=');
+  if (gl >= 0) s = s.slice(gl + 1);
+  s = s.replace(/[−–—]/g, '-').replace(/[·×*⋅•]/g, '*').replace(/:/g, '/').replace(/²/g, '^2').replace(/³/g, '^3').replace(/X/g, 'x');
+  if (!s) throw new Error('Bitte erst einen Term eingeben.');
+  const toks = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    const m = s.slice(i).match(/^(\d+(?:[.,]\d+)?|[.,]\d+)/);
+    if (m) {
+      const roh = m[1].replace(',', '.'), teile = roh.split('.');
+      const nk = teile[1] ? teile[1].length : 0;
+      toks.push({ t: 'num', v: Q(parseInt((teile[0] || '0') + (teile[1] || ''), 10), Math.pow(10, nk)) });
+      i += m[1].length; continue;
+    }
+    if (c === 'x') { toks.push({ t: 'x' }); i++; continue; }
+    if ('+-*/^()[]{}'.includes(c)) { toks.push({ t: c === '{' ? '[' : c === '}' ? ']' : c }); i++; continue; }
+    throw new Error(`Das Zeichen „${c}“ kenne ich hier nicht.`);
+  }
+  return toks;
+}
+function lies(text) {
+  const toks = zerlege(text);
+  let i = 0;
+  const sieh = () => toks[i] ? toks[i].t : null;
+  function summe() {
+    let n = produkt();
+    while (sieh() === '+' || sieh() === '-') { const op = toks[i++].t; n = { t: 'add', op, a: n, b: produkt() }; }
+    return n;
+  }
+  function produkt() {
+    let n = vorzeichen();
+    for (;;) {
+      const t = sieh();
+      if (t === '*') { i++; n = { t: 'mul', a: n, b: vorzeichen() }; }
+      else if (t === '/') { i++; n = { t: 'div', a: n, b: vorzeichen() }; }
+      else if (t === 'num' || t === 'x' || t === '(' || t === '[') {
+        if (t === 'num' && toks[i - 1] && toks[i - 1].t === 'x') throw new Error('Nach x steht direkt eine Zahl. Für x² die Taste x² nutzen oder x^2 schreiben.');
+        n = { t: 'mul', a: n, b: potenz() };
+      }
+      else break;
+    }
+    return n;
+  }
+  function vorzeichen() {
+    if (sieh() === '-') { i++; return { t: 'neg', a: vorzeichen() }; }
+    if (sieh() === '+') { i++; return vorzeichen(); }
+    return potenz();
+  }
+  function potenz() {
+    let n = grund();
+    while (sieh() === '^') {
+      i++;
+      const z = toks[i];
+      if (!z || z.t !== 'num' || z.v.d !== 1) throw new Error('Nach ^ muss eine ganze Zahl stehen, z. B. x^2.');
+      i++; n = { t: 'pow', a: n, e: z.v.n };
+    }
+    return n;
+  }
+  function grund() {
+    const t = toks[i];
+    if (!t) throw new Error('Der Term hört mittendrin auf.');
+    if (t.t === 'num') { i++; return { t: 'num', v: t.v }; }
+    if (t.t === 'x') { i++; return { t: 'x' }; }
+    if (t.t === '(' || t.t === '[') {
+      i++;
+      const innen = summe();
+      const zu = t.t === '(' ? ')' : ']';
+      if (sieh() !== zu) throw new Error(sieh() === ')' || sieh() === ']' ? 'Die Klammern passen nicht zusammen.' : 'Eine Klammer wird nicht geschlossen.');
+      i++; return { t: 'par', k: t.t, a: innen };
+    }
+    if (t.t === ')' || t.t === ']') throw new Error('Da ist eine Klammer zu viel oder sie steht an der falschen Stelle.');
+    throw new Error('Zwei Rechenzeichen hintereinander oder ein Rechenzeichen ohne Zahl.');
+  }
+  const baum = summe();
+  if (i < toks.length) throw new Error(toks[i].t === ')' || toks[i].t === ']' ? 'Da ist eine Klammer zu viel.' : 'Ich kann den Term nicht lesen. Prüfe die Rechenzeichen.');
+  return { baum, poly: werte(baum) };
+}
+function werte(n) {
+  switch (n.t) {
+    case 'num': return [n.v, NULL, NULL];
+    case 'x': return [NULL, EINS, NULL];
+    case 'par': return werte(n.a);
+    case 'neg': return werte(n.a).map(qNeg);
+    case 'add': return n.op === '+' ? pPlus(werte(n.a), werte(n.b)) : pMinus(werte(n.a), werte(n.b));
+    case 'mul': return pMal(werte(n.a), werte(n.b));
+    case 'div': {
+      const z = werte(n.b);
+      if (!pKonst(z)) throw new Error('Durch x teilen geht hier nicht.');
+      if (qNull(z[0])) throw new Error('Durch 0 kann man nicht teilen.');
+      return werte(n.a).map((c) => qDurch(c, z[0]));
+    }
+    case 'pow': {
+      if (n.e < 0 || n.e > 2) {
+        const b = werte(n.a);
+        if (!pKonst(b) || n.e < 0) throw new Error('Hier geht es nur um quadratische Funktionen: höchstens x².');
+        let r = EINS; for (let k = 0; k < n.e; k++) r = qMal(r, b[0]);
+        return [r, NULL, NULL];
+      }
+      let r = [EINS, NULL, NULL];
+      const b = werte(n.a);
+      for (let k = 0; k < n.e; k++) r = pMal(r, b);
+      return r;
+    }
+  }
+}
+const hatX = (n) => n.t === 'x' || (n.a && hatX(n.a)) || (n.b && hatX(n.b));
+const hatKlammer = (n) => n.t === 'par' || (n.a && hatKlammer(n.a)) || (n.b && hatKlammer(n.b));
+function summanden(n, out = []) {
+  if (n.t === 'add') { summanden(n.a, out); summanden(n.b, out); }
+  else if (n.t === 'neg' && (n.a.t === 'add' || n.a.t === 'neg')) summanden(n.a, out);
+  else out.push(n);
+  return out;
+}
+function auspacken(n) { while (n.t === 'par') n = n.a; return n; }
+function faktoren(n, out = []) {
+  if (n.t === 'mul') { faktoren(n.a, out); faktoren(n.b, out); }
+  else if (n.t === 'div') { faktoren(n.a, out); out.push(n.b); }
+  else if (n.t === 'neg') faktoren(n.a, out);
+  else if (n.t === 'par' && auspacken(n).t !== 'add') faktoren(auspacken(n), out);
+  else out.push(n);
+  return out;
+}
+// Normalform? Keine Klammern, jede Potenz von x höchstens einmal.
+function pruefeNF(baum) {
+  baum = auspacken(baum);
+  if (hatKlammer(baum)) return { ok: false, grund: 'Es stehen noch Klammern im Term. Löse sie auf.' };
+  const grade = new Set();
+  for (const s of summanden(baum)) {
+    const p = werte(s);
+    const g = p.filter((c) => !qNull(c)).length;
+    if (g === 0) continue;
+    if (g > 1) return { ok: false, grund: 'Fasse den Term noch zusammen.' };
+    const gr = pGrad(p);
+    if (grade.has(gr)) return { ok: false, grund: gr === 0 ? 'Fasse die Zahlen ohne x noch zusammen.' : gr === 1 ? 'Fasse die Glieder mit x noch zusammen.' : 'Fasse die Glieder mit x² noch zusammen.' };
+    grade.add(gr);
+  }
+  return { ok: true };
+}
+// Scheitelpunktform? Genau ein Glied k · (x ± d)² (oder k · x²) und höchstens eine Zahl dahinter.
+function pruefeSPF(baum) {
+  baum = auspacken(baum);
+  const s = summanden(baum);
+  const mitX = s.filter(hatX), ohneX = s.filter((n) => !hatX(n));
+  const nichtSPF = { ok: false, grund: 'Das ist noch nicht die Scheitelpunktform a · (x − d)² + e.' };
+  if (mitX.length !== 1) return nichtSPF;
+  const f = faktoren(mitX[0]);
+  const fx = f.filter(hatX);
+  if (fx.length !== 1) return nichtSPF;
+  const k = fx[0];
+  if (k.t === 'par' && auspacken(k).t === 'add') return { ok: false, grund: 'Löse die äußere Klammer noch auf.' };
+  if (k.t !== 'pow' || k.e !== 2) return nichtSPF;
+  const basis = auspacken(k.a);
+  if (basis.t !== 'x') {
+    if (k.a.t !== 'par') return nichtSPF;
+    const innen = summanden(basis);
+    const ix = innen.filter(hatX);
+    if (ix.length !== 1 || ix[0].t !== 'x' || innen.length > 2) return nichtSPF;
+  }
+  if (ohneX.length > 1) return { ok: false, grund: 'Fasse die Zahlen ohne x noch zusammen.' };
+  return { ok: true };
+}
+// Kennzahlen aus dem Polynom
+function kennzahlen(p) {
+  const a = p[2], b = p[1], c = p[0];
+  const d = qNeg(qDurch(b, qMal(ZWEI, a)));
+  const e = qMinus(c, qMal(a, qMal(d, d)));
+  return { a, b, c, d, e };
+}
+const polyAusSPF = (a, d, e) => [qPlus(qMal(a, qMal(d, d)), e), qMal(qMal(Q(-2), a), d), a];
+
+// ---- Terme schön hinschreiben (HTML) ----
+// Glied mit Vorzeichen: erstes Glied "−3x", sonst " − 3x" / " + 3x"; Faktor 1 wird bei x weggelassen
+function glied(q, v, erstes) {
+  if (qNull(q)) return '';
+  const betrag = qAbs(q);
+  const zahl = v && qEins(betrag) ? '' : Z(betrag);
+  if (erstes) return (q.n < 0 ? '−' : '') + zahl + v;
+  return (q.n < 0 ? ' − ' : ' + ') + zahl + v;
+}
+function nfHtml(a, b, c) {
+  let s = glied(a, 'x²', true);
+  s += glied(b, 'x', !s);
+  s += glied(c, '', !s);
+  return s || '0';
+}
+const vor = (a) => qEins(a) ? '' : qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ';
+const lin = (d) => qNull(d) ? 'x' : (d.n > 0 ? 'x − ' : 'x + ') + Z(qAbs(d));
+const spfHtml = (a, d, e) => (qNull(d) ? vor(a).replace(' · ', '') + 'x²' : vor(a) + '(' + lin(d) + ')²') + glied(e, '');
+const S = (d, e) => `S(${Z(d)} | ${Z(e)})`;
+const m = (s, k = 'n') => `<span class="${k}">${s}</span>`;
+// als eintippbarer Text (für Vorbelegung)
+function nfText(a, b, c) {
+  const t = (q, v, erst) => { if (qNull(q)) return ''; const ab = qAbs(q); const z = v && qEins(ab) ? '' : zahlText(ab); return (q.n < 0 ? (erst ? '-' : '-') : (erst ? '' : '+')) + z + v; };
+  let s = t(a, 'x²', true); s += t(b, 'x', !s); s += t(c, '', !s); return s || '0';
+}
+function spfText(a, d, e) {
+  const v = qEins(a) ? '' : qGleich(a, Q(-1)) ? '-' : zahlText(a);
+  const kl = qNull(d) ? 'x²' : '(x' + (d.n > 0 ? '-' : '+') + zahlText(qAbs(d)) + ')²';
+  return v + kl + (qNull(e) ? '' : (e.n < 0 ? '-' : '+') + zahlText(qAbs(e)));
+}
+function oeffnung(a) {
+  const nach = a.n > 0 ? 'nach oben geöffnet' : 'nach unten geöffnet';
+  const b = qAbs(a);
+  const form = qEins(b) ? 'so weit wie die Normalparabel' : (b.n > b.d ? 'schmaler als die Normalparabel (gestreckt)' : 'breiter als die Normalparabel (gestaucht)');
+  return `a = ${Z(a)}: Die Parabel ist ${nach} und ${form}.`;
+}
+
+// ---- Rechenwege ----
+// Normalform → Scheitelpunktform (quadratische Ergänzung). Liefert [{term, warum}], ende
+function wegZurSPF(a, b, c) {
+  const w = [];
+  const { d, e } = kennzahlen([c, b, a]);
+  w.push({ term: nfHtml(a, b, c), warum: 'Das ist die Normalform. Ziel ist die Scheitelpunktform f(x) = a · (x − d)² + e.' });
+  if (qNull(b)) {
+    w.push({ term: vor(a) + '(x ' + m('− 0') + ')²' + glied(c, ''), warum: 'Hier gibt es kein Glied mit x. Dann ist d = 0, denn x² = (x − 0)². Der Term ist damit schon in Scheitelpunktform.' });
+    return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
+  }
+  const p = qDurch(b, a), h = qDurch(p, ZWEI), ha = qAbs(h), hq = qMal(h, h);
+  const op = h.n > 0 ? '+' : '−';
+  const binomNr = h.n > 0 ? '1.' : '2.';
+  const mitA = !qEins(a);
+  const kl = (innen) => mitA ? (qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '[' + innen + ']' : innen;
+  const rest = glied(c, '');
+  if (mitA) {
+    w.push({ term: kl(m('x²' + glied(p, 'x'))) + rest, warum: qGleich(a, Q(-1))
+      ? `Das Minus vor x² aus den beiden Gliedern mit x ausklammern. In der Klammer dreht sich das Vorzeichen um: aus ${glied(b, 'x', true)} wird ${glied(p, 'x', true)}.`
+      : `Den Faktor ${Z(a)} vor x² aus den beiden Gliedern mit x ausklammern. Dazu ${Z(b)} durch ${Zk(a)} teilen: ${Z(b)} : ${Zk(a)} = ${Z(p)}.${qNull(c) ? '' : ` Die Zahl ${Z(c)} ohne x bleibt draußen.`}` });
+  }
+  w.push({ term: kl(`x² ${op} ${m('2 · ' + Z(ha))} · x ${m('+ ' + hoch2(ha) + ' − ' + hoch2(ha), 'e')}`) + rest,
+    warum: `Quadratische Ergänzung: Die Hälfte von ${Z(qAbs(p))} ist ${Z(ha)}. Also ${hoch2(ha)} dazurechnen und gleich wieder abziehen. Zusammen ist das 0, der Wert ändert sich nicht. Jetzt passt die ${binomNr} binomische Formel.` });
+  w.push({ term: kl(m('(' + lin(qNeg(h)) + ')²') + ' − ' + hoch2(ha)) + rest,
+    warum: `Die ersten drei Glieder mit der ${binomNr} binomischen Formel zusammenfassen: x² ${op} 2 · ${Z(ha)} · x + ${hoch2(ha)} = (${lin(qNeg(h))})².` });
+  w.push({ term: kl('(' + lin(d) + ')² ' + m('− ' + Z(hq))) + rest, warum: `${hoch2(ha)} = ${Z(hq)} ausrechnen.` });
+  const ahq = qNeg(qMal(a, hq));
+  if (mitA) {
+    w.push({ term: vor(a) + '(' + lin(d) + ')²' + m(glied(ahq, '')) + rest,
+      warum: qGleich(a, Q(-1)) ? `Die eckige Klammer auflösen: Das Minus davor dreht das Vorzeichen um, aus − ${Z(hq)} wird ${Z(ahq)}.`
+        : `Die eckige Klammer auflösen: ${Z(a)} mal jedes Glied. ${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}.` });
+  }
+  if (!qNull(c)) {
+    w.push({ term: vor(a) + '(' + lin(d) + ')²' + m(glied(e, '')), warum: `Die Zahlen zusammenfassen: ${Z(ahq)}${glied(c, '')} = ${Z(e)}.` });
+  }
+  return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
+}
+// Scheitelpunktform → Normalform (binomische Formel, ausmultiplizieren)
+function wegZurNF(a, d, e) {
+  const w = [];
+  const [c, b] = polyAusSPF(a, d, e);
+  w.push({ term: spfHtml(a, d, e), warum: `Das ist die Scheitelpunktform mit dem Scheitelpunkt ${S(d, e)}. Ziel ist die Normalform f(x) = ax² + bx + c.` });
+  if (qNull(d)) {
+    w.push({ term: nfHtml(a, b, c), warum: 'Hier ist d = 0. Dann ist es schon die Normalform mit b = 0.' });
+    return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = 0, c = ${Z(c)}` };
+  }
+  const da = qAbs(d), op = d.n > 0 ? '−' : '+', binomNr = d.n > 0 ? '2.' : '1.';
+  const kl = (innen) => (qEins(a) ? '' : qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '(' + innen + ')';
+  const rest = glied(e, '');
+  w.push({ term: kl(m(`x² ${op} 2 · ${Z(da)} · x + ${hoch2(da)}`)) + rest,
+    warum: `Die Klammer (${lin(d)})² mit der ${binomNr} binomischen Formel auflösen.` });
+  const zwei = qMal(ZWEI, da), dq = qMal(d, d);
+  w.push({ term: kl(`x² ${op} ${m(Z(zwei))}x + ${m(Z(dq))}`) + rest, warum: `Ausrechnen: 2 · ${Z(da)} = ${Z(zwei)} und ${hoch2(da)} = ${Z(dq)}.` });
+  const b2 = qMal(qMal(Q(-2), a), d), c2 = qMal(a, dq);
+  w.push({ term: m(glied(a, 'x²', true) + glied(b2, 'x') + glied(c2, '')) + rest,
+    warum: qEins(a) ? 'Vor der Klammer steht kein Faktor. Die Klammer kann einfach wegfallen.'
+      : qGleich(a, Q(-1)) ? 'Minus vor der Klammer: Klammer weglassen und dabei alle Vorzeichen in der Klammer umdrehen.'
+      : `Die Klammer auflösen: Jedes Glied in der Klammer mit ${Z(a)} multiplizieren.` });
+  if (!qNull(e)) {
+    w.push({ term: glied(a, 'x²', true) + glied(b, 'x') + m(glied(c, '')), warum: `Die Zahlen zusammenfassen: ${Z(c2)}${glied(e, '')} = ${Z(c)}.` });
+  }
+  return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = ${Z(b)}, c = ${Z(c)}. Die Parabel schneidet die y-Achse bei ${Z(c)}.` };
+}
+
+// ---- Rückmeldung zu falschen Endergebnissen ----
+function hinweisSPF(ziel, ist) {
+  const z = kennzahlen(ziel), s = kennzahlen(ist);
+  if (qNull(s.a)) return 'In deinem Term fehlt das x².';
+  if (!qGleich(z.a, s.a)) return 'Der Faktor vor der Klammer stimmt nicht. Er ist dieselbe Zahl wie vor x² in der Normalform.';
+  if (!qGleich(z.d, s.d)) {
+    if (qGleich(z.d, qNeg(s.d))) return 'Fast! Prüfe das Vorzeichen in der Klammer.';
+    return qEins(z.a) ? 'Die Zahl in der Klammer stimmt nicht. Tipp: Nimm die Hälfte der Zahl vor x.' : 'Die Zahl in der Klammer stimmt nicht. Tipp: Nimm die Hälfte der Zahl vor x, die nach dem Ausklammern in der Klammer steht.';
+  }
+  if (!qEins(z.a) && qGleich(s.e, qPlus(z.c, qNeg(qMal(z.d, z.d))))) return 'Fast! Beim Auflösen der eckigen Klammer muss die abgezogene Zahl auch mit a multipliziert werden.';
+  if (qGleich(s.e, qPlus(z.c, qMal(z.a, qMal(z.d, z.d))))) return 'Fast! Die quadratische Ergänzung wird abgezogen, nicht dazugerechnet.';
+  return 'Die Klammer stimmt, aber die Zahl hinten nicht. Rechne die Zahlen am Ende noch einmal nach.';
+}
+function hinweisNF(ziel, ist) {
+  const z = kennzahlen(ziel);
+  const [c, b, a] = ist;
+  if (!qGleich(a, z.a)) return 'Die Zahl vor x² stimmt nicht. Sie ist derselbe Faktor wie vor der Klammer.';
+  if (!qGleich(b, z.b)) {
+    if (qGleich(b, qMal(z.a, qNeg(z.d)))) return 'Das Glied mit x stimmt nicht. Bei der binomischen Formel heißt es 2 · a · b, die 2 fehlt.';
+    if (qGleich(b, qMal(Q(-2), z.d)) && !qEins(z.a)) return 'Das Glied mit x stimmt nicht. Auch dieses Glied muss mit dem Faktor vor der Klammer multipliziert werden.';
+    if (qGleich(b, qNeg(z.b))) return 'Fast! Prüfe das Vorzeichen beim Glied mit x.';
+    return 'Das Glied mit x stimmt nicht. Löse die binomische Formel noch einmal sorgfältig auf.';
+  }
+  if (qGleich(c, qPlus(qMal(z.d, z.d), z.e)) && !qEins(z.a)) return 'Die Zahl ohne x stimmt nicht. Auch das Quadrat in der Klammer muss mit dem Faktor vor der Klammer multipliziert werden.';
+  return 'Die Zahl ohne x stimmt nicht. Rechne das Quadrat und die Zahlen am Ende noch einmal nach.';
+}
+// ==== ENDE RECHENKERN ====
+
+// ---------- Seite ----------
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const EINHEIT = { titel: 'Scheitelpunktform und Normalform', klasse: 'Mathematik · Klasse 9' };
+const ARTEN = {
+  'ueben-spf': { nr: 2, titel: 'Normalform → Scheitelpunktform', text: 'Mit quadratischer Ergänzung den Scheitelpunkt finden.', ziel: 'spf' },
+  'ueben-nf': { nr: 3, titel: 'Scheitelpunktform → Normalform', text: 'Klammer auflösen mit binomischer Formel und zusammenfassen.', ziel: 'nf' },
+  'ueben-mix': { nr: 4, titel: 'Gemischt', text: 'Beide Richtungen durcheinander.', ziel: 'mix' }
+};
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+const SPEICHER = 'lernen-scheitelpunktform';
+let stand = {};
+try { stand = JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { stand = {}; }
+const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(stand)); } catch (e) {} };
+const zufall = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const wahl = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const grob = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+const teilenUrl = (id) => location.href.split('#')[0].split('?')[0] + (id ? '#' + id : '');
+
+function merkHtml(offen) {
+  return `<details class="merk"${offen ? ' open' : ''}><summary>Zur Erinnerung</summary>
+    <div class="formeln">
+      <div><b>Normalform:</b> f(x) = ax² + bx + c</div>
+      <div><b>Scheitelpunktform:</b> f(x) = a · (x − d)² + e, Scheitelpunkt S(d | e)</div>
+      <div>1. binomische Formel: (a + b)² = a² + 2ab + b²</div>
+      <div>2. binomische Formel: (a − b)² = a² − 2ab + b²</div>
+    </div></details>`;
+}
+function tastenHtml(ziel) {
+  const T = [['7'], ['8'], ['9'], ['x', 'op'], ['x²', 'op'], ['⌫', 'leise']],
+    T2 = [['4'], ['5'], ['6'], ['+', 'op'], ['−', 'op'], ['·', 'op']],
+    T3 = [['1'], ['2'], ['3'], ['(', 'op'], [')', 'op'], ['²', 'op']],
+    T4 = [['0'], [','], ['/', 'op'], ['‹', 'leise'], ['›', 'leise'], ['C', 'leise']];
+  return `<div class="tasten" data-ziel="${ziel}" aria-label="Tasten zum Eingeben">${[...T, ...T2, ...T3, ...T4].map(([k, c]) => `<button type="button" class="${c || ''}" data-k="${k}" aria-label="${{ '⌫': 'Löschen', '‹': 'Cursor nach links', '›': 'Cursor nach rechts', 'C': 'Alles löschen' }[k] || k}">${k}</button>`).join('')}</div>`;
+}
+function eingabeHtml(id, wert) {
+  return `<div class="eingabe"><span class="lhs">f(x) =</span><input class="term" id="${id}" type="text" value="${wert || ''}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${grob ? 'inputmode="none"' : ''} aria-label="Term eingeben"></div>`;
+}
+// Tasten: tippen fügt an der Cursorstelle ein, der Fokus bleibt im Eingabefeld
+app.addEventListener('pointerdown', (e) => { if (e.target.closest('.tasten button')) e.preventDefault(); });
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('.tasten button');
+  if (!b) return;
+  const el = $(b.parentElement.dataset.ziel);
+  if (!el) return;
+  const v = el.value, k = b.dataset.k;
+  let s = el.selectionStart == null ? v.length : el.selectionStart, en = el.selectionEnd == null ? v.length : el.selectionEnd;
+  if (document.activeElement !== el && el.dataset.cursor != null) { s = en = Math.min(+el.dataset.cursor, v.length); }
+  let neu = v, c = s;
+  if (k === '⌫') { if (s !== en) { neu = v.slice(0, s) + v.slice(en); c = s; } else if (s > 0) { neu = v.slice(0, s - 1) + v.slice(s); c = s - 1; } }
+  else if (k === '‹') c = Math.max(0, s - 1);
+  else if (k === '›') c = Math.min(v.length, en + 1);
+  else if (k === 'C') { neu = ''; c = 0; }
+  else { neu = v.slice(0, s) + k + v.slice(en); c = s + k.length; }
+  el.value = neu;
+  el.classList.remove('fehler');
+  el.dataset.cursor = c;
+  if (!grob) el.focus();
+  try { el.setSelectionRange(c, c); } catch (err) {}
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+app.addEventListener('keyup', (e) => { if (e.target.matches('input.term')) e.target.dataset.cursor = e.target.selectionStart; });
+app.addEventListener('click', (e) => { if (e.target.matches('input.term')) e.target.dataset.cursor = e.target.selectionStart; }, true);
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-qr]');
+  if (b) teilenZeigen(b.dataset.titel, teilenUrl(b.dataset.qr), 'Scannen und direkt auf dem eigenen Gerät loslegen.');
+});
+// eingegebenen Text lesbar zeigen
+function huebsch(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\s+/g, '').replace(/^.*=/, '')
+    .replace(/\^2/g, '²').replace(/[*×]/g, ' · ').replace(/·/g, ' · ').replace(/-|−/g, ' − ').replace(/\+/g, ' + ')
+    .replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/\[ /g, '[').replace(/^ − /, '−').replace(/^ \+ /, '').replace(/\.(?=\d)/g, ',').trim();
+}
+
+// ---------- Übersicht ----------
+function zeigeUebersicht() {
+  document.title = EINHEIT.titel;
+  erk.zurueck = null;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
+    <p class="muted">Erst Schritt für Schritt ansehen, dann selbst rechnen. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Teil.</p></header><div class="kapitel">`;
+  h += `<div class="kap"><span class="nr">1</span><div><a class="titel" href="#erklaeren">Schritt für Schritt erklärt</a><p class="muted klein">Eigene Funktion eingeben, die Rechnung baut sich Zeile für Zeile auf. In beide Richtungen.</p></div>
+    <div class="knopfreihe"><button class="btn klein" type="button" data-qr="erklaeren" data-titel="${EINHEIT.titel}: Schritt für Schritt">Teilen</button><a class="btn klein primaer" href="#erklaeren">Öffnen</a></div></div>`;
+  for (const [id, A] of Object.entries(ARTEN)) {
+    const st = stand[id] || {};
+    h += `<div class="kap"><span class="nr">${A.nr}</span><div><a class="titel" href="#${id}">Üben: ${A.titel}</a><p class="muted klein">${A.text}</p>
+      <div class="stufen">${STUFEN.map((s) => `<span class="stufe-punkt${st[s] ? ' fertig' : ''}">${st[s] ? '✓ ' : ''}${s}</span>`).join('')}</div></div>
+      <div class="knopfreihe"><button class="btn klein" type="button" data-qr="${id}" data-titel="${EINHEIT.titel}: ${A.titel}">Teilen</button><a class="btn klein primaer" href="#${id}">Öffnen</a></div></div>`;
+  }
+  app.innerHTML = h + '</div>' + merkHtml(false);
+}
+
+// ---------- Erklären ----------
+const BEISPIELE = {
+  spf: ['3x²+12x+5', 'x²-8x+7', '-2x²+8x-3', 'x²+5x+2', '0,5x²-3x+1', '-x²-6x-4', '2x²-10x+9', 'x²-4x'],
+  nf: ['2(x-1)²+3', '(x+4)²-7', '-(x-2)²+5', '-3(x+1)²+6', '0,5(x-4)²-2', '(x-1,5)²+2,75', '4(x+2)²', '-2(x-3)²-1']
+};
+const erk = { ziel: 'spf', text: '', schritt: 0, weg: null, zurueck: null };
+function zeigeErklaeren() {
+  document.title = 'Schritt für Schritt: ' + EINHEIT.titel;
+  if (!erk.text) erk.text = BEISPIELE[erk.ziel][0];
+  app.innerHTML = `<header style="display:grid;gap:8px"><span class="marke">Teil 1 · Erklären</span><div class="kapitelkopf"><h1>Schritt für Schritt</h1>
+      <div class="knopfreihe">${erk.zurueck ? `<a class="btn klein primaer" href="#${erk.zurueck}">‹ Zurück zur Aufgabe</a>` : ''}<button class="btn klein" type="button" data-qr="erklaeren" data-titel="${EINHEIT.titel}: Schritt für Schritt">Teilen</button></div></div></header>
+    <div class="karte">
+      <div class="richtung" role="group" aria-label="Richtung">
+        <button class="btn" type="button" data-ziel="spf" aria-pressed="${erk.ziel === 'spf'}">Normalform → Scheitelpunktform</button>
+        <button class="btn" type="button" data-ziel="nf" aria-pressed="${erk.ziel === 'nf'}">Scheitelpunktform → Normalform</button>
+      </div>
+      <p class="muted" id="eHinweis"></p>
+      ${eingabeHtml('eTerm', huebschEingabe(erk.text))}
+      <div class="knopfreihe"><button class="btn primaer" type="button" id="eLos">Los</button><button class="btn" type="button" id="eBeispiel">Anderes Beispiel</button><button class="btn klein" type="button" id="eTastenAn" hidden>Tasten zeigen</button></div>
+      <div id="eTastenBox">${tastenHtml('eTerm')}</div>
+      <p class="meldung err" id="eFehler" role="alert"></p>
+    </div>
+    <div class="karte" id="eWeg" hidden></div>
+    ${merkHtml(false)}`;
+  const hinweis = () => { $('eHinweis').textContent = erk.ziel === 'spf' ? 'Normalform eingeben, z. B. 3x² + 12x + 5. Die quadratische Ergänzung wird Schritt für Schritt gezeigt.' : 'Scheitelpunktform eingeben, z. B. 2(x − 1)² + 3. Die Klammer wird Schritt für Schritt aufgelöst.'; };
+  hinweis();
+  app.querySelectorAll('.richtung .btn').forEach((b) => b.onclick = () => {
+    if (erk.ziel === b.dataset.ziel) return;
+    erk.ziel = b.dataset.ziel; erk.text = BEISPIELE[erk.ziel][0]; erk.weg = null; zeigeErklaeren();
+  });
+  $('eBeispiel').onclick = () => {
+    const liste = BEISPIELE[erk.ziel].filter((x) => huebschEingabe(x) !== $('eTerm').value);
+    $('eTerm').value = huebschEingabe(wahl(liste)); los();
+  };
+  $('eLos').onclick = los;
+  $('eTerm').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); los(); } });
+  $('eTerm').addEventListener('focus', () => { $('eTastenBox').hidden = false; $('eTastenAn').hidden = true; });
+  $('eTastenAn').onclick = () => { $('eTastenBox').hidden = false; $('eTastenAn').hidden = true; };
+  if (erk.weg) { $('eTastenBox').hidden = true; $('eTastenAn').hidden = false; zeigeWeg(); }
+}
+// Text im Eingabefeld mit schönen Zeichen
+const huebschEingabe = (t) => String(t).replace(/\^2/g, '²').replace(/\*/g, '·').replace(/-/g, '−');
+function los() {
+  const el = $('eTerm'), fehler = $('eFehler');
+  fehler.textContent = ''; el.classList.remove('fehler');
+  let r;
+  try { r = lies(el.value); } catch (err) { fehler.textContent = err.message; el.classList.add('fehler'); return; }
+  const p = r.poly;
+  if (qNull(p[2])) { fehler.textContent = 'Das ist keine quadratische Funktion: Es muss ein x² vorkommen.'; el.classList.add('fehler'); return; }
+  const istSPF = pruefeSPF(r.baum).ok, istNF = pruefeNF(r.baum).ok;
+  let notiz = '';
+  if (erk.ziel === 'spf' && istSPF && !istNF) { erk.ziel = 'nf'; notiz = 'Das ist schon eine Scheitelpunktform. Deshalb wird jetzt in die Normalform umgeformt.'; }
+  else if (erk.ziel === 'nf' && istNF && !istSPF) { erk.ziel = 'spf'; notiz = 'Das ist eine Normalform. Deshalb wird jetzt in die Scheitelpunktform umgeformt.'; }
+  else if (!istSPF && !istNF) notiz = 'Der Term wurde zuerst ausmultipliziert und zusammengefasst.';
+  const k = kennzahlen(p);
+  erk.text = el.value;
+  erk.weg = erk.ziel === 'spf' ? wegZurSPF(k.a, k.b, k.c) : wegZurNF(k.a, k.d, k.e);
+  erk.notiz = notiz;
+  erk.schritt = 0;
+  zeigeErklaeren();
+  $('eWeg').scrollIntoView({ block: 'start', behavior: 'auto' });
+}
+function zeigeWeg() {
+  const box = $('eWeg'), W = erk.weg, n = W.weg.length;
+  box.hidden = false;
+  let h = erk.notiz ? `<p class="meldung info">${erk.notiz}</p>` : '';
+  h += '<div class="schritte">';
+  W.weg.slice(0, erk.schritt + 1).forEach((z, i) => {
+    h += `<div class="zeile${i === erk.schritt ? ' jetzt' : ''}"><span class="lhs">${i === 0 ? 'f(x)' : ''}</span><span class="f">= ${z.term}</span><span class="warum">${z.warum}</span></div>`;
+  });
+  h += '</div>';
+  if (erk.schritt < n - 1) h += '<div><button class="btn klein" type="button" id="eAlle">Alle Schritte zeigen</button></div>';
+  if (erk.schritt === n - 1) h += `<div class="ergebnis"><strong>${W.ende}</strong><span class="muted">${W.extra}</span></div>`;
+  h += `<div class="schrittnav"><button class="btn" type="button" id="eZurueck" ${erk.schritt === 0 ? 'disabled' : ''} aria-label="Schritt zurück">◀ Zurück</button>
+    <span class="zaehler">Schritt ${erk.schritt + 1} von ${n}</span>
+    <button class="btn primaer" type="button" id="eWeiter" ${erk.schritt === n - 1 ? 'disabled' : ''} aria-label="Nächster Schritt">Weiter ▶</button></div>`;
+  box.innerHTML = h;
+  $('eZurueck').onclick = () => { erk.schritt = Math.max(0, erk.schritt - 1); zeigeWeg(); };
+  $('eWeiter').onclick = () => { erk.schritt = Math.min(n - 1, erk.schritt + 1); zeigeWeg(); };
+  if ($('eAlle')) $('eAlle').onclick = () => { erk.schritt = n - 1; zeigeWeg(); };
+}
+document.addEventListener('keydown', (e) => {
+  if (!erk.weg || !$('eWeg') || e.target.matches('input')) return;
+  if (e.key === 'ArrowRight' && $('eWeiter') && !$('eWeiter').disabled) $('eWeiter').click();
+  if (e.key === 'ArrowLeft' && $('eZurueck') && !$('eZurueck').disabled) $('eZurueck').click();
+});
+
+// ---------- Üben ----------
+// Aufgaben: aus a, d, e (Scheitelpunktform) gebaut, damit alle Zahlen „schön“ bleiben.
+function neueZahlen(stufe) {
+  const nz = (a, b) => { let v; do v = zufall(a, b); while (v === 0); return v; };
+  if (stufe === 'leicht') return { a: EINS, d: Q(nz(-6, 6)), e: Q(zufall(-9, 9)) };
+  if (stufe === 'mittel') return { a: Q(wahl([2, -2, 3, -3, -1, 2, -1])), d: Q(nz(-5, 5)), e: Q(zufall(-12, 12)) };
+  const art = zufall(1, 3);
+  if (art === 1) { // a = 1, d halbzahlig, c ganzzahlig
+    const d = Q(2 * nz(-4, 4) + (Math.random() < .5 ? 1 : -1), 2);
+    const c = Q(zufall(-8, 8));
+    return { a: EINS, d, e: qMinus(c, qMal(d, d)) };
+  }
+  if (art === 2) return { a: Q(wahl([1, -1]), 2), d: Q(nz(-5, 5)), e: Q(zufall(-8, 8)) };
+  return { a: Q(wahl([4, -4, 5, -2, 3])), d: Q(nz(-4, 4)), e: Q(zufall(-15, 15)) };
+}
+let lauf = null;
+function neueRunde(art, stufe) {
+  lauf = { art, stufe, nr: 0, ergebnisse: [], gesehen: [] };
+  neueAufgabe();
+}
+function neueAufgabe() {
+  let z, key, n = 0;
+  do { z = neueZahlen(lauf.stufe); key = zahlText(z.a) + '|' + zahlText(z.d) + '|' + zahlText(z.e); n++; } while (lauf.gesehen.includes(key) && n < 30);
+  lauf.gesehen.push(key);
+  const zielArt = ARTEN[lauf.art].ziel === 'mix' ? (Math.random() < .5 ? 'spf' : 'nf') : ARTEN[lauf.art].ziel;
+  const poly = polyAusSPF(z.a, z.d, z.e);
+  lauf.aufgabe = { ...z, poly, ziel: zielArt, zeilen: [], tipps: 0, loesung: false, fertig: false, entwurf: '' };
+}
+function zeigeUeben(art) {
+  const A = ARTEN[art];
+  if (!lauf || lauf.art !== art) {
+    const st = stand[art] || {};
+    neueRunde(art, STUFEN.find((s) => !st[s]) || 'mittel');
+  }
+  document.title = 'Üben: ' + A.titel;
+  if (lauf.nr >= 3) return zeigeRundenende();
+  const au = lauf.aufgabe;
+  const gegeben = au.ziel === 'spf' ? nfHtml(au.a, au.poly[1], au.poly[0]) : spfHtml(au.a, au.d, au.e);
+  const auftrag = au.ziel === 'spf' ? 'Forme in die Scheitelpunktform um.' : 'Forme in die Normalform um.';
+  const form = au.ziel === 'spf' ? 'f(x) = a · (x − d)² + e' : 'f(x) = ax² + bx + c';
+  const punkte = [0, 1, 2].map((i) => `<i class="${lauf.ergebnisse[i] || (i === lauf.nr ? 'jetzt' : '')}"></i>`).join('');
+  let zeilen = `<div class="zeile"><span class="lhs">f(x)</span><span class="f">= ${gegeben}</span><span class="warum">gegeben</span></div>`;
+  au.zeilen.forEach((z) => { zeilen += `<div class="zeile"><span class="lhs"></span><span class="f">= ${z.html}</span><span class="warum"><span class="marke-ok">✓</span> ${z.text}</span></div>`; });
+  app.innerHTML = `<header style="display:grid;gap:8px"><span class="marke">Teil ${A.nr} · Üben</span><div class="kapitelkopf"><h1>${A.titel}</h1>
+      <button class="btn klein" type="button" data-qr="${art}" data-titel="${EINHEIT.titel}: ${A.titel}">Teilen</button></div></header>
+    <div class="kopfzeile"><div class="stufenwahl" role="group" aria-label="Stufe">${STUFEN.map((s) => `<button class="btn klein" type="button" data-stufe="${s}" aria-pressed="${s === lauf.stufe}">${(stand[art] || {})[s] ? '✓ ' : ''}${s}</button>`).join('')}</div>
+      <div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von 3">${punkte}</div></div>
+    <div class="karte">
+      <div><p class="marke">Aufgabe ${lauf.nr + 1} von 3</p><p style="font-size:21px">${auftrag} <span class="ziel">Form: ${form}</span></p></div>
+      <div class="schritte">${zeilen}</div>
+      ${au.fertig ? '' : `${eingabeHtml('uTerm', au.entwurf)}
+      ${tastenHtml('uTerm')}
+      <p class="muted klein">Du kannst auch Zwischenschritte eingeben. Jede richtige Zeile wird oben angehängt.</p>
+      <div class="knopfreihe"><button class="btn primaer" type="button" id="uPruefen">Prüfen</button><button class="btn" type="button" id="uTipp">Tipp</button><button class="btn" type="button" id="uLoesung">Lösung zeigen</button></div>`}
+      <p class="meldung" id="uMeldung" role="status"></p>
+      <div id="uTipps" style="display:grid;gap:10px"></div>
+      ${au.fertig ? `<div class="knopfreihe"><button class="btn primaer" type="button" id="uWeiter">${lauf.nr < 2 ? 'Nächste Aufgabe ›' : 'Runde beenden ›'}</button><button class="btn" type="button" id="uWeg">Rechenweg ansehen</button></div>` : ''}
+    </div>
+    ${merkHtml(false)}`;
+  app.querySelectorAll('[data-stufe]').forEach((b) => b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) { neueRunde(art, b.dataset.stufe); zeigeUeben(art); } });
+  zeigeTipps();
+  if (au.meldung) { $('uMeldung').className = 'meldung ' + au.meldung.k; $('uMeldung').innerHTML = au.meldung.t; }
+  if (au.fertig) {
+    $('uWeiter').onclick = () => { lauf.nr++; if (lauf.nr < 3) neueAufgabe(); zeigeUeben(art); window.scrollTo(0, 0); };
+    $('uWeg').onclick = () => zurErklaerung(art);
+    return;
+  }
+  const el = $('uTerm');
+  el.addEventListener('input', () => { au.entwurf = el.value; });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefen(art); } });
+  $('uPruefen').onclick = () => pruefen(art);
+  $('uTipp').onclick = () => { au.tipps = Math.min(3, au.tipps + 1); zeigeTipps(); };
+  $('uLoesung').onclick = () => {
+    au.loesung = true; au.fertig = true;
+    lauf.ergebnisse[lauf.nr] = 'nein';
+    const k = au.ziel === 'spf' ? spfHtml(au.a, au.d, au.e) : nfHtml(au.a, au.poly[1], au.poly[0]);
+    au.zeilen.push({ html: k, text: 'Lösung' });
+    au.meldung = { k: 'info', t: au.ziel === 'spf' ? `So geht es: Scheitelpunkt ${S(au.d, au.e)}` : 'So sieht die Normalform aus.' };
+    zeigeUeben(art);
+  };
+}
+function zeigeTipps() {
+  const au = lauf.aufgabe, box = $('uTipps');
+  if (!box) return;
+  let h = '';
+  const ersteZeile = au.ziel === 'spf' ? wegZurSPF(au.a, au.poly[1], au.poly[0]).weg[1].term : wegZurNF(au.a, au.d, au.e).weg[1].term;
+  if (au.tipps >= 1 && !au.fertig) h += `<div class="tipp"><b>Tipp 1</b><span>${au.ziel === 'spf'
+    ? (qEins(au.a) ? 'Quadratische Ergänzung: Nimm die Hälfte der Zahl vor x, quadriere sie, rechne sie dazu und ziehe sie gleich wieder ab. Dann passt eine binomische Formel.' : 'Klammere zuerst die Zahl vor x² aus den Gliedern mit x aus. Dann folgt die quadratische Ergänzung: Hälfte der Zahl vor x, quadrieren, dazurechnen und wieder abziehen.')
+    : 'Löse die Klammer mit einer binomischen Formel auf. Multipliziere danach mit der Zahl vor der Klammer und fasse zusammen.'}</span></div>`;
+  if (au.tipps >= 2 && !au.fertig) h += `<div class="tipp"><b>Tipp 2: So beginnt die Rechnung</b><span class="f">f(x) = ${ersteZeile}</span></div>`;
+  if (au.tipps >= 3 && !au.fertig) h += `<div class="tipp"><b>Tipp 3</b><span>Schau dir die ganze Rechnung zu dieser Aufgabe Schritt für Schritt an und komm dann zurück.</span><div><button class="btn klein primaer" type="button" id="uZurErk">Schritt für Schritt ansehen</button></div></div>`;
+  box.innerHTML = h;
+  if ($('uZurErk')) $('uZurErk').onclick = () => zurErklaerung(lauf.art);
+  if ($('uTipp')) $('uTipp').disabled = au.tipps >= 3;
+}
+function zurErklaerung(art) {
+  const au = lauf.aufgabe;
+  erk.ziel = au.ziel;
+  erk.text = au.ziel === 'spf' ? nfText(au.a, au.poly[1], au.poly[0]) : spfText(au.a, au.d, au.e);
+  const k = kennzahlen(au.poly);
+  erk.weg = au.ziel === 'spf' ? wegZurSPF(k.a, k.b, k.c) : wegZurNF(k.a, k.d, k.e);
+  erk.schritt = 0; erk.notiz = ''; erk.zurueck = art;
+  location.hash = '#erklaeren';
+}
+function pruefen(art) {
+  const au = lauf.aufgabe, el = $('uTerm'), mel = $('uMeldung');
+  const zeige = (k, t) => { au.meldung = { k, t }; mel.className = 'meldung ' + k; mel.innerHTML = t; };
+  el.classList.remove('fehler');
+  let r;
+  try { r = lies(el.value); } catch (err) { el.classList.add('fehler'); return zeige('err', err.message); }
+  const gleich = pGleich(r.poly, au.poly);
+  const form = au.ziel === 'spf' ? pruefeSPF(r.baum) : pruefeNF(r.baum);
+  if (gleich && form.ok) {
+    au.zeilen.push({ html: huebsch(el.value), text: 'fertig' });
+    au.fertig = true; au.entwurf = '';
+    lauf.ergebnisse[lauf.nr] = au.tipps ? 'halb' : 'ok';
+    au.meldung = { k: 'ok', t: au.ziel === 'spf' ? `Richtig! Der Scheitelpunkt ist ${S(au.d, au.e)}.` : 'Richtig! Das ist die Normalform.' };
+    return zeigeUeben(art);
+  }
+  if (gleich) {
+    const doppelt = au.zeilen.some((z) => z.roh === el.value.replace(/\s+/g, ''));
+    if (!doppelt) au.zeilen.push({ html: huebsch(el.value), text: 'stimmt, weiter umformen', roh: el.value.replace(/\s+/g, '') });
+    au.meldung = { k: 'info', t: 'Stimmt! ' + form.grund };
+    return zeigeUeben(art);
+  }
+  el.classList.add('fehler');
+  if (form.ok) {
+    if (qNull(r.poly[2])) return zeige('err', 'In deinem Term fehlt das x².');
+    return zeige('err', 'Noch nicht richtig. ' + (au.ziel === 'spf' ? hinweisSPF(au.poly, r.poly) : hinweisNF(au.poly, r.poly)));
+  }
+  zeige('err', au.zeilen.length ? 'Diese Zeile passt nicht zur letzten richtigen Zeile. Beim Umformen ist ein Fehler passiert.' : 'Diese Zeile ist nicht gleich der Funktion oben. Beim Umformen ist ein Fehler passiert.');
+}
+function zeigeRundenende() {
+  const art = lauf.art, A = ARTEN[art];
+  const ok = lauf.ergebnisse.filter((x) => x === 'ok' || x === 'halb').length;
+  const geschafft = ok >= 2;
+  if (geschafft) { stand[art] = stand[art] || {}; stand[art][lauf.stufe] = true; sichern(); }
+  const idx = STUFEN.indexOf(lauf.stufe), naechste = STUFEN[idx + 1];
+  const ids = Object.keys(ARTEN), naechsterTeil = ids[ids.indexOf(art) + 1];
+  let knoepfe = '';
+  if (geschafft && naechste) knoepfe += `<button class="btn primaer" type="button" id="rNaechste">Weiter mit ${naechste}</button>`;
+  if (geschafft && lauf.stufe !== 'leicht' && naechsterTeil) knoepfe += `<a class="btn primaer" href="#${naechsterTeil}">Weiter mit „${ARTEN[naechsterTeil].titel}“ ›</a>`;
+  knoepfe += `<button class="btn" type="button" id="rNochmal">Noch eine Runde</button><a class="btn" href="#">Zur Übersicht</a>`;
+  app.innerHTML = `<header style="display:grid;gap:8px"><span class="marke">Teil ${A.nr} · Üben</span><h1>${A.titel}</h1></header>
+    <div class="karte" style="justify-items:start">
+      <div class="fortschritt">${lauf.ergebnisse.map((x) => `<i class="${x}"></i>`).join('')}</div>
+      <h2>${geschafft ? `Stark! ${ok} von 3 geschafft.` : `${ok} von 3 geschafft.`}</h2>
+      <p class="muted">${geschafft ? `Die Stufe „${lauf.stufe}“ hat jetzt ein Häkchen.` : 'Für ein Häkchen braucht es 2 von 3 ohne „Lösung zeigen“. Schau dir bei Bedarf noch einmal Teil 1 an.'}</p>
+      <div class="knopfreihe">${knoepfe}</div>
+    </div>`;
+  if ($('rNaechste')) $('rNaechste').onclick = () => { neueRunde(art, naechste); zeigeUeben(art); };
+  $('rNochmal').onclick = () => { neueRunde(art, lauf.stufe); zeigeUeben(art); };
+}
+
+// ---------- Navigation ----------
+function route() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (h === 'erklaeren') zeigeErklaeren();
+  else if (ARTEN[h]) { erk.zurueck = null; zeigeUeben(h); }
+  else zeigeUebersicht();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
