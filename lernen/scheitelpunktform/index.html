@@ -73,7 +73,12 @@ button.btn:disabled { opacity: .35; cursor: default; }
 
 /* Merkkasten */
 .merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 16px 20px; display: grid; gap: 10px; }
-.merk .formeln { display: grid; gap: 6px 28px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); font-size: 21px; }
+.merk .formeln { display: grid; gap: 14px 28px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.merk .formeln > div { display: grid; gap: 2px; align-content: start; }
+.merk .formeln b { font-size: 17px; color: var(--muted); }
+.merk .fo { font-size: 23px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 600px) { .merk .formeln { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .merk .fo { font-size: 20px; } }
 details.merk > summary { cursor: pointer; font-weight: 700; font-size: 20px; }
 details.merk[open] > summary { margin-bottom: 4px; }
 
@@ -545,10 +550,10 @@ const teilenUrl = (id) => location.href.split('#')[0].split('?')[0] + (id ? '#' 
 function merkHtml(offen) {
   return `<details class="merk"${offen ? ' open' : ''}><summary>Zur Erinnerung</summary>
     <div class="formeln">
-      <div><b>Normalform:</b> f(x) = ax² + bx + c</div>
-      <div><b>Scheitelpunktform:</b> f(x) = a · (x − d)² + e, Scheitelpunkt S(d | e)</div>
-      <div>1. binomische Formel: (a + b)² = a² + 2ab + b²</div>
-      <div>2. binomische Formel: (a − b)² = a² − 2ab + b²</div>
+      <div><b>Normalform</b><span class="fo">f(x) = ax² + bx + c</span></div>
+      <div><b>Scheitelpunktform</b><span class="fo">f(x) = a · (x − d)² + e</span><span class="muted klein">Scheitelpunkt S(d | e)</span></div>
+      <div><b>1. binomische Formel</b><span class="fo">(a + b)² = a² + 2ab + b²</span></div>
+      <div><b>2. binomische Formel</b><span class="fo">(a − b)² = a² − 2ab + b²</span></div>
     </div></details>`;
 }
 function tastenHtml(ziel) {
