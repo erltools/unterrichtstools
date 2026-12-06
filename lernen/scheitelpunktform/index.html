@@ -174,6 +174,11 @@ svg.pfeile .kl { stroke-width: 2.5; fill: none; stroke-linecap: round; }
 .meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); } .meldung.info { color: var(--akzent); }
 .tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; display: grid; gap: 8px; }
 .ziel { color: var(--muted); }
+.sp-eingabe { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.sp-eingabe .f { font-size: clamp(26px, 4vw, 36px); }
+.sp-eingabe input.term { width: 5.2em; min-width: 0; text-align: center; padding: 0 6px; }
+.sp-eingabe input.term.aktiv { border-color: var(--akzent); }
+.tasten.zahlen { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 420px; }
 </style>
 </head>
 <body>
@@ -606,12 +611,23 @@ function tastenHtml(ziel) {
 function eingabeHtml(id, wert) {
   return `<div class="eingabe"><span class="lhs">f(x) =</span><input class="term" id="${id}" type="text" value="${wert || ''}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${grob ? 'inputmode="none"' : ''} aria-label="Term eingeben"></div>`;
 }
+// Scheitelpunkt-Eingabe: zwei Felder teilen sich ein kleines Tastenfeld; es schreibt ins zuletzt angetippte Feld
+let spFokus = 'spX';
+function zahlTastenHtml() {
+  const T = ['7', '8', '9', '−', '⌫', '4', '5', '6', ',', '/', '1', '2', '3', '0'];
+  return `<div class="tasten zahlen" data-ziel="sp" aria-label="Tasten zum Eingeben">${T.map((k) => `<button type="button" class="${'−⌫,/'.includes(k) ? 'op' : ''}" data-k="${k}" aria-label="${k === '⌫' ? 'Löschen' : k}">${k}</button>`).join('')}</div>`;
+}
+function feldWaehlen(id) {
+  spFokus = id;
+  ['spX', 'spY'].forEach((x) => $(x) && $(x).classList.toggle('aktiv', x === id));
+}
 // Tasten: tippen fügt an der Cursorstelle ein, der Fokus bleibt im Eingabefeld
 app.addEventListener('pointerdown', (e) => { if (e.target.closest('.tasten button')) e.preventDefault(); });
 app.addEventListener('click', (e) => {
   const b = e.target.closest('.tasten button');
   if (!b) return;
-  const el = $(b.parentElement.dataset.ziel);
+  const zid = b.parentElement.dataset.ziel;
+  const el = $(zid === 'sp' ? spFokus : zid);
   if (!el) return;
   const v = el.value, k = b.dataset.k;
   let s = el.selectionStart == null ? v.length : el.selectionStart, en = el.selectionEnd == null ? v.length : el.selectionEnd;
@@ -864,7 +880,10 @@ function zeigeUeben(art) {
     <div class="karte">
       <div><p class="marke">Aufgabe ${lauf.nr + 1} von 3</p><p style="font-size:21px">${auftrag} <span class="ziel">Form: ${form}</span></p></div>
       <div class="schritte">${zeilen}</div>
-      ${au.fertig ? '' : `${eingabeHtml('uTerm', au.entwurf)}
+      ${au.fertig ? '' : au.phase === 'sp' ? `<p style="font-size:21px"><b>Lies jetzt den Scheitelpunkt ab und trage ihn ein.</b></p>
+      <div class="sp-eingabe"><span class="f">S(</span><input class="term" id="spX" type="text" value="${au.spX || ''}" autocomplete="off" spellcheck="false" ${grob ? 'inputmode="none"' : ''} aria-label="x-Koordinate"><span class="f">|</span><input class="term" id="spY" type="text" value="${au.spY || ''}" autocomplete="off" spellcheck="false" ${grob ? 'inputmode="none"' : ''} aria-label="y-Koordinate"><span class="f">)</span></div>
+      ${zahlTastenHtml()}
+      <div class="knopfreihe"><button class="btn primaer" type="button" id="uPruefen">Prüfen</button><button class="btn" type="button" id="uTipp">Tipp</button><button class="btn" type="button" id="uLoesung">Lösung zeigen</button></div>` : `${eingabeHtml('uTerm', au.entwurf)}
       ${tastenHtml('uTerm')}
       <p class="muted klein">Du kannst auch Zwischenschritte eingeben. Jede richtige Zeile wird oben angehängt.</p>
       <div class="knopfreihe"><button class="btn primaer" type="button" id="uPruefen">Prüfen</button><button class="btn" type="button" id="uTipp">Tipp</button><button class="btn" type="button" id="uLoesung">Lösung zeigen</button></div>`}
@@ -881,10 +900,28 @@ function zeigeUeben(art) {
     $('uWeg').onclick = () => zurErklaerung(art);
     return;
   }
+  $('uPruefen').onclick = () => pruefen(art);
+  if (au.phase === 'sp') {
+    ['spX', 'spY'].forEach((id) => {
+      const f = $(id);
+      f.addEventListener('focus', () => feldWaehlen(id));
+      f.addEventListener('click', () => feldWaehlen(id));
+      f.addEventListener('input', () => { au[id] = f.value; f.classList.remove('fehler'); });
+      f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefen(art); } });
+    });
+    feldWaehlen(au.spX && !au.spY ? 'spY' : 'spX');
+    $('uTipp').onclick = () => { au.spTipp = true; zeigeTipps(); };
+    $('uLoesung').onclick = () => {
+      au.loesung = true; au.fertig = true;
+      lauf.ergebnisse[lauf.nr] = 'nein';
+      au.meldung = { k: 'info', t: `So geht es: Der Scheitelpunkt ist ${S(au.d, au.e)}. Bei (${lin(au.d)})² ist d = ${Z(au.d)}.` };
+      zeigeUeben(art);
+    };
+    return;
+  }
   const el = $('uTerm');
   el.addEventListener('input', () => { au.entwurf = el.value; });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefen(art); } });
-  $('uPruefen').onclick = () => pruefen(art);
   $('uTipp').onclick = () => { au.tipps = Math.min(3, au.tipps + 1); zeigeTipps(); };
   $('uLoesung').onclick = () => {
     au.loesung = true; au.fertig = true;
@@ -899,6 +936,12 @@ function zeigeTipps() {
   const au = lauf.aufgabe, box = $('uTipps');
   if (!box) return;
   let h = '';
+  if (au.phase === 'sp') {
+    if (au.spTipp && !au.fertig) h = '<div class="tipp"><b>Tipp</b><span>In der Scheitelpunktform f(x) = a · (x − d)² + e ist der Scheitelpunkt S(d | e). Achtung beim Vorzeichen: In der Klammer steht „x minus d“. Bei (x + 2)² ist also d = −2.</span></div>';
+    box.innerHTML = h;
+    if ($('uTipp')) $('uTipp').disabled = !!au.spTipp;
+    return;
+  }
   const ersteZeile = au.ziel === 'spf' ? wegZurSPF(au.a, au.poly[1], au.poly[0]).weg[1].term : wegZurNF(au.a, au.d, au.e).weg[1].term;
   if (au.tipps >= 1 && !au.fertig) h += `<div class="tipp"><b>Tipp 1</b><span>${au.ziel === 'spf'
     ? (qEins(au.a) ? 'Quadratische Ergänzung: Nimm die Hälfte der Zahl vor x, quadriere sie, rechne sie dazu und ziehe sie gleich wieder ab. Dann passt eine binomische Formel.' : 'Klammere zuerst die Zahl vor x² aus den Gliedern mit x aus. Dann folgt die quadratische Ergänzung: Hälfte der Zahl vor x, quadrieren, dazurechnen und wieder abziehen.')
@@ -918,7 +961,31 @@ function zurErklaerung(art) {
   erk.schritt = 0; erk.notiz = ''; erk.zurueck = art;
   location.hash = '#erklaeren';
 }
+function pruefeScheitel(art) {
+  const au = lauf.aufgabe, mel = $('uMeldung');
+  const zeige = (k, t) => { au.meldung = { k, t }; mel.className = 'meldung ' + k; mel.innerHTML = t; };
+  const wert = (id) => {
+    const f = $(id);
+    if (!f.value.trim()) { f.classList.add('fehler'); throw new Error('Bitte beide Koordinaten eintragen.'); }
+    let p; try { p = lies(f.value).poly; } catch (err) { f.classList.add('fehler'); throw err; }
+    if (!pKonst(p)) { f.classList.add('fehler'); throw new Error('Hier gehört nur eine Zahl hin, kein x.'); }
+    return p[0];
+  };
+  let x, y;
+  try { x = wert('spX'); y = wert('spY'); } catch (err) { return zeige('err', err.message); }
+  const xOk = qGleich(x, au.d), yOk = qGleich(y, au.e);
+  $('spX').classList.toggle('fehler', !xOk); $('spY').classList.toggle('fehler', !yOk);
+  if (xOk && yOk) {
+    au.fertig = true;
+    lauf.ergebnisse[lauf.nr] = au.tipps || au.spTipp ? 'halb' : 'ok';
+    au.meldung = { k: 'ok', t: `Richtig! Der Scheitelpunkt ist ${S(au.d, au.e)}.` };
+    return zeigeUeben(art);
+  }
+  if (!xOk) return zeige('err', qGleich(x, qNeg(au.d)) ? 'Die x-Koordinate hat das falsche Vorzeichen. In der Klammer steht „x minus d“.' : 'Die x-Koordinate stimmt nicht. Sie steckt in der Klammer (x − d)².');
+  zeige('err', qGleich(y, qNeg(au.e)) ? 'Die y-Koordinate hat das falsche Vorzeichen. Sie ist die Zahl hinten, mit ihrem Vorzeichen.' : 'Die y-Koordinate stimmt nicht. Sie ist die Zahl e hinten in der Scheitelpunktform.');
+}
 function pruefen(art) {
+  if (lauf.aufgabe.phase === 'sp') return pruefeScheitel(art);
   const au = lauf.aufgabe, el = $('uTerm'), mel = $('uMeldung');
   const zeige = (k, t) => { au.meldung = { k, t }; mel.className = 'meldung ' + k; mel.innerHTML = t; };
   el.classList.remove('fehler');
@@ -928,7 +995,14 @@ function pruefen(art) {
   const form = au.ziel === 'spf' ? pruefeSPF(r.baum) : pruefeNF(r.baum);
   if (gleich && form.ok) {
     au.zeilen.push({ html: huebsch(el.value), text: 'fertig' });
-    au.fertig = true; au.entwurf = '';
+    au.entwurf = '';
+    // Ab mittel wird der Scheitelpunkt nicht verraten, sondern selbst abgelesen
+    if (au.ziel === 'spf' && lauf.stufe !== 'leicht') {
+      au.phase = 'sp';
+      au.meldung = { k: 'ok', t: 'Richtig umgeformt!' };
+      return zeigeUeben(art);
+    }
+    au.fertig = true;
     lauf.ergebnisse[lauf.nr] = au.tipps ? 'halb' : 'ok';
     au.meldung = { k: 'ok', t: au.ziel === 'spf' ? `Richtig! Der Scheitelpunkt ist ${S(au.d, au.e)}.` : 'Richtig! Das ist die Normalform.' };
     return zeigeUeben(art);
