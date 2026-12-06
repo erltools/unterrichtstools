@@ -129,16 +129,24 @@ input.term.fehler { border-color: var(--err); }
   .zeile .lhs:empty { display: none; }
   .zeile .lhs:empty + .f { grid-column: 1 / -1; }
 }
-.zeile.nach-pfeil { border-top: 0; padding-top: 4px; }
-/* Pfeil zwischen zwei Zeilen: zeigt kurz, was im nächsten Schritt passiert */
-.pfeil { display: flex; align-items: center; gap: 12px; padding: 4px 0 0 94px; color: var(--akzent); font-weight: 700; font-size: 17px; }
-.pfeil .spitze { position: relative; width: 3px; height: 34px; background: currentColor; border-radius: 2px; flex-shrink: 0; margin-left: 10px; }
-.pfeil .spitze::after { content: ""; position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); border: 8px solid transparent; border-top: 10px solid currentColor; border-bottom: 0; }
-.pfeil .schild { border: 2px solid currentColor; border-radius: 999px; padding: 2px 12px; white-space: nowrap; }
-.pfeil.jetzt { animation: auf .18s ease-out; }
-@media (max-width: 760px) { .pfeil { padding-left: 4px; } }
-@media (max-width: 480px) { .zeile .f, .zeile .lhs { font-size: 20px; } }
-@media (prefers-reduced-motion: reduce) { .pfeil.jetzt { animation: none; } }
+.zeile.nach-luecke { border-top: 0; }
+/* Pfeile: SVG über den Schritten, Schilder als HTML daneben (siehe zeichnePfeile) */
+.schritte { position: relative; }
+svg.pfeile { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; color: var(--akzent); }
+svg.pfeile .pf { stroke: currentColor; stroke-width: 2.5; fill: none; }
+svg.pfeile .pf.blass { opacity: .5; }
+.luecke { height: 58px; display: flex; align-items: center; padding-left: 94px; }
+.luecke.mit-pfeil .ersatz { display: none; }
+.schild, .pfeil-schild { color: var(--akzent); font-weight: 700; font-size: 16px; border: 2px solid currentColor; border-radius: 999px; padding: 1px 10px; white-space: nowrap; background: var(--panel); }
+.pfeil-schild { position: absolute; z-index: 2; line-height: 1.35; }
+.pfeil-schild.blass { opacity: .7; }
+.warum-jetzt { display: none; font-size: 18px; border-left: 4px solid var(--akzent); padding: 6px 12px; }
+@media (max-width: 760px) {
+  .luecke { padding-left: 4px; height: 52px; }
+  .zeile .warum { display: none; }
+  .warum-jetzt { display: block; }
+}
+@media (max-width: 480px) { .zeile .f, .zeile .lhs { font-size: 20px; } .pfeil-schild, .schild { font-size: 14px; } }
 .zeile .marke-ok { color: var(--ok); font-weight: 700; }
 .schrittnav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
   background: var(--panel); border-top: 2px solid var(--line); padding: 12px 0 calc(4px + env(safe-area-inset-bottom, 0px)); }
@@ -438,38 +446,59 @@ function oeffnung(a) {
 
 // ---- Rechenwege ----
 // Normalform → Scheitelpunktform (quadratische Ergänzung). Liefert [{term, warum}], ende
+// Markierte Stellen für die Pfeile: q = hier beginnt ein Pfeil, z = hier endet er (in der nächsten Zeile).
+// Mehrere Stücke mit gleichem Namen bilden zusammen einen Bereich.
+function sp(html, o) {
+  if (!html) return '';
+  const vorne = html.match(/^\s*/)[0];
+  return vorne + `<span${o.q ? ` data-q="${o.q}"` : ''}${o.z ? ` data-z="${o.z}"` : ''}>${html.slice(vorne.length)}</span>`;
+}
+// Normalform → Scheitelpunktform (quadratische Ergänzung). Liefert {weg: [{term, warum, pfeile}], ende, extra}
 function wegZurSPF(a, b, c) {
   const w = [];
   const { d, e } = kennzahlen([c, b, a]);
-  w.push({ term: nfHtml(a, b, c), warum: 'Das ist die Normalform. Ziel ist die Scheitelpunktform f(x) = a · (x − d)² + e.' });
+  const start = 'Das ist die Normalform. Ziel ist die Scheitelpunktform f(x) = a · (x − d)² + e.';
   if (qNull(b)) {
-    w.push({ pfeil: 'd = 0', term: vor(a) + '(x ' + m('− 0') + ')²' + glied(c, ''), warum: 'Hier gibt es kein Glied mit x. Dann ist d = 0, denn x² = (x − 0)². Der Term ist damit schon in Scheitelpunktform.' });
+    w.push({ term: sp(glied(a, 'x²', true), { q: 'x2' }) + glied(c, ''), warum: start });
+    w.push({ pfeile: [{ von: 'x2', text: 'x² = (x − 0)²' }], term: vor(a) + sp('(x ' + m('− 0') + ')²', { z: 'x2' }) + glied(c, ''), warum: 'Hier gibt es kein Glied mit x. Dann ist d = 0, denn x² = (x − 0)². Der Term ist damit schon in Scheitelpunktform.' });
     return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
   }
   const p = qDurch(b, a), h = qDurch(p, ZWEI), ha = qAbs(h), hq = qMal(h, h);
   const op = h.n > 0 ? '+' : '−';
   const binomNr = h.n > 0 ? '1.' : '2.';
-  const mitA = !qEins(a);
-  const kl = (innen) => mitA ? (qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '[' + innen + ']' : innen;
+  const mitA = !qEins(a), minusA = qGleich(a, Q(-1));
+  const kl = (innen) => mitA ? (minusA ? '−' : Z(a) + ' · ') + '[' + innen + ']' : innen;
   const rest = glied(c, '');
   if (mitA) {
-    w.push({ pfeil: qGleich(a, Q(-1)) ? 'Minus ausklammern' : `${Z(a)} ausklammern`, term: kl(m('x²' + glied(p, 'x'))) + rest, warum: qGleich(a, Q(-1))
-      ? `Das Minus vor x² aus den beiden Gliedern mit x ausklammern. In der Klammer dreht sich das Vorzeichen um: aus ${glied(b, 'x', true)} wird ${glied(p, 'x', true)}.`
-      : `Den Faktor ${Z(a)} vor x² aus den beiden Gliedern mit x ausklammern. Dazu ${Z(b)} durch ${Zk(a)} teilen: ${Z(b)} : ${Zk(a)} = ${Z(p)}.${qNull(c) ? '' : ` Die Zahl ${Z(c)} ohne x bleibt draußen.`}` });
+    w.push({ term: sp(glied(a, 'x²', true) + glied(b, 'x'), { q: 'kl' }) + rest, warum: start });
+    w.push({ pfeile: [{ von: 'kl', text: minusA ? 'Minus ausklammern' : `${Z(a)} ausklammern` }],
+      term: sp(kl(m('x²' + sp(glied(p, 'x'), { q: 'p' }))), { z: 'kl' }) + rest,
+      warum: minusA
+        ? `Das Minus vor x² aus den beiden Gliedern mit x ausklammern. In der Klammer dreht sich das Vorzeichen um: aus ${glied(b, 'x', true)} wird ${glied(p, 'x', true)}.`
+        : `Den Faktor ${Z(a)} vor x² aus den beiden Gliedern mit x ausklammern. Dazu ${Z(b)} durch ${Zk(a)} teilen: ${Z(b)} : ${Zk(a)} = ${Z(p)}.${qNull(c) ? '' : ` Die Zahl ${Z(c)} ohne x bleibt draußen.`}` });
+  } else {
+    w.push({ term: 'x²' + sp(glied(b, 'x'), { q: 'p' }) + rest, warum: start });
   }
-  w.push({ pfeil: `+ ${hoch2(ha)} − ${hoch2(ha)} ergänzen`, term: kl(`x² ${op} ${m('2 · ' + Z(ha))} · x ${m('+ ' + hoch2(ha) + ' − ' + hoch2(ha), 'e')}`) + rest,
+  w.push({ pfeile: [{ von: 'p', text: `${Z(qAbs(p))} : 2 = ${Z(ha)}, also ± ${hoch2(ha)}` }],
+    term: kl(sp('x²', { q: 'bin' }) + ` ${op} ` + sp(m('2 · ' + Z(ha)), { z: 'p' }) + ' · x ' + sp(m('+ ' + hoch2(ha), 'e'), { q: 'bin', z: 'p' }) + ' ' + sp(m('− ' + hoch2(ha), 'e'), { z: 'p' })) + rest,
     warum: `Quadratische Ergänzung: Die Hälfte von ${Z(qAbs(p))} ist ${Z(ha)}. Also ${hoch2(ha)} dazurechnen und gleich wieder abziehen. Zusammen ist das 0, der Wert ändert sich nicht. Jetzt passt die ${binomNr} binomische Formel.` });
-  w.push({ pfeil: `${binomNr} binomische Formel`, term: kl(m('(' + lin(qNeg(h)) + ')²') + ' − ' + hoch2(ha)) + rest,
+  w.push({ pfeile: [{ von: 'bin', text: `${binomNr} binomische Formel` }],
+    term: kl(sp(m('(' + lin(qNeg(h)) + ')²'), { z: 'bin' }) + ' ' + sp('− ' + hoch2(ha), { q: 'quad' })) + rest,
     warum: `Die ersten drei Glieder mit der ${binomNr} binomischen Formel zusammenfassen: x² ${op} 2 · ${Z(ha)} · x + ${hoch2(ha)} = (${lin(qNeg(h))})².` });
-  w.push({ pfeil: `${hoch2(ha)} = ${Z(hq)}`, term: kl('(' + lin(d) + ')² ' + m('− ' + Z(hq))) + rest, warum: `${hoch2(ha)} = ${Z(hq)} ausrechnen.` });
+  w.push({ pfeile: [{ von: 'quad', text: `${hoch2(ha)} = ${Z(hq)}` }],
+    term: kl('(' + lin(d) + ')² ' + sp(m('− ' + Z(hq)), { z: 'quad', q: mitA ? 'aus' : 'zus' })) + (mitA ? rest : sp(rest, { q: 'zus' })),
+    warum: `${hoch2(ha)} = ${Z(hq)} ausrechnen.` });
   const ahq = qNeg(qMal(a, hq));
   if (mitA) {
-    w.push({ pfeil: qGleich(a, Q(-1)) ? 'Vorzeichen umdrehen' : `${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}`, term: vor(a) + '(' + lin(d) + ')²' + m(glied(ahq, '')) + rest,
-      warum: qGleich(a, Q(-1)) ? `Die eckige Klammer auflösen: Das Minus davor dreht das Vorzeichen um, aus − ${Z(hq)} wird ${Z(ahq)}.`
+    w.push({ pfeile: [{ von: 'aus', text: minusA ? 'Vorzeichen umdrehen' : `${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}` }],
+      term: vor(a) + '(' + lin(d) + ')²' + sp(m(glied(ahq, '')), { z: 'aus', q: 'zus' }) + sp(rest, { q: 'zus' }),
+      warum: minusA ? `Die eckige Klammer auflösen: Das Minus davor dreht das Vorzeichen um, aus − ${Z(hq)} wird ${Z(ahq)}.`
         : `Die eckige Klammer auflösen: ${Z(a)} mal jedes Glied. ${Zk(a)} · (−${Z(hq)}) = ${Z(ahq)}.` });
   }
   if (!qNull(c)) {
-    w.push({ pfeil: `${Z(ahq)}${glied(c, '')} = ${Z(e)}`, term: vor(a) + '(' + lin(d) + ')²' + m(glied(e, '')), warum: `Die Zahlen zusammenfassen: ${Z(ahq)}${glied(c, '')} = ${Z(e)}.` });
+    w.push({ pfeile: [{ von: 'zus', text: `${Z(ahq)}${glied(c, '')} = ${Z(e)}` }],
+      term: vor(a) + '(' + lin(d) + ')²' + sp(m(glied(e, '')), { z: 'zus' }),
+      warum: `Die Zahlen zusammenfassen: ${Z(ahq)}${glied(c, '')} = ${Z(e)}.` });
   }
   return { weg: w, ende: `Fertig! Scheitelpunkt ${S(d, e)}`, extra: oeffnung(a) };
 }
@@ -477,25 +506,33 @@ function wegZurSPF(a, b, c) {
 function wegZurNF(a, d, e) {
   const w = [];
   const [c, b] = polyAusSPF(a, d, e);
-  w.push({ term: spfHtml(a, d, e), warum: `Das ist die Scheitelpunktform mit dem Scheitelpunkt ${S(d, e)}. Ziel ist die Normalform f(x) = ax² + bx + c.` });
+  const rest = glied(e, '');
+  const start = `Das ist die Scheitelpunktform mit dem Scheitelpunkt ${S(d, e)}. Ziel ist die Normalform f(x) = ax² + bx + c.`;
   if (qNull(d)) {
-    w.push({ pfeil: 'd = 0', term: nfHtml(a, b, c), warum: 'Hier ist d = 0. Dann ist es schon die Normalform mit b = 0.' });
+    w.push({ term: spfHtml(a, d, e), warum: start });
+    w.push({ pfeile: [{ text: 'd = 0' }], term: nfHtml(a, b, c), warum: 'Hier ist d = 0. Dann ist es schon die Normalform mit b = 0.' });
     return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = 0, c = ${Z(c)}` };
   }
   const da = qAbs(d), op = d.n > 0 ? '−' : '+', binomNr = d.n > 0 ? '2.' : '1.';
   const kl = (innen) => (qEins(a) ? '' : qGleich(a, Q(-1)) ? '−' : Z(a) + ' · ') + '(' + innen + ')';
-  const rest = glied(e, '');
-  w.push({ pfeil: `${binomNr} binomische Formel`, term: kl(m(`x² ${op} 2 · ${Z(da)} · x + ${hoch2(da)}`)) + rest,
+  w.push({ term: vor(a) + sp('(' + lin(d) + ')²', { q: 'bin' }) + rest, warum: start });
+  w.push({ pfeile: [{ von: 'bin', text: `${binomNr} binomische Formel` }],
+    term: kl(sp(m(`x² ${op} ` + sp(`2 · ${Z(da)} · x`, { q: 'zw' }) + ' + ' + sp(hoch2(da), { q: 'qu' })), { z: 'bin' })) + rest,
     warum: `Die Klammer (${lin(d)})² mit der ${binomNr} binomischen Formel auflösen.` });
   const zwei = qMal(ZWEI, da), dq = qMal(d, d);
-  w.push({ pfeil: 'ausrechnen', term: kl(`x² ${op} ${m(Z(zwei))}x + ${m(Z(dq))}`) + rest, warum: `Ausrechnen: 2 · ${Z(da)} = ${Z(zwei)} und ${hoch2(da)} = ${Z(dq)}.` });
+  w.push({ pfeile: [{ von: 'zw', text: `2 · ${Z(da)} = ${Z(zwei)}` }, { von: 'qu', text: `${hoch2(da)} = ${Z(dq)}` }],
+    term: sp(kl(`x² ${op} ` + sp(m(Z(zwei)) + 'x', { z: 'zw' }) + ' + ' + sp(m(Z(dq)), { z: 'qu' })), { q: 'kl' }) + rest,
+    warum: `Ausrechnen: 2 · ${Z(da)} = ${Z(zwei)} und ${hoch2(da)} = ${Z(dq)}.` });
   const b2 = qMal(qMal(Q(-2), a), d), c2 = qMal(a, dq);
-  w.push({ pfeil: qEins(a) ? 'Klammer weglassen' : qGleich(a, Q(-1)) ? 'Vorzeichen umdrehen' : `alles · ${Zk(a)}`, term: m(glied(a, 'x²', true) + glied(b2, 'x') + glied(c2, '')) + rest,
+  w.push({ pfeile: [{ von: 'kl', text: qEins(a) ? 'Klammer weglassen' : qGleich(a, Q(-1)) ? 'Vorzeichen umdrehen' : `alles · ${Zk(a)}` }],
+    term: sp(m(glied(a, 'x²', true) + glied(b2, 'x')) + sp(m(glied(c2, '')), { q: 'zus' }), { z: 'kl' }) + sp(rest, { q: 'zus' }),
     warum: qEins(a) ? 'Vor der Klammer steht kein Faktor. Die Klammer kann einfach wegfallen.'
       : qGleich(a, Q(-1)) ? 'Minus vor der Klammer: Klammer weglassen und dabei alle Vorzeichen in der Klammer umdrehen.'
       : `Die Klammer auflösen: Jedes Glied in der Klammer mit ${Z(a)} multiplizieren.` });
   if (!qNull(e)) {
-    w.push({ pfeil: `${Z(c2)}${glied(e, '')} = ${Z(c)}`, term: glied(a, 'x²', true) + glied(b, 'x') + m(glied(c, '')), warum: `Die Zahlen zusammenfassen: ${Z(c2)}${glied(e, '')} = ${Z(c)}.` });
+    w.push({ pfeile: [{ von: 'zus', text: `${Z(c2)}${glied(e, '')} = ${Z(c)}` }],
+      term: glied(a, 'x²', true) + glied(b, 'x') + sp(m(glied(c, '')), { z: 'zus' }),
+      warum: `Die Zahlen zusammenfassen: ${Z(c2)}${glied(e, '')} = ${Z(c)}.` });
   }
   return { weg: w, ende: 'Fertig! Das ist die Normalform.', extra: `a = ${Z(a)}, b = ${Z(b)}, c = ${Z(c)}. Die Parabel schneidet die y-Achse bei ${Z(c)}.` };
 }
@@ -685,12 +722,14 @@ function zeigeWeg() {
   const box = $('eWeg'), W = erk.weg, n = W.weg.length;
   box.hidden = false;
   let h = erk.notiz ? `<p class="meldung info">${erk.notiz}</p>` : '';
-  h += '<div class="schritte">';
+  h += '<div class="schritte" id="eSchritte">';
   W.weg.slice(0, erk.schritt + 1).forEach((z, i) => {
-    if (i > 0 && z.pfeil) h += `<div class="pfeil${i === erk.schritt ? ' jetzt' : ''}"><span class="spitze" aria-hidden="true"></span><span class="schild">${z.pfeil}</span></div>`;
-    h += `<div class="zeile${i === erk.schritt ? ' jetzt' : ''}${i > 0 && z.pfeil ? ' nach-pfeil' : ''}"><span class="lhs">${i === 0 ? 'f(x)' : ''}</span><span class="f">= ${z.term}</span><span class="warum">${z.warum}</span></div>`;
+    const jetzt = i === erk.schritt ? ' jetzt' : '';
+    if (i > 0) h += `<div class="luecke${jetzt}" data-i="${i}"><span class="schild ersatz">↓ ${(z.pfeile || []).map((p) => p.text).join(' · ')}</span></div>`;
+    h += `<div class="zeile${jetzt}${i > 0 ? ' nach-luecke' : ''}"><span class="lhs">${i === 0 ? 'f(x)' : ''}</span><span class="f">= ${z.term}</span><span class="warum">${z.warum}</span></div>`;
   });
-  h += '</div>';
+  h += '<svg class="pfeile" aria-hidden="true"></svg></div>';
+  h += `<p class="warum-jetzt">${W.weg[erk.schritt].warum}</p>`;
   if (erk.schritt < n - 1) h += '<div><button class="btn klein" type="button" id="eAlle">Alle Schritte zeigen</button></div>';
   if (erk.schritt === n - 1) h += `<div class="ergebnis"><strong>${W.ende}</strong><span class="muted">${W.extra}</span></div>`;
   h += `<div class="schrittnav"><button class="btn" type="button" id="eZurueck" ${erk.schritt === 0 ? 'disabled' : ''} aria-label="Schritt zurück">◀ Zurück</button>
@@ -700,7 +739,56 @@ function zeigeWeg() {
   $('eZurueck').onclick = () => { erk.schritt = Math.max(0, erk.schritt - 1); zeigeWeg(); };
   $('eWeiter').onclick = () => { erk.schritt = Math.min(n - 1, erk.schritt + 1); zeigeWeg(); };
   if ($('eAlle')) $('eAlle').onclick = () => { erk.schritt = n - 1; zeigeWeg(); };
+  zeichnePfeile();
+  box.querySelectorAll('.zeile .f').forEach((f) => f.addEventListener('scroll', zeichnePfeile, { passive: true }));
 }
+// Pfeile von der markierten Stelle einer Zeile zur passenden Stelle der nächsten Zeile, Schild daneben.
+function bereich(els) {
+  if (!els.length) return null;
+  let r = null;
+  els.forEach((el) => { const b = el.getBoundingClientRect(); r = r ? { l: Math.min(r.l, b.left), r: Math.max(r.r, b.right), t: Math.min(r.t, b.top), b: Math.max(r.b, b.bottom) } : { l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+  return r;
+}
+function zeichnePfeile() {
+  const box = $('eSchritte');
+  if (!box || !erk.weg) return;
+  const svg = box.querySelector('svg.pfeile');
+  box.querySelectorAll('.pfeil-schild').forEach((x) => x.remove());
+  const br = box.getBoundingClientRect();
+  svg.setAttribute('width', br.width); svg.setAttribute('height', br.height);
+  let s = '<defs><marker id="spitze" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+  const zeilen = box.querySelectorAll('.zeile');
+  box.querySelectorAll('.luecke').forEach((lu) => {
+    const i = +lu.dataset.i, st = erk.weg.weg[i];
+    const oben = zeilen[i - 1].querySelector('.f'), unten = zeilen[i].querySelector('.f');
+    const belegt = [];
+    let gezeichnet = 0;
+    (st.pfeile || []).forEach((pf) => {
+      if (!pf.von) return;
+      const a = bereich(oben.querySelectorAll(`[data-q~="${pf.von}"]`)), b = bereich(unten.querySelectorAll(`[data-z~="${pf.von}"]`));
+      if (!a || !b) return;
+      const x1 = (a.l + a.r) / 2 - br.left, y1 = a.b - br.top + 1, x2 = (b.l + b.r) / 2 - br.left, y2 = b.t - br.top - 1;
+      const blass = lu.classList.contains('jetzt') ? '' : ' blass';
+      s += `<path class="pf${blass}" d="M${x1} ${y1} L${x2} ${y2}" marker-end="url(#spitze)"/>`;
+      // Schild rechts neben der Mitte des Pfeils, ohne andere Schilder zu überdecken
+      const sch = document.createElement('span');
+      sch.className = 'pfeil-schild' + blass;
+      sch.innerHTML = pf.text;
+      box.appendChild(sch);
+      const w = sch.offsetWidth, hgt = sch.offsetHeight;
+      let x = Math.max(x1, x2) + 10, y = (y1 + y2) / 2 - hgt / 2;
+      for (const o of belegt) if (x < o.r + 8 && x + w > o.l - 8) x = o.r + 10;
+      if (x + w > br.width) x = Math.max(0, Math.min(x1, x2) - 10 - w);
+      sch.style.left = x + 'px'; sch.style.top = y + 'px';
+      belegt.push({ l: x, r: x + w });
+      gezeichnet++;
+    });
+    lu.classList.toggle('mit-pfeil', gezeichnet > 0);
+  });
+  svg.innerHTML = s;
+}
+if (window.ResizeObserver) new ResizeObserver(() => zeichnePfeile()).observe(document.body);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => zeichnePfeile());
 document.addEventListener('keydown', (e) => {
   if (!erk.weg || !$('eWeg') || e.target.matches('input')) return;
   if (e.key === 'ArrowRight' && $('eWeiter') && !$('eWeiter').disabled) $('eWeiter').click();
