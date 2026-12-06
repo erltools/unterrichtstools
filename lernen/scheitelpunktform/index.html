@@ -18,13 +18,13 @@
    Eigene Texte und Aufgaben. Nichts geht an einen Server, nur Häkchen liegen im Browser (localStorage). */
 :root {
   --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
-  --akzent: #60a5fa; --ok: #22c55e; --err: #f87171; --gelb: #facc15; --orange: #fb923c;
+  --lila: #c084fc; --akzent: #60a5fa; --ok: #22c55e; --err: #f87171; --gelb: #facc15; --orange: #fb923c;
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --merk: #13263d; --merk-rand: #3b6ea5; --auf-gruen: #06210f;
   color-scheme: dark;
 }
 :root[data-thema="hell"] {
-  --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207; --orange: #c2410c;
+  --lila: #7c3aed; --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207; --orange: #c2410c;
   --merk: #e3eefc; --merk-rand: #2563eb; --auf-gruen: #ffffff;
 }
 [hidden] { display: none !important; }
@@ -134,15 +134,18 @@ input.term.fehler { border-color: var(--err); }
 .schritte { position: relative; }
 svg.pfeile { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; color: var(--akzent); }
 svg.pfeile .pf { stroke: currentColor; stroke-width: 2.5; fill: none; }
-svg.pfeile .pf.blass { opacity: .5; }
-.luecke { height: 58px; display: flex; align-items: center; padding-left: 94px; }
+svg.pfeile .pf.blass, svg.pfeile .kl.blass { opacity: .5; }
+svg.pfeile .kl { stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.quelle-0, .quelle-0 .n { color: var(--akzent); }
+.quelle-1, .quelle-1 .n { color: var(--lila); }
+.luecke { height: 66px; display: flex; align-items: center; padding-left: 94px; }
 .luecke.mit-pfeil .ersatz { display: none; }
 .schild, .pfeil-schild { color: var(--akzent); font-weight: 700; font-size: 16px; border: 2px solid currentColor; border-radius: 999px; padding: 1px 10px; white-space: nowrap; background: var(--panel); }
 .pfeil-schild { position: absolute; z-index: 2; line-height: 1.35; }
 .pfeil-schild.blass { opacity: .7; }
 .warum-jetzt { display: none; font-size: 18px; border-left: 4px solid var(--akzent); padding: 6px 12px; }
 @media (max-width: 760px) {
-  .luecke { padding-left: 4px; height: 52px; }
+  .luecke { padding-left: 4px; height: 60px; }
   .zeile .warum { display: none; }
   .warum-jetzt { display: block; }
 }
@@ -756,23 +759,39 @@ function zeichnePfeile() {
   box.querySelectorAll('.pfeil-schild').forEach((x) => x.remove());
   const br = box.getBoundingClientRect();
   svg.setAttribute('width', br.width); svg.setAttribute('height', br.height);
-  let s = '<defs><marker id="spitze" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+  // Zwei Farben, damit man bei zwei Pfeilen in einem Schritt sieht, was wohin gehört
+  const FARBEN = ['var(--akzent)', 'var(--lila)'];
+  let s = '<defs>' + FARBEN.map((f, k) => `<marker id="spitze${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${f}"/></marker>`).join('') + '</defs>';
   const zeilen = box.querySelectorAll('.zeile');
   box.querySelectorAll('.luecke').forEach((lu) => {
     const i = +lu.dataset.i, st = erk.weg.weg[i];
     const oben = zeilen[i - 1].querySelector('.f'), unten = zeilen[i].querySelector('.f');
     const belegt = [];
     let gezeichnet = 0;
-    (st.pfeile || []).forEach((pf) => {
+    (st.pfeile || []).forEach((pf, k) => {
       if (!pf.von) return;
-      const a = bereich(oben.querySelectorAll(`[data-q~="${pf.von}"]`)), b = bereich(unten.querySelectorAll(`[data-z~="${pf.von}"]`));
+      const qs = oben.querySelectorAll(`[data-q~="${pf.von}"]`), zs = unten.querySelectorAll(`[data-z~="${pf.von}"]`);
+      const a = bereich(qs), b = bereich(zs);
       if (!a || !b) return;
-      const x1 = (a.l + a.r) / 2 - br.left, y1 = a.b - br.top + 1, x2 = (b.l + b.r) / 2 - br.left, y2 = b.t - br.top - 1;
-      const blass = lu.classList.contains('jetzt') ? '' : ' blass';
-      s += `<path class="pf${blass}" d="M${x1} ${y1} L${x2} ${y2}" marker-end="url(#spitze)"/>`;
+      const farbe = FARBEN[k % 2], jetzt = lu.classList.contains('jetzt');
+      const blass = jetzt ? '' : ' blass';
+      // Im aktuellen Schritt: Start- und Zielstelle in der Pfeilfarbe
+      // (nur bei zusammenhängenden Stellen; Bereiche aus mehreren Stücken zeigt die Klammer)
+      if (jetzt) [qs, zs].forEach((liste) => { if (liste.length === 1) liste[0].classList.add('quelle-' + (k % 2)); });
+      const l = a.l - br.left, rr = a.r - br.left, xm = (l + rr) / 2;
+      let x1 = xm, y1 = a.b - br.top + 1;
+      // Bereich statt einzelner Zahl: geschweifte Klammer darunter, Pfeil startet an ihrer Spitze
+      if (rr - l > 48) {
+        const y = y1 + 1, hh = 6, rd = Math.min(8, (rr - l) / 4);
+        s += `<path class="kl${blass}" style="stroke:${farbe}" d="M${l} ${y} Q${l} ${y + hh} ${l + rd} ${y + hh} L${xm - rd} ${y + hh} Q${xm} ${y + hh} ${xm} ${y + 2 * hh} Q${xm} ${y + hh} ${xm + rd} ${y + hh} L${rr - rd} ${y + hh} Q${rr} ${y + hh} ${rr} ${y}"/>`;
+        y1 = y + 2 * hh + 1;
+      }
+      const x2 = (b.l + b.r) / 2 - br.left, y2 = b.t - br.top - 1;
+      s += `<path class="pf${blass}" style="stroke:${farbe}" d="M${x1} ${y1} L${x2} ${y2}" marker-end="url(#spitze${k % 2})"/>`;
       // Schild rechts neben der Mitte des Pfeils, ohne andere Schilder zu überdecken
       const sch = document.createElement('span');
       sch.className = 'pfeil-schild' + blass;
+      sch.style.color = farbe;
       sch.innerHTML = pf.text;
       box.appendChild(sch);
       const w = sch.offsetWidth, hgt = sch.offsetHeight;
