@@ -859,6 +859,11 @@ function zeigeRundenende() {
 // ---------- Navigation ----------
 function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  // Oben links: in einem Teil zurück zur Übersicht der Einheit, auf der Übersicht zu allen Lerneinheiten
+  const zl = document.querySelector('a.zurueck'), imTeil = h === 'erklaeren' || !!ARTEN[h];
+  zl.href = imTeil ? '#' : '../';
+  zl.textContent = imTeil ? '‹ Übersicht' : '‹ Lerneinheiten';
+  zl.setAttribute('aria-label', imTeil ? 'Zurück zur Übersicht der Einheit' : 'Zurück zu den Lerneinheiten');
   if (h === 'erklaeren') zeigeErklaeren();
   else if (ARTEN[h]) { erk.zurueck = null; zeigeUeben(h); }
   else zeigeUebersicht();
