@@ -161,6 +161,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 .wv.aqua { background: radial-gradient(circle at 30% 45%, #fb923c 0 9%, transparent 10%), radial-gradient(circle at 68% 35%, #38bdf8 0 6%, transparent 7%), linear-gradient(#22a3c4, #0a4469 75%, #c9a96e 76%); }
 .wv.space { background: radial-gradient(circle at 75% 40%, #fbbf24 0 12%, transparent 13%), radial-gradient(circle at 30% 60%, rgba(236,72,153,.6), transparent 40%), radial-gradient(circle at 20% 25%, #fff 0 1%, transparent 2%), radial-gradient(circle at 55% 75%, #fff 0 1%, transparent 2%), linear-gradient(135deg, #04061a, #1e1145); }
 .wv.safari { background: radial-gradient(circle at 70% 52%, #fde68a 0 11%, transparent 12%), radial-gradient(ellipse at 28% 62%, #3f2a14 0 7%, transparent 8%), linear-gradient(#f59e0b, #f97316 45%, #fbbf6a 58%, #c99a3f 60%, #a8792c); }
+.wv.dino { background: radial-gradient(ellipse 20% 34% at 74% 56%, #5b4b57 0 96%, transparent 100%), radial-gradient(circle at 74% 26%, rgba(120,110,115,.8) 0 9%, transparent 10%), radial-gradient(circle at 30% 30%, #fff6d0 0 7%, transparent 8%), linear-gradient(#6fa8c4, #e3d7a8 52%, #8fa65a 55%, #4b6630); }
 .world-hint { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.4; }
 
 @media (orientation: portrait) {
@@ -225,6 +226,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     <button class="world" data-w="aqua"><span class="wv aqua"></span>Aquarium</button>
     <button class="world" data-w="space"><span class="wv space"></span>Weltall</button>
     <button class="world" data-w="safari"><span class="wv safari"></span>Safari</button>
+    <button class="world" data-w="dino"><span class="wv dino"></span>Dinos</button>
   </div>
   <div class="bar"><button class="btn" id="worldClose">Abbrechen</button></div>
 </section>
@@ -855,7 +857,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     return [ti, ti < 2 ? (i * 7 + 3) % t.length : (i - (ti === 2 ? 15 : 20)) % t.length];
   };
 
-  let world = ["space", "safari"].includes(aq.world) ? aq.world : "aqua";
+  let world = ["space", "safari", "dino"].includes(aq.world) ? aq.world : "aqua";
   let objs = [], sbg = null, ssprites = {}, twinkles = [], starImg = null, streakImg = null, shoot = null, shootIn = 4;
 
   function drawRocket(x, L, o) {
@@ -1555,7 +1557,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       { k: "hippo", L: .24, sp: .028 }
     ]
   ];
-  const safariFor = (i) => { const t = SAFARI[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
+  let LAND = SAFARI;   // Safari oder Dino-Welt (gleicher Ablauf)
+  const safariFor = (i) => { if (LAND !== SAFARI) return dinoFor(i); const t = SAFARI[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
   // Beine: Lage (x relativ zu L), Hüfthöhe (relativ zu L), Dicke, Farbe, Huf/Pfote
   const LEGS = {
     warthog: { xs: [.26, .16, -.22, -.32], hip: .22, w: .07, col: "#6b5444", foot: "#3b2a20" },
@@ -1782,11 +1785,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function makeAnimalSprite(o) {
     const L = o.L * B * 1.15;                                // größte Darstellung (vorne) vorzeichnen
-    const tall = o.k === "giraffe" ? 1.8 : o.k === "ostrich" ? 1.4 : o.k === "meerkat" ? 1.3 : o.k === "monkey" ? 1.05 : 1.0;
+    const tall = o.tall || (o.k === "giraffe" ? 1.8 : o.k === "ostrich" ? 1.4 : o.k === "meerkat" ? 1.3 : o.k === "monkey" ? 1.05 : 1.0);
     const w = L * 1.5, h = L * tall + L * .1;
     const [c, x] = mk(w, h);
     x.translate(w * .5, h - L * .05);
-    drawAnimal(x, L, o.k);
+    if (o.n) drawDino(x, L, o.k); else drawAnimal(x, L, o.k);
     return { c, cx: w * .5 * DPR, cy: (h - L * .05) * DPR, L };
   }
 
@@ -1870,16 +1873,17 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     DPR = Math.min(window.devicePixelRatio || 1, 1.5);
     W = r.width; H = r.height; B = Math.min(H, W * .7);
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-    fbg = makeSafariBackground();
+    LAND = world === "dino" ? DINO : SAFARI;
+    fbg = world === "dino" ? makeDinoBackground() : makeSafariBackground();
     fsprites = {};
-    SAFARI.forEach((t, ti) => t.forEach((o, si) => { fsprites[ti + "-" + si] = makeAnimalSprite(o); }));
+    LAND.forEach((t, ti) => t.forEach((o, si) => { fsprites[ti + "-" + si] = makeAnimalSprite(o); }));
     hangSprite = makeHangSprite();
     cloudImgs = [makeCloud(1), makeCloud(.7), makeCloud(1.2)];
     clouds = cloudImgs.map((c, i) => ({ c, x: W * (.15 + i * .3), y: H * (.03 + i * .03), v: 4 + i * 2 }));
-    grassFront = [[.02, .16], [.35, .1], [.66, .12], [.97, .18]].map(([px, hh], i) => ({ ...makeGrassTuft(hh), x: W * px, ph0: i * 1.9 }));
+    grassFront = [[.02, .16], [.35, .1], [.66, .12], [.97, .18]].map(([px, hh], i) => ({ ...(world === "dino" ? makeFernTuft(hh) : makeGrassTuft(hh)), x: W * px, ph0: i * 1.9 }));
     birds = [0, 1, 2].map((i) => ({ x: Math.random() * W, y: H * (.12 + i * .06), v: 25 + i * 8, s: B * (.018 - i * .003), ph: i * 2 }));
     animals.forEach((a) => {
-      if (a.o.k === "bird") return;
+      if (FLY[a.o.k]) return;
       if (TREE_MODES[a.mode]) { a.y = baseY(); a.x = trees[a.spot.tree].x; a.d = Math.min(a.d, climbLen(a)); return; }
       if (a.mode === "toTree") { a.gx = trees[a.spot.tree].x; a.ty = baseY(); return; }
       a.mode = "walk"; a.ty = a.y = Math.max(H * .62, Math.min(a.y, H * .93));
@@ -1918,12 +1922,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   const hostOk = (h) => animals.includes(h) && !h.leaving && (h.mode === "walk" || h.mode === "drink" || h.mode === "toWater");
   function birdNext(a) {
     a.host = null;
+    if (a.o.k === "quetzalcoatlus") { a.spot = null; a.tx = W * (.1 + Math.random() * .8); a.tyy = H * (.1 + Math.random() * .2); a.mode = "fly"; return; }   // segelt nur
     if (Math.random() < .4) {
-      const busy = animals.filter((b) => b.o.k === "bird" && b.host).map((b) => b.host);
+      const busy = animals.filter((b) => FLY[b.o.k] && b.host).map((b) => b.host);
       const hosts = animals.filter((h) => BACK[h.o.k] && hostOk(h) && !busy.includes(h) && h.x > 0 && h.x < W);
       if (hosts.length) { a.host = hosts[Math.floor(Math.random() * hosts.length)]; a.spot = null; a.mode = "fly"; return; }
     }
-    const used = animals.filter((b) => b !== a && b.o.k === "bird" && b.spot != null).map((b) => b.spot);
+    const used = animals.filter((b) => b !== a && FLY[b.o.k] && b.spot != null).map((b) => b.spot);
     const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((id) => !used.includes(id) && id !== a.spot);
     if (free.length && Math.random() < .7) a.spot = free[Math.floor(Math.random() * free.length)];
     else { a.spot = null; a.tx = W * (.1 + Math.random() * .8); a.tyy = H * (.1 + Math.random() * .25); }
@@ -1942,7 +1947,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     } else {
       if (a.spot != null) { const pp = perchPt(a.spot); a.tx = pp.x; a.tyy = pp.y; }
       else if (a.host) { const bp = backPt(a.host); a.tx = bp.x; a.tyy = bp.y; }
-      const dx = a.tx - a.x, dy = a.tyy - a.y, d = Math.hypot(dx, dy), sp = B * (a.gone ? .7 : .3) * dt;
+      const dx = a.tx - a.x, dy = a.tyy - a.y, d = Math.hypot(dx, dy), sp = B * (a.gone ? .7 : a.o.k === "quetzalcoatlus" ? .09 : .3) * dt;
       if (d <= sp) {
         a.x = a.tx; a.y = a.tyy;
         if (a.gone) return true;
@@ -1968,7 +1973,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 
   const laneMin = () => H * .62, laneMax = () => H * .93;
   function makeAnimal(i, entering) {
-    const [ti, si] = safariFor(i), o = SAFARI[ti][si];
+    const [ti, si] = safariFor(i), o = LAND[ti][si];
     const dir = Math.random() < .5 ? 1 : -1;
     const L = o.L * B * 1.15;
     const y = laneMin() + Math.random() * (laneMax() - laneMin());
@@ -1980,7 +1985,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function makeSafariAnimal(i, entering) {
     const a = makeAnimal(i, entering);
-    if (a.o.k === "bird") {
+    if (FLY[a.o.k]) {
       a.spot = null;
       if (entering) { a.x = a.dir > 0 ? -40 : W + 40; a.y = H * .15; birdNext(a); }
       else { birdNext(a); if (a.spot != null) { a.mode = "perch"; a.timer = Math.random() * 12; } else { a.x = a.tx; a.y = a.tyy; } }
@@ -1993,21 +1998,32 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function rebuildSafari() { animals = []; for (let i = 0; i < aq.n; i++) animals.push(makeSafariAnimal(i, false)); drinkIn = 6; }
 
   function drawBird(a, t) {
-    const s = fsprites[a.key], ride = a.mode === "ride", sc = ride ? .8 * scAt(a.host.y) : .7, L = s.L * sc, fly = a.mode === "fly";
-    const yy = a.y + (fly ? Math.sin(t * 3 + a.ph) * 3 : 0), f = Math.sin(t * 14 + a.ph);
+    const P = a.o.k === "quetzalcoatlus";
+    const s = fsprites[a.key], ride = a.mode === "ride", sc = ride ? .8 * scAt(a.host.y) : P ? .9 : .7, L = s.L * sc, fly = a.mode === "fly";
+    const yy = a.y + (fly ? Math.sin(t * (P ? 1 : 3) + a.ph) * (P ? 6 : 3) : 0), f = Math.sin(t * 14 + a.ph);
     const peck = ride ? Math.max(0, Math.sin(t * 5 + a.ph)) ** 3 * .5 : 0;   // pickt ab und zu
+    const wc = WING[a.o.k] || WING.bird;
+    if (P) {   // Flugsaurier: langsamer Flügelschlag, meist Segeln
+      const fl = .15 + .55 * Math.max(0, Math.sin(t * 1.6 + a.ph)) ** 2, wing = (col, k) => {
+        g.fillStyle = col; g.beginPath(); g.moveTo(L * .06, -L * .42); g.lineTo(-L * .02, -L * .42 - L * .75 * k * (fl - .05)); g.lineTo(-L * .12, -L * .4 - L * .55 * k * (fl - .05)); g.lineTo(-L * .14, -L * .37); g.closePath(); g.fill();
+      };
+      g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR); wing("#8a6a52", .8);
+      g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, yy * DPR); g.drawImage(s.c, -s.cx, -s.cy);
+      g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR); wing("#c08a64", -1);
+      return;
+    }
     if (fly) {
       g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
-      g.fillStyle = "#1e3a8a"; g.beginPath(); g.moveTo(L * .12, -L * .4); g.lineTo(-L * .1, -L * .4 - L * .55 * Math.sin(t * 14 + a.ph - .5)); g.lineTo(-L * .12, -L * .36); g.closePath(); g.fill();
+      g.fillStyle = wc[0]; g.beginPath(); g.moveTo(L * .12, -L * .4); g.lineTo(-L * .1, -L * .4 - L * .55 * Math.sin(t * 14 + a.ph - .5)); g.lineTo(-L * .12, -L * .36); g.closePath(); g.fill();
     }
     g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, yy * DPR);
     if (peck) g.rotate(peck);
     g.drawImage(s.c, -s.cx, -s.cy);
     if (fly) {
       g.setTransform(DPR * a.turn, 0, 0, DPR, a.x * DPR, yy * DPR);
-      g.fillStyle = "#2563eb"; g.beginPath(); g.moveTo(L * .08, -L * .4); g.lineTo(-L * .18, -L * .4 - L * .6 * f); g.lineTo(-L * .2, -L * .36); g.closePath(); g.fill();
+      g.fillStyle = wc[1]; g.beginPath(); g.moveTo(L * .08, -L * .4); g.lineTo(-L * .18, -L * .4 - L * .6 * f); g.lineTo(-L * .2, -L * .36); g.closePath(); g.fill();
     }
-    }
+  }
   function drawSafari(dt, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(fbg, 0, 0);
@@ -2029,7 +2045,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if ((drinkIn -= dt) <= 0) { drinkIn = 14 + Math.random() * 14; startDrink(); }
     for (let k = animals.length - 1; k >= 0; k--) {
       const a = animals[k], s = fsprites[a.key], kind = a.o.k;
-      if (kind === "bird") { if (updBird(a, dt)) animals.splice(k, 1); continue; }
+      if (FLY[kind]) { if (updBird(a, dt)) animals.splice(k, 1); continue; }
       const sc = scAt(a.y), L = s.L * sc;
       const v = a.o.sp * W * (a.leaving ? 3.5 : 1) * sc;
       if (a.leaving) {
@@ -2082,8 +2098,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       g.setTransform(sc, 0, 0, sc, p.x * DPR, p.y * DPR); g.rotate(sw);
       g.drawImage(hangSprite.c, -hangSprite.ax, -hangSprite.ay);
     }
-    for (const a of animals) if (a.o.k === "bird" && a.mode !== "ride") drawBird(a, t);
-    const order = animals.filter((a) => a.o.k !== "bird" && !TREE_MODES[a.mode]).sort((p, q) => p.y - q.y);
+    for (const a of animals) if (FLY[a.o.k] && a.mode !== "ride") drawBird(a, t);
+    const order = animals.filter((a) => !FLY[a.o.k] && !TREE_MODES[a.mode]).sort((p, q) => p.y - q.y);
     for (const a of order) {
       const s = fsprites[a.key], sc = scAt(a.y), L = s.L * sc;
       const moving = a.moving;
@@ -2137,12 +2153,357 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
   }
 
-  const resize = () => (world === "space" ? resizeSpace() : world === "safari" ? resizeSafari() : resizeAqua());
+  // ===== Dino-Welt =====
+  // Läuft mit dem Safari-Ablauf (Laufen, Trinken, Vögel landen auf großen Tieren), nur andere Tiere und Kulisse.
+  // Wer kommt, wird ausgelost: 60 % häufig, 30 % gelegentlich, 10 % selten. Die Auslosung merkt sich das Gerät.
+  const DINO = [
+    [ // häufig
+      { k: "didelphodon", n: "Didelphodon", L: .075, sp: .05 },
+      { k: "palaeosaniwa", n: "Palaeosaniwa", L: .11, sp: .035 },
+      { k: "basilemys", n: "Basilemys", L: .09, sp: .014 },
+      { k: "avisaurus", n: "Avisaurus", L: .07, sp: .05 },
+      { k: "pectinodon", n: "Pectinodon", L: .1, sp: .06 },
+      { k: "acheroraptor", n: "Acheroraptor", L: .11, sp: .065 },
+      { k: "thescelosaurus", n: "Thescelosaurus", L: .13, sp: .045 },
+      { k: "struthiomimus", n: "Struthiomimus", L: .15, sp: .07, tall: 1.2 }
+    ],
+    [ // gelegentlich
+      { k: "anzu", n: "Anzu", L: .16, sp: .05, tall: 1.15 },
+      { k: "pachycephalosaurus", n: "Pachycephalosaurus", L: .17, sp: .045 },
+      { k: "dakotaraptor", n: "Dakotaraptor", L: .2, sp: .055 },
+      { k: "ankylosaurus", n: "Ankylosaurus", L: .24, sp: .025 },
+      { k: "triceratops", n: "Triceratops", L: .26, sp: .03 },
+      { k: "edmontosaurus", n: "Edmontosaurus", L: .28, sp: .035 }
+    ],
+    [ // selten
+      { k: "tyrannosaurus", n: "Tyrannosaurus", L: .34, sp: .035 },
+      { k: "quetzalcoatlus", n: "Quetzalcoatlus", L: .26, sp: .05 },
+      { k: "alamosaurus", n: "Alamosaurus", L: .4, sp: .02, tall: 1.45 }
+    ]
+  ];
+  function dinoFor(i) {
+    if (!Array.isArray(aq.dinos)) aq.dinos = [];
+    let v = aq.dinos[i];
+    if (!Array.isArray(v) || !DINO[v[0]] || !DINO[v[0]][v[1]]) {
+      const r = Math.random(), ti = r < .6 ? 0 : r < .9 ? 1 : 2;
+      v = [ti, Math.floor(Math.random() * DINO[ti].length)];
+      aq.dinos[i] = v; aqSave();
+    }
+    return v;
+  }
+  const FLY = { bird: 1, avisaurus: 1, quetzalcoatlus: 1 };
+  const WING = { bird: ["#1e3a8a", "#2563eb"], avisaurus: ["#78350f", "#b45309"] };
+  Object.assign(LEGS, {
+    didelphodon: { xs: [.18, .1, -.16, -.24], hip: .22, w: .07, col: "#5a4a3c", foot: "#d6b4a8" },
+    palaeosaniwa: { xs: [.2, .13, -.16, -.23], hip: .1, w: .045, col: "#55602c", foot: "#3f4a1e" },
+    basilemys: { xs: [.2, .12, -.16, -.24], hip: .1, w: .085, col: "#7a7660", foot: "#55523f" },
+    pectinodon: { xs: [.04, -.04], hip: .32, w: .045, col: "#a07f55", foot: "#5a4630" },
+    acheroraptor: { xs: [.04, -.04], hip: .32, w: .05, col: "#57534e", foot: "#292524" },
+    thescelosaurus: { xs: [.05, -.03], hip: .3, w: .06, col: "#5a6a30", foot: "#3a4520" },
+    struthiomimus: { xs: [.04, -.04], hip: .48, w: .045, col: "#8a7a68", foot: "#4a3f34" },
+    anzu: { xs: [.05, -.04], hip: .42, w: .05, col: "#a8a29e", foot: "#57534e" },
+    pachycephalosaurus: { xs: [.05, -.04], hip: .34, w: .065, col: "#8a5a1a", foot: "#5a3a10" },
+    dakotaraptor: { xs: [.05, -.04], hip: .34, w: .06, col: "#44403c", foot: "#d6d3d1" },
+    tyrannosaurus: { xs: [.06, -.05], hip: .38, w: .09, col: "#5a4a36", foot: "#2a221a" },
+    ankylosaurus: { xs: [.24, .14, -.18, -.28], hip: .2, w: .1, col: "#5a5246", foot: "#3f3a30" },
+    triceratops: { xs: [.24, .14, -.18, -.27], hip: .26, w: .11, col: "#7a6648", foot: "#4a3c28" },
+    edmontosaurus: { xs: [.2, .12, -.16, -.25], hip: .3, w: .09, col: "#55703f", foot: "#3a4a28" },
+    alamosaurus: { xs: [.22, .13, -.16, -.25], hip: .3, w: .11, col: "#77776a", foot: "#4a4a40" }
+  });
+  Object.assign(TILT, { ankylosaurus: .1, triceratops: .14, edmontosaurus: .2, alamosaurus: .16, didelphodon: .2 });
+  Object.assign(BACK, { triceratops: [-.08, -.56], ankylosaurus: [-.06, -.46], edmontosaurus: [-.06, -.6], alamosaurus: [-.06, -.62] });
+
+  // spitz zulaufender Schwanz und Hals als Fläche
+  function dTail(x, x0, y0, th, x1, y1, col) {
+    x.fillStyle = col; x.beginPath(); x.moveTo(x0, y0 - th);
+    x.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - th * .6, x1, y1);
+    x.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + th * .45, x0, y0 + th); x.closePath(); x.fill();
+  }
+  function dNeck(x, x0, y0, w0, x1, y1, w1, col) {
+    const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
+    x.fillStyle = col; x.beginPath();
+    x.moveTo(x0 + nx * w0, y0 + ny * w0); x.lineTo(x1 + nx * w1, y1 + ny * w1); x.lineTo(x1 - nx * w1, y1 - ny * w1); x.lineTo(x0 - nx * w0, y0 - ny * w0);
+    x.closePath(); x.fill();
+    ell(x, x1, y1, w1, w1, col);
+  }
+  function poly(x, col, pts) { x.fillStyle = col; x.beginPath(); pts.forEach(([a, b], q) => (q ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); }
+  function bands(x, cx, cy, rx, ry, col, n, from, to) {   // Streifen quer über den Rücken
+    x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 6.3); x.clip(); x.fillStyle = col;
+    for (let q = 0; q < n; q++) { const px = cx + rx * (from + (to - from) * q / Math.max(1, n - 1)); x.beginPath(); x.ellipse(px, cy - ry * .6, rx * .035, ry * .7, .25, 0, 6.3); x.fill(); }
+    x.restore();
+  }
+  function fuzz(x, pts, col, len, U) {   // Federsaum
+    x.strokeStyle = col; x.lineCap = "round"; x.lineWidth = U * .012;
+    for (const [a, b, dir] of pts) { x.beginPath(); x.moveTo(a, b); x.lineTo(a + Math.cos(dir) * len, b + Math.sin(dir) * len); x.stroke(); }
+  }
+  // Zweibeiner: Schwanz, Körper, Hals, kräftiger Oberschenkel, Arm. Kopf zeichnet jede Art selbst.
+  function biped(x, U, o) {
+    const hy = -o.hh * U, bx = o.bx * U, by = o.by * U;
+    dTail(x, -bx * .4, hy - by * .2, by * .7, o.tail[0] * U, o.tail[1] * U, o.c2);
+    if (o.feath) {   // Schwanzfedern
+      const tx = o.tail[0] * U, ty = o.tail[1] * U;
+      for (let q = 0; q < 7; q++) { const f = q / 6; ell(x, tx * (.55 + f * .45), ty + (hy - ty) * (1 - f) * .3 - by * .1, U * .05, U * .018, q % 2 ? o.feath : o.c2, -.15); }
+    }
+    shade(x, 0, hy, bx, by, o.c1, o.c2);
+    x.save(); x.beginPath(); x.ellipse(0, hy, bx, by, 0, 0, 6.3); x.clip();
+    ell(x, bx * .2, hy + by * .85, bx * .8, by * .45, o.belly);
+    x.restore();
+    if (o.stripes) bands(x, 0, hy, bx, by, o.stripes, 5, -.6, .5);
+    dNeck(x, bx * .55, hy - by * .25, by * .55, o.neck[0] * U, o.neck[1] * U, o.nw * U, o.c1);
+    if (o.feath) fuzz(x, [[-bx * .6, hy - by * .8, -1.9], [-bx * .2, hy - by, -1.7], [bx * .2, hy - by * .95, -1.5], [bx * .55, hy - by * .7, -1.3]], o.feath, U * .05, U);
+    x.save(); x.translate(-bx * .05, hy + by * .35); x.rotate(.35); shade(x, 0, 0, by * .6, by * .9, o.c1, o.c2); x.restore();   // Oberschenkel
+    x.strokeStyle = o.c2; x.lineCap = "round"; x.lineWidth = by * .28;
+    const ax = bx * .7, ay = hy + by * .15;
+    x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + U * o.arm * .5, ay + U * o.arm); x.stroke();
+    if (o.wing) poly(x, o.wing, [[ax - U * .02, ay - U * .02], [ax + U * o.arm * .5, ay + U * o.arm], [ax - U * .12, ay + U * o.arm * 1.3]]);
+  }
+  function teeth(x, x0, x1, y, U) { x.fillStyle = "#f5f5f4"; for (let px = x0; px < x1; px += U * .025) { x.beginPath(); x.moveTo(px, y); x.lineTo(px + U * .008, y + U * .02); x.lineTo(px + U * .016, y); x.fill(); } }
+
+  function drawDino(x, U, k) {
+    if (k === "didelphodon") {
+      x.strokeStyle = "#d6b4a8"; x.lineWidth = U * .035; x.lineCap = "round";
+      x.beginPath(); x.moveTo(-U * .26, -U * .3); x.bezierCurveTo(-U * .5, -U * .26, -U * .62, -U * .18, -U * .7, -U * .32); x.stroke();
+      shade(x, 0, -U * .31, U * .3, U * .14, "#8b7b6b", "#3f342b");
+      ell(x, U * .05, -U * .22, U * .22, U * .06, "#c9b8a3");
+      shade(x, U * .3, -U * .35, U * .14, U * .1, "#a09080", "#5a4a3c");
+      ell(x, U * .43, -U * .33, U * .09, U * .05, "#d9cbbd");
+      ell(x, U * .51, -U * .33, U * .025, U * .02, "#2a1f1a");
+      ell(x, U * .26, -U * .46, U * .05, U * .06, "#3f342b");
+      eye(x, U * .36, -U * .38, U * .025);
+    } else if (k === "palaeosaniwa") {
+      dTail(x, -U * .2, -U * .13, U * .06, -U * .74, -U * .05, "#4f5a26");
+      shade(x, 0, -U * .13, U * .3, U * .075, "#7a8a40", "#3f4a1e");
+      dNeck(x, U * .25, -U * .14, U * .06, U * .38, -U * .15, U * .045, "#6a7a36");
+      shade(x, U * .45, -U * .155, U * .1, U * .045, "#7a8a40", "#4f5a26");
+      x.strokeStyle = "#dc2626"; x.lineWidth = U * .01; x.beginPath(); x.moveTo(U * .54, -U * .15); x.lineTo(U * .6, -U * .15); x.lineTo(U * .63, -U * .17); x.moveTo(U * .6, -U * .15); x.lineTo(U * .63, -U * .13); x.stroke();
+      for (let q = 0; q < 8; q++) ell(x, -U * .3 + q * U * .085, -U * .16 - (q % 2) * U * .02, U * .015, U * .01, "#d9c56a");
+      eye(x, U * .46, -U * .17, U * .016);
+    } else if (k === "basilemys") {
+      dNeck(x, U * .28, -U * .12, U * .05, U * .42, -U * .15, U * .04, "#7a7660");
+      ell(x, U * .47, -U * .16, U * .07, U * .05, "#8a8670"); eye(x, U * .5, -U * .18, U * .015);
+      poly(x, "#7a7660", [[-U * .34, -U * .13], [-U * .44, -U * .1], [-U * .34, -U * .08]]);
+      ell(x, 0, -U * .12, U * .38, U * .045, "#5a4a2e");
+      const sg = x.createLinearGradient(0, -U * .34, 0, -U * .12); sg.addColorStop(0, "#8a7448"); sg.addColorStop(1, "#4a3c22");
+      x.fillStyle = sg; x.beginPath(); x.ellipse(0, -U * .13, U * .36, U * .21, 0, Math.PI, 2 * Math.PI); x.fill();
+      x.strokeStyle = "rgba(40,30,15,.55)"; x.lineWidth = U * .012;
+      for (const px of [-.2, 0, .2]) { x.beginPath(); x.ellipse(U * px, -U * .22, U * .09, U * .07, 0, 0, 6.3); x.stroke(); }
+      x.strokeStyle = "rgba(255,255,255,.18)"; x.lineWidth = U * .02; x.beginPath(); x.ellipse(0, -U * .13, U * .3, U * .17, 0, 3.6, 5); x.stroke();
+    } else if (k === "avisaurus") {
+      x.strokeStyle = "#78350f"; x.lineCap = "round"; x.lineWidth = U * .035;
+      x.beginPath(); x.moveTo(-U * .22, -U * .3); x.lineTo(-U * .6, -U * .2); x.stroke();
+      x.strokeStyle = "#3f3a36"; x.lineWidth = U * .025;
+      x.beginPath(); x.moveTo(-U * .02, -U * .2); x.lineTo(-U * .02, 0); x.moveTo(U * .06, -U * .2); x.lineTo(U * .07, 0); x.stroke();
+      shade(x, 0, -U * .36, U * .28, U * .16, "#d97706", "#7c2d12");
+      ell(x, U * .12, -U * .3, U * .14, U * .12, "#fcd9a8");
+      ell(x, -U * .06, -U * .38, U * .19, U * .08, "#92400e", -.15);
+      ell(x, U * .26, -U * .55, U * .12, U * .11, "#f59e0b");
+      poly(x, "#44403c", [[U * .35, -U * .6], [U * .52, -U * .55], [U * .35, -U * .5]]);
+      eye(x, U * .29, -U * .58, U * .025);
+    } else if (k === "pectinodon") {
+      biped(x, U, { hh: .42, bx: .2, by: .1, c1: "#d9b98c", c2: "#8a6a45", belly: "#f1e4cc", tail: [-.72, -.5], neck: [.27, -.62], nw: .04, arm: .14, feath: "#a0805a", stripes: "rgba(60,40,20,.45)" });
+      shade(x, U * .31, -U * .64, U * .09, U * .06, "#d9b98c", "#8a6a45");
+      ell(x, U * .41, -U * .62, U * .07, U * .028, "#c9a97a");
+      eye(x, U * .32, -U * .66, U * .03);
+    } else if (k === "acheroraptor") {
+      biped(x, U, { hh: .42, bx: .21, by: .1, c1: "#8a827a", c2: "#44403c", belly: "#d6d3d1", tail: [-.74, -.48], neck: [.28, -.6], nw: .042, arm: .14, feath: "#b45309", wing: "#9a3412" });
+      shade(x, U * .34, -U * .62, U * .11, U * .055, "#8a827a", "#44403c");
+      ell(x, U * .44, -U * .6, U * .06, U * .03, "#78716c");
+      teeth(x, U * .38, U * .49, -U * .585, U);
+      eye(x, U * .33, -U * .64, U * .022);
+    } else if (k === "thescelosaurus") {
+      biped(x, U, { hh: .4, bx: .25, by: .13, c1: "#8a9a50", c2: "#4a5a28", belly: "#d9d4a0", tail: [-.74, -.4], neck: [.3, -.56], nw: .05, arm: .1, stripes: "rgba(40,50,20,.4)" });
+      shade(x, U * .35, -U * .58, U * .09, U * .06, "#8a9a50", "#4a5a28");
+      poly(x, "#c9b07a", [[U * .41, -U * .6], [U * .5, -U * .56], [U * .41, -U * .53]]);
+      eye(x, U * .35, -U * .6, U * .02);
+    } else if (k === "struthiomimus") {
+      biped(x, U, { hh: .58, bx: .21, by: .12, c1: "#c4b5a0", c2: "#6b5a48", belly: "#eee6d8", tail: [-.68, -.62], neck: [.2, -.8], nw: .045, arm: .18, feath: "#8a7a68" });
+      dNeck(x, U * .2, -U * .8, U * .045, U * .32, -U * 1.0, U * .035, "#c4b5a0");
+      shade(x, U * .35, -U * 1.03, U * .065, U * .045, "#c4b5a0", "#6b5a48");
+      poly(x, "#3f3a36", [[U * .39, -U * 1.05], [U * .48, -U * 1.0], [U * .39, -U * .99]]);
+      eye(x, U * .35, -U * 1.05, U * .018);
+    } else if (k === "anzu") {
+      biped(x, U, { hh: .52, bx: .22, by: .14, c1: "#52525b", c2: "#18181b", belly: "#a1a1aa", tail: [-.6, -.56], neck: [.22, -.74], nw: .05, arm: .2, feath: "#3f3f46", wing: "#27272a" });
+      dNeck(x, U * .22, -U * .74, U * .05, U * .32, -U * .9, U * .045, "#52525b");
+      ell(x, U * .31, -U * 1.0, U * .06, U * .09, "#dc2626");
+      shade(x, U * .35, -U * .92, U * .08, U * .065, "#71717a", "#3f3f46");
+      poly(x, "#e5e7eb", [[U * .41, -U * .96], [U * .5, -U * .9], [U * .41, -U * .86]]);
+      ell(x, U * .37, -U * .84, U * .025, U * .035, "#dc2626");
+      eye(x, U * .36, -U * .94, U * .02);
+    } else if (k === "pachycephalosaurus") {
+      biped(x, U, { hh: .44, bx: .26, by: .15, c1: "#b7791f", c2: "#7c4a12", belly: "#f3d9a4", tail: [-.72, -.46], neck: [.3, -.66], nw: .06, arm: .1, stripes: "rgba(90,50,10,.35)" });
+      shade(x, U * .35, -U * .69, U * .11, U * .075, "#b7791f", "#7c4a12");
+      shade(x, U * .33, -U * .77, U * .095, U * .075, "#f5e6c8", "#c9a878");
+      for (const [a, b] of [[.23, -.75], [.25, -.69], [.27, -.82], [.3, -.86]]) ell(x, U * a, U * b, U * .018, U * .018, "#e7d3b0");
+      poly(x, "#5a3a10", [[U * .44, -U * .7], [U * .5, -U * .65], [U * .43, -U * .62]]);
+      eye(x, U * .39, -U * .71, U * .02);
+    } else if (k === "dakotaraptor") {
+      biped(x, U, { hh: .44, bx: .27, by: .13, c1: "#57534e", c2: "#1c1917", belly: "#a8a29e", tail: [-.75, -.5], neck: [.3, -.64], nw: .055, arm: .16, feath: "#e7e5e4", wing: "#292524" });
+      shade(x, U * .38, -U * .67, U * .13, U * .06, "#57534e", "#1c1917");
+      ell(x, U * .5, -U * .645, U * .06, U * .03, "#44403c");
+      teeth(x, U * .4, U * .54, -U * .62, U);
+      ell(x, U * .38, -U * .71, U * .05, U * .015, "#e7e5e4");
+      eye(x, U * .37, -U * .69, U * .022);
+    } else if (k === "tyrannosaurus") {
+      biped(x, U, { hh: .5, bx: .31, by: .18, c1: "#7c6a4f", c2: "#3a2f22", belly: "#c8b48a", tail: [-.74, -.44], neck: [.3, -.66], nw: .1, arm: .06, stripes: "rgba(40,30,20,.35)" });
+      const sk = x.createLinearGradient(0, -U * .82, 0, -U * .52); sk.addColorStop(0, "#8a7656"); sk.addColorStop(1, "#4a3c2a");
+      x.fillStyle = sk; x.beginPath();
+      x.moveTo(U * .22, -U * .8); x.quadraticCurveTo(U * .42, -U * .84, U * .6, -U * .72); x.lineTo(U * .6, -U * .64);
+      x.lineTo(U * .3, -U * .6); x.quadraticCurveTo(U * .22, -U * .66, U * .22, -U * .8); x.fill();
+      poly(x, "#5a4a36", [[U * .28, -U * .6], [U * .56, -U * .62], [U * .5, -U * .54], [U * .3, -U * .52]]);
+      teeth(x, U * .33, U * .59, -U * .64, U);
+      x.fillStyle = "#3a2f22"; x.fillRect(U * .27, -U * .615, U * .3, U * .012);
+      ell(x, U * .35, -U * .76, U * .05, U * .016, "#4a3c2a", -.2);
+      eye(x, U * .35, -U * .73, U * .02);
+      ell(x, U * .55, -U * .73, U * .012, U * .008, "#2a221a");
+    } else if (k === "quetzalcoatlus") {
+      x.strokeStyle = "#a8a29e"; x.lineCap = "round"; x.lineWidth = U * .02;
+      x.beginPath(); x.moveTo(-U * .04, -U * .38); x.lineTo(-U * .22, -U * .33); x.moveTo(-U * .02, -U * .37); x.lineTo(-U * .2, -U * .3); x.stroke();
+      shade(x, 0, -U * .4, U * .11, U * .055, "#e7e5e4", "#a8a29e");
+      dNeck(x, U * .06, -U * .42, U * .03, U * .26, -U * .52, U * .02, "#d6d3d1");
+      poly(x, "#e7e5e4", [[U * .24, -U * .55], [U * .64, -U * .48], [U * .25, -U * .49]]);
+      poly(x, "#dc2626", [[U * .23, -U * .54], [U * .15, -U * .63], [U * .3, -U * .56]]);
+      eye(x, U * .27, -U * .53, U * .012);
+    } else if (k === "ankylosaurus") {
+      dTail(x, -U * .28, -U * .3, U * .06, -U * .64, -U * .26, "#5a5246");
+      shade(x, -U * .68, -U * .26, U * .075, U * .055, "#8a8070", "#3f3a30");
+      shade(x, 0, -U * .29, U * .38, U * .17, "#8a8070", "#3f3a30");
+      for (let q = 0; q < 9; q++) poly(x, "#d6cdb8", [[-U * .32 + q * U * .075, -U * .2], [-U * .3 + q * U * .075, -U * .12], [-U * .28 + q * U * .075, -U * .2]]);
+      for (let r = 0; r < 3; r++) for (let q = 0; q < 7 - r; q++) ell(x, -U * (.24 - r * .03) + q * U * .08, -U * (.4 - r * .055) + (q % 2) * U * .01, U * .025, U * .016, "#b5aa95");
+      shade(x, U * .42, -U * .25, U * .1, U * .08, "#8a8070", "#4a4438");
+      poly(x, "#d6cdb8", [[U * .36, -U * .32], [U * .33, -U * .38], [U * .4, -U * .33]]);
+      poly(x, "#d6cdb8", [[U * .45, -U * .2], [U * .43, -U * .13], [U * .48, -U * .19]]);
+      eye(x, U * .45, -U * .27, U * .016);
+    } else if (k === "triceratops") {
+      dTail(x, -U * .26, -U * .36, U * .08, -U * .68, -U * .3, "#6a5a40");
+      shade(x, -U * .02, -U * .36, U * .34, U * .2, "#9a8460", "#5a4a32");
+      x.save(); x.beginPath(); x.ellipse(-U * .02, -U * .36, U * .34, U * .2, 0, 0, 6.3); x.clip(); ell(x, 0, -U * .17, U * .26, U * .06, "rgba(220,200,160,.6)"); x.restore();
+      ell(x, U * .3, -U * .5, U * .13, U * .2, "#b45309", -.45);
+      ell(x, U * .31, -U * .49, U * .09, U * .15, "#f59e0b", -.45);
+      for (let q = 0; q < 7; q++) { const a = -2.6 + q * .45; ell(x, U * .3 + Math.cos(a - .45) * U * .13, -U * .5 + Math.sin(a - .45) * U * .2, U * .018, U * .018, "#7c2d12"); }
+      shade(x, U * .43, -U * .38, U * .14, U * .1, "#9a8460", "#5a4a32");
+      poly(x, "#3f3a30", [[U * .54, -U * .38], [U * .63, -U * .32], [U * .53, -U * .29]]);
+      poly(x, "#f5f0e1", [[U * .37, -U * .45], [U * .62, -U * .66], [U * .42, -U * .42]]);
+      poly(x, "#e7dfc8", [[U * .41, -U * .44], [U * .66, -U * .6], [U * .45, -U * .41]]);
+      poly(x, "#f5f0e1", [[U * .5, -U * .42], [U * .56, -U * .5], [U * .55, -U * .4]]);
+      eye(x, U * .42, -U * .42, U * .018);
+    } else if (k === "edmontosaurus") {
+      dTail(x, -U * .24, -U * .44, U * .09, -U * .74, -U * .42, "#4f6b38");
+      shade(x, -U * .02, -U * .42, U * .32, U * .17, "#7a9a60", "#3f5a30");
+      x.save(); x.beginPath(); x.ellipse(-U * .02, -U * .42, U * .32, U * .17, 0, 0, 6.3); x.clip(); ell(x, 0, -U * .26, U * .24, U * .06, "rgba(220,225,180,.55)"); x.restore();
+      bands(x, -U * .02, -U * .42, U * .32, U * .17, "rgba(30,45,20,.4)", 6, -.7, .6);
+      dNeck(x, U * .24, -U * .46, U * .08, U * .38, -U * .5, U * .06, "#6a8a52");
+      shade(x, U * .44, -U * .51, U * .1, U * .065, "#7a9a60", "#3f5a30");
+      ell(x, U * .54, -U * .485, U * .06, U * .028, "#b8a878");
+      eye(x, U * .43, -U * .53, U * .016);
+    } else if (k === "alamosaurus") {
+      dTail(x, -U * .26, -U * .45, U * .1, -U * .74, -U * .3, "#6a6a5a");
+      shade(x, 0, -U * .42, U * .34, U * .19, "#a4a490", "#55554a");
+      x.save(); x.beginPath(); x.ellipse(0, -U * .42, U * .34, U * .19, 0, 0, 6.3); x.clip(); ell(x, 0, -U * .24, U * .26, U * .06, "rgba(210,210,190,.55)"); x.restore();
+      dNeck(x, U * .2, -U * .5, U * .11, U * .36, -U * .82, U * .07, "#8a8a78");
+      dNeck(x, U * .36, -U * .82, U * .07, U * .46, -U * 1.12, U * .05, "#8a8a78");
+      dNeck(x, U * .46, -U * 1.12, U * .05, U * .5, -U * 1.24, U * .045, "#8a8a78");
+      shade(x, U * .55, -U * 1.26, U * .075, U * .045, "#a4a490", "#6a6a5a");
+      for (let q = 0; q < 6; q++) ell(x, -U * .2 + q * U * .08, -U * .58 + Math.abs(q - 2.5) * U * .012, U * .022, U * .014, "#77776a");
+      eye(x, U * .56, -U * 1.28, U * .014);
+    }
+  }
+
+  function makeDinoBackground() {
+    const [c, x] = mk(W, H);
+    groundY = H * .56;
+    const sky = x.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, "#6fa8c4"); sky.addColorStop(.6, "#e3d7a8"); sky.addColorStop(1, "#f0b87a");
+    x.fillStyle = sky; x.fillRect(0, 0, W, groundY + 2);
+    const sx = W * .3, sy = groundY - H * .2, sr = B * .07;
+    const sg = x.createRadialGradient(sx, sy, sr * .5, sx, sy, sr * 4);
+    sg.addColorStop(0, "rgba(255,240,190,.7)"); sg.addColorStop(1, "rgba(255,240,190,0)");
+    x.fillStyle = sg; x.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8);
+    x.fillStyle = "#fff6d0"; x.beginPath(); x.arc(sx, sy, sr, 0, 6.3); x.fill();
+    // Vulkan mit Rauchfahne und Lava
+    const vx = W * .74, vt = groundY - H * .27, vw = B * .05;
+    for (let q = 0; q < 9; q++) { const f = q / 8; ell(x, vx + vw * .2 - f * B * .2, vt - B * (.03 + f * .2), B * (.03 + f * .06), B * (.022 + f * .04), "rgba(110,100,105," + (.55 - f * .35).toFixed(2) + ")"); }
+    const vg = x.createLinearGradient(0, vt, 0, groundY); vg.addColorStop(0, "#5b4b57"); vg.addColorStop(1, "#7d6d6a");
+    poly(x, vg, [[vx - W * .16, groundY], [vx - vw, vt], [vx + vw, vt], [vx + W * .17, groundY]]);
+    const lg2 = x.createRadialGradient(vx, vt, 0, vx, vt, vw * 1.6); lg2.addColorStop(0, "rgba(255,160,60,.9)"); lg2.addColorStop(1, "rgba(255,100,40,0)");
+    x.fillStyle = lg2; x.fillRect(vx - vw * 1.6, vt - vw * 1.6, vw * 3.2, vw * 3.2);
+    x.strokeStyle = "#f97316"; x.lineWidth = Math.max(2, B * .007); x.lineCap = "round";
+    x.beginPath(); x.moveTo(vx + vw * .3, vt + 2); x.quadraticCurveTo(vx + vw * 1.4, vt + H * .08, vx + vw * 2.6, vt + H * .16); x.stroke();
+    // ferne Hügel
+    x.fillStyle = "#7d9a7a"; x.beginPath(); x.moveTo(0, groundY);
+    for (let i = 0; i <= 12; i++) x.lineTo(W * i / 12, groundY - H * (.025 + .04 * Math.abs(Math.sin(i * 1.7 + .4))));
+    x.lineTo(W, groundY); x.closePath(); x.fill();
+    // Boden
+    const gg = x.createLinearGradient(0, groundY, 0, H);
+    gg.addColorStop(0, "#8fa65a"); gg.addColorStop(.4, "#6f8c42"); gg.addColorStop(1, "#4b6630");
+    x.fillStyle = gg; x.fillRect(0, groundY, W, H - groundY);
+    // See (hier wird getrunken)
+    const wx = W * .25, wy = groundY + B * .034;
+    water = { x: wx, y: wy, rx: B * .2 };
+    x.fillStyle = "#5a6a3a"; x.beginPath(); x.ellipse(wx, wy, B * .22, B * .038, 0, 0, 6.3); x.fill();
+    const wg = x.createLinearGradient(0, wy - B * .04, 0, wy + B * .04); wg.addColorStop(0, "#8fd3d6"); wg.addColorStop(1, "#2f7f8a");
+    x.fillStyle = wg; x.beginPath(); x.ellipse(wx, wy, B * .2, B * .028, 0, 0, 6.3); x.fill();
+    x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = 1.5; x.beginPath(); x.ellipse(wx + B * .03, wy - B * .008, B * .08, B * .008, 0, 3.4, 6); x.stroke();
+    x.strokeStyle = "#3f5a2a"; x.lineWidth = Math.max(1.5, B * .004);
+    for (let q = 0; q < 9; q++) { const rx = wx - B * .21 + q * B * .052, rh = B * (.03 + (q % 3) * .012); if (q > 1 && q < 7) continue; x.beginPath(); x.moveTo(rx, wy + B * .01); x.lineTo(rx + B * .004, wy - rh); x.stroke(); }
+    // Araukarien (flache Kronen: dort sitzen die Vögel)
+    const arauc = (ax, ah, s) => {
+      x.strokeStyle = "#4a3426"; x.lineCap = "round"; x.lineWidth = B * .014 * s;
+      x.beginPath(); x.moveTo(ax, groundY + H * .01); x.lineTo(ax, groundY - ah); x.stroke();
+      for (let q = 1; q <= 3; q++) {
+        const yy = groundY - ah * (.45 + q * .14), w2 = B * (.05 + q * .012) * s;
+        x.fillStyle = q % 2 ? "#2f5a34" : "#3a6b3c"; x.beginPath(); x.ellipse(ax, yy, w2, B * .016 * s, 0, 0, 6.3); x.fill();
+      }
+      x.fillStyle = "#2c5530";
+      for (const [dx, dy, rx] of [[0, 0, .2], [-.1, .02, .1], [.1, .02, .11]]) { x.beginPath(); x.ellipse(ax + dx * B * s, groundY - ah - B * .02 * s + dy * B * s, rx * B * s, B * .035 * s, 0, 0, 6.3); x.fill(); }
+      x.fillStyle = "rgba(255,255,255,.08)"; x.beginPath(); x.ellipse(ax, groundY - ah - B * .035 * s, B * .17 * s, B * .015 * s, 0, 0, 6.3); x.fill();
+    };
+    trees = [[W * .08, H * .2, .9], [W * .52, H * .14, .6], [W * .9, H * .24, 1.1]].map(([tx, ah, ts]) => ({ x: tx, ah, s: ts }));
+    trees.forEach((tr) => arauc(tr.x, tr.ah, tr.s));
+    // Palmfarne
+    const cycad = (cx, cy, s) => {
+      x.fillStyle = "#6b4a2a"; x.fillRect(cx - B * .008 * s, cy - B * .05 * s, B * .016 * s, B * .05 * s);
+      x.strokeStyle = "#3f6b2a"; x.lineWidth = B * .006 * s; x.lineCap = "round";
+      for (let q = 0; q < 7; q++) { const a = -Math.PI + q * Math.PI / 6; x.beginPath(); x.moveTo(cx, cy - B * .05 * s); x.quadraticCurveTo(cx + Math.cos(a) * B * .05 * s, cy - B * .1 * s, cx + Math.cos(a) * B * .08 * s, cy - B * .05 * s + Math.abs(Math.cos(a)) * B * .02 * s); x.stroke(); }
+    };
+    cycad(W * .4, groundY + H * .02, .8); cycad(W * .64, groundY + H * .015, .7); cycad(W * .97, groundY + H * .03, .9);
+    // Farne und Steine verteilt
+    seed = 23;
+    for (let i = 0; i < 60; i++) {
+      const gx = rnd() * W, gy2 = groundY + H * .02 + rnd() * (H - groundY), s = .5 + (gy2 - groundY) / (H - groundY);
+      x.strokeStyle = i % 3 ? "#4f7a2e" : "#6b8a2e"; x.lineWidth = 1.5 * s;
+      for (let q = -2; q <= 2; q++) { x.beginPath(); x.moveTo(gx, gy2); x.quadraticCurveTo(gx + q * 4 * s, gy2 - 8 * s, gx + q * 7 * s, gy2 - (5 + rnd() * 5) * s); x.stroke(); }
+    }
+    for (let i = 0; i < 10; i++) {
+      const rx = rnd() * W, ry = groundY + H * .05 + rnd() * (H - groundY - H * .06), rs = B * (.008 + rnd() * .015);
+      ell(x, rx, ry, rs * 1.4, rs, "#6a6458"); ell(x, rx - rs * .3, ry - rs * .3, rs * .6, rs * .4, "rgba(255,255,255,.2)");
+    }
+    return c;
+  }
+  function makeFernTuft(hh) {
+    const pw = B * .14, ph = H * hh, [c, x] = mk(pw, ph + 4);
+    x.lineCap = "round";
+    for (let k = 0; k < 7; k++) {
+      const a = -Math.PI / 2 + (k - 3) * .32, len = ph * (.65 + ((k * 37) % 10) / 30), bx = pw / 2, by = ph + 2;
+      const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len;
+      x.strokeStyle = k % 2 ? "#2f5a24" : "#3f6b2a"; x.lineWidth = Math.max(1.5, pw * .02);
+      x.beginPath(); x.moveTo(bx, by); x.lineTo(ex, ey); x.stroke();
+      x.lineWidth = Math.max(1, pw * .012);
+      for (let q = 1; q < 9; q++) {
+        const f = q / 9, px = bx + (ex - bx) * f, py = by + (ey - by) * f, l2 = pw * .09 * (1 - f * .7);
+        x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a - 1) * l2, py + Math.sin(a - 1) * l2);
+        x.moveTo(px, py); x.lineTo(px + Math.cos(a + 1) * l2, py + Math.sin(a + 1) * l2); x.stroke();
+      }
+    }
+    return { c, ax: pw / 2 * DPR, ay: (ph + 2) * DPR };
+  }
+
+  const isLand = () => world === "safari" || world === "dino";
+  const resize = () => (world === "space" ? resizeSpace() : isLand() ? resizeSafari() : resizeAqua());
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (now - lastT < 31) return;                 // ca. 30 Bilder pro Sekunde reichen und schonen das Spiegeln
     const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
-    if (world === "space") drawSpace(dt, now / 1000); else if (world === "safari") drawSafari(dt, now / 1000); else drawAqua(dt, now / 1000);
+    if (world === "space") drawSpace(dt, now / 1000); else if (isLand()) drawSafari(dt, now / 1000); else drawAqua(dt, now / 1000);
   }
   const WORDS = {
     aqua: { one: "1 Fisch", many: " Fische", next: "Nächster Fisch", full: "Aquarium voll", fullPop: "Das Aquarium ist voll. Super!", newPop: "Ein neuer Fisch!", gone: "Zu laut! Ein Fisch schwimmt weg.",
@@ -2150,7 +2511,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Raumstationen und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Raumstationen und Planeten dazu." },
     safari: { one: "1 Tier", many: " Tiere", next: "Nächstes Tier", full: "Safari voll", fullPop: "Die Safari ist voll. Super!", newPop: "Ein neues Tier!", gone: "Zu laut! Ein Tier läuft weg.",
-      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." }
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." },
+    dino: { one: "1 Urzeittier", many: " Urzeittiere", next: "Nächstes Urzeittier", full: "Dino-Welt voll", fullPop: "Die Dino-Welt ist voll. Super!", newPop: "Ein neues Urzeittier!", gone: "Zu laut! Ein Dino läuft weg.",
+      msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Dinos und andere Urzeittiere. Manche sind häufig, manche ganz selten.", label: "Dino-Welt. Ist die Klasse leise, kommen neue Dinos dazu." }
   };
   const wsheet = $("worldSheet");
   function chooseWorld(w) {
@@ -2170,8 +2533,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if (on) {
       $("aqCredit").hidden = world !== "space";
       $("aqMsg").textContent = WORDS[world].msg; cv.setAttribute("aria-label", WORDS[world].label);
-      tank.style.background = world === "space" ? "#04061a" : world === "safari" ? "#c99a3f" : "#0a3550";
-      resize(); if (world === "space") rebuildSpace(); else if (world === "safari") rebuildSafari(); else rebuildFish();
+      tank.style.background = world === "space" ? "#04061a" : world === "safari" ? "#c99a3f" : world === "dino" ? "#6f8c42" : "#0a3550";
+      resize(); if (world === "space") rebuildSpace(); else if (isLand()) rebuildSafari(); else rebuildFish();
       aqHud(); lastT = 0; raf = requestAnimationFrame(frame);
     }
   }
@@ -2194,15 +2557,19 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
   function addFish() {
     if (aq.n >= MAX_FISH) return;
-    if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else if (world === "safari") animals.push(makeSafariAnimal(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
+    let news = WORDS[world].newPop;
+    if (world === "dino") { const [ti, si] = dinoFor(aq.n); news = (ti === 2 ? "Selten! " : "") + DINO[ti][si].n + " ist da!"; }
+    if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else if (isLand()) animals.push(makeSafariAnimal(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
     aq.n++; aqSave();
-    pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : WORDS[world].newPop);
+    pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : news);
   }
   function removeFish() {
     if (aq.n <= 0) return;
-    aq.n--; aqSave();
+    aq.n--;
+    if (Array.isArray(aq.dinos)) aq.dinos.length = Math.min(aq.dinos.length, aq.n);   // nächstes Tier wird neu ausgelost
+    aqSave();
     if (tankOn) {
-      const list = world === "space" ? objs : world === "safari" ? animals : fish;
+      const list = world === "space" ? objs : isLand() ? animals : fish;
       for (let k = list.length - 1; k >= 0; k--) {
         const f = list[k];
         if (!f.leaving) { f.leaving = true; f.dir = f.x < W / 2 ? -1 : 1; break; }
