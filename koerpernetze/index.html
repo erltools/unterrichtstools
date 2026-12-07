@@ -152,16 +152,15 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
         <button type="button" data-zeig="flaechen" aria-pressed="false">Flächen</button>
       </div>
     </div>
+    <div class="gruppe breit" id="masseBox" hidden>
+      <span>Seitenlängen</span>
+      <div class="einstell" id="einstell"></div>
+    </div>
     <div class="gruppe breit">
       <span>Ansicht</span>
       <div class="reihe">
         <button type="button" id="ansichtZurueck">Gerade hinstellen</button>
-        <button type="button" id="masseAendern" aria-pressed="false">Maße ändern</button>
       </div>
-    </div>
-    <div class="gruppe breit" id="masseBox" hidden>
-      <span>Seitenlängen</span>
-      <div class="einstell" id="einstell"></div>
     </div>
     <div class="gruppe">
       <span>Der Körper hat</span>
@@ -668,10 +667,12 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
   document.querySelectorAll('[data-zeig]').forEach(function (b) {
     b.addEventListener('click', function () {
       var k = b.dataset.zeig; Z[k] = !Z[k]; b.setAttribute('aria-pressed', String(Z[k])); planen();
+      // „Maße“ zeigt die Längen und gleich die Plus/Minus-Knöpfe zum Ändern
+      if (k === 'masse') { masseBox.hidden = !Z.masse; if (Z.masse) einstellBauen(); }
     });
   });
   // Maße ändern: Plus/Minus je Seitenlänge, 1 bis 12 cm
-  var masseKnopf = document.getElementById('masseAendern'), masseBox = document.getElementById('masseBox');
+  var masseBox = document.getElementById('masseBox');
   function einstellBauen() {
     var box = document.getElementById('einstell'), m = MASS[Z.koerper];
     box.innerHTML = '';
@@ -693,13 +694,6 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       box.appendChild(zeile);
     });
   }
-  masseKnopf.addEventListener('click', function () {
-    var an = masseBox.hidden; masseBox.hidden = !an; masseKnopf.setAttribute('aria-pressed', String(an));
-    if (an) {
-      einstellBauen();
-      if (!Z.masse) { Z.masse = true; document.querySelector('[data-zeig="masse"]').setAttribute('aria-pressed', 'true'); planen(); }
-    }
-  });
   document.addEventListener('themawechsel', function () { farbenLesen(); planen(); });
 
   // Groß: Bedienung ausblenden, wenn möglich echtes Vollbild
