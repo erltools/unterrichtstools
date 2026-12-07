@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Boxplot aus Klassendaten</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Boxplot aus Klassendaten: Die Klasse tippt Messwerte (z. B. Körpergröße) verdeckt ins iPad,
+   danach Auswertung Schritt für Schritt: Urliste, Rangliste, Kenngrößen, Boxplot.
+   Werte bleiben nur auf diesem Gerät (localStorage „klassenkit-boxplot“), keine Namen, kein Server.
+   Rechenregel für Median und Quartile genau wie im Schulbuch (siehe kennwert()). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --minmax: #60a5fa; --quartil: #c084fc; --median: #f87171; --ok: #4ade80; --warn: #fbbf24;
+  --minmax-bg: rgba(96,165,250,.16); --quartil-bg: rgba(192,132,252,.18); --median-bg: rgba(248,113,113,.18);
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --minmax: #1d4ed8; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --warn: #b45309;
+  --minmax-bg: rgba(29,78,216,.10); --quartil-bg: rgba(126,34,206,.10); --median-bg: rgba(220,38,38,.10);
+}
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  box-sizing: border-box; max-width: 1280px; margin: 0 auto;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+}
+h1 { margin: 0 0 4px; font-size: clamp(26px, 4vw, 38px); }
+.unter { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.45; }
+label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+.knopf {
+  min-height: 50px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 18px; font-weight: 700;
+}
+.knopf:active { background: var(--panel2); }
+.knopf:disabled { opacity: .4; cursor: default; }
+.knopf.haupt { min-height: 60px; padding: 0 26px; font-size: 21px; background: var(--fg); color: var(--bg); border-color: var(--fg); box-shadow: none; }
+.knopf.haupt:active { opacity: .85; }
+.knopf.klein { min-height: 44px; padding: 0 14px; font-size: 16px; }
+.knopf.gefahr { border-color: var(--median); color: var(--median); }
+
+/* ---------- Phase 1: Eingabe ---------- */
+.eingabe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 760px; margin: 0 auto; }
+.felder { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 12px; }
+.feld {
+  box-sizing: border-box; width: 100%; min-height: 50px; padding: 8px 14px; font-size: 20px;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 12px; outline: none;
+}
+.feld:focus { border-color: var(--fg); }
+.karte-ein { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.wertzeile { display: flex; gap: 12px; }
+#wert {
+  flex: 1; min-width: 0; width: 0; box-sizing: border-box; min-height: 76px; padding: 0 18px; font-size: 40px; letter-spacing: .08em;
+  background: var(--bg); border: 3px solid var(--line); border-radius: 14px; outline: none; text-align: center;
+}
+#wert:focus { border-color: var(--fg); }
+#wert.verdeckt { -webkit-text-security: disc; }
+#wert::placeholder { letter-spacing: 0; font-size: 22px; color: var(--muted); }
+.wertzeile .knopf.haupt { min-height: 76px; }
+.meldung-ein { min-height: 32px; font-size: 22px; font-weight: 700; text-align: center; }
+.meldung-ein.ok { color: var(--ok); }
+.meldung-ein.warn { color: var(--warn); }
+.rueckfrage { border: 2px solid var(--warn); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
+.rueckfrage p { margin: 0; font-size: 19px; line-height: 1.4; }
+.zaehler { text-align: center; font-size: clamp(30px, 5vw, 44px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.zeile { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.zeile.mitte { justify-content: center; }
+.schalter { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 17px; color: var(--muted); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.schalter input { width: 24px; height: 24px; margin: 0; accent-color: var(--fg); }
+.weiter-ein { width: 100%; }
+.nebenknoepfe { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.bestaetigen { border: 2px solid var(--median); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
+.bestaetigen p { margin: 0; font-size: 19px; }
+
+/* ---------- Phase 2: Auswertung ---------- */
+.kopf { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 16px; padding-right: 56px; }
+.kopf h1 { font-size: clamp(24px, 3.4vw, 34px); }
+.kopf .stufe { color: var(--muted); font-size: 17px; font-weight: 700; }
+.auswertung { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.inhalt { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-aspect-ratio: 5/4) and (min-width: 900px) {
+  .inhalt.zwei { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .inhalt.zwei .rechts { order: 2; } .inhalt.zwei .links { order: 1; }
+}
+.rechts, .links { display: grid; gap: 16px; align-content: start; }
+.auftrag { border-radius: 16px; padding: 16px 20px; background: var(--panel); border: 2px solid var(--line); }
+.auftrag .art { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.auftrag .text { font-size: clamp(22px, 2.8vw, 30px); font-weight: 700; line-height: 1.3; }
+.auftrag.frage { border-color: var(--warn); }
+.auftrag.frage .art { color: var(--warn); }
+.loesung { border-radius: 16px; padding: 14px 20px; background: var(--panel); border: 2px solid var(--ok); display: grid; gap: 8px; }
+.loesung .art { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ok); }
+.loesung .weg { font-size: clamp(18px, 2.1vw, 23px); line-height: 1.5; }
+
+.listetitel { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.karten.dicht { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+.karte {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 66px; padding: 6px 4px;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 12px; font-variant-numeric: tabular-nums;
+}
+.karte .wert { font-size: clamp(21px, 2.4vw, 27px); font-weight: 700; line-height: 1.1; }
+.karte .platz { font-size: 13px; color: var(--muted); }
+.karte .tags { display: flex; gap: 4px; font-size: 14px; font-weight: 700; min-height: 0; }
+.karte.r-minmax { border-color: var(--minmax); background: var(--minmax-bg); }
+.karte.r-minmax .wert { color: var(--minmax); }
+.karte.r-quartil { border-color: var(--quartil); background: var(--quartil-bg); }
+.karte.r-quartil .wert { color: var(--quartil); }
+.karte.r-median { border-color: var(--median); background: var(--median-bg); }
+.karte.r-median .wert { color: var(--median); }
+.c-minmax { color: var(--minmax); } .c-quartil { color: var(--quartil); } .c-median { color: var(--median); }
+
+.tafel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tafel .zelle { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; min-height: 64px; align-content: center; }
+.tafel .name { font-size: 14px; color: var(--muted); }
+.tafel .zahl { font-size: clamp(20px, 2.3vw, 27px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tafel .zahl.offen { color: var(--warn); }
+.tafel .zelle.leer { opacity: .35; }
+.tafel .zelle.leer .zahl { color: var(--muted); }
+
+/* Formelzeichen wie im Schulbuch: x̃ mit eigener Tilde (sicherer als das kombinierende Zeichen) */
+.med { position: relative; display: inline-block; font-style: italic; }
+.med::before { content: "~"; position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font-style: normal; font-size: .9em; }
+.var { font-style: italic; }
+sub { font-size: .65em; line-height: 0; }
+
+.bp-box { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 10px 6px; }
+.bp-box svg { display: block; width: 100%; height: auto; }
+
+.navi {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--bg); border-top: 2px solid var(--line);
+  display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.navi .knopf { white-space: nowrap; min-width: 130px; min-height: 60px; font-size: 21px; }
+.navi .knopf.haupt { min-width: 150px; }
+.navi .wo { font-size: 18px; font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  body { font-size: 17px; }
+  .felder { grid-template-columns: minmax(0, 1fr) 96px; }
+  .navi .knopf { min-width: 0; padding: 0 14px; font-size: 18px; }
+  .navi .wo { font-size: 16px; }
+  .navi .wo .lang { display: none; }
+  .tafel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wertzeile .knopf.haupt { padding: 0 16px; font-size: 19px; }
+  #wert { font-size: 32px; }
+}
+</style>
+
+<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+
+<!-- Phase 1: Eingabe -->
+<div class="app" id="phaseEingabe">
+  <div class="eingabe">
+    <div>
+      <h1>Boxplot aus Klassendaten</h1>
+      <p class="unter">Alle tippen nacheinander ihren Messwert ein. Die Werte bleiben verdeckt und nur auf diesem Gerät.</p>
+    </div>
+    <div class="felder">
+      <div><label class="titel" for="was">Was messen wir?</label><input class="feld" id="was" maxlength="40" autocomplete="off"></div>
+      <div><label class="titel" for="einheit">Einheit</label><input class="feld" id="einheit" maxlength="10" autocomplete="off" autocapitalize="off"></div>
+    </div>
+
+    <div class="karte-ein">
+      <label class="titel" for="wert" style="margin:0">Dein Wert</label>
+      <form class="wertzeile" id="wertForm" autocomplete="off">
+        <input id="wert" class="verdeckt" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 162">
+        <button class="knopf haupt" type="submit">Eintragen</button>
+      </form>
+      <div class="meldung-ein" id="meldung" aria-live="polite"></div>
+      <div class="rueckfrage" id="rueckfrage" hidden>
+        <p id="rueckfrageText"></p>
+        <div class="zeile"><button class="knopf" type="button" id="korrigieren">Nochmal eingeben</button><button class="knopf" type="button" id="trotzdem">Trotzdem speichern</button></div>
+      </div>
+      <div class="zeile mitte">
+        <label class="schalter"><input type="checkbox" id="zeigen"> Eingabe sichtbar machen</label>
+      </div>
+    </div>
+
+    <div class="zaehler" id="zaehler">0 Werte eingetragen</div>
+    <button class="knopf haupt weiter-ein" type="button" id="fertig" disabled>Alle eingetragen – Urliste zeigen</button>
+
+    <div class="nebenknoepfe">
+      <button class="knopf klein" type="button" id="loeschen" disabled>Letzten Wert löschen</button>
+      <button class="knopf klein" type="button" id="beispiel">Beispieldaten laden</button>
+      <button class="knopf klein" type="button" id="neu">Neu starten</button>
+    </div>
+    <div class="bestaetigen" id="bestaetigen" hidden>
+      <p id="bestaetigenText"></p>
+      <div class="zeile"><button class="knopf gefahr" type="button" id="bestaetigenJa">Ja</button><button class="knopf" type="button" id="bestaetigenNein">Abbrechen</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Phase 2: Auswertung -->
+<div class="app auswertung" id="phaseAuswertung" hidden>
+  <div class="kopf">
+    <div><h1 id="awTitel">Auswertung</h1><div class="stufe" id="awStufe"></div></div>
+    <button class="knopf klein" type="button" id="zurEingabe">Zurück zur Eingabe</button>
+  </div>
+  <div id="awInhalt"></div>
+</div>
+<nav class="navi" id="navi" hidden>
+  <button class="knopf" type="button" id="zurueckBtn">‹ Zurück</button>
+  <div class="wo" id="wo">Schritt 1 von 11</div>
+  <button class="knopf haupt" type="button" id="weiterBtn">Weiter ›</button>
+</nav>
+
+<script>
+'use strict';
+// ---------- Rechnen ----------
+const rund = v => Math.round(v * 1e6) / 1e6;
+// Zahl im deutschen Format, ohne Tausenderpunkt (sonst Verwechslung mit Komma)
+function fmt(v) {
+  if (v === null || v === undefined || !isFinite(v)) return '';
+  let s = String(rund(v));
+  if (s.indexOf('e') >= 0) s = v.toFixed(2);
+  return s.replace('-', '−').replace('.', ',');
+}
+// Rangplatz wie im Schulbuch: n · Anteil. Keine ganze Zahl → nächsthöherer Rangplatz.
+// Ganze Zahl → Mittelwert aus diesem und dem nächsten Rangplatz.
+function kennwert(a, z, nenner) {
+  const n = a.length, r = n * z / nenner;
+  if (Number.isInteger(r)) return { wert: rund((a[r - 1] + a[r]) / 2), r, ganz: true, plaetze: [r, r + 1] };
+  const c = Math.ceil(r);
+  return { wert: a[c - 1], r, ganz: false, plaetze: [c] };
+}
+function kenngroessen(werte) {
+  const a = werte.slice().sort((x, y) => x - y), n = a.length;
+  const qu = kennwert(a, 1, 4), med = kennwert(a, 1, 2), qo = kennwert(a, 3, 4);
+  return { a, n, min: a[0], max: a[n - 1], spann: rund(a[n - 1] - a[0]), qu, med, qo, q: rund(qo.wert - qu.wert) };
+}
+// Eingabe lesen: Komma oder Punkt, bei cm Werte unter 3 als Meter (1,62 → 162), auf 0,1 runden
+function lesen(text, einheit) {
+  let t = String(text).trim().replace(/\s+/g, '').replace(',', '.');
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) return null;
+  let v = parseFloat(t);
+  if (!isFinite(v)) return null;
+  if (istCm(einheit) && v < 3) v = v * 100;
+  return Math.round(v * 10) / 10;
+}
+const istCm = e => String(e || '').trim().toLowerCase() === 'cm';
+// Plausibilitätscheck nur für Körpergröße in cm
+function grenzen(was, einheit) {
+  return (istCm(einheit) && /gr(ö|oe)(ß|ss)e/i.test(was || '')) ? [100, 230] : null;
+}
+
+// Selbsttest mit den Beispielen aus dem Schulbuch-Abgleich. In der Konsole: Boxplot.selbsttest()
+function selbsttest() {
+  const fehler = [];
+  const pruef = (name, ist, soll) => { if (Math.abs(ist - soll) > 1e-9) fehler.push(name + ': ' + ist + ' statt ' + soll); };
+  let k = kenngroessen([59500, 68500, 76500, 85000, 93500, 102000, 110500, 119000, 136000]);
+  pruef('n=9 qu', k.qu.wert, 76500); pruef('n=9 med', k.med.wert, 93500); pruef('n=9 qo', k.qo.wert, 110500);
+  k = kenngroessen([149, 152, 155, 158, 160, 162, 165, 166, 168, 171, 174, 180]);
+  pruef('n=12 qu', k.qu.wert, 156.5); pruef('n=12 med', k.med.wert, 163.5); pruef('n=12 qo', k.qo.wert, 169.5);
+  pruef('n=12 q', k.q, 13); pruef('n=12 Spannweite', k.spann, 31);
+  pruef('lesen 1,62', lesen('1,62', 'cm'), 162); pruef('lesen 1.62', lesen('1.62', 'cm'), 162); pruef('lesen 162', lesen('162', 'cm'), 162);
+  pruef('lesen 162,45', lesen('162,45', 'cm'), 162.5);
+  return fehler.length ? fehler : 'alles richtig';
+}
+
+// ---------- Speicher ----------
+const KEY = 'klassenkit-boxplot';
+const S = { was: 'Körpergröße', einheit: 'cm', werte: [], phase: 'eingabe', schritt: 1, sichtbar: false };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+if (!Array.isArray(S.werte)) S.werte = [];
+S.werte = S.werte.filter(v => typeof v === 'number' && isFinite(v));
+if (S.werte.length < 4) S.phase = 'eingabe';
+function speichern() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+// Testdaten per Adresse: ?test=9 oder ?test=12
+(function () {
+  const t = new URLSearchParams(location.search).get('test');
+  if (t === '9') Object.assign(S, { was: 'Testdaten n = 9', einheit: '', werte: [93500, 59500, 119000, 76500, 136000, 68500, 102000, 85000, 110500], phase: 'auswertung', schritt: 1 });
+  if (t === '12') Object.assign(S, { was: 'Testdaten n = 12', einheit: 'cm', werte: [162, 149, 171, 158, 180, 155, 166, 152, 174, 160, 168, 165], phase: 'auswertung', schritt: 1 });
+})();
+
+const BEISPIEL = [158, 163, 171.5, 149, 166, 175, 160.5, 152, 168, 163, 180, 157, 165, 170, 154, 162, 173, 159, 167, 161, 176, 155, 169, 164, 158.5];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- Phase 1 ----------
+const wertFeld = $('wert');
+let meldeTimer = 0, offenerWert = null, bestaetigenAktion = null;
+
+function melden(text, art) {
+  const m = $('meldung'); m.textContent = text; m.className = 'meldung-ein ' + (art || '');
+  clearTimeout(meldeTimer);
+  meldeTimer = setTimeout(() => { m.textContent = ''; m.className = 'meldung-ein'; }, 3000);
+}
+function zaehlerZeigen() {
+  const n = S.werte.length;
+  $('zaehler').textContent = n === 1 ? '1 Wert eingetragen' : n + ' Werte eingetragen';
+  $('fertig').disabled = n < 4;
+  $('fertig').title = n < 4 ? 'Ab 4 Werten' : '';
+  $('loeschen').disabled = n === 0;
+}
+function verdeckung() {
+  const sicht = !!S.sichtbar;
+  $('zeigen').checked = sicht;
+  // Safari/Chrome: Punkte per CSS (Zahlentastatur bleibt). Sonst Passwortfeld.
+  if (window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc')) {
+    wertFeld.classList.toggle('verdeckt', !sicht); wertFeld.type = 'text';
+  } else { wertFeld.classList.remove('verdeckt'); wertFeld.type = sicht ? 'text' : 'password'; }
+}
+function eintragen(v) {
+  S.werte.push(v); speichern(); zaehlerZeigen();
+  wertFeld.value = ''; $('rueckfrage').hidden = true; offenerWert = null;
+  melden('✓ Gespeichert – nächste Person', 'ok');
+  wertFeld.focus();
+}
+$('wertForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!wertFeld.value.trim()) { wertFeld.focus(); return; }
+  const v = lesen(wertFeld.value, S.einheit);
+  if (v === null || v <= 0) { melden('Das ist keine Zahl. Bitte nur die Zahl eintippen, z. B. 1,62 oder 162.', 'warn'); wertFeld.select(); return; }
+  const g = grenzen(S.was, S.einheit);
+  if (g && (v < g[0] || v > g[1])) {
+    offenerWert = v;
+    $('rueckfrageText').textContent = 'Hm, dieser Wert wirkt ungewöhnlich (erwartet etwa ' + g[0] + ' bis ' + g[1] + ' cm). Hast du dich vertippt?';
+    $('rueckfrage').hidden = false; $('meldung').textContent = '';
+    return;
+  }
+  eintragen(v);
+});
+$('korrigieren').addEventListener('click', () => { $('rueckfrage').hidden = true; offenerWert = null; wertFeld.value = ''; wertFeld.focus(); });
+$('trotzdem').addEventListener('click', () => { if (offenerWert !== null) eintragen(offenerWert); });
+$('zeigen').addEventListener('change', () => { S.sichtbar = $('zeigen').checked; speichern(); verdeckung(); });
+$('was').addEventListener('input', () => { S.was = $('was').value; speichern(); });
+$('einheit').addEventListener('input', () => { S.einheit = $('einheit').value.trim(); speichern(); });
+$('loeschen').addEventListener('click', () => {
+  if (!S.werte.length) return;
+  S.werte.pop(); speichern(); zaehlerZeigen(); melden('Letzter Wert gelöscht', 'warn');
+});
+function fragen(text, aktion, jaText) {
+  $('bestaetigenText').textContent = text; $('bestaetigenJa').textContent = jaText || 'Ja';
+  bestaetigenAktion = aktion; $('bestaetigen').hidden = false; $('bestaetigenNein').focus();
+}
+$('bestaetigenNein').addEventListener('click', () => { $('bestaetigen').hidden = true; bestaetigenAktion = null; });
+$('bestaetigenJa').addEventListener('click', () => { $('bestaetigen').hidden = true; const a = bestaetigenAktion; bestaetigenAktion = null; if (a) a(); });
+$('neu').addEventListener('click', () => {
+  fragen('Wirklich neu starten? Alle ' + S.werte.length + ' eingetragenen Werte werden gelöscht.', () => {
+    S.werte = []; S.schritt = 1; speichern(); zaehlerZeigen(); melden('Alles gelöscht – los geht’s', 'ok');
+  }, 'Ja, alles löschen');
+});
+function beispielLaden() {
+  S.werte = BEISPIEL.slice(); S.was = 'Körpergröße'; S.einheit = 'cm'; S.schritt = 1;
+  $('was').value = S.was; $('einheit').value = S.einheit; speichern(); zaehlerZeigen(); melden('25 Beispielwerte geladen', 'ok');
+}
+$('beispiel').addEventListener('click', () => {
+  if (S.werte.length) fragen('Die Beispieldaten ersetzen die ' + S.werte.length + ' eingetragenen Werte.', beispielLaden, 'Ersetzen');
+  else beispielLaden();
+});
+$('fertig').addEventListener('click', () => { if (S.werte.length >= 4) { S.phase = 'auswertung'; S.schritt = 1; speichern(); zeigen(); } });
+$('zurEingabe').addEventListener('click', () => { S.phase = 'eingabe'; speichern(); zeigen(); });
+
+// ---------- Phase 2 ----------
+const ANZ = 11;
+const XMIN = '<span class="var">x</span><sub>Min</sub>';
+const XMAX = '<span class="var">x</span><sub>Max</sub>';
+const MED = '<span class="med">x</span>';
+const QU = '<span class="var">q</span><sub>u</sub>';
+const QO = '<span class="var">q</span><sub>o</sub>';
+const Q = '<span class="var">q</span>';
+const SCHRITTE = [
+  'Urliste', 'Rangliste', 'n, Minimum, Maximum, Spannweite', 'n, Minimum, Maximum, Spannweite',
+  'Median', 'Median', 'Quartile', 'Quartile',
+  'Boxplot: Skala zeichnen', 'Boxplot: Kenngrößen markieren', 'Boxplot: Box und Antennen'
+];
+const ein = () => S.einheit ? ' ' + esc(S.einheit) : '';
+const mitE = v => fmt(v) + ein();
+
+function rechenweg(k, key) {
+  const w = k[key];
+  const sym = { qu: QU, med: MED, qo: QO }[key], bruch = { qu: '¼', med: '½', qo: '¾' }[key];
+  const farbe = key === 'med' ? 'c-median' : 'c-quartil';
+  let s = `<span class="${farbe}">${sym}</span>: ${k.n} · ${bruch} = ${fmt(w.r)} → `;
+  if (w.ganz) {
+    const [p1, p2] = w.plaetze;
+    s += `ganze Zahl → (Platz ${p1} + Platz ${p2}) : 2 = (${fmt(k.a[p1 - 1])} + ${fmt(k.a[p2 - 1])}) : 2 = `;
+  } else s += `keine ganze Zahl → Platz ${w.plaetze[0]} → ${sym} = `;
+  return s + `<b class="${farbe}">${mitE(w.wert)}</b>`;
+}
+
+function kartenHtml(k, schritt) {
+  // Rollen pro Platz sammeln (ein Platz kann mehrere haben, z. B. xMin und qᵤ)
+  const rollen = k.a.map(() => []);
+  if (schritt >= 4) { rollen[0].push(['minmax', XMIN]); rollen[k.n - 1].push(['minmax', XMAX]); }
+  if (schritt >= 6) k.med.plaetze.forEach(p => rollen[p - 1].push(['median', MED]));
+  if (schritt >= 8) { k.qu.plaetze.forEach(p => rollen[p - 1].push(['quartil', QU])); k.qo.plaetze.forEach(p => rollen[p - 1].push(['quartil', QO])); }
+  const prio = ['median', 'quartil', 'minmax'];
+  return k.a.map((v, i) => {
+    const r = rollen[i];
+    const haupt = prio.find(p => r.some(x => x[0] === p));
+    const tags = r.length ? `<span class="tags">${r.map(x => `<span class="c-${x[0]}">${x[1]}</span>`).join('')}</span>` : '';
+    return `<div class="karte${haupt ? ' r-' + haupt : ''}"><span class="platz">Platz ${i + 1}</span><span class="wert">${fmt(v)}</span>${tags}</div>`;
+  }).join('');
+}
+
+function tafelHtml(k, schritt) {
+  // Zustand jeder Größe: leer (noch nicht dran), offen (Frage), fertig (Lösung)
+  const st = (frage, loesung) => schritt >= loesung ? 'fertig' : schritt >= frage ? 'offen' : 'leer';
+  const zelle = (name, wert, zustand, farbe) => {
+    const zahl = zustand === 'fertig' ? `<span class="zahl ${farbe || ''}">${wert}</span>` : `<span class="zahl${zustand === 'offen' ? ' offen' : ''}">?</span>`;
+    return `<div class="zelle${zustand === 'leer' ? ' leer' : ''}"><span class="name">${name}</span>${zahl}</div>`;
+  };
+  const a = st(3, 4), m = st(5, 6), qq = st(7, 8);
+  return `<div class="tafel">
+    ${zelle('Anzahl <span class="var">n</span>', k.n, a)}
+    ${zelle('Minimum ' + XMIN, mitE(k.min), a, 'c-minmax')}
+    ${zelle('Maximum ' + XMAX, mitE(k.max), a, 'c-minmax')}
+    ${zelle('Spannweite', mitE(k.spann), a)}
+    ${zelle('unteres Quartil ' + QU, mitE(k.qu.wert), qq, 'c-quartil')}
+    ${zelle('Median ' + MED, mitE(k.med.wert), m, 'c-median')}
+    ${zelle('oberes Quartil ' + QO, mitE(k.qo.wert), qq, 'c-quartil')}
+    ${zelle('Quartilabstand ' + Q, mitE(k.q), qq)}
+  </div>`;
+}
+
+const frage = t => `<div class="auftrag frage"><div class="art">Auftrag an die Klasse</div><div class="text">${t}</div></div>`;
+const info = (art, t) => `<div class="auftrag"><div class="art">${art}</div><div class="text">${t}</div></div>`;
+const loesung = zeilen => `<div class="loesung"><div class="art">Lösung</div>${zeilen.map(z => `<div class="weg">${z}</div>`).join('')}</div>`;
+
+function auswertungZeigen() {
+  const k = kenngroessen(S.werte), s = S.schritt;
+  $('awTitel').textContent = (S.was || 'Daten').trim() + ' – Auswertung';
+  $('awStufe').textContent = SCHRITTE[s - 1];
+  $('wo').innerHTML = '<span class="lang">Schritt </span>' + s + ' von ' + ANZ;
+  $('zurueckBtn').disabled = s <= 1; $('weiterBtn').disabled = s >= ANZ;
+  const einheitTitel = S.einheit ? ' (in ' + esc(S.einheit) + ')' : '';
+  const dicht = k.n > 24 ? ' dicht' : '';
+  let h = '';
+  if (s === 1) {
+    const karten = S.werte.map(v => `<div class="karte"><span class="wert">${fmt(v)}</span></div>`).join('');
+    h = `<div class="inhalt">${frage('Erstellt aus der Urliste eine Rangliste.')}
+      <div><p class="listetitel">Urliste${einheitTitel} · ${k.n} Werte in Eingabereihenfolge</p><div class="karten${dicht}">${karten}</div></div></div>`;
+  } else if (s <= 8) {
+    let rechts = '';
+    if (s === 2) rechts = info('Rangliste', 'Alle Werte der Größe nach geordnet, vom kleinsten zum größten.');
+    if (s === 3) rechts = frage('Bestimmt <span class="var">n</span>, Minimum, Maximum und Spannweite.');
+    if (s === 4) rechts = loesung([
+      `Anzahl der Werte: <span class="var">n</span> = ${k.n}`,
+      `Minimum: <span class="c-minmax">${XMIN}</span> = <b class="c-minmax">${mitE(k.min)}</b> · Maximum: <span class="c-minmax">${XMAX}</span> = <b class="c-minmax">${mitE(k.max)}</b>`,
+      `Spannweite = ${XMAX} − ${XMIN} = ${fmt(k.max)} − ${fmt(k.min)} = <b>${mitE(k.spann)}</b>`]);
+    if (s === 5) rechts = frage('Bestimmt den Median ' + MED + '.');
+    if (s === 6) rechts = loesung([rechenweg(k, 'med')]);
+    if (s === 7) rechts = frage('Bestimmt das untere und das obere Quartil.');
+    if (s === 8) rechts = loesung([rechenweg(k, 'qu'), rechenweg(k, 'qo'),
+      `Quartilabstand: ${Q} = ${QO} − ${QU} = ${fmt(k.qo.wert)} − ${fmt(k.qu.wert)} = <b>${mitE(k.q)}</b>`]);
+    if (s >= 3) rechts += tafelHtml(k, s);
+    h = `<div class="inhalt zwei"><div class="rechts">${rechts}</div>
+      <div class="links"><div><p class="listetitel">Rangliste${einheitTitel}</p><div class="karten${dicht}">${kartenHtml(k, s)}</div></div></div></div>`;
+  } else {
+    const texte = {
+      9: 'Zeichnet eine Skala, die vom Minimum bis zum Maximum reicht.',
+      10: 'Markiert die fünf Kenngrößen auf der Skala.',
+      11: 'Zeichnet die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
+    };
+    h = `<div class="inhalt">${info('Boxplot · Schritt ' + (s - 8) + ' von 3', texte[s])}
+      <div class="bp-box" id="bpBox"></div>${tafelHtml(k, 8)}</div>`;
+  }
+  $('awInhalt').innerHTML = h;
+  if (s >= 9) boxplotZeichnen(k, s);
+}
+
+// ---------- Boxplot (SVG, in echter Pixelbreite gezeichnet) ----------
+function skala(min, max) {
+  const spann = Math.max(max - min, Math.abs(max) * 0.01, 1e-9);
+  let major = 0;
+  for (let e = Math.floor(Math.log10(spann)) - 2; !major; e++) {
+    for (const m of [1, 2, 5]) {
+      const st = m * Math.pow(10, e);
+      if (Math.ceil(max / st - 1e-9) - Math.floor(min / st + 1e-9) <= 10) { major = st; break; }
+    }
+  }
+  let lo = Math.floor(min / major + 1e-9) * major, hi = Math.ceil(max / major - 1e-9) * major;
+  if (min - lo < major * 0.15) lo -= major; // Platz, damit Antenne und Beschriftung nicht am Rand kleben
+  if (hi - max < major * 0.15) hi += major;
+  const m1 = Math.round(major / Math.pow(10, Math.floor(Math.log10(major) + 1e-9)));
+  const minor = m1 === 5 ? major / 5 : m1 === 2 ? major / 4 : major / 5;
+  return { lo: rund(lo), hi: rund(hi), major, minor };
+}
+function symSvg(key, x, y, gr, farbe) {
+  // Formelzeichen im SVG nachbauen (Index als kleiner, tiefer gesetzter Text)
+  const sub = (b, i) => `<tspan font-style="italic">${b}</tspan><tspan font-size="${Math.round(gr * .68)}" dy="${Math.round(gr * .28)}">${i}</tspan>`;
+  const inhalt = { min: sub('x', 'Min'), max: sub('x', 'Max'), qu: sub('q', 'u'), qo: sub('q', 'o'), med: '<tspan font-style="italic">x</tspan>' }[key];
+  let s = `<text x="${x}" y="${y}" text-anchor="middle" font-size="${gr}" font-weight="700" fill="${farbe}">${inhalt}</text>`;
+  if (key === 'med') s += `<text x="${x}" y="${y - gr * .62}" text-anchor="middle" font-size="${gr * .9}" font-weight="700" fill="${farbe}">~</text>`;
+  return s;
+}
+function boxplotZeichnen(k, s) {
+  const box = $('bpBox'); if (!box) return;
+  const W = Math.max(280, Math.round(box.clientWidth - 12));
+  const cs = getComputedStyle(document.documentElement);
+  const farbe = n => cs.getPropertyValue('--' + n).trim();
+  const fg = farbe('fg'), muted = farbe('muted');
+  const f = W < 520 ? 15 : W < 820 ? 18 : 22;
+  const sk = skala(k.min, k.max);
+  const padL = Math.round(f * 1.6), padR = Math.round(f * 3);
+  const X = v => padL + (v - sk.lo) / (sk.hi - sk.lo) * (W - padL - padR);
+  const breiteZahl = t => t.length * f * 0.56;
+
+  // Beschriftungen der Kenngrößen in Reihen verteilen, damit sich nichts überlappt
+  const punkte = [
+    { key: 'min', v: k.min, c: farbe('minmax') }, { key: 'qu', v: k.qu.wert, c: farbe('quartil') },
+    { key: 'med', v: k.med.wert, c: farbe('median') }, { key: 'qo', v: k.qo.wert, c: farbe('quartil') },
+    { key: 'max', v: k.max, c: farbe('minmax') }
+  ];
+  const symBreite = { min: 2.1, max: 2.2, qu: 1.2, qo: 1.2, med: .7 };
+  const reihenEnde = [];
+  punkte.forEach(p => {
+    const b = Math.max(symBreite[p.key] * f, breiteZahl(fmt(p.v))) + f * .7;
+    p.x = X(p.v);
+    p.lx = Math.min(Math.max(p.x, b / 2 + 2), W - b / 2 - 2);
+    let r = 0; while (reihenEnde[r] !== undefined && reihenEnde[r] > p.lx - b / 2) r++;
+    reihenEnde[r] = p.lx + b / 2; p.reihe = r;
+  });
+  const reihen = s >= 10 ? reihenEnde.length : 0;
+  const reiheH = f * 2.5 + 6;
+  const top = 10 + reihen * reiheH;          // Unterkante der Beschriftungen
+  const boxH = Math.round(f * 2.6);
+  const boxY = top + f * .8;                 // Oberkante Box
+  const y0 = boxY + boxH + f * 1.2;          // Achse
+  const H = Math.round(y0 + f * 2.4);
+
+  let g = '';
+  // Achse mit Pfeil und Einheit
+  const xEnde = W - padR + f * 1.6;
+  g += `<line x1="${X(sk.lo) - 6}" y1="${y0}" x2="${xEnde}" y2="${y0}" stroke="${fg}" stroke-width="2.5"/>`;
+  g += `<path d="M${xEnde + 10} ${y0} l-14 -7 v14 z" fill="${fg}"/>`;
+  if (S.einheit) g += `<text x="${xEnde + 10}" y="${y0 - 14}" text-anchor="end" font-size="${f}" font-weight="700" fill="${muted}">${esc(S.einheit)}</text>`;
+  const pxMinor = (X(sk.minor) - X(0));
+  const nMinor = Math.round((sk.hi - sk.lo) / sk.minor);
+  if (pxMinor >= 7) for (let i = 0; i <= nMinor; i++) {
+    const x = X(sk.lo + i * sk.minor);
+    g += `<line x1="${x}" y1="${y0 - 6}" x2="${x}" y2="${y0 + 6}" stroke="${muted}" stroke-width="1.5"/>`;
+  }
+  const nMajor = Math.round((sk.hi - sk.lo) / sk.major);
+  const maxText = Math.max(breiteZahl(fmt(sk.lo)), breiteZahl(fmt(sk.hi)));
+  const jede = (X(sk.major) - X(0)) < maxText + 10 ? 2 : 1; // auf schmalen Bildschirmen nur jede zweite Zahl
+  for (let i = 0; i <= nMajor; i++) {
+    const v = rund(sk.lo + i * sk.major), x = X(v);
+    g += `<line x1="${x}" y1="${y0 - 11}" x2="${x}" y2="${y0 + 11}" stroke="${fg}" stroke-width="2.5"/>`;
+    if (i % jede === 0) g += `<text x="${x}" y="${y0 + 13 + f}" text-anchor="middle" font-size="${f}" fill="${fg}">${fmt(v)}</text>`;
+  }
+
+  if (s >= 10) {
+    // Hilfslinien, Punkte und Beschriftungen
+    punkte.forEach(p => {
+      const ly = 10 + (reihen - p.reihe) * reiheH;   // Grundlinie der Wertzeile
+      g += `<line x1="${p.x}" y1="${ly + 6}" x2="${p.x}" y2="${y0}" stroke="${p.c}" stroke-width="2" stroke-dasharray="5 5" opacity="${s >= 11 ? .55 : .9}"/>`;
+      if (p.lx !== p.x) g += `<line x1="${p.lx}" y1="${ly + 6}" x2="${p.x}" y2="${ly + 6}" stroke="${p.c}" stroke-width="2" opacity=".6"/>`;
+      g += symSvg(p.key, p.lx, ly - f * 1.1, f, p.c);
+      g += `<text x="${p.lx}" y="${ly}" text-anchor="middle" font-size="${f}" font-weight="700" fill="${p.c}">${fmt(p.v)}</text>`;
+    });
+  }
+  if (s >= 11) {
+    const ym = boxY + boxH / 2, x = p => X(p);
+    const xm = x(k.min), xu = x(k.qu.wert), xd = x(k.med.wert), xo = x(k.qo.wert), xx = x(k.max);
+    g += `<line x1="${xm}" y1="${ym}" x2="${xu}" y2="${ym}" stroke="${fg}" stroke-width="3"/>`;
+    g += `<line x1="${xo}" y1="${ym}" x2="${xx}" y2="${ym}" stroke="${fg}" stroke-width="3"/>`;
+    g += `<line x1="${xm}" y1="${ym - boxH * .3}" x2="${xm}" y2="${ym + boxH * .3}" stroke="${farbe('minmax')}" stroke-width="4"/>`;
+    g += `<line x1="${xx}" y1="${ym - boxH * .3}" x2="${xx}" y2="${ym + boxH * .3}" stroke="${farbe('minmax')}" stroke-width="4"/>`;
+    g += `<rect x="${xu}" y="${boxY}" width="${Math.max(xo - xu, 1)}" height="${boxH}" fill="${farbe('quartil')}" fill-opacity=".14" stroke="${fg}" stroke-width="3"/>`;
+    g += `<line x1="${xu}" y1="${boxY}" x2="${xu}" y2="${boxY + boxH}" stroke="${farbe('quartil')}" stroke-width="4"/>`;
+    g += `<line x1="${xo}" y1="${boxY}" x2="${xo}" y2="${boxY + boxH}" stroke="${farbe('quartil')}" stroke-width="4"/>`;
+    g += `<line x1="${xd}" y1="${boxY - 4}" x2="${xd}" y2="${boxY + boxH + 4}" stroke="${farbe('median')}" stroke-width="5"/>`;
+  }
+  if (s >= 10) punkte.forEach(p => { g += `<circle cx="${p.x}" cy="${y0}" r="${f * .32}" fill="${p.c}" stroke="${farbe('panel')}" stroke-width="2"/>`; });
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Atkinson Hyperlegible, system-ui, sans-serif" role="img" aria-label="Boxplot">${g}</svg>`;
+}
+
+function gehe(d) {
+  const n = Math.min(ANZ, Math.max(1, S.schritt + d));
+  if (n === S.schritt) return;
+  S.schritt = n; speichern(); auswertungZeigen(); window.scrollTo(0, 0);
+}
+$('zurueckBtn').addEventListener('click', () => gehe(-1));
+$('weiterBtn').addEventListener('click', () => gehe(1));
+document.addEventListener('keydown', e => {
+  if (S.phase !== 'auswertung' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); gehe(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); gehe(-1); }
+});
+let rzTimer = 0;
+window.addEventListener('resize', () => { clearTimeout(rzTimer); rzTimer = setTimeout(() => { if (S.phase === 'auswertung' && S.schritt >= 9) auswertungZeigen(); }, 120); });
+document.addEventListener('themawechsel', () => { if (S.phase === 'auswertung' && S.schritt >= 9) auswertungZeigen(); });
+
+function zeigen() {
+  const aw = S.phase === 'auswertung' && S.werte.length >= 4;
+  $('phaseEingabe').hidden = aw; $('phaseAuswertung').hidden = !aw; $('navi').hidden = !aw;
+  if (aw) { S.schritt = Math.min(ANZ, Math.max(1, S.schritt | 0 || 1)); auswertungZeigen(); }
+  else { $('was').value = S.was; $('einheit').value = S.einheit; zaehlerZeigen(); verdeckung(); }
+  window.scrollTo(0, 0);
+}
+window.Boxplot = { selbsttest, kenngroessen, lesen };
+zeigen();
+</script>
