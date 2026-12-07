@@ -46,6 +46,26 @@ h1 { padding-right:56px; }
 .filter button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
 .filter button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
 section.gruppe { display:grid; gap:20px; }
+/* Suche */
+.suche { position:relative; margin-top:4px; }
+.suche svg { position:absolute; left:18px; top:50%; width:24px; height:24px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+.suche input { box-sizing:border-box; width:100%; font:inherit; font-size:20px; min-height:56px; padding:12px 18px 12px 54px; border-radius:14px;
+  color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-appearance:none; appearance:none; }
+.suche input::placeholder { color:var(--muted); opacity:1; }
+.suche input:focus { outline:none; border-color:var(--fg); }
+.keintreffer { display:grid; gap:10px; padding:20px; border:2px dashed var(--line); border-radius:16px; text-align:center; }
+.keintreffer a { color:var(--fg); }
+/* Favoriten: Stern oben rechts an jeder Kachel, nur lokal gespeichert */
+.kachel { position:relative; display:grid; }
+.kachel a.tool strong { padding-right:30px; }
+button.stern { position:absolute; top:6px; right:6px; width:48px; height:48px; display:grid; place-items:center; padding:0; cursor:pointer;
+  background:none; border:0; border-radius:12px; color:var(--muted); -webkit-tap-highlight-color:transparent; }
+button.stern svg { width:26px; height:26px; }
+button.stern:hover, button.stern:focus-visible { color:var(--fg); }
+button.stern:focus-visible { outline:3px solid var(--fg); outline-offset:-4px; }
+button.stern[aria-pressed="true"] { color:#facc15; }
+:root[data-thema="hell"] button.stern[aria-pressed="true"] { color:#d97706; }
+button.stern[aria-pressed="true"] svg path { fill:currentColor; }
 [hidden] { display:none !important; }
 </style>
 </head>
@@ -64,6 +84,11 @@ section.gruppe { display:grid; gap:20px; }
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
 
+  <div class="suche" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+  </div>
+
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
        Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
   <div class="filter" role="group" aria-label="Tools nach Fach zeigen">
@@ -73,20 +98,32 @@ section.gruppe { display:grid; gap:20px; }
     <button type="button" data-filter="sprachen" aria-pressed="false">Sprachen</button>
   </div>
 
+  <!-- Favoriten: wird per Skript aus den markierten Kacheln gefüllt (Stern), nur lokal auf dem Gerät. -->
+  <section class="gruppe" id="favoriten" hidden>
+  <h2>★ Meine Favoriten</h2>
+  <div class="grid"></div>
+  </section>
+
+  <div class="keintreffer" id="keintreffer" hidden>
+    <p>Kein Tool gefunden.</p>
+    <p><a href="lernen/">In den Lerneinheiten schauen</a> oder <a href="feedback/">Idee für ein Tool schicken</a></p>
+  </div>
+
+  <!-- Neue Tools: data-fach setzen und in data-stichworte Suchwörter eintragen (Synonyme, Themen), die nicht schon im Titel oder Text stehen. -->
   <section class="gruppe">
   <h2>Ruhe &amp; Zeit</h2>
   <div class="grid">
-    <a class="tool" href="klassenboard/" data-fach="alle">
+    <a class="tool" href="klassenboard/" data-stichworte="Beamer Tafel Uhr Uhrzeit Aufgabe Arbeitsform Stillarbeit Partnerarbeit Gruppenarbeit Ablauf Hausaufgaben Übersicht" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa;width:30px;border-radius:5px"></i><i style="background:#22c55e;width:14px;border-radius:5px"></i><i style="background:#facc15;width:14px;border-radius:5px"></i></span>
       <strong>Klassenboard</strong>
       <p>Uhr, Timer, Aufgabe, Arbeitsform und mehr auf einer Seite für den Beamer.</p>
     </a>
-    <a class="tool" href="ampel/" data-fach="alle">
+    <a class="tool" href="ampel/" data-stichworte="Lautstärke laut leise Ruhe Lärm Mikrofon Geräusch Dezibel Aquarium Weltall Safari" data-fach="alle">
       <span class="dots"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i></span>
       <strong>Lautstärke-Ampel</strong>
       <p>Zeigt per Mikrofon, ob es in der Klasse zu laut ist.</p>
     </a>
-    <a class="tool" href="timer/" data-fach="alle">
+    <a class="tool" href="timer/" data-stichworte="Uhr Stoppuhr Countdown Zeit Wecker Sanduhr Arbeitszeit Pause Zeitmessung" data-fach="alle">
       <span class="dots"><i style="background:#22c55e;width:44px;border-radius:9px"></i><i style="background:var(--leer);width:22px;border-radius:9px"></i></span>
       <strong>Timer</strong>
       <p>Große Uhr für Arbeitsphasen, mit Ton am Ende.</p>
@@ -97,17 +134,17 @@ section.gruppe { display:grid; gap:20px; }
   <section class="gruppe">
   <h2>Zufall &amp; Gruppen</h2>
   <div class="grid">
-    <a class="tool" href="gluecksrad/" data-fach="alle">
+    <a class="tool" href="gluecksrad/" data-stichworte="Zufall Los auslosen drehen Namen wer ist dran Schüler auswählen Rad Zufallsgenerator" data-fach="alle">
       <span class="dots"><i style="background:conic-gradient(#ef4444 0 25%,#3b82f6 0 50%,#facc15 0 75%,#22c55e 0);width:22px;height:22px"></i></span>
       <strong>Glücksrad</strong>
       <p>Namen oder Aufgaben eintragen, drehen, Ergebnis groß zeigen.</p>
     </a>
-    <a class="tool" href="gruppen/" data-fach="alle">
+    <a class="tool" href="gruppen/" data-stichworte="Teams Team Partner einteilen Zufall QR Handy Gruppenarbeit" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><i style="background:#f472b6"></i></span>
       <strong>Gruppen einteilen</strong>
       <p>Klasse scannt den QR-Code, jedes Handy bekommt zufällig eine Gruppe.</p>
     </a>
-    <a class="tool" href="sitzplan/" data-fach="alle">
+    <a class="tool" href="sitzplan/" data-stichworte="Sitzordnung Sitzplan Würfel Tische Plätze sitzen Zufall Klassenraum" data-fach="alle">
       <span class="dots"><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#2a7a5c;width:12px;border-radius:4px"></i></span>
       <strong>Sitzplan-Würfel</strong>
       <p>Tische aufstellen, Sitzordnung würfeln, Streithähne trennen.</p>
@@ -118,12 +155,12 @@ section.gruppe { display:grid; gap:20px; }
   <section class="gruppe">
   <h2>Mitmachen per Handy</h2>
   <div class="grid">
-    <a class="tool" href="abstimmung/" data-fach="alle">
+    <a class="tool" href="abstimmung/" data-stichworte="Umfrage Quiz Voting Meinung Feedback QR Handy ja nein" data-fach="alle">
       <span class="dots"><i style="background:#4ade80;width:44px;border-radius:5px"></i><i style="background:#60a5fa;width:26px;border-radius:5px"></i><i style="background:#fbbf24;width:12px;border-radius:5px"></i></span>
       <strong>Abstimmung</strong>
       <p>Frage stellen, Klasse stimmt per QR-Code ab, Ergebnis live.</p>
     </a>
-    <a class="tool" href="wortwolke/" data-fach="alle">
+    <a class="tool" href="wortwolke/" data-stichworte="Wordcloud Brainstorming Begriffe Wörter sammeln Ideen QR Handy" data-fach="alle">
       <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24;width:12px;height:12px;align-self:end"></i><i style="background:#f472b6;width:14px;height:14px"></i></span>
       <strong>Wortwolke</strong>
       <p>Klasse schickt per QR-Code Wörter, die Wolke wächst live.</p>
@@ -134,12 +171,12 @@ section.gruppe { display:grid; gap:20px; }
   <section class="gruppe">
   <h2>Zeigen &amp; Erklären</h2>
   <div class="grid">
-    <a class="tool" href="winkelscheibe/" data-fach="mathe">
+    <a class="tool" href="winkelscheibe/" data-stichworte="Winkel Dreieck Geometrie Grad Geodreieck spitz stumpf rechter gleichschenklig gleichseitig Seiten" data-fach="mathe">
       <span class="dots"><i style="background:conic-gradient(#60a5fa 0 17%,var(--leer) 0);width:22px;height:22px"></i><i style="background:conic-gradient(#f87171 0 25%,var(--leer) 0);width:22px;height:22px"></i></span>
       <strong>Winkelscheibe</strong>
       <p>Winkel und Dreiecke groß zeigen, Schenkel und Ecken mit dem Finger ziehen.</p>
     </a>
-    <a class="tool" href="qr-code/" data-fach="alle">
+    <a class="tool" href="qr-code/" data-stichworte="QR Link Code scannen Handy URL Adresse" data-fach="alle">
       <span class="dots"><i style="background:var(--fg);border-radius:3px"></i><i style="background:var(--fg);border-radius:3px;width:9px;height:9px;align-self:end"></i><i style="background:var(--fg);border-radius:3px"></i></span>
       <strong>QR-Code</strong>
       <p>Link oder Text eingeben, QR-Code groß zeigen oder als Bild speichern.</p>
@@ -150,27 +187,27 @@ section.gruppe { display:grid; gap:20px; }
   <section class="gruppe">
   <h2>Spiele</h2>
   <div class="grid">
-    <a class="tool" href="mathefussball/" data-fach="mathe">
+    <a class="tool" href="mathefussball/" data-stichworte="Kopfrechnen rechnen Einmaleins plus minus mal geteilt Wettkampf Team Fußball" data-fach="mathe">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
       <strong>Mathefußball</strong>
       <p>Zwei Teams rechnen um die Wette, der Ball rollt Richtung Tor.</p>
     </a>
-    <a class="tool" href="vokabelfussball/" data-fach="sprachen">
+    <a class="tool" href="vokabelfussball/" data-stichworte="Vokabeln Englisch Französisch Latein Spanisch Wörter übersetzen Wettkampf Team Fußball" data-fach="sprachen">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
       <strong>Vokabelfußball</strong>
       <p>Zwei Teams übersetzen um die Wette, mit eigenen Vokabellisten.</p>
     </a>
-    <a class="tool" href="vokabelkanone/" data-fach="sprachen">
+    <a class="tool" href="vokabelkanone/" data-stichworte="Vokabeln Englisch Französisch Latein Spanisch Wörter übersetzen Kanone schießen" data-fach="sprachen">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#ea580c"></i><i style="background:#7c3aed"></i></span>
       <strong>Vokabelkanone</strong>
       <p>Wortkugeln mit der richtigen Übersetzung abschießen. Allein oder in Teams.</p>
     </a>
-    <a class="tool" href="winkelputt/" data-fach="mathe">
+    <a class="tool" href="winkelputt/" data-stichworte="Winkel schätzen Golf Minigolf Geometrie Grad Bande" data-fach="mathe">
       <span class="dots"><i style="background:#2e8b47"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#facc15"></i></span>
       <strong>Winkel-Golf</strong>
       <p>Winkel schätzen, abschlagen und einlochen. Allein oder in Teams.</p>
     </a>
-    <a class="tool" href="rechenkanone/" data-fach="mathe">
+    <a class="tool" href="rechenkanone/" data-stichworte="Kopfrechnen rechnen Einmaleins plus minus mal geteilt Kanone schießen" data-fach="mathe">
       <span class="dots"><i style="background:#2563eb"></i><i style="background:#ea580c"></i><i style="background:#7c3aed"></i></span>
       <strong>Rechenkanone</strong>
       <p>Aufgabe rechnen, auf die richtige Zahlenkugel tippen, abschießen. Allein oder in Teams.</p>
@@ -189,30 +226,112 @@ section.gruppe { display:grid; gap:20px; }
   </footer>
 </main>
 <script>
-// Filter nach Fach. Die Wahl bleibt nur auf diesem Gerät gespeichert.
+// Startseite: Suche, Favoriten und Filter nach Fach. Favoriten und Fach-Wahl bleiben nur auf diesem Gerät.
 (function () {
-  var KEY = 'klassenkit-startfilter';
+  var KEY = 'klassenkit-startfilter', FAV = 'klassenkit-favoriten';
   var knoepfe = document.querySelectorAll('.filter button');
-  function zeigen(f) {
-    knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.filter === f ? 'true' : 'false'); });
-    document.querySelectorAll('section.gruppe').forEach(function (g) {
-      var sichtbar = 0;
-      g.querySelectorAll('a.tool').forEach(function (t) {
-        var an = !f || t.dataset.fach === f;
-        t.hidden = !an; if (an) sichtbar++;
-      });
-      g.hidden = sichtbar === 0;
+  var suche = document.getElementById('suche');
+  var favBereich = document.getElementById('favoriten');
+  var favGrid = favBereich.querySelector('.grid');
+  var keintreffer = document.getElementById('keintreffer');
+  var filter = '';
+  var favs = [];
+  try { favs = JSON.parse(localStorage.getItem(FAV)) || []; } catch (e) {}
+
+  var STERN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>';
+
+  // Für die Suche: klein, ohne Umlaute, damit "wurfel", "würfel" und "wuerfel" gleich sind
+  function norm(t) {
+    return (t || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+      .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/[-–]/g, ' ');
+  }
+
+  // Jede Kachel bekommt einen Stern-Knopf (neben dem Link, nicht darin)
+  function sternKnopf(href, titel) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'stern'; b.dataset.href = href; b.innerHTML = STERN;
+    b.setAttribute('aria-label', titel + ' als Favorit merken');
+    b.addEventListener('click', function () { umschalten(href); });
+    return b;
+  }
+  var kacheln = [];
+  document.querySelectorAll('section.gruppe a.tool').forEach(function (a) {
+    var href = a.getAttribute('href');
+    var titel = a.querySelector('strong').textContent;
+    var k = document.createElement('div'); k.className = 'kachel';
+    a.parentNode.insertBefore(k, a); k.appendChild(a); k.appendChild(sternKnopf(href, titel));
+    k.dataset.href = href;
+    k.dataset.fach = a.dataset.fach || '';
+    k.dataset.text = norm(titel + ' ' + a.textContent + ' ' + (a.dataset.stichworte || ''));
+    kacheln.push(k);
+  });
+  function kachelVon(href) { for (var i = 0; i < kacheln.length; i++) if (kacheln[i].dataset.href === href) return kacheln[i]; }
+  favs = favs.filter(kachelVon);
+
+  function umschalten(href) {
+    var i = favs.indexOf(href);
+    if (i >= 0) favs.splice(i, 1); else favs.push(href);
+    try { localStorage.setItem(FAV, JSON.stringify(favs)); } catch (e) {}
+    favZeichnen(); zeigen();
+  }
+  function favZeichnen() {
+    favGrid.textContent = '';
+    favs.forEach(function (href) {
+      var k = kachelVon(href);
+      var kopie = k.cloneNode(true);
+      kopie.hidden = false;
+      var alt = kopie.querySelector('button.stern');
+      kopie.replaceChild(sternKnopf(href, k.querySelector('strong').textContent), alt);
+      favGrid.appendChild(kopie);
+    });
+    document.querySelectorAll('button.stern').forEach(function (b) {
+      var an = favs.indexOf(b.dataset.href) >= 0;
+      b.setAttribute('aria-pressed', an ? 'true' : 'false');
+      b.title = an ? 'Aus Favoriten entfernen' : 'Als Favorit merken';
     });
   }
+
+  function zeigen() {
+    var woerter = norm(suche.value).split(/\s+/).filter(Boolean);
+    var suchend = woerter.length > 0;
+    // Beim Suchen wird in allen Fächern gesucht
+    knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', !suchend && b.dataset.filter === filter ? 'true' : 'false'); });
+    var treffer = 0;
+    document.querySelectorAll('section.gruppe').forEach(function (g) {
+      if (g === favBereich) return;
+      var sichtbar = 0;
+      g.querySelectorAll('.kachel').forEach(function (k) {
+        var an = suchend
+          ? woerter.every(function (w) { return k.dataset.text.indexOf(w) >= 0; })
+          : (!filter || k.dataset.fach === filter);
+        k.hidden = !an; if (an) sichtbar++;
+      });
+      g.hidden = sichtbar === 0;
+      treffer += sichtbar;
+    });
+    favBereich.hidden = suchend || favs.length === 0;
+    keintreffer.hidden = treffer > 0;
+  }
+
   knoepfe.forEach(function (b) {
     b.addEventListener('click', function () {
-      zeigen(b.dataset.filter);
-      try { localStorage.setItem(KEY, b.dataset.filter); } catch (e) {}
+      filter = b.dataset.filter;
+      suche.value = '';
+      try { localStorage.setItem(KEY, filter); } catch (e) {}
+      zeigen();
     });
   });
+  suche.addEventListener('input', zeigen);
+  suche.addEventListener('search', zeigen);
+  suche.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { suche.value = ''; zeigen(); }
+    if (e.key === 'Enter') suche.blur(); // Tastatur auf dem iPad einklappen
+  });
+
   var gemerkt = null;
   try { gemerkt = localStorage.getItem(KEY); } catch (e) {}
-  if (gemerkt && document.querySelector('.filter button[data-filter="' + gemerkt + '"]')) zeigen(gemerkt);
+  if (gemerkt && document.querySelector('.filter button[data-filter="' + gemerkt + '"]')) filter = gemerkt;
+  favZeichnen(); zeigen();
 })();
 </script>
 </body>
