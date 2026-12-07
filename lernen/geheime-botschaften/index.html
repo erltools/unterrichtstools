@@ -156,6 +156,9 @@ input.zahl.falsch { border-color: var(--err); }
 .e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
 .e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
 .e-legende { font-size: 13px; color: #475569; }
+.e-stufe.falsch { border-color: #dc2626; background: #fee2e2; color: #dc2626; }
+.e-anteil { font-size: 16px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.fortschritt.fit { gap: 4px; flex-wrap: wrap; } .fortschritt.fit i { width: 14px; height: 14px; }
 /* QR-Overlay */
 .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
 .overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; color: #f3f5f7; }
@@ -391,7 +394,7 @@ const EINHEIT = {
     { nr: '2', titel: 'Morsecode', text: 'Kurz und lang: Nachrichten mit Licht und Ton.', aktiv: true },
     { nr: '3', titel: 'Blindenschrift', text: 'Lesen mit den Fingern: sechs Punkte.', aktiv: true },
     { nr: '4', titel: 'Die Caesar-Scheibe', text: 'Buchstaben verschieben mit einem geheimen Schlüssel.', aktiv: true },
-    { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt.', aktiv: false }
+    { nr: '5', titel: 'Fit-Check', text: 'Alles gemischt, mit Ergebnisblatt. Erst zum Schluss!', aktiv: true }
   ]
 };
 const STUFEN = ['leicht', 'mittel', 'schwer'];
@@ -1661,7 +1664,7 @@ function kopfStation() {
 }
 function zeigeAufgabe() {
   const a = lauf.aufgabe;
-  let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
+  let h = (lauf.probe ? kopfProbe() : kopfStation()) + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
   if (a.art === 'tor') h += '<div class="zwei"><div class="tor-box"><div class="tor" id="aufgTor"></div><span class="hinweis-klein">Tippe die Plätze an.</span></div><div id="darst"></div></div>';
   else if (a.art === 'braille') h += `<div class="zellen" id="bZellen">${[...a.ziel].map((_, i) => `<div class="zellen-feld"><div class="zelle-edit" id="bz${i}"></div></div>`).join('')}</div><div id="darst">${a.darst}</div>`;
   else if (a.art === 'morsen') h += `<div class="morse-bau"><div class="morse-anzeige" id="mAnz"></div><div class="knopfreihe"><button class="btn morseknopf" type="button" data-m=".">•</button><button class="btn morseknopf" type="button" data-m="-">–</button><button class="btn" type="button" data-m=" ">Buchstabe fertig</button>${a.woerter ? '<button class="btn" type="button" data-m="/">Wort fertig</button>' : ''}<button class="btn" type="button" data-m="<" aria-label="Löschen">⌫</button></div></div><div id="darst">${a.darst}</div>`;
@@ -1681,6 +1684,7 @@ function zeigeAufgabe() {
   app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) startStation(lauf.kap, lauf.station, b.dataset.stufe); }; });
   $('tippBtn').onclick = tippGeben;
   $('weiterBtn').onclick = weiter;
+  if (lauf.probe) { $('tippBtn').textContent = 'Weiß ich nicht'; $('tippBtn').onclick = () => { if (!lauf.fertig) { lauf.weissNicht = true; zeigeLoesung(); } }; $('weiterBtn').onclick = probeWeiter; }
   if (a.art === 'auswahl') initAuswahl();
   if (a.art === 'tor') { $('darst').innerHTML = a.darst; lauf.tor = torMontieren($('aufgTor'), Array(a.ziel.length).fill(0)); $('pruefBtn').onclick = pruefeTor; }
   if (a.art === 'morsen') { lauf.mz = ''; zeigeMz(); app.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => morseTippen(b.dataset.m); }); $('pruefBtn').onclick = pruefeMorse; }
@@ -1728,6 +1732,7 @@ function pruefeBraille() {
   if (!falsch) { lauf.zellen.forEach((z) => z.setze(z.p, true)); aufgabeGeloest(); return; }
   if (lauf.zellen.every((z) => !z.p.some(Boolean))) { meldung('Tippe zuerst Punkte an.', ''); return; }
   lauf.fehler++;
+  if (lauf.probe) { zeigeLoesung(); return; }
   meldung(a.ziel.length > 1 ? `${falsch === 1 ? 'Ein Buchstabe stimmt' : `${falsch} Buchstaben stimmen`} noch nicht. Vergleiche mit der Tabelle.` : 'Das stimmt noch nicht. Vergleiche mit der Tabelle.', 'err');
 }
 function pruefeMorse() {
@@ -1736,6 +1741,7 @@ function pruefeMorse() {
   if (!z) { meldung('Tippe zuerst Morsezeichen.', ''); return; }
   if (z === lauf.aufgabe.ziel) { app.querySelectorAll('[data-m]').forEach((b) => { b.disabled = true; }); aufgabeGeloest(); return; }
   lauf.fehler++;
+  if (lauf.probe) { zeigeLoesung(); return; }
   meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Prüf jeden Buchstaben mit der Tabelle.' : 'Noch nicht. Hast du nach jedem Buchstaben „Buchstabe fertig“ getippt?', 'err');
 }
 function pruefeFelder() {
@@ -1749,6 +1755,7 @@ function pruefeFelder() {
   if (alle) { aufgabeGeloest(); return; }
   if (!app.querySelector('input.zahl.falsch')) { meldung(a.felder[0].text ? 'Schreib das Wort ins Feld.' : 'Gib eine Zahl ein.', ''); return; }
   lauf.fehler++;
+  if (lauf.probe) { zeigeLoesung(); return; }
   meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Schau nochmal genau hin.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
 }
 function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
@@ -1782,6 +1789,7 @@ function aufgabeGeloest() {
 }
 function abschliessen() {
   lauf.fertig = true;
+  if (lauf.probe) { probeFertig(); return; }
   const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
@@ -1811,7 +1819,7 @@ function zeigeRundenende() {
   if (geschafft && lauf.stufe !== 'leicht') {
     const wk = 'btn primaer'; // nach mittel gleichwertig zu „Weiter mit schwer“: freie Wahl
     const K = KAPITEL[lauf.kap]; const ci = auf.checks.indexOf(lauf.station.id); const ai = K.auftraege.indexOf(auf);
-    const nKap = EINHEIT.kapitel.find((k) => +k.nr === +lauf.kap + 1 && k.aktiv && KAPITEL[k.nr]);
+    const nKap = EINHEIT.kapitel.find((k) => +k.nr === +lauf.kap + 1 && k.aktiv);
     if (auf.checks[ci + 1]) { const s = K.stationen.find((x) => x.id === auf.checks[ci + 1]); weiterLink = `<a class="${wk}" href="#${lauf.kap}/${s.id}">Weiter mit „${s.titel}“ ›</a>`; }
     else if (K.auftraege[ai + 1]) weiterLink = `<a class="${wk}" href="#${lauf.kap}/${K.auftraege[ai + 1].id}">Weiter mit Auftrag ${ai + 2} ›</a>`;
     else if (nKap) weiterLink = `<a class="${wk}" href="#${nKap.nr}">Weiter mit Teil ${nKap.nr}: ${nKap.titel} ›</a>`;
@@ -1829,6 +1837,114 @@ function zeigeRundenende() {
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
   $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
   app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => startStation(lauf.kap, lauf.station, b.dataset.stufe); });
+}
+
+
+// =====================================================================
+// ---------- Teil 5: Fit-Check ----------
+// Ein Durchgang mit Aufgaben aus allen Teilen: erst Grundlagen, dann Profi-Teil. [Kapitel, Station, Stufe, Teil]
+// Der erste Fehler zählt als falsch, keine Tipps. Ergebnis mit Prüfcode, Zeitpunkt und Versuch für die Lehrkraft.
+const FIT = [
+  ['1', 's1', 'mittel', 'g'], ['1', 's2', 'mittel', 'g'], ['2', 's1', 'mittel', 'g'], ['2', 's2', 'mittel', 'g'],
+  ['3', 's1', 'mittel', 'g'], ['3', 's2', 'mittel', 'g'], ['4', 's1', 'mittel', 'g'], ['4', 's2', 'mittel', 'g'],
+  ['1', 's4', 'mittel', 'p'], ['2', 's3', 'schwer', 'p'], ['3', 's3', 'mittel', 'p'], ['4', 's3', 'schwer', 'p']
+];
+const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
+const stationVon = (kap, sid) => KAPITEL[kap].stationen.find((s) => s.id === sid);
+const fitTeilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
+const fitZeit = (ms) => { const d = new Date(ms); return d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'; };
+function zeigeFit() {
+  document.title = 'Fit-Check: ' + EINHEIT.titel;
+  const p = stand.fit;
+  const schwach = p ? Object.keys(KAPITEL).filter((k) => p.items.some((x) => x.kap === k && !x.ok)) : [];
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
+    <div class="kapitelkopf"><h1>Fit-Check</h1><button class="btn klein" type="button" data-qr="5" data-titel="Fit-Check ${EINHEIT.titel}">Teilen</button></div>
+    <p class="muted">Hier zeigst du, was du aus allen vier Teilen kannst. Mach ihn erst, wenn du die Teile 1 bis 4 geübt hast.</p></header>
+  <div class="karte">
+    <h3>So geht der Fit-Check</h3>
+    <ul class="ablauf">
+      <li>${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[3] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[3] === 'p').length} im Profi-Teil.</li>
+      <li>Jede Aufgabe wird sofort geprüft. Schon der <b>erste Fehler</b> zählt als falsch.</li>
+      <li>Es gibt keine Tipps. Wenn du etwas nicht weißt, tippe auf „Weiß ich nicht“.</li>
+      <li>Am Ende kommt dein <b>Ergebnisblatt</b>. Zeig es deiner Lehrkraft oder mach einen Screenshot.</li>
+    </ul>
+    ${p ? `<p class="klein">Zuletzt (${p.versuch}. Versuch): ${fitTeilErgebnis(p.items)}</p>` : ''}
+    <div class="knopfreihe"><a class="btn primaer" href="#5/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>${p ? '<a class="btn" href="#5/ergebnis">Ergebnisblatt anzeigen</a>' : ''}</div>
+  </div>
+  ${schwach.length ? `<div class="karte"><h3>Noch einmal üben</h3><p class="muted klein">Hier hattest du im Fit-Check Fehler:</p><div class="knopfreihe">${schwach.map((k) => `<a class="btn" href="#${k}">${k}: ${KAPITEL[k].titel}</a>`).join('')}</div></div>` : ''}`;
+}
+function startFit() { lauf = { probe: true, liste: FIT, nr: 0, ergebnisse: [], gesehen: [] }; fitAufgabe(); }
+function fitAufgabe() {
+  const [kap, sid, stufe] = lauf.liste[lauf.nr];
+  lauf.kap = kap; lauf.station = stationVon(kap, sid); lauf.stufe = stufe; lauf.weissNicht = false;
+  neueAufgabe();
+}
+function kopfProbe() {
+  const n = lauf.liste.length;
+  const punkte = Array.from({ length: n }, (_, j) => { const e = lauf.ergebnisse[j]; return `<i class="${e ? (e.ok ? 'ok' : 'nein') : (j === lauf.nr ? 'jetzt' : '')}"></i>`; }).join('');
+  const nr = Math.min(lauf.nr, n - 1); const x = lauf.liste[nr];
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#5" style="text-decoration:none">‹ Fit-Check</a>
+    <h2>Fit-Check: ${TEIL[x[3]]}</h2>
+    <div class="kopfzeile"><span class="muted">Aufgabe ${nr + 1} von ${n} · ${KAPITEL[x[0]].titel}</span><span class="platz"></span><div class="fortschritt fit" aria-label="Aufgabe ${nr + 1} von ${n}">${punkte}</div></div></header>`;
+}
+function probeFertig() {
+  const ok = !lauf.loesung && lauf.fehler === 0;
+  lauf.ergebnisse[lauf.nr] = { ok };
+  meldung(ok ? 'Richtig!' : lauf.weissNicht ? 'Schau dir die Lösung genau an.' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
+  const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
+  w.textContent = !nx ? 'Zum Ergebnis ›' : nx[3] !== lauf.liste[lauf.nr][3] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function probeWeiter() {
+  stoppeBlinken(); lauf.nr++;
+  const L = lauf.liste;
+  if (lauf.nr < L.length && L[lauf.nr][3] !== L[lauf.nr - 1][3]) { zeigeTeilPause(); return; }
+  if (lauf.nr < L.length) { fitAufgabe(); window.scrollTo(0, 0); return; }
+  stand.fitVersuche = (stand.fitVersuche || 0) + 1;
+  stand.fit = { zeit: Date.now(), versuch: stand.fitVersuche, items: L.map((x, j) => ({ kap: x[0], sid: x[1], teil: x[3], ok: lauf.ergebnisse[j].ok })) };
+  sichern(); lauf = null;
+  location.hash = '#5/ergebnis';
+}
+// Zwischenstopp nach den Grundlagen
+function zeigeTeilPause() {
+  const n = lauf.nr, r = lauf.ergebnisse.slice(0, n).filter((e) => e.ok).length, rest = lauf.liste.length - n;
+  lauf.nr = n - 1; const kopf = kopfProbe(); lauf.nr = n;
+  app.innerHTML = kopf + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${r === n ? '🏆' : r >= n / 2 ? '💪' : '🙂'}</div>
+    <h2>Grundlagen geschafft!</h2>
+    <p class="muted">Du hast ${r} von ${n} Aufgaben richtig. ${r === n ? 'Stark, alles richtig!' : r >= n / 2 ? 'Gut gemacht!' : 'Dranbleiben lohnt sich.'}</p>
+    <p>Jetzt kommt der <b>Profi-Teil</b>: ${rest} schwerere Aufgaben, eine aus jedem Teil. Schaffst du ihn auch?</p>
+    <button class="btn primaer" type="button" id="profiBtn">Profi-Teil starten ›</button></div>`;
+  $('profiBtn').onclick = () => { fitAufgabe(); window.scrollTo(0, 0); };
+  window.scrollTo(0, 0);
+}
+// Ergebnisblatt: passt als Screenshot auf einen Handybildschirm
+function zeigeFitErgebnis() {
+  document.title = 'Ergebnis Fit-Check';
+  const p = stand.fit;
+  if (!p) { zeigeFit(); return; }
+  const r = p.items.filter((x) => x.ok).length;
+  const zeilen = Object.keys(KAPITEL).map((k) => {
+    const t = p.items.filter((x) => x.kap === k); const rk = t.filter((x) => x.ok).length;
+    return `<div class="e-zeile"><span class="name">${k}. ${KAPITEL[k].titel}</span><span class="e-stufen">${t.map((x) => `<span class="e-stufe ${x.ok ? 'fertig' : 'falsch'}" title="${x.teil === 'p' ? 'Profi' : 'Grundlage'}">${x.ok ? '✓' : '✗'}</span>`).join('')}</span><b class="e-anteil">${rk}/${t.length}</b></div>`;
+  }).join('');
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#5" style="text-decoration:none">‹ Fit-Check</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Fit-Check: ${EINHEIT.titel}</h2><div class="zeit">Gemacht am ${fitZeit(p.zeit)}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe">
+      <div><b>${r}/${p.items.length}</b>richtig</div>
+      <div><b>${p.items.filter((x) => x.teil === 'g' && x.ok).length}/${p.items.filter((x) => x.teil === 'g').length}</b>Grundlagen</div>
+      <div><b>${p.items.filter((x) => x.teil === 'p' && x.ok).length}/${p.items.filter((x) => x.teil === 'p').length}</b>Profi-Teil</div>
+      <div><b>${p.versuch}.</b>Versuch</div>
+    </div>
+    <div class="e-zeilen">${zeilen}</div>
+    <div class="e-legende">✓ richtig, ✗ falsch. Je Teil zuerst die Grundlagen, die letzte Aufgabe ist aus dem Profi-Teil.</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><a class="btn" href="#5">Zum Fit-Check</a></div>`;
 }
 
 // ---------- Ergebnisbildschirm ----------
@@ -1920,7 +2036,9 @@ function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
   const m = h.match(/^(\d+)(?:\/(.+))?$/);
-  if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
+  if (lauf && lauf.probe && h !== '5/check') lauf = null;
+  if (m && m[1] === '5') { if (m[2] === 'check') startFit(); else if (m[2] === 'ergebnis') zeigeFitErgebnis(); else zeigeFit(); }
+  else if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
   else {
     const kap = m[1], rest = m[2];
     if (!rest) zeigeKapitel(kap);
