@@ -153,7 +153,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       <span>Der Körper hat</span>
       <p class="zahlen" id="zahlen"></p>
     </div>
-    <p class="hinweis breit">Mit dem Finger auf dem Bild ziehen, um den Körper zu drehen. Kanten: Gleiche Farbe heißt, diese Kanten treffen beim Zuklappen aufeinander.</p>
+    <p class="hinweis breit">Mit dem Finger auf dem Bild ziehen, um den Körper zu drehen. Kanten: Gleiche Farbe heißt, diese Kanten treffen beim Zuklappen aufeinander. Flächen: Die Seitenflächen bilden zusammen die Mantelfläche.</p>
   </div>
 </div>
 <button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
@@ -364,12 +364,10 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       var nrm = anwenden(M[fi], [0, 0, 1]), o = anwenden(M[fi], [0, 0, 0]);
       var nx = -(nrm[0] - o[0]), ny = -(nrm[1] - o[1]), nz = -(nrm[2] - o[2]);   // nach außen
       if (koerperArt === 'pyramide') { f.name = fi === netz.basis ? 'Grundfläche' : 'Seitenfläche'; f.paar = fi === netz.basis ? 0 : 2; return; }
-      if (nz < -0.5) { f.name = 'unten'; f.paar = 0; }
-      else if (nz > 0.5) { f.name = 'oben'; f.paar = 0; }
-      else if (ny < -0.5) { f.name = 'vorne'; f.paar = 1; }
-      else if (ny > 0.5) { f.name = 'hinten'; f.paar = 1; }
-      else if (nx < -0.5) { f.name = 'links'; f.paar = 2; }
-      else { f.name = 'rechts'; f.paar = 2; }
+      // wie im Buch: Grundfläche unten, Deckfläche oben, dazwischen Seitenflächen (zusammen die Mantelfläche)
+      if (nz < -0.5) { f.name = 'Grundfläche'; f.paar = 0; }
+      else if (nz > 0.5) { f.name = 'Deckfläche'; f.paar = 0; }
+      else { f.name = 'Seitenfläche'; f.paar = 2; }
     });
     // Größe für den Maßstab
     var flach = [], mf = [0, 0];
