@@ -75,6 +75,7 @@ svg text { font-family: var(--font); font-weight: 700; paint-order: stroke; stro
 .schritt output { text-align: center; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .legende { display: grid; gap: 6px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .legende div { display: flex; align-items: center; gap: 10px; }
+.legende .seite { font-size: 19px; color: var(--muted); padding-left: 28px; }
 .legende i { width: 18px; height: 18px; border-radius: 50%; display: block; }
 .hinweis { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
 
@@ -188,12 +189,13 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     <div class="gruppe">
       <span>Zeigen</span>
       <div class="reihe" id="zeigenDreieck">
+        <button type="button" data-dzeig="grad" aria-pressed="true">Winkelgrößen</button>
+        <button type="button" data-dzeig="seiten" aria-pressed="true">Seitenlängen</button>
         <button type="button" data-dzeig="summe" aria-pressed="false">Warum 180°?</button>
-        <button type="button" data-dzeig="seiten" aria-pressed="false">Seiten a, b, c</button>
         <button type="button" data-dzeig="art" aria-pressed="true">Dreiecksart</button>
       </div>
     </div>
-    <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und gleich langen Schenkeln rastet die Ecke ein.</p>
+    <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und bei gleich langen Seiten rastet die Ecke ein.</p>
   </div>
 </div>
 <button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
@@ -377,12 +379,12 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
   }
 
   /* ===================== Modus Dreieck ===================== */
-  var D = { P: null, welt: [1000, 1000], verdeck: null, summe: false, seiten: false, art: true };
+  var D = { P: null, welt: [1000, 1000], verdeck: null, summe: false, seiten: true, grad: true, art: true };
   var NAMEN = ['A', 'B', 'C'], GRIECH = ['α', 'β', 'γ'], FARBEN = ['var(--alpha)', 'var(--beta)', 'var(--gamma)'], SEITEN = ['a', 'b', 'c'];
   var VORLAGEN = {
     spitz: [[130, 860], [870, 860], [570, 150]],
     recht: [[220, 860], [860, 860], [220, 140]],
-    stumpf: [[60, 760], [940, 760], [290, 380]],
+    stumpf: [[60, 780], [940, 780], [307, 470]],
     gleichschenklig: [[200, 880], [800, 880], [500, 120]],
     gleichseitig: [[120, 840], [880, 840], [500, 840 - 760 * Math.sqrt(3) / 2]]
   };
@@ -400,6 +402,41 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
   function vorlage(v) {
     var dx = (D.welt[0] - 1000) / 2, dy = (D.welt[1] - 1000) / 2;
     D.P = VORLAGEN[v].map(function (p) { return [p[0] + dx, p[1] + dy]; });
+  }
+  // Neues Dreieck einer Art: Winkel würfeln, Lage drehen, Größe und Position anpassen
+  function zz(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function winkelFuer(art) {
+    var w, k;
+    for (var n = 0; n < 200; n++) {
+      if (art === 'spitz') { w = [zz(35, 85), zz(35, 85)]; w.push(180 - w[0] - w[1]); if (w[2] >= 35 && w[2] <= 85 && w.indexOf(90) < 0) break; }
+      else if (art === 'recht') { k = zz(25, 65); w = [90, k, 90 - k]; break; }
+      else if (art === 'stumpf') { k = zz(100, 125); var r1 = zz(25, 180 - k - 25); w = [k, r1, 180 - k - r1]; break; }
+      else if (art === 'gleichschenklig') { k = zz(15, 60) * 2; if (k > 52 && k < 68) continue; w = [k, (180 - k) / 2, (180 - k) / 2]; break; }
+      else { w = [60, 60, 60]; break; }
+    }
+    // die besondere Ecke zufällig auf A, B oder C legen
+    var v = zz(0, 2);
+    return [w[(3 - v) % 3], w[(4 - v) % 3], w[(5 - v) % 3]];
+  }
+  function neuesDreieck(art) {
+    var w = winkelFuer(art), al = rad(w[0]), be = rad(w[1]), ga = rad(w[2]);
+    var b = Math.sin(be) / Math.sin(ga);
+    var pts = [[0, 0], [1, 0], [b * Math.cos(al), -b * Math.sin(al)]];
+    // längste Seite ungefähr waagerecht (± 25°), dritte Ecke oben: so wird das Dreieck groß
+    var L = [[1, 2], [2, 0], [0, 1]].map(function (e) { return len(sub(pts[e[0]], pts[e[1]])); });
+    var gi = L.indexOf(Math.max.apply(0, L)), e1 = pts[(gi + 1) % 3], e2 = pts[(gi + 2) % 3], gs = sub(e2, e1);
+    var dr = -Math.atan2(gs[1], gs[0]);
+    var dritte = pts[gi], qy = (dritte[0] - e1[0]) * Math.sin(dr) + (dritte[1] - e1[1]) * Math.cos(dr);
+    if (qy > 0) dr += Math.PI;
+    dr += rad(zz(-25, 25));
+    var c = Math.cos(dr), s = Math.sin(dr);
+    pts = pts.map(function (p) { return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; });
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
+    var rand = 150, frei = [D.welt[0] - 2 * rand, D.welt[1] - 2 * rand - 40];
+    var sk = Math.min(frei[0] / (x1 - x0), frei[1] / (y1 - y0)) * (0.75 + Math.random() * 0.25);
+    var mx = D.welt[0] / 2, my = D.welt[1] / 2 + 20;
+    D.P = pts.map(function (p) { return [mx + (p[0] - (x0 + x1) / 2) * sk, my + (p[1] - (y0 + y1) / 2) * sk]; });
   }
   function sub(p, q) { return [p[0] - q[0], p[1] - q[1]]; }
   function len(v) { return Math.hypot(v[0], v[1]); }
@@ -461,25 +498,49 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
 
   function dreieckZeichnen() {
     var P = D.P, r = gerundet();
+    var seitenL = [len(sub(P[1], P[2])), len(sub(P[2], P[0])), len(sub(P[0], P[1]))];   // a, b, c
+    var cm = seitenL.map(inCm);
+    // Gleich lange Seiten → gleich große Gegenwinkel, auch nach dem Runden
+    if (cm[0] === cm[1] && cm[1] === cm[2]) r = [60, 60, 60];
+    else [[0, 1, 2], [1, 2, 0], [0, 2, 1]].forEach(function (x) {
+      if (cm[x[0]] === cm[x[1]]) {
+        var w = Math.round((r[x[0]] + r[x[1]]) / 2);
+        if ((180 - 2 * w) !== r[x[2]] && Math.abs((180 - 2 * w) - r[x[2]]) > 1) return;
+        r[x[0]] = w; r[x[1]] = w; r[x[2]] = 180 - 2 * w;
+      }
+    });
     d.flaeche.setAttribute('d', 'M' + P.map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L') + 'Z');
     d.boegen.textContent = ''; d.texte.textContent = '';
-    var seitenL = [len(sub(P[1], P[2])), len(sub(P[2], P[0])), len(sub(P[0], P[1]))];   // a, b, c
     var schwerp = [(P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3];
     for (var i = 0; i < 3; i++) {
       var Q = P[(i + 1) % 3], S = P[(i + 2) % 3];
       var rb = Math.max(40, Math.min(105, 0.3 * Math.min(len(sub(Q, P[i])), len(sub(S, P[i])))));
       var verdeckt = D.verdeck === i;
-      var beschr = verdeckt ? GRIECH[i] + ' = ?' : GRIECH[i] + ' = ' + r[i] + '°';
+      var beschr = verdeckt ? GRIECH[i] + ' = ?' : D.grad ? GRIECH[i] + ' = ' + r[i] + '°' : GRIECH[i];
       winkelAnEcke(P[i], Q, S, rb, FARBEN[i], beschr, r[i] === 90, true);
       // Eckname außen
       var v = sub(P[i], schwerp), l = len(v) || 1;
       text(P[i][0] + v[0] / l * 52, P[i][1] + v[1] / l * 52, NAMEN[i], 'var(--fg)', 40, d.texte);
     }
     if (D.seiten) {
+      // Gleichheitsstriche: gleich lange Seiten bekommen gleich viele Striche
+      var striche = [0, 0, 0];
+      if (cm[0] === cm[1] && cm[1] === cm[2]) striche = [1, 1, 1];
+      else [[0, 1], [1, 2], [0, 2]].forEach(function (pq) { if (cm[pq[0]] === cm[pq[1]]) { striche[pq[0]] = 1; striche[pq[1]] = 1; } });
       for (var s = 0; s < 3; s++) {
         var E1 = P[(s + 1) % 3], E2 = P[(s + 2) % 3], m = [(E1[0] + E2[0]) / 2, (E1[1] + E2[1]) / 2];
         var n = sub(m, schwerp), nl = len(n) || 1;
-        text(m[0] + n[0] / nl * 34, m[1] + n[1] / nl * 34, SEITEN[s], 'var(--muted)', 34, d.texte);
+        var inhalt = SEITEN[s] + ' = ' + cm[s] + ' cm', halbB = inhalt.length * 8.5;
+        // senkrecht zur Seite nach außen, so weit, dass der Text die Seite nicht berührt
+        var sv = sub(E2, E1), svl = len(sv) || 1, no = [-sv[1] / svl, sv[0] / svl];
+        if (no[0] * n[0] + no[1] * n[1] < 0) no = [-no[0], -no[1]];
+        var ab = 22 + halbB * Math.abs(no[0]) + 20 * Math.abs(no[1]);
+        text(m[0] + no[0] * ab, m[1] + no[1] * ab, inhalt, 'var(--fg)', 32, d.texte);
+        if (striche[s]) {
+          var e = sub(E2, E1), el2 = len(e) || 1, q = [-e[1] / el2 * 16, e[0] / el2 * 16];
+          el('line', { x1: f(m[0] - q[0]), y1: f(m[1] - q[1]), x2: f(m[0] + q[0]), y2: f(m[1] + q[1]),
+            stroke: 'var(--fg)', 'stroke-width': 6, 'stroke-linecap': 'round' }, d.boegen);
+        }
       }
     }
     // Warum 180°: Parallele zu AB durch C, Wechselwinkel α und β an C
@@ -500,22 +561,30 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     // Anzeige oben: Summe und Dreiecksart
     anzeige.textContent = '';
     var zeile = document.createElement('span'); zeile.className = 'summe';
-    var teile = [0, 1, 2].map(function (k) { return '<span class="' + 'abc'[k] + '">' + (D.verdeck === k ? '?' : r[k] + '°') + '</span>'; });
+    var teile = [0, 1, 2].map(function (k) { return '<span class="' + 'abc'[k] + '">' + (D.verdeck === k ? '?' : D.grad ? r[k] + '°' : GRIECH[k]) + '</span>'; });
     zeile.innerHTML = teile.join(' + ') + ' = 180°';
     anzeige.appendChild(zeile);
     if (D.art) {
       var art = r.some(function (x) { return x === 90; }) ? 'rechtwinklig' : r.some(function (x) { return x > 90; }) ? 'stumpfwinklig' : 'spitzwinklig';
       var p1 = document.createElement('span'); p1.className = 'pille'; p1.textContent = art; anzeige.appendChild(p1);
-      var form = r[0] === 60 && r[1] === 60 ? 'gleichseitig' : (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) ? 'gleichschenklig' : '';
+      // Form über die Seitenlängen, damit Anzeige und cm-Werte immer zusammenpassen
+      var form = cm[0] === cm[1] && cm[1] === cm[2] ? 'gleichseitig' : (cm[0] === cm[1] || cm[1] === cm[2] || cm[0] === cm[2]) ? 'gleichschenklig' : '';
       if (form) { var p2 = document.createElement('span'); p2.className = 'pille'; p2.textContent = form; anzeige.appendChild(p2); }
     }
     var lg = document.getElementById('legende'); lg.textContent = '';
     for (var j = 0; j < 3; j++) {
       var zl = document.createElement('div');
-      zl.innerHTML = '<i style="background:' + FARBEN[j] + '"></i>' + GRIECH[j] + ' = ' + (D.verdeck === j ? '?' : r[j] + '°');
+      zl.innerHTML = '<i style="background:' + FARBEN[j] + '"></i>' + GRIECH[j] + (D.verdeck === j ? ' = ?' : D.grad ? ' = ' + r[j] + '°' : '');
       lg.appendChild(zl);
     }
+    if (D.seiten) for (var k2 = 0; k2 < 3; k2++) {
+      var zs = document.createElement('div'); zs.className = 'seite';
+      zs.textContent = SEITEN[k2] + ' = ' + cm[k2] + ' cm';
+      lg.appendChild(zs);
+    }
   }
+  // 100 Einheiten = 1 cm, auf Millimeter gerundet, mit Komma
+  function inCm(l) { return (Math.round(l / 10) / 10).toFixed(1).replace('.', ','); }
 
   // Ecken ziehen, mit Einrasten bei rechtem Winkel und gleich langen Schenkeln
   var eckZug = null;
@@ -538,6 +607,17 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     // rechter Winkel an P: auf den Thaleskreis über QS
     var pm = sub(P, M), pml = len(pm);
     if (pml > 0 && Math.abs(pml - ql / 2) < 10) P = [M[0] + pm[0] / pml * ql / 2, M[1] + pm[1] / pml * ql / 2];
+    // gleich lang wie die Gegenseite QS: auf den Kreis um Q bzw. S
+    var auf = 0;
+    [Q, S].forEach(function (E) {
+      var v = sub(P, E), vl = len(v);
+      if (vl > 0 && Math.abs(vl - ql) < 10) { P = [E[0] + v[0] / vl * ql, E[1] + v[1] / vl * ql]; auf++; }
+    });
+    // beide fast gleich lang: genau gleichseitig
+    if (auf === 2 || (auf === 1 && Math.abs(t) < 10)) {
+      var hoch = [-e[1], e[0]], seite = (P[0] - M[0]) * hoch[0] + (P[1] - M[1]) * hoch[1] < 0 ? -1 : 1;
+      P = [M[0] + hoch[0] * seite * ql * Math.sqrt(3) / 2, M[1] + hoch[1] * seite * ql * Math.sqrt(3) / 2];
+    }
     // rechter Winkel an Q oder S: auf die Senkrechte zu QS
     [Q, S].forEach(function (E) {
       var s = (P[0] - E[0]) * e[0] + (P[1] - E[1]) * e[1];
@@ -611,7 +691,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
         } while ([0, 1, 2].some(function (k) { return innenwinkel(k) < 15; }) ||
                  [0, 1, 2].some(function (k) { return len(sub(D.P[k], D.P[(k + 1) % 3])) < 260; }));
       } else {
-        vorlage(v);
+        neuesDreieck(v);
       }
       zeichnen();
     });
