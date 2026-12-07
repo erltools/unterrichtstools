@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Körpernetze</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Körpernetze: Würfel, Quader und Pyramide als Netz zeigen und flüssig auf- und zuklappen.
+   Eigene kleine 3D-Rechnung auf einem Canvas (kein Framework). Gezeichnet wird nur,
+   wenn sich etwas bewegt oder ändert, damit es auch beim Spiegeln per AirPlay flüssig bleibt. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --kante: #0b0e12; --akzent: #60a5fa;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --kante: #11161c; --akzent: #1d4ed8; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 12px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "kopf" "feld" "panel";
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld panel"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 48px; flex-wrap: wrap; }
+.kopf h1 { margin: 0; font-size: 22px; }
+.kopf .leer { flex: 1; }
+.kopf .platz { width: 104px; flex-shrink: 0; }
+.modus { display: inline-flex; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 3px; }
+.modus button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: none; font-weight: 700; font-size: 17px; color: var(--muted); }
+.modus button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.kopf-knopf { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 16px; }
+
+.feld { grid-area: feld; position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+.leinwand { position: relative; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.titel { position: absolute; left: 14px; top: 10px; font-size: clamp(18px, 2.4vw, 26px); font-weight: 700; color: var(--muted); pointer-events: none; }
+.klappen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px 12px; border-top: 2px solid var(--line); }
+.klappen button { min-height: 54px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
+.klappen button:active { background: var(--line); }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--akzent); }
+
+.panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; overflow-y: auto; }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+.reihe button {
+  min-height: 50px; min-width: 56px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 18px; font-weight: 700;
+}
+.reihe button:active { background: var(--panel2); }
+.reihe button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); box-shadow: none; }
+.netze { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; }
+.netze button {
+  display: grid; justify-items: center; gap: 2px; padding: 6px 4px 4px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--panel); font-size: 14px; font-weight: 700; color: var(--muted); min-height: 64px;
+}
+.netze button svg { width: 100%; height: 44px; display: block; }
+.netze button svg polygon { fill: var(--panel2); stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.netze button svg polygon.basis { fill: var(--muted); }
+.netze button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.netze button[aria-pressed="true"] svg polygon { stroke: var(--fg); }
+.netze button[aria-pressed="true"] svg polygon.basis { fill: var(--fg); }
+.netze.breit-knopf { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.einstell { display: grid; gap: 8px; }
+.einstell .zeile { display: grid; grid-template-columns: minmax(0, 1fr) 56px 84px 56px; gap: 8px; align-items: center; }
+.einstell .zeile > span { font-size: 18px; font-weight: 700; }
+.einstell button { min-height: 50px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); box-shadow: 0 2px 0 var(--line); font-size: 24px; font-weight: 700; padding: 0; }
+.einstell button:active { background: var(--panel2); }
+.einstell button:disabled { opacity: .35; }
+.einstell output { text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zahlen { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
+.hinweis { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+
+/* Hochformat: Bedienfeld unten, zweispaltig */
+@media (max-aspect-ratio: 5/4) {
+  .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; max-height: 38vh; }
+  .panel .breit { grid-column: 1 / -1; }
+  .reihe button { min-height: 46px; }
+}
+@media (max-aspect-ratio: 5/4) and (max-width: 600px) {
+  .panel { grid-template-columns: minmax(0, 1fr); max-height: 36vh; }
+  .kopf h1, .kopf .lang { display: none; }
+  .kopf { gap: 8px; flex-wrap: nowrap; }
+  .kopf .platz { width: 92px; }
+  .modus button { padding: 0 8px; font-size: 15px; }
+  .kopf-knopf { padding: 0 10px; font-size: 15px; }
+  .netze { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+  .app { gap: 8px; }
+  .klappen { gap: 8px; padding: 8px; }
+  .klappen button { padding: 0 10px; font-size: 16px; min-height: 48px; }
+  .reihe button { min-width: 48px; padding: 0 9px; font-size: 16px; }
+}
+/* Groß: nur Bild und Klapp-Leiste, für Beamer */
+body.gross .panel, body.gross .kopf { display: none; }
+body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "feld"; }
+.raus { position: fixed; z-index: 5; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); opacity: .7; }
+</style>
+
+<a class="zurueck" id="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<div class="app">
+  <div class="kopf">
+    <span class="platz" aria-hidden="true"></span>
+    <h1>Körpernetze</h1>
+    <div class="modus" role="group" aria-label="Körper">
+      <button type="button" data-koerper="wuerfel" aria-pressed="true">Würfel</button>
+      <button type="button" data-koerper="quader" aria-pressed="false">Quader</button>
+      <button type="button" data-koerper="pyramide" aria-pressed="false">Pyramide</button>
+    </div>
+    <span class="leer"></span>
+    <button class="kopf-knopf" id="grossAn" type="button" aria-label="Groß zeigen">⛶<span class="lang"> Groß</span></button>
+  </div>
+
+  <div class="feld">
+    <div class="leinwand" id="leinwand">
+      <canvas id="bild" aria-label="Körpernetz"></canvas>
+      <div class="titel" id="titel"></div>
+    </div>
+    <div class="klappen">
+      <button type="button" id="auf">Aufklappen</button>
+      <input type="range" id="regler" min="0" max="1000" value="0" aria-label="Wie weit zugeklappt">
+      <button type="button" id="zu">Zuklappen</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="gruppe breit">
+      <span id="netzUeberschrift">Netz</span>
+      <div class="netze" id="netze"></div>
+    </div>
+    <div class="gruppe breit">
+      <span>Zeigen</span>
+      <div class="reihe" id="zeigen">
+        <button type="button" data-zeig="ecken" aria-pressed="false">Ecken</button>
+        <button type="button" data-zeig="kanten" aria-pressed="false">Kanten</button>
+        <button type="button" data-zeig="masse" aria-pressed="false">Maße</button>
+        <button type="button" data-zeig="flaechen" aria-pressed="false">Flächen</button>
+      </div>
+    </div>
+    <div class="gruppe breit">
+      <span>Ansicht</span>
+      <div class="reihe">
+        <button type="button" id="ansichtZurueck">Gerade hinstellen</button>
+        <button type="button" id="masseAendern" aria-pressed="false">Maße ändern</button>
+      </div>
+    </div>
+    <div class="gruppe breit" id="masseBox" hidden>
+      <span>Seitenlängen</span>
+      <div class="einstell" id="einstell"></div>
+    </div>
+    <div class="gruppe">
+      <span>Der Körper hat</span>
+      <p class="zahlen" id="zahlen"></p>
+    </div>
+    <p class="hinweis breit">Mit dem Finger auf dem Bild ziehen, um den Körper zu drehen. Kanten: Gleiche Farbe heißt, diese Kanten treffen beim Zuklappen aufeinander. Flächen: Die Seitenflächen bilden zusammen die Mantelfläche.</p>
+  </div>
+</div>
+<button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== Netze ===================== */
+  // Ein Netz besteht aus Flächen (Vielecke in der Ebene z = 0). Eine Fläche ist die Grundfläche,
+  // jede andere hängt an einer gemeinsamen Kante (Knickkante) an ihrer Nachbarfläche und wird um
+  // den Winkel "knick" nach oben geklappt.
+
+  // Rechteck-Raster: Spaltenbreiten, Zeilenhöhen, belegte Zellen [Spalte, Zeile]. Zeilen gehen nach unten (−y).
+  function rasterNetz(zellen, breiten, hoehen, basis) {
+    function summe(arr, n) { var s = 0; for (var i = 0; i < n; i++) s += arr[i]; return s; }
+    var flaechen = zellen.map(function (z) {
+      var x0 = summe(breiten, z[0]), x1 = x0 + breiten[z[0]];
+      var y0 = -summe(hoehen, z[1]), y1 = y0 - hoehen[z[1]];
+      return { poly: [[x0, y1], [x1, y1], [x1, y0], [x0, y0]], knick: Math.PI / 2 };
+    });
+    if (basis == null) {      // Grundfläche: die Zelle mit den meisten Nachbarn
+      var best = -1;
+      zellen.forEach(function (z, i) {
+        var n = zellen.filter(function (w) { return Math.abs(w[0] - z[0]) + Math.abs(w[1] - z[1]) === 1; }).length;
+        if (n > best) { best = n; basis = i; }
+      });
+    }
+    return { flaechen: flaechen, basis: basis, zellen: zellen };
+  }
+
+  var WUERFEL_ZELLEN = [
+    [[0,1],[1,1],[2,1],[3,1],[0,0],[0,2]],
+    [[0,1],[1,1],[2,1],[3,1],[0,0],[1,2]],
+    [[0,1],[1,1],[2,1],[3,1],[0,0],[2,2]],
+    [[0,1],[1,1],[2,1],[3,1],[0,0],[3,2]],
+    [[0,1],[1,1],[2,1],[3,1],[1,0],[1,2]],
+    [[0,1],[1,1],[2,1],[3,1],[1,0],[2,2]],
+    [[0,0],[1,0],[1,1],[2,1],[3,1],[1,2]],
+    [[0,0],[1,0],[1,1],[2,1],[3,1],[2,2]],
+    [[0,0],[1,0],[1,1],[2,1],[3,1],[3,2]],
+    [[0,0],[1,0],[1,1],[2,1],[2,2],[3,2]],
+    [[0,0],[1,0],[2,0],[2,1],[3,1],[4,1]]
+  ];
+  // Pyramide mit Grundfläche als regelmäßiges n-Eck (Seite s) und Körperhöhe h, Netz als Stern
+  function pyramidenNetz(n, s, h) {
+    var r = s / (2 * Math.sin(Math.PI / n));           // Umkreisradius der Grundfläche
+    var ri = s / (2 * Math.tan(Math.PI / n));          // Inkreisradius
+    var start = -Math.PI / 2 - Math.PI / n;            // eine Kante liegt unten waagerecht
+    var basis = [];
+    for (var i = 0; i < n; i++) basis.push([r * Math.cos(start + 2 * Math.PI * i / n), r * Math.sin(start + 2 * Math.PI * i / n)]);
+    var hs = Math.sqrt(h * h + ri * ri);               // Höhe der Seitenfläche
+    var knick = Math.PI - Math.atan2(h, ri);
+    var flaechen = [{ poly: basis }];
+    for (var k = 0; k < n; k++) {
+      var p = basis[k], q = basis[(k + 1) % n];
+      var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, l = Math.hypot(mx, my);
+      flaechen.push({ poly: [q, p, [mx + mx / l * hs, my + my / l * hs]], knick: knick });
+    }
+    return { flaechen: flaechen, basis: 0 };
+  }
+
+  // Maße in cm, mit „Maße ändern“ einstellbar
+  var MASS = { wuerfel: { a: 3 }, quader: { a: 5, b: 3, c: 2 }, pyramide: { a: 6, h: 4 } };
+  var KOERPER = {
+    wuerfel: {
+      name: 'Würfel', zahlen: '6 Flächen · 12 Kanten · 8 Ecken',
+      regler: [['a', 'Kante a']],
+      bauen: function (m) {
+        var A = m.a;
+        return WUERFEL_ZELLEN.map(function (z, i) { var n = rasterNetz(z, [A,A,A,A,A], [A,A,A]); n.name = 'Netz ' + (i + 1); n.knopf = String(i + 1); return n; });
+      }
+    },
+    quader: {
+      name: 'Quader', zahlen: '6 Flächen · 12 Kanten · 8 Ecken',
+      regler: [['a', 'Länge a'], ['b', 'Breite b'], ['c', 'Höhe c']],
+      bauen: function (m) {
+        var QA = m.a, QB = m.b, QC = m.c;
+        return [
+          rasterNetz([[1,1],[1,0],[0,1],[2,1],[1,2],[1,3]], [QC,QA,QC], [QC,QB,QC,QB], 0),
+          rasterNetz([[1,1],[1,0],[0,1],[2,1],[3,1],[1,2]], [QC,QA,QC,QA], [QC,QB,QC], 0),
+          rasterNetz([[1,0],[0,0],[2,0],[1,1],[1,2],[1,3]], [QC,QA,QC], [QB,QC,QB,QC], 0)
+        ].map(function (n, i) { n.name = 'Netz ' + (i + 1); n.knopf = String(i + 1); return n; });
+      }
+    },
+    pyramide: {
+      name: 'Pyramide',
+      regler: [['a', 'Grundkante a'], ['h', 'Körperhöhe h']],
+      bauen: function (m) {
+        return [
+          (function () { var n = pyramidenNetz(4, m.a, m.h); n.name = 'quadratische Grundfläche'; n.knopf = 'Quadrat'; n.zahlen = '5 Flächen · 8 Kanten · 5 Ecken'; return n; })(),
+          (function () { var n = pyramidenNetz(3, m.a, m.h); n.name = 'dreieckige Grundfläche'; n.knopf = 'Dreieck'; n.zahlen = '4 Flächen · 6 Kanten · 4 Ecken'; return n; })()
+        ];
+      }
+    }
+  };
+
+
+  /* ===================== 3D-Rechnung ===================== */
+  // Matrix als [m00,m01,m02,tx, m10,m11,m12,ty, m20,m21,m22,tz]
+  var EINS = [1,0,0,0, 0,1,0,0, 0,0,1,0];
+  function mal(a, b) {
+    var r = new Array(12);
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) r[i*4+j] = a[i*4]*b[j] + a[i*4+1]*b[4+j] + a[i*4+2]*b[8+j];
+      r[i*4+3] = a[i*4]*b[3] + a[i*4+1]*b[7] + a[i*4+2]*b[11] + a[i*4+3];
+    }
+    return r;
+  }
+  function anwenden(m, p) {
+    var x = p[0], y = p[1], z = p[2] || 0;
+    return [m[0]*x + m[1]*y + m[2]*z + m[3], m[4]*x + m[5]*y + m[6]*z + m[7], m[8]*x + m[9]*y + m[10]*z + m[11]];
+  }
+  // Drehung um die Achse durch p mit Richtung u (in der Ebene z = 0) um Winkel w
+  function drehung(p, u, w) {
+    var c = Math.cos(w), s = Math.sin(w), x = u[0], y = u[1], z = 0, t = 1 - c;
+    var R = [t*x*x + c, t*x*y - s*z, t*x*z + s*y, 0,
+             t*x*y + s*z, t*y*y + c, t*y*z - s*x, 0,
+             t*x*z - s*y, t*y*z + s*x, t*z*z + c, 0];
+    var q = anwenden(R, [p[0], p[1], 0]);
+    R[3] = p[0] - q[0]; R[7] = p[1] - q[1]; R[11] = -q[2];
+    return R;
+  }
+  function gleich(a, b) { return Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6; }
+  function mitte(poly) { var x = 0, y = 0, z = 0; poly.forEach(function (p) { x += p[0]; y += p[1]; z += p[2] || 0; }); return [x / poly.length, y / poly.length, z / poly.length]; }
+
+  // Netz vorbereiten: Baum der Flächen, Knickachsen, Ecken- und Kanten-Nummern im fertigen Körper
+  function vorbereiten(netz, koerperArt) {
+    var F = netz.flaechen, n = F.length;
+    F.forEach(function (f) { f.eltern = -1; f.achse = null; f.knickKante = -1; f.kinderKanten = []; });
+    // gemeinsame Kanten in der Ebene
+    var nachbarn = [];
+    for (var a = 0; a < n; a++) for (var i = 0; i < F[a].poly.length; i++) {
+      var p = F[a].poly[i], q = F[a].poly[(i + 1) % F[a].poly.length];
+      for (var b = a + 1; b < n; b++) for (var j = 0; j < F[b].poly.length; j++) {
+        var r = F[b].poly[j], s = F[b].poly[(j + 1) % F[b].poly.length];
+        if ((gleich(p, r) && gleich(q, s)) || (gleich(p, s) && gleich(q, r))) nachbarn.push({ a: a, i: i, b: b, j: j });
+      }
+    }
+    // Breitensuche von der Grundfläche aus
+    var reihenfolge = [netz.basis], gesehen = {}; gesehen[netz.basis] = true;
+    for (var k = 0; k < reihenfolge.length; k++) {
+      var f = reihenfolge[k];
+      nachbarn.forEach(function (nb) {
+        var kind = -1, ki = -1, ei = -1;
+        if (nb.a === f && !gesehen[nb.b]) { kind = nb.b; ki = nb.j; ei = nb.i; }
+        else if (nb.b === f && !gesehen[nb.a]) { kind = nb.a; ki = nb.i; ei = nb.j; }
+        if (kind < 0) return;
+        gesehen[kind] = true; reihenfolge.push(kind);
+        var K = F[kind], p = K.poly[ki], q = K.poly[(ki + 1) % K.poly.length];
+        var u = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(u[0], u[1]); u = [u[0] / l, u[1] / l];
+        // Richtung so wählen, dass die Fläche nach oben (+z) klappt
+        var m = mitte(K.poly);
+        if (anwenden(drehung(p, u, 0.3), m)[2] < 0) u = [-u[0], -u[1]];
+        K.eltern = f; K.achse = { p: p, u: u }; K.knickKante = ki;
+        F[f].kinderKanten.push(ei);
+      });
+    }
+    netz.reihenfolge = reihenfolge;
+
+    // fertiger Körper: Ecken zusammenfassen
+    var M = matrizen(netz, 1), ecken = [];
+    F.forEach(function (f, fi) {
+      f.ecke = f.poly.map(function (p) {
+        var w = anwenden(M[fi], p);
+        for (var e = 0; e < ecken.length; e++) {
+          var c = ecken[e]; if (Math.abs(c[0] - w[0]) + Math.abs(c[1] - w[1]) + Math.abs(c[2] - w[2]) < 1e-4) return e;
+        }
+        ecken.push(w); return ecken.length - 1;
+      });
+    });
+    netz.eckenAnzahl = ecken.length;
+    // Buchstaben: unten A, B, C, D gegen den Uhrzeigersinn ab vorne links, oben E, F, G, H bzw. Spitze S
+    var zmin = Infinity, zmax = -Infinity, cx = 0, cy = 0;
+    ecken.forEach(function (c) { zmin = Math.min(zmin, c[2]); zmax = Math.max(zmax, c[2]); cx += c[0]; cy += c[1]; });
+    cx /= ecken.length; cy /= ecken.length;
+    function ordnen(liste) {
+      return liste.sort(function (a, b) { return Math.atan2(ecken[a][1] - cy, ecken[a][0] - cx) - Math.atan2(ecken[b][1] - cy, ecken[b][0] - cx); });
+    }
+    var unten = [], oben = [];
+    ecken.forEach(function (c, i) { (Math.abs(c[2] - zmin) < 1e-4 ? unten : oben).push(i); });
+    netz.buchstabe = [];
+    var BU = 'ABCDEFGH';
+    ordnen(unten).forEach(function (e, i) { netz.buchstabe[e] = BU[i]; });
+    if (oben.length === 1) netz.buchstabe[oben[0]] = 'S';
+    else {
+      // oberes Viereck genau über dem unteren benennen
+      oben.forEach(function (e) {
+        var u = unten.filter(function (v) { return Math.abs(ecken[v][0] - ecken[e][0]) + Math.abs(ecken[v][1] - ecken[e][1]) < 1e-4; })[0];
+        netz.buchstabe[e] = BU[unten.indexOf(u) + 4];
+      });
+    }
+    // Kanten des Körpers
+    var kantenNr = {}, kanten = [];
+    F.forEach(function (f, fi) {
+      f.kante = f.poly.map(function (p, i) {
+        var e1 = f.ecke[i], e2 = f.ecke[(i + 1) % f.poly.length], key = Math.min(e1, e2) + '-' + Math.max(e1, e2);
+        var knick = i === f.knickKante || f.kinderKanten.indexOf(i) >= 0;
+        if (kantenNr[key] == null) { kantenNr[key] = kanten.length; kanten.push({ stellen: [], knick: false }); }
+        var K = kanten[kantenNr[key]];
+        K.stellen.push({ f: fi, i: i }); if (knick) K.knick = true;
+        return kantenNr[key];
+      });
+    });
+    var farbe = 0;
+    kanten.forEach(function (K) { K.farbe = K.knick ? -1 : farbe++; });
+    // Maße: Schnittkanten außen am Netz beschriften (wie im Buch); eine Knickkante nur, wenn ihre Länge sonst nirgends steht
+    kanten.forEach(function (K) {
+      var st = K.stellen[0], f = F[st.f], p = f.poly[st.i], q = f.poly[(st.i + 1) % f.poly.length];
+      K.beschriftung = st; K.laenge = Math.hypot(q[0] - p[0], q[1] - p[1]); K.mass = !K.knick ? 'aussen' : '';
+    });
+    var gezeigt = kanten.filter(function (K) { return !K.knick; }).map(function (K) { return K.laenge; });
+    kanten.forEach(function (K) {
+      if (K.knick && !gezeigt.some(function (l) { return Math.abs(l - K.laenge) < 1e-6; })) { K.mass = 'innen'; gezeigt.push(K.laenge); }
+    });
+    netz.kanten = kanten;
+    // Flächen benennen und einfärben
+    F.forEach(function (f, fi) {
+      var nrm = anwenden(M[fi], [0, 0, 1]), o = anwenden(M[fi], [0, 0, 0]);
+      var nx = -(nrm[0] - o[0]), ny = -(nrm[1] - o[1]), nz = -(nrm[2] - o[2]);   // nach außen
+      if (koerperArt === 'pyramide') { f.name = fi === netz.basis ? 'Grundfläche' : 'Seitenfläche'; f.paar = fi === netz.basis ? 0 : 2; return; }
+      // wie im Buch: Grundfläche unten, Deckfläche oben, dazwischen Seitenflächen (zusammen die Mantelfläche)
+      if (nz < -0.5) { f.name = 'Grundfläche'; f.paar = 0; }
+      else if (nz > 0.5) { f.name = 'Deckfläche'; f.paar = 1; }
+      else { f.name = 'Seitenfläche'; f.paar = 2; }
+    });
+    // Größe für den Maßstab
+    var flach = [], mf = [0, 0];
+    F.forEach(function (f) { f.poly.forEach(function (p) { flach.push(p); }); });
+    flach.forEach(function (p) { mf[0] += p[0] / flach.length; mf[1] += p[1] / flach.length; });
+    netz.r0 = Math.max.apply(null, flach.map(function (p) { return Math.hypot(p[0] - mf[0], p[1] - mf[1]); }));
+    var mk = mitte(ecken);
+    netz.r1 = Math.max.apply(null, ecken.map(function (c) { return Math.hypot(c[0] - mk[0], c[1] - mk[1], c[2] - mk[2]); }));
+  }
+
+  function matrizen(netz, t) {
+    var M = [], F = netz.flaechen;
+    netz.reihenfolge.forEach(function (fi) {
+      var f = F[fi];
+      M[fi] = f.eltern < 0 ? EINS : mal(M[f.eltern], drehung(f.achse.p, f.achse.u, f.knick * t));
+    });
+    return M;
+  }
+
+  /* ===================== Zustand ===================== */
+  var Z = { koerper: 'wuerfel', netzNr: { wuerfel: 4, quader: 0, pyramide: 0 }, t: 0, ziel: 0,
+            ecken: false, kanten: false, masse: false, flaechen: false, drehX: 0, drehY: 0 };
+  function bauen(k) { KOERPER[k].netze = KOERPER[k].bauen(MASS[k]); KOERPER[k].netze.forEach(function (n) { vorbereiten(n, k); }); }
+  Object.keys(KOERPER).forEach(bauen);
+  function netz() { return KOERPER[Z.koerper].netze[Z.netzNr[Z.koerper]]; }
+
+  /* ===================== Zeichnen ===================== */
+  var canvas = document.getElementById('bild'), ctx = canvas.getContext('2d');
+  var B = 0, H = 0, dpr = 1;
+  function groesse() {
+    var r = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    B = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(B * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    planen();
+  }
+
+  var FARBEN;
+  function farbenLesen() {
+    var cs = getComputedStyle(document.documentElement), hell = document.documentElement.getAttribute('data-thema') === 'hell';
+    FARBEN = {
+      fg: cs.getPropertyValue('--fg').trim(), bg: cs.getPropertyValue('--panel').trim(), kante: cs.getPropertyValue('--kante').trim(),
+      neutral: hell ? [191, 219, 254] : [165, 200, 240],
+      paare: [[147, 197, 253], [134, 239, 172], [253, 211, 77]],
+      kanten: ['#e11d48', '#7c3aed', '#0d9488', '#ea580c', '#1d4ed8', '#15803d', '#db2777', '#a16207']
+    };
+  }
+
+  function glatt(t) { return t * t * (3 - 2 * t); }
+  function rad(g) { return g * Math.PI / 180; }
+
+  function zeichnen() {
+    var N = netz(), F = N.flaechen, t = Z.t, e = glatt(t);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, B, H);
+    if (B < 10 || H < 10) return;
+
+    var M = matrizen(N, t);
+    // Weltkoordinaten aller Flächen
+    var welt = F.map(function (f, fi) { return f.poly.map(function (p) { return anwenden(M[fi], p); }); });
+    var alle = []; welt.forEach(function (w) { w.forEach(function (p) { alle.push(p); }); });
+    var m = mitte(alle);
+
+    // Blickrichtung: flaches Netz fast von oben, fertiger Körper schräg von vorne
+    var gier = rad(-30 * e + Z.drehX), hoehe = rad(Math.max(-80, Math.min(89, 62 - 34 * e + Z.drehY)));
+    var cg = Math.cos(gier), sg = Math.sin(gier), ch = Math.cos(hoehe), sh = Math.sin(hoehe);
+    var R = N.r0 + (N.r1 * 1.35 - N.r0) * e;
+    var platz = Math.min(B, H) * 0.47;
+    var mass = platz / R, D = N.r0 * 4;
+    function kamera(p) {
+      var x = p[0] - m[0], y = p[1] - m[1], z = p[2] - m[2];
+      var x1 = x * cg - y * sg, y1 = x * sg + y * cg;
+      return [x1, z * ch + y1 * sh, -y1 * ch + z * sh];        // rechts, oben, zum Betrachter
+    }
+    function bild(k) { var f = D / (D - k[2]); return [B / 2 + k[0] * f * mass, H / 2 + 14 - k[1] * f * mass, k[2]]; }
+
+    var schrift = Math.max(16, Math.min(40, Math.min(B, H) / 22));
+    var kam = welt.map(function (w) { return w.map(kamera); });
+    var scr = kam.map(function (w) { return w.map(bild); });
+
+    // Ausrichtung jeder Fläche: innen = +z der Netz-Ebene
+    var info = F.map(function (f, fi) {
+      var o = kamera(anwenden(M[fi], [0, 0, 0])), n = kamera(anwenden(M[fi], [0, 0, 1]));
+      var nin = [n[0] - o[0], n[1] - o[1], n[2] - o[2]];
+      var tiefe = 0; kam[fi].forEach(function (p) { tiefe += p[2]; }); tiefe /= kam[fi].length;
+      return { fi: fi, tiefe: tiefe, innenZuMir: nin[2] > 0, nin: nin };
+    });
+    var zu = t > 0.97;
+    info.forEach(function (I) { I.sichtbar = !zu || !I.innenZuMir; });
+    var reihen = info.slice().sort(function (a, b) { return a.tiefe - b.tiefe; });
+
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    reihen.forEach(function (I) {
+      var f = F[I.fi], s = scr[I.fi];
+      var grund = Z.flaechen ? FARBEN.paare[f.paar] : FARBEN.neutral;
+      var licht = 0.78 + 0.22 * Math.abs(I.nin[2] * 0.8 + I.nin[1] * 0.45);
+      if (I.innenZuMir && t > 0.02) licht *= 0.82;            // Innenseite etwas dunkler
+      ctx.beginPath();
+      s.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+      ctx.closePath();
+      ctx.fillStyle = 'rgb(' + grund.map(function (c) { return Math.round(Math.min(255, c * licht)); }).join(',') + ')';
+      ctx.fill();
+      ctx.strokeStyle = FARBEN.kante; ctx.lineWidth = 3; ctx.stroke();
+
+      // Kanten, die beim Zuklappen aufeinandertreffen: gleiche Farbe
+      if (Z.kanten) {
+        ctx.lineWidth = Math.max(6, schrift * 0.28);
+        f.kante.forEach(function (k, i) {
+          var K = N.kanten[k]; if (K.farbe < 0) return;
+          var p = s[i], q = s[(i + 1) % s.length];
+          ctx.strokeStyle = FARBEN.kanten[K.farbe % FARBEN.kanten.length];
+          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+        });
+      }
+      var cx = 0, cy = 0; s.forEach(function (p) { cx += p[0] / s.length; cy += p[1] / s.length; });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      // Name der Fläche in der Mitte
+      if (Z.flaechen && I.sichtbar) {
+        var xs = s.map(function (p) { return p[0]; }), ys = s.map(function (p) { return p[1]; });
+        var bw = Math.max.apply(null, xs) - Math.min.apply(null, xs), bh = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+        var gr = schrift * 0.8;
+        ctx.font = '700 ' + Math.round(gr) + 'px ' + getFont();
+        var tw = ctx.measureText(f.name).width;
+        if (tw > bw * 0.85) gr *= bw * 0.85 / tw;
+        if (gr > bh * 0.5) gr = bh * 0.5;
+        if (gr >= 9) {
+          ctx.font = '700 ' + Math.round(gr) + 'px ' + getFont();
+          var ty = cy; if (f.poly.length === 3) { ty = (cy * 2 + (s[0][1] + s[1][1]) / 2) / 3; }
+          ctx.save(); ctx.beginPath();
+          s.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+          ctx.closePath(); ctx.clip();
+          text(f.name, cx, ty, '#0b0e12', 'rgba(255,255,255,.7)', 3);
+          ctx.restore();
+        }
+      }
+    });
+
+    // Maße obenauf, nur an sichtbaren Kanten
+    if (Z.masse) {
+      ctx.font = '700 ' + Math.round(schrift * 0.72) + 'px ' + getFont();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      N.kanten.forEach(function (K) {
+        if (!K.mass) return;
+        if (!K.stellen.some(function (st) { return info[st.f].sichtbar; })) return;
+        var st = K.beschriftung, s = scr[st.f], p = s[st.i], q = s[(st.i + 1) % s.length];
+        var cx = 0, cy = 0; s.forEach(function (a) { cx += a[0] / s.length; cy += a[1] / s.length; });
+        var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = mx - cx, dy = my - cy, l = Math.hypot(dx, dy) || 1;
+        var abst = K.mass === 'aussen' ? schrift * 0.7 : -Math.min(schrift * 0.75, l * 0.45);
+        text(zahl(K.laenge) + ' cm', mx + dx / l * abst, my + dy / l * abst, FARBEN.fg, FARBEN.bg, 5);
+      });
+    }
+
+    // Ecken: jede Stelle einmal beschriften (gleicher Buchstabe = gleiche Ecke im Körper)
+    if (Z.ecken) {
+      var stellen = [];
+      F.forEach(function (f, fi) {
+        var s = scr[fi], cx = 0, cy = 0; s.forEach(function (p) { cx += p[0] / s.length; cy += p[1] / s.length; });
+        f.poly.forEach(function (p, i) {
+          var w = welt[fi][i], gef = null;
+          for (var k = 0; k < stellen.length; k++) {
+            var st = stellen[k]; if (Math.abs(st.w[0] - w[0]) + Math.abs(st.w[1] - w[1]) + Math.abs(st.w[2] - w[2]) < 1e-3) { gef = st; break; }
+          }
+          if (!gef) { gef = { w: w, p: s[i], e: f.ecke[i], dx: 0, dy: 0, sicht: false }; stellen.push(gef); }
+          var dx = s[i][0] - cx, dy = s[i][1] - cy, l = Math.hypot(dx, dy) || 1;
+          gef.dx += dx / l; gef.dy += dy / l;
+          if (info[fi].sichtbar) gef.sicht = true;
+        });
+      });
+      ctx.font = '700 ' + Math.round(schrift) + 'px ' + getFont();
+      stellen.forEach(function (st) {
+        var l = Math.hypot(st.dx, st.dy) || 1, x = st.p[0] + st.dx / l * schrift * 0.75, y = st.p[1] + st.dy / l * schrift * 0.75;
+        ctx.globalAlpha = st.sicht ? 1 : 0.35;
+        ctx.fillStyle = FARBEN.fg; ctx.beginPath(); ctx.arc(st.p[0], st.p[1], Math.max(4, schrift * 0.16), 0, 7); ctx.fill();
+        ctx.strokeStyle = FARBEN.bg; ctx.lineWidth = 2; ctx.stroke();
+        text(N.buchstabe[st.e], x, y, FARBEN.fg, FARBEN.bg, 6);
+        ctx.globalAlpha = 1;
+      });
+    }
+  }
+  function text(s, x, y, fill, rand, w) {
+    ctx.lineWidth = w; ctx.strokeStyle = rand; ctx.strokeText(s, x, y);
+    ctx.fillStyle = fill; ctx.fillText(s, x, y);
+  }
+  var fontName = null;
+  function getFont() { if (!fontName) fontName = getComputedStyle(document.body).fontFamily; return fontName; }
+  function zahl(x) {
+    var r = Math.round(x * 10) / 10, ganz = Math.abs(r - Math.round(r)) < 1e-9;
+    return (Math.abs(x - r) > 1e-6 ? '≈ ' : '') + (ganz ? String(Math.round(r)) : String(r).replace('.', ','));
+  }
+
+  /* ===================== Bewegung ===================== */
+  var geplant = false, letzte = 0;
+  var regler = document.getElementById('regler');
+  function planen() { if (!geplant) { geplant = true; requestAnimationFrame(schritt); } }
+  function schritt(jetzt) {
+    geplant = false;
+    var dt = letzte ? Math.min(0.05, (jetzt - letzte) / 1000) : 0.016;
+    if (Z.t !== Z.ziel) {
+      var tempo = 1 / 1.8;                                       // ganz auf/zu in 1,8 s
+      Z.t = Z.ziel > Z.t ? Math.min(Z.ziel, Z.t + dt * tempo) : Math.max(Z.ziel, Z.t - dt * tempo);
+      regler.value = Math.round(Z.t * 1000);
+      letzte = jetzt; planen();
+    } else letzte = 0;
+    zeichnen();
+  }
+  document.getElementById('zu').addEventListener('click', function () { Z.ziel = 1; letzte = 0; planen(); });
+  document.getElementById('auf').addEventListener('click', function () { Z.ziel = 0; letzte = 0; planen(); });
+  regler.addEventListener('input', function () { Z.t = Z.ziel = regler.value / 1000; planen(); });
+
+  // Drehen mit dem Finger
+  var zug = null;
+  canvas.addEventListener('pointerdown', function (ev) {
+    zug = { x: ev.clientX, y: ev.clientY, dx: Z.drehX, dy: Z.drehY };
+    try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (!zug) return;
+    Z.drehX = zug.dx + (ev.clientX - zug.x) * 0.45;
+    Z.drehY = Math.max(-140, Math.min(60, zug.dy + (ev.clientY - zug.y) * 0.35));
+    planen();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, function () { zug = null; }); });
+  document.getElementById('ansichtZurueck').addEventListener('click', function () { Z.drehX = 0; Z.drehY = 0; planen(); });
+
+  /* ===================== Bedienung ===================== */
+  var NS = 'http://www.w3.org/2000/svg';
+  function vorschauSvg(n) {
+    var svg = document.createElementNS(NS, 'svg'), xs = [], ys = [];
+    n.flaechen.forEach(function (f) { f.poly.forEach(function (p) { xs.push(p[0]); ys.push(-p[1]); }); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), pad = (x1 - x0) * 0.04;
+    svg.setAttribute('viewBox', (x0 - pad) + ' ' + (y0 - pad) + ' ' + (x1 - x0 + 2 * pad) + ' ' + (y1 - y0 + 2 * pad));
+    svg.setAttribute('aria-hidden', 'true');
+    n.flaechen.forEach(function (f, fi) {
+      var pg = document.createElementNS(NS, 'polygon');
+      pg.setAttribute('points', f.poly.map(function (p) { return p[0] + ',' + (-p[1]); }).join(' '));
+      if (fi === n.basis) pg.setAttribute('class', 'basis');
+      svg.appendChild(pg);
+    });
+    return svg;
+  }
+  function netzKnoepfe() {
+    var K = KOERPER[Z.koerper], box = document.getElementById('netze');
+    box.innerHTML = '';
+    box.classList.toggle('breit-knopf', Z.koerper === 'pyramide');
+    K.netze.forEach(function (n, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-pressed', String(i === Z.netzNr[Z.koerper]));
+      b.setAttribute('aria-label', K.name + ', ' + n.name);
+      b.appendChild(vorschauSvg(n));
+      var sp = document.createElement('span'); sp.textContent = n.knopf; b.appendChild(sp);
+      b.addEventListener('click', function () {
+        Z.netzNr[Z.koerper] = i;
+        box.querySelectorAll('button').forEach(function (x, j) { x.setAttribute('aria-pressed', String(j === i)); });
+        anzeigen();
+      });
+      box.appendChild(b);
+    });
+    document.getElementById('netzUeberschrift').textContent = Z.koerper === 'wuerfel' ? 'Netz (alle 11 Würfelnetze)' : (Z.koerper === 'pyramide' ? 'Grundfläche' : 'Netz');
+  }
+  function anzeigen() {
+    var K = KOERPER[Z.koerper], n = netz();
+    document.getElementById('titel').textContent = K.name + (Z.koerper === 'pyramide' ? ' (' + n.name + ')' : ' · ' + n.name);
+    document.getElementById('zahlen').textContent = n.zahlen || K.zahlen;
+    planen();
+  }
+  document.querySelectorAll('[data-koerper]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      Z.koerper = b.dataset.koerper;
+      document.querySelectorAll('[data-koerper]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      netzKnoepfe(); anzeigen(); if (!masseBox.hidden) einstellBauen();
+    });
+  });
+  document.querySelectorAll('[data-zeig]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.zeig; Z[k] = !Z[k]; b.setAttribute('aria-pressed', String(Z[k])); planen();
+    });
+  });
+  // Maße ändern: Plus/Minus je Seitenlänge, 1 bis 12 cm
+  var masseKnopf = document.getElementById('masseAendern'), masseBox = document.getElementById('masseBox');
+  function einstellBauen() {
+    var box = document.getElementById('einstell'), m = MASS[Z.koerper];
+    box.innerHTML = '';
+    KOERPER[Z.koerper].regler.forEach(function (r) {
+      var zeile = document.createElement('div'); zeile.className = 'zeile';
+      var name = document.createElement('span'); name.textContent = r[1];
+      var minus = document.createElement('button'), plus = document.createElement('button'), out = document.createElement('output');
+      minus.type = plus.type = 'button'; minus.textContent = '−'; plus.textContent = '+';
+      minus.setAttribute('aria-label', r[1] + ' kleiner'); plus.setAttribute('aria-label', r[1] + ' größer');
+      function zeigen() { out.textContent = m[r[0]] + ' cm'; minus.disabled = m[r[0]] <= 1; plus.disabled = m[r[0]] >= 12; }
+      function aendern(d) {
+        m[r[0]] = Math.max(1, Math.min(12, m[r[0]] + d)); zeigen();
+        bauen(Z.koerper); netzKnoepfe(); anzeigen();
+      }
+      minus.addEventListener('click', function () { aendern(-1); });
+      plus.addEventListener('click', function () { aendern(1); });
+      zeigen();
+      zeile.appendChild(name); zeile.appendChild(minus); zeile.appendChild(out); zeile.appendChild(plus);
+      box.appendChild(zeile);
+    });
+  }
+  masseKnopf.addEventListener('click', function () {
+    var an = masseBox.hidden; masseBox.hidden = !an; masseKnopf.setAttribute('aria-pressed', String(an));
+    if (an) {
+      einstellBauen();
+      if (!Z.masse) { Z.masse = true; document.querySelector('[data-zeig="masse"]').setAttribute('aria-pressed', 'true'); planen(); }
+    }
+  });
+  document.addEventListener('themawechsel', function () { farbenLesen(); planen(); });
+
+  // Groß: Bedienung ausblenden, wenn möglich echtes Vollbild
+  var grossAus = document.getElementById('grossAus'), zur = document.getElementById('zurueck');
+  function gross(an) {
+    document.body.classList.toggle('gross', an);
+    grossAus.hidden = !an; zur.hidden = an;
+    var de = document.documentElement;
+    try {
+      if (an && (de.requestFullscreen || de.webkitRequestFullscreen)) (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+      if (!an && (document.fullscreenElement || document.webkitFullscreenElement)) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+  }
+  document.getElementById('grossAn').addEventListener('click', function () { gross(true); });
+  grossAus.addEventListener('click', function () { gross(false); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) {
+    document.addEventListener(n, function () { if (!(document.fullscreenElement || document.webkitFullscreenElement) && document.body.classList.contains('gross')) gross(false); });
+  });
+
+  farbenLesen();
+  netzKnoepfe(); anzeigen();
+  if (window.ResizeObserver) new ResizeObserver(groesse).observe(canvas); else window.addEventListener('resize', groesse);
+  groesse();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontName = null; planen(); });
+  window.__koerper = { Z: Z, KOERPER: KOERPER, planen: planen };   // für Tests
+})();
+</script>
