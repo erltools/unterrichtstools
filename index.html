@@ -39,13 +39,15 @@ footer a { color:var(--muted); text-decoration:none; padding:8px 4px; }
 footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underline; }
 h1 { padding-right:56px; }
 .dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
-.filter { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.filter { display:flex; flex-wrap:wrap; gap:10px; }
 .filter button { font:inherit; font-size:18px; min-height:48px; padding:10px 20px; border-radius:999px; cursor:pointer;
   color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
 .filter button:hover { border-color:var(--muted); }
 .filter button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
 .filter button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
 section.gruppe { display:grid; gap:20px; }
+h2.bereich { margin-top:28px; font-size:clamp(28px,4.5vw,36px); }
+h2.bereich::after { height:3px; }
 /* Suche */
 .suche { position:relative; margin-top:4px; }
 .suche svg { position:absolute; left:18px; top:50%; width:24px; height:24px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
@@ -83,6 +85,8 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
     <span><strong>Lerneinheiten</strong><p>Zum Üben mit Handy oder Tablet, nach Fach, Klasse und Kapitel.</p></span>
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
+
+  <h2 class="bereich">Tools</h2>
 
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
        Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
