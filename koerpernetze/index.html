@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
 <script src="../gemeinsam/thema.js"></script>
 <style>
 /* Körpernetze: Würfel, Quader und Pyramide als Netz zeigen und flüssig auf- und zuklappen.
@@ -98,6 +99,8 @@ input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--ak
   .kopf h1, .kopf .lang { display: none; }
   .kopf { gap: 8px; flex-wrap: nowrap; }
   .kopf .platz { width: 92px; }
+  .kopf .teilen-knopf { font-size: 0; gap: 0; padding: 0 9px; }
+  #grossAn { display: none; }   /* am Handy kein Beamer-Modus nötig, sonst passt die Kopfzeile nicht */
   .modus button { padding: 0 8px; font-size: 15px; }
   .kopf-knopf { padding: 0 10px; font-size: 15px; }
   .netze { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
@@ -123,6 +126,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       <button type="button" data-koerper="pyramide" aria-pressed="false">Pyramide</button>
     </div>
     <span class="leer"></span>
+    <button class="teilen-knopf" type="button" data-teilen="Körpernetze">Teilen</button>
     <button class="kopf-knopf" id="grossAn" type="button" aria-label="Groß zeigen">⛶<span class="lang"> Groß</span></button>
   </div>
 
@@ -171,6 +175,8 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
 </div>
 <button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
 
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
 <script>
 (function () {
   'use strict';
