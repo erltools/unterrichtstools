@@ -75,6 +75,7 @@ svg text { font-family: var(--font); font-weight: 700; paint-order: stroke; stro
 .schritt output { text-align: center; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .legende { display: grid; gap: 6px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .legende div { display: flex; align-items: center; gap: 10px; }
+.legende .seite { font-size: 19px; color: var(--muted); padding-left: 28px; }
 .legende i { width: 18px; height: 18px; border-radius: 50%; display: block; }
 .hinweis { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
 
@@ -188,12 +189,13 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     <div class="gruppe">
       <span>Zeigen</span>
       <div class="reihe" id="zeigenDreieck">
+        <button type="button" data-dzeig="grad" aria-pressed="true">Winkelgrößen</button>
+        <button type="button" data-dzeig="seiten" aria-pressed="true">Seitenlängen</button>
         <button type="button" data-dzeig="summe" aria-pressed="false">Warum 180°?</button>
-        <button type="button" data-dzeig="seiten" aria-pressed="false">Seiten a, b, c</button>
         <button type="button" data-dzeig="art" aria-pressed="true">Dreiecksart</button>
       </div>
     </div>
-    <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und gleich langen Schenkeln rastet die Ecke ein.</p>
+    <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und bei gleich langen Seiten rastet die Ecke ein.</p>
   </div>
 </div>
 <button class="kopf-knopf raus" id="grossAus" type="button" hidden>Bedienung zeigen</button>
@@ -377,12 +379,12 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
   }
 
   /* ===================== Modus Dreieck ===================== */
-  var D = { P: null, welt: [1000, 1000], verdeck: null, summe: false, seiten: false, art: true };
+  var D = { P: null, welt: [1000, 1000], verdeck: null, summe: false, seiten: true, grad: true, art: true };
   var NAMEN = ['A', 'B', 'C'], GRIECH = ['α', 'β', 'γ'], FARBEN = ['var(--alpha)', 'var(--beta)', 'var(--gamma)'], SEITEN = ['a', 'b', 'c'];
   var VORLAGEN = {
     spitz: [[130, 860], [870, 860], [570, 150]],
     recht: [[220, 860], [860, 860], [220, 140]],
-    stumpf: [[60, 760], [940, 760], [290, 380]],
+    stumpf: [[60, 780], [940, 780], [307, 470]],
     gleichschenklig: [[200, 880], [800, 880], [500, 120]],
     gleichseitig: [[120, 840], [880, 840], [500, 840 - 760 * Math.sqrt(3) / 2]]
   };
@@ -461,25 +463,46 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
 
   function dreieckZeichnen() {
     var P = D.P, r = gerundet();
+    var seitenL = [len(sub(P[1], P[2])), len(sub(P[2], P[0])), len(sub(P[0], P[1]))];   // a, b, c
+    var cm = seitenL.map(inCm);
+    // Gleich lange Seiten → gleich große Gegenwinkel, auch nach dem Runden
+    if (cm[0] === cm[1] && cm[1] === cm[2]) r = [60, 60, 60];
+    else [[0, 1, 2], [1, 2, 0], [0, 2, 1]].forEach(function (x) {
+      if (cm[x[0]] === cm[x[1]]) {
+        var w = Math.round((r[x[0]] + r[x[1]]) / 2);
+        if ((180 - 2 * w) !== r[x[2]] && Math.abs((180 - 2 * w) - r[x[2]]) > 1) return;
+        r[x[0]] = w; r[x[1]] = w; r[x[2]] = 180 - 2 * w;
+      }
+    });
     d.flaeche.setAttribute('d', 'M' + P.map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L') + 'Z');
     d.boegen.textContent = ''; d.texte.textContent = '';
-    var seitenL = [len(sub(P[1], P[2])), len(sub(P[2], P[0])), len(sub(P[0], P[1]))];   // a, b, c
     var schwerp = [(P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3];
     for (var i = 0; i < 3; i++) {
       var Q = P[(i + 1) % 3], S = P[(i + 2) % 3];
       var rb = Math.max(40, Math.min(105, 0.3 * Math.min(len(sub(Q, P[i])), len(sub(S, P[i])))));
       var verdeckt = D.verdeck === i;
-      var beschr = verdeckt ? GRIECH[i] + ' = ?' : GRIECH[i] + ' = ' + r[i] + '°';
+      var beschr = verdeckt ? GRIECH[i] + ' = ?' : D.grad ? GRIECH[i] + ' = ' + r[i] + '°' : GRIECH[i];
       winkelAnEcke(P[i], Q, S, rb, FARBEN[i], beschr, r[i] === 90, true);
       // Eckname außen
       var v = sub(P[i], schwerp), l = len(v) || 1;
       text(P[i][0] + v[0] / l * 52, P[i][1] + v[1] / l * 52, NAMEN[i], 'var(--fg)', 40, d.texte);
     }
     if (D.seiten) {
+      // Gleichheitsstriche: gleich lange Seiten bekommen gleich viele Striche
+      var striche = [0, 0, 0];
+      if (cm[0] === cm[1] && cm[1] === cm[2]) striche = [1, 1, 1];
+      else [[0, 1], [1, 2], [0, 2]].forEach(function (pq) { if (cm[pq[0]] === cm[pq[1]]) { striche[pq[0]] = 1; striche[pq[1]] = 1; } });
       for (var s = 0; s < 3; s++) {
         var E1 = P[(s + 1) % 3], E2 = P[(s + 2) % 3], m = [(E1[0] + E2[0]) / 2, (E1[1] + E2[1]) / 2];
         var n = sub(m, schwerp), nl = len(n) || 1;
-        text(m[0] + n[0] / nl * 34, m[1] + n[1] / nl * 34, SEITEN[s], 'var(--muted)', 34, d.texte);
+        var lageText = [m[0] + n[0] / nl * 46, m[1] + n[1] / nl * 46];
+        var t = text(lageText[0], lageText[1], SEITEN[s] + ' = ' + cm[s] + ' cm', 'var(--fg)', 32, d.texte);
+        if (Math.abs(n[0] / nl) > 0.6) t.setAttribute('text-anchor', n[0] > 0 ? 'start' : 'end');
+        if (striche[s]) {
+          var e = sub(E2, E1), el2 = len(e) || 1, q = [-e[1] / el2 * 16, e[0] / el2 * 16];
+          el('line', { x1: f(m[0] - q[0]), y1: f(m[1] - q[1]), x2: f(m[0] + q[0]), y2: f(m[1] + q[1]),
+            stroke: 'var(--fg)', 'stroke-width': 6, 'stroke-linecap': 'round' }, d.boegen);
+        }
       }
     }
     // Warum 180°: Parallele zu AB durch C, Wechselwinkel α und β an C
@@ -500,22 +523,30 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     // Anzeige oben: Summe und Dreiecksart
     anzeige.textContent = '';
     var zeile = document.createElement('span'); zeile.className = 'summe';
-    var teile = [0, 1, 2].map(function (k) { return '<span class="' + 'abc'[k] + '">' + (D.verdeck === k ? '?' : r[k] + '°') + '</span>'; });
+    var teile = [0, 1, 2].map(function (k) { return '<span class="' + 'abc'[k] + '">' + (D.verdeck === k ? '?' : D.grad ? r[k] + '°' : GRIECH[k]) + '</span>'; });
     zeile.innerHTML = teile.join(' + ') + ' = 180°';
     anzeige.appendChild(zeile);
     if (D.art) {
       var art = r.some(function (x) { return x === 90; }) ? 'rechtwinklig' : r.some(function (x) { return x > 90; }) ? 'stumpfwinklig' : 'spitzwinklig';
       var p1 = document.createElement('span'); p1.className = 'pille'; p1.textContent = art; anzeige.appendChild(p1);
-      var form = r[0] === 60 && r[1] === 60 ? 'gleichseitig' : (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) ? 'gleichschenklig' : '';
+      // Form über die Seitenlängen, damit Anzeige und cm-Werte immer zusammenpassen
+      var form = cm[0] === cm[1] && cm[1] === cm[2] ? 'gleichseitig' : (cm[0] === cm[1] || cm[1] === cm[2] || cm[0] === cm[2]) ? 'gleichschenklig' : '';
       if (form) { var p2 = document.createElement('span'); p2.className = 'pille'; p2.textContent = form; anzeige.appendChild(p2); }
     }
     var lg = document.getElementById('legende'); lg.textContent = '';
     for (var j = 0; j < 3; j++) {
       var zl = document.createElement('div');
-      zl.innerHTML = '<i style="background:' + FARBEN[j] + '"></i>' + GRIECH[j] + ' = ' + (D.verdeck === j ? '?' : r[j] + '°');
+      zl.innerHTML = '<i style="background:' + FARBEN[j] + '"></i>' + GRIECH[j] + (D.verdeck === j ? ' = ?' : D.grad ? ' = ' + r[j] + '°' : '');
       lg.appendChild(zl);
     }
+    if (D.seiten) for (var k2 = 0; k2 < 3; k2++) {
+      var zs = document.createElement('div'); zs.className = 'seite';
+      zs.textContent = SEITEN[k2] + ' = ' + cm[k2] + ' cm';
+      lg.appendChild(zs);
+    }
   }
+  // 100 Einheiten = 1 cm, auf Millimeter gerundet, mit Komma
+  function inCm(l) { return (Math.round(l / 10) / 10).toFixed(1).replace('.', ','); }
 
   // Ecken ziehen, mit Einrasten bei rechtem Winkel und gleich langen Schenkeln
   var eckZug = null;
@@ -538,6 +569,17 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     // rechter Winkel an P: auf den Thaleskreis über QS
     var pm = sub(P, M), pml = len(pm);
     if (pml > 0 && Math.abs(pml - ql / 2) < 10) P = [M[0] + pm[0] / pml * ql / 2, M[1] + pm[1] / pml * ql / 2];
+    // gleich lang wie die Gegenseite QS: auf den Kreis um Q bzw. S
+    var auf = 0;
+    [Q, S].forEach(function (E) {
+      var v = sub(P, E), vl = len(v);
+      if (vl > 0 && Math.abs(vl - ql) < 10) { P = [E[0] + v[0] / vl * ql, E[1] + v[1] / vl * ql]; auf++; }
+    });
+    // beide fast gleich lang: genau gleichseitig
+    if (auf === 2 || (auf === 1 && Math.abs(t) < 10)) {
+      var hoch = [-e[1], e[0]], seite = (P[0] - M[0]) * hoch[0] + (P[1] - M[1]) * hoch[1] < 0 ? -1 : 1;
+      P = [M[0] + hoch[0] * seite * ql * Math.sqrt(3) / 2, M[1] + hoch[1] * seite * ql * Math.sqrt(3) / 2];
+    }
     // rechter Winkel an Q oder S: auf die Senkrechte zu QS
     [Q, S].forEach(function (E) {
       var s = (P[0] - E[0]) * e[0] + (P[1] - E[1]) * e[1];
