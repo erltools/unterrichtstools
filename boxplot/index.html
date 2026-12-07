@@ -15,14 +15,14 @@
    Rechenregel für Median und Quartile genau wie im Schulbuch (siehe kennwert()). */
 :root {
   --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
-  --minmax: #60a5fa; --quartil: #c084fc; --median: #f87171; --ok: #4ade80; --warn: #fbbf24;
-  --minmax-bg: rgba(96,165,250,.16); --quartil-bg: rgba(192,132,252,.18); --median-bg: rgba(248,113,113,.18);
+  --minmax: #4ade80; --quartil: #c084fc; --median: #f87171; --ok: #4ade80; --warn: #fbbf24;
+  --minmax-bg: rgba(74,222,128,.15); --quartil-bg: rgba(192,132,252,.18); --median-bg: rgba(248,113,113,.18);
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
 :root[data-thema="hell"] {
-  --minmax: #1d4ed8; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --warn: #b45309;
-  --minmax-bg: rgba(29,78,216,.10); --quartil-bg: rgba(126,34,206,.10); --median-bg: rgba(220,38,38,.10);
+  --minmax: #15803d; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --warn: #b45309;
+  --minmax-bg: rgba(21,128,61,.10); --quartil-bg: rgba(126,34,206,.10); --median-bg: rgba(220,38,38,.10);
 }
 [hidden] { display: none !important; }
 html, body { min-height: 100%; }
@@ -101,8 +101,8 @@ label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing:
 .auftrag .text { font-size: clamp(22px, 2.8vw, 30px); font-weight: 700; line-height: 1.3; }
 .auftrag.frage { border-color: var(--warn); }
 .auftrag.frage .art { color: var(--warn); }
-.loesung { border-radius: 16px; padding: 14px 20px; background: var(--panel); border: 2px solid var(--ok); display: grid; gap: 8px; }
-.loesung .art { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ok); }
+.loesung { border-radius: 16px; padding: 14px 20px; background: var(--panel); border: 2px solid var(--fg); display: grid; gap: 8px; }
+.loesung .art { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); }
 .loesung .weg { font-size: clamp(18px, 2.1vw, 23px); line-height: 1.5; }
 
 .listetitel { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
@@ -126,7 +126,7 @@ label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing:
 .tafel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .tafel .zelle { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; min-height: 64px; align-content: center; }
 .tafel .name { font-size: 14px; color: var(--muted); }
-.tafel .zahl { font-size: clamp(20px, 2.3vw, 27px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tafel .zahl { white-space: nowrap; font-size: clamp(18px, 2vw, 26px); font-weight: 700; font-variant-numeric: tabular-nums; }
 .tafel .zahl.offen { color: var(--warn); }
 .tafel .zelle.leer { opacity: .35; }
 .tafel .zelle.leer .zahl { color: var(--muted); }
