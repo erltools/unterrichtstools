@@ -455,7 +455,8 @@ function auswertungZeigen() {
     if (s === 3) rechts = frage('Bestimmt <span class="var">n</span>, Minimum, Maximum und Spannweite.');
     if (s === 4) rechts = loesung([
       `Anzahl der Werte: <span class="var">n</span> = ${k.n}`,
-      `Minimum: <span class="c-minmax">${XMIN}</span> = <b class="c-minmax">${mitE(k.min)}</b> · Maximum: <span class="c-minmax">${XMAX}</span> = <b class="c-minmax">${mitE(k.max)}</b>`,
+      `Minimum: <span class="c-minmax">${XMIN}</span> = <b class="c-minmax">${mitE(k.min)}</b>`,
+      `Maximum: <span class="c-minmax">${XMAX}</span> = <b class="c-minmax">${mitE(k.max)}</b>`,
       `Spannweite = ${XMAX} − ${XMIN} = ${fmt(k.max)} − ${fmt(k.min)} = <b>${mitE(k.spann)}</b>`]);
     if (s === 5) rechts = frage('Bestimmt den Median ' + MED + '.');
     if (s === 6) rechts = loesung([rechenweg(k, 'med')]);
