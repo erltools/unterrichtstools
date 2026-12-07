@@ -366,7 +366,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       if (koerperArt === 'pyramide') { f.name = fi === netz.basis ? 'Grundfläche' : 'Seitenfläche'; f.paar = fi === netz.basis ? 0 : 2; return; }
       // wie im Buch: Grundfläche unten, Deckfläche oben, dazwischen Seitenflächen (zusammen die Mantelfläche)
       if (nz < -0.5) { f.name = 'Grundfläche'; f.paar = 0; }
-      else if (nz > 0.5) { f.name = 'Deckfläche'; f.paar = 0; }
+      else if (nz > 0.5) { f.name = 'Deckfläche'; f.paar = 1; }
       else { f.name = 'Seitenfläche'; f.paar = 2; }
     });
     // Größe für den Maßstab
