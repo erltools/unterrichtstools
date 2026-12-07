@@ -467,7 +467,26 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     ]
   ];
   const tierOf = (i) => (i < 8 ? 0 : i < 15 ? 1 : i < 20 ? 2 : 3);
-  const speciesFor = (i) => { const t = SPECIES[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
+  // Häufigkeiten in allen Welten: Kleine kommen oft, Große selten. Ausgelost bei der Ankunft; das Gerät merkt sich die Auslosung.
+  const RARITY = [.45, .3, .17, .08];
+  function drawPick(key, tiers, i, weights, uniq) {
+    if (!aq.draws || typeof aq.draws !== "object") aq.draws = {};
+    const list = Array.isArray(aq.draws[key]) ? aq.draws[key] : (aq.draws[key] = []);
+    let v = list[i];
+    if (!Array.isArray(v) || !tiers[v[0]] || !tiers[v[0]][v[1]]) {
+      v = null;
+      const used = list.slice(0, i).filter(Array.isArray).map((u) => u.join("-"));
+      for (let tries = 0; tries < 40 && !v; tries++) {
+        let r = Math.random(), ti = 0;
+        while (ti < weights.length - 1 && r >= weights[ti]) { r -= weights[ti]; ti++; }
+        const si = Math.floor(Math.random() * tiers[ti].length);
+        if (!(uniq && uniq(tiers[ti][si]) && used.includes(ti + "-" + si))) v = [ti, si];   // manche gibt es nur einmal
+      }
+      list[i] = v = v || [0, 0]; aqSave();
+    }
+    return v;
+  }
+  const speciesFor = (i) => drawPick("aqua", SPECIES, i, RARITY);
 
   let aq = { n: 0, progress: 0 };
   try { Object.assign(aq, JSON.parse(localStorage.getItem(AQ_KEY) || "{}")); } catch (e) {}
@@ -852,10 +871,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       { k: "station", L: .22, sp: .028, photo: "iss" }
     ]
   ];
-  const spaceFor = (i) => {   // große Plätze der Reihe nach füllen, damit jeder Planet nur einmal kommt
-    const ti = tierOf(i), t = SPACE[ti];
-    return [ti, ti < 2 ? (i * 7 + 3) % t.length : (i - (ti === 2 ? 15 : 20)) % t.length];
-  };
+  const spaceFor = (i) => drawPick("space", SPACE, i, RARITY, (o) => o.k === "planet");   // jeder Planet nur einmal
 
   let world = ["space", "safari", "dino"].includes(aq.world) ? aq.world : "aqua";
   let objs = [], sbg = null, ssprites = {}, twinkles = [], starImg = null, streakImg = null, shoot = null, shootIn = 4;
@@ -1558,7 +1574,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     ]
   ];
   let LAND = SAFARI;   // Safari oder Dino-Welt (gleicher Ablauf)
-  const safariFor = (i) => { if (LAND !== SAFARI) return dinoFor(i); const t = SAFARI[tierOf(i)]; return [tierOf(i), (i * 7 + 3) % t.length]; };
+  const safariFor = (i) => (LAND !== SAFARI ? dinoFor(i) : drawPick("safari", SAFARI, i, RARITY));
   // Beine: Lage (x relativ zu L), Hüfthöhe (relativ zu L), Dicke, Farbe, Huf/Pfote
   const LEGS = {
     warthog: { xs: [.26, .16, -.22, -.32], hip: .22, w: .07, col: "#6b5444", foot: "#3b2a20" },
@@ -1874,7 +1890,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     W = r.width; H = r.height; B = Math.min(H, W * .7);
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     LAND = world === "dino" ? DINO : SAFARI;
+    volc = null;
     fbg = world === "dino" ? makeDinoBackground() : makeSafariBackground();
+    puffImg = makeGlow(64, "rgba(120,110,115,.95)", "rgba(105,96,102,.7)");
+    emberImg = makeGlow(48, "rgba(255,240,180,1)", "rgba(249,115,22,.7)");
     fsprites = {};
     LAND.forEach((t, ti) => t.forEach((o, si) => { fsprites[ti + "-" + si] = makeAnimalSprite(o); }));
     hangSprite = makeHangSprite();
@@ -1959,6 +1978,23 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     a.turn += (a.dir - a.turn) * Math.min(1, dt * 6);
     return false;
   }
+  // Langhals stellt sich so neben einen Baum, dass sein Kopf in der Krone ist
+  function startLeaf(a) {
+    if (animals.some((b) => b !== a && (b.mode === "toLeaf" || b.mode === "eat"))) return;
+    const s = fsprites[a.key], y0 = laneMin(), y1 = laneMax(), k = 1.27 * s.L, sp2 = .3 / (y1 - y0);
+    const tr = trees[Math.floor(Math.random() * trees.length)], crownY = groundY - tr.ah - B * .03 * tr.s;
+    let y = (crownY + k * (.7 - y0 * sp2)) / (1 - k * sp2);
+    y = Math.max(y0 + 2, Math.min(y1 - 2, y));
+    const sc = scAt(y), L = s.L * sc;
+    let face = a.x < tr.x ? 1 : -1;
+    const gxOf = (f) => tr.x - f * (B * .2 * tr.s * .3 + .55 * L);
+    if (gxOf(face) - L * .7 < 0 || gxOf(face) + L * .7 > W) face = -face;
+    const gx = gxOf(face);
+    if (gx - L * .7 < 0 || gx + L * .7 > W) return;
+    const r = crownY - (y - k * sc);    // Rest über Neigen ausgleichen
+    a.leafTilt = Math.max(-.35, Math.min(.35, Math.asin(Math.max(-1, Math.min(1, r / (1.26 * L))))));
+    a.mode = "toLeaf"; a.gx = gx; a.ty = y; a.face = face;
+  }
   function startDrink() {
     const cand = animals.filter((a) => a.mode === "walk" && !a.leaving && TILT[a.o.k] != null);
     if (!cand.length) return;
@@ -2028,6 +2064,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(fbg, 0, 0);
     // Wolken ziehen langsam
+    if (world === "dino") drawVolcano(dt, t);
     for (const c of clouds) {
       c.x += c.v * dt; if (c.x > W + 20) c.x = -c.c.width / DPR;
       g.drawImage(c.c, c.x * DPR, c.y * DPR);
@@ -2046,13 +2083,15 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     for (let k = animals.length - 1; k >= 0; k--) {
       const a = animals[k], s = fsprites[a.key], kind = a.o.k;
       if (FLY[kind]) { if (updBird(a, dt)) animals.splice(k, 1); continue; }
+      if (kind === "vulkan") { if (a.leaving) animals.splice(k, 1); continue; }
       const sc = scAt(a.y), L = s.L * sc;
       const v = a.o.sp * W * (a.leaving ? 3.5 : 1) * sc;
       if (a.leaving) {
         if (a.mode === "hang" || a.mode === "up") a.mode = "down";
         else if (!TREE_MODES[a.mode]) a.mode = "walk";
       }
-      a.tilt += ((a.mode === "drink" ? TILT[kind] : 0) - a.tilt) * Math.min(1, dt * 3);
+      const tt = a.mode === "drink" ? TILT[kind] : a.mode === "eat" ? a.leafTilt + Math.sin(t * 2.5 + a.ph) * .025 : 0;
+      a.tilt += (tt - a.tilt) * Math.min(1, dt * (a.mode === "eat" ? 1.5 : 3));
       a.moving = false;
       if (a.mode === "up" || a.mode === "down") {
         a.d += (a.mode === "up" ? 1 : -1) * B * .1 * (a.leaving ? 3 : 1) * dt; a.step += dt * 9;
@@ -2061,14 +2100,17 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         else if (a.mode === "down" && a.d <= 0) { a.d = 0; a.mode = "walk"; a.spot = null; a.pause = 0; a.ty = y0 + Math.random() * (y1 - y0) * .5; a.dir = a.x < W / 2 ? 1 : -1; if (a.leaving) a.dir = a.x < W / 2 ? -1 : 1; }
       } else if (a.mode === "hang") {
         if ((a.timer -= dt) <= 0) a.mode = "down";
-      } else if (a.mode === "toTree" || a.mode === "toWater") {
+      } else if (a.mode === "toTree" || a.mode === "toWater" || a.mode === "toLeaf") {
         const dx = a.gx - a.x, dy = a.ty - a.y;
         if (Math.abs(dx) > 3) { a.dir = Math.sign(dx); a.x += a.dir * Math.min(Math.abs(dx), v * dt); a.step += dt * 6; a.moving = true; }
         a.y += Math.sign(dy) * Math.min(Math.abs(dy), H * .05 * dt);
         if (Math.abs(dx) <= 3 && Math.abs(dy) < 1) {
           if (a.mode === "toTree") { a.mode = "up"; a.d = 0; }
+          else if (a.mode === "toLeaf") { a.mode = "eat"; a.dir = a.face; a.timer = 8 + Math.random() * 6; }
           else { a.mode = "drink"; a.dir = -a.wside; a.timer = 6 + Math.random() * 4; }
         }
+      } else if (a.mode === "eat") {
+        if ((a.timer -= dt) <= 0) { a.mode = "walk"; a.dir = -a.face; a.pause = 0; a.ty = y0 + Math.random() * (y1 - y0); }
       } else if (a.mode === "drink") {
         if ((a.timer -= dt) <= 0) { a.mode = "walk"; a.dir = a.wside; a.pause = 0; a.ty = y0 + Math.random() * (y1 - y0); }
       } else {
@@ -2081,6 +2123,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
           else if (a.x < L * .5 && a.dir < 0 && a.x > -L * .2) a.dir = 1;
           if (Math.abs(a.y - a.ty) < 2) { if (Math.random() < dt * .1) a.ty = y0 + Math.random() * (y1 - y0); }
           else a.y += Math.sign(a.ty - a.y) * Math.min(Math.abs(a.ty - a.y), H * .01 * dt);
+          if (kind === "alamosaurus" && a.x > 0 && a.x < W && Math.random() < dt * .05) startLeaf(a);   // Langhals frisst Blätter oben im Baum
           if (kind === "monkey" && a.x > 0 && a.x < W && Math.random() < dt * .08) {   // Affe will auf einen Baum
             const sp = freeHang();
             if (sp) { a.spot = sp; a.mode = "toTree"; a.gx = trees[sp.tree].x; a.ty = baseY(); }
@@ -2099,7 +2142,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       g.drawImage(hangSprite.c, -hangSprite.ax, -hangSprite.ay);
     }
     for (const a of animals) if (FLY[a.o.k] && a.mode !== "ride") drawBird(a, t);
-    const order = animals.filter((a) => !FLY[a.o.k] && !TREE_MODES[a.mode]).sort((p, q) => p.y - q.y);
+    const order = animals.filter((a) => !FLY[a.o.k] && !TREE_MODES[a.mode] && a.o.k !== "vulkan").sort((p, q) => p.y - q.y);
     for (const a of order) {
       const s = fsprites[a.key], sc = scAt(a.y), L = s.L * sc;
       const moving = a.moving;
@@ -2138,7 +2181,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         g.globalAlpha = 1;
       }
       g.setTransform(a.turn * sc, 0, 0, sc, a.x * DPR, (a.y - lift) * DPR);
-      if (a.tilt > .005 && lg) {   // beim Trinken um die hintere Hüfte nach vorn neigen
+      if (Math.abs(a.tilt) > .005 && lg) {   // beim Trinken um die hintere Hüfte nach vorn neigen
         const qx = lg.xs[lg.xs.length - 1] * s.L * DPR, qy = -lg.hip * s.L * DPR;
         g.translate(qx, qy); g.rotate(a.tilt); g.translate(-qx, -qy);
       }
@@ -2178,19 +2221,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     [ // selten
       { k: "tyrannosaurus", n: "Tyrannosaurus", L: .34, sp: .035 },
       { k: "quetzalcoatlus", n: "Quetzalcoatlus", L: .26, sp: .05 },
-      { k: "alamosaurus", n: "Alamosaurus", L: .4, sp: .02, tall: 1.45 }
+      { k: "alamosaurus", n: "Alamosaurus", L: .4, sp: .02, tall: 1.45 },
+      { k: "vulkan", n: "Vulkan", L: .1, sp: 0 }   // kein Tier: der Vulkan bricht aus, solange er „da“ ist
     ]
   ];
-  function dinoFor(i) {
-    if (!Array.isArray(aq.dinos)) aq.dinos = [];
-    let v = aq.dinos[i];
-    if (!Array.isArray(v) || !DINO[v[0]] || !DINO[v[0]][v[1]]) {
-      const r = Math.random(), ti = r < .6 ? 0 : r < .9 ? 1 : 2;
-      v = [ti, Math.floor(Math.random() * DINO[ti].length)];
-      aq.dinos[i] = v; aqSave();
-    }
-    return v;
-  }
+  const dinoFor = (i) => drawPick("dino", DINO, i, [.6, .3, .1], (o) => o.k === "vulkan");
   const FLY = { bird: 1, avisaurus: 1, quetzalcoatlus: 1 };
   const WING = { bird: ["#1e3a8a", "#2563eb"], avisaurus: ["#78350f", "#b45309"] };
   Object.assign(LEGS, {
@@ -2210,7 +2245,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     edmontosaurus: { xs: [.2, .12, -.16, -.25], hip: .3, w: .09, col: "#55703f", foot: "#3a4a28" },
     alamosaurus: { xs: [.22, .13, -.16, -.25], hip: .3, w: .11, col: "#77776a", foot: "#4a4a40" }
   });
-  Object.assign(TILT, { ankylosaurus: .1, triceratops: .14, edmontosaurus: .2, alamosaurus: .16, didelphodon: .2 });
+  Object.assign(TILT, { ankylosaurus: .1, triceratops: .14, edmontosaurus: .2, alamosaurus: .16, didelphodon: .2, palaeosaniwa: .08, basilemys: .06,
+    pectinodon: .7, acheroraptor: .7, thescelosaurus: .65, struthiomimus: .75, anzu: .7, pachycephalosaurus: .65 });
   Object.assign(BACK, { triceratops: [-.08, -.56], ankylosaurus: [-.06, -.46], edmontosaurus: [-.06, -.6], alamosaurus: [-.06, -.62] });
 
   // spitz zulaufender Schwanz und Hals als Fläche
@@ -2408,6 +2444,54 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
   }
 
+  // Vulkan: ruhig ein dünnes Rauchfähnchen; bricht er aus (seltene Ankunft), quillt dicker Rauch, Lava spritzt und fließt.
+  // Alles ohne gespeicherte Teilchen: Lage und Größe ergeben sich aus der Zeit (sparsam).
+  let volc = null, puffImg = null, emberImg = null, erupt = 0;
+  function drawVolcano(dt, t) {
+    if (!volc) return;
+    const on = animals.some((a) => a.o.k === "vulkan" && !a.leaving);
+    erupt += ((on ? 1 : 0) - erupt) * Math.min(1, dt * .6);   // weich an- und ausgehen
+    const e = erupt, vx = volc.x, vy = volc.y, vw = volc.w;
+    // Glut im Krater
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter";
+    g.globalAlpha = .25 + e * (.55 + .2 * Math.sin(t * 3.1));
+    const gs = vw * (2.2 + e * 2.5) * DPR; g.drawImage(emberImg, vx * DPR - gs / 2, vy * DPR - gs / 2, gs, gs);
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    // Lavaströme, die den Hang herunterfließen
+    if (e > .02) {
+      g.setTransform(DPR, 0, 0, DPR, 0, 0); g.lineCap = "round";
+      for (const [sd, len] of [[1, 1], [-1, .7], [1, .45]]) {
+        const ex = vx + sd * vw * (1.2 + 1.6 * len), ey = vy + H * .2 * len;
+        const lgr = g.createLinearGradient(vx, vy, ex, ey); lgr.addColorStop(0, "#fde047"); lgr.addColorStop(1, "rgba(220,38,38,.2)");
+        g.strokeStyle = lgr; g.globalAlpha = e * (.8 + .2 * Math.sin(t * 2 + len * 5));
+        g.lineWidth = Math.max(2, B * .009 * len);
+        g.beginPath(); g.moveTo(vx + sd * vw * .3, vy + 2); const kk = Math.min(1, e * 1.3); g.quadraticCurveTo(vx + sd * vw * (.9 + len) * kk, vy + H * .07 * len * kk, vx + sd * vw * (1.2 + 1.6 * len) * kk, vy + H * .2 * len * kk); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    // Rauch: Wolken steigen auf, werden größer und blasser, der Wind treibt sie nach links
+    const N = 7 + Math.round(e * 13), rate = .05 + e * .07;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let q = 0; q < N; q++) {
+      const f = (t * rate + q / N) % 1, wob = Math.sin(t * .7 + q * 2.3) * vw * .6;
+      const px = vx - f * f * B * (.35 + e * .1) + wob * f, py = vy - f * B * (.22 + e * .3) - vw * .3;
+      const sz = B * (.04 + f * (.1 + e * .14)) * DPR;
+      g.globalAlpha = Math.min(1, f * 6) * (1 - f) * (.45 + e * .4);
+      g.drawImage(puffImg, px * DPR - sz / 2, py * DPR - sz / 2, sz, sz);
+    }
+    // Lavafontäne: glühende Brocken fliegen im Bogen
+    if (e > .05) {
+      g.globalCompositeOperation = "lighter";
+      for (let q = 0; q < 16; q++) {
+        const sp = .55 + (q * .37) % .5, p = (t * sp + q * .173) % 1, side = ((q * 7) % 11) / 5.5 - 1;
+        const px = vx + side * vw * 2.4 * p, py = vy - B * (.1 + (q % 4) * .03) * (4 * p * (1 - p)) * (.6 + e * .4);
+        g.globalAlpha = e * (1 - p * .6); const es = B * (.018 + (q % 3) * .006) * DPR;
+        g.drawImage(emberImg, px * DPR - es / 2, py * DPR - es / 2, es, es);
+      }
+      g.globalCompositeOperation = "source-over";
+    }
+    g.globalAlpha = 1;
+  }
   function makeDinoBackground() {
     const [c, x] = mk(W, H);
     groundY = H * .56;
@@ -2421,13 +2505,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     x.fillStyle = "#fff6d0"; x.beginPath(); x.arc(sx, sy, sr, 0, 6.3); x.fill();
     // Vulkan mit Rauchfahne und Lava
     const vx = W * .74, vt = groundY - H * .27, vw = B * .05;
-    for (let q = 0; q < 9; q++) { const f = q / 8; ell(x, vx + vw * .2 - f * B * .2, vt - B * (.03 + f * .2), B * (.03 + f * .06), B * (.022 + f * .04), "rgba(110,100,105," + (.55 - f * .35).toFixed(2) + ")"); }
+    volc = { x: vx, y: vt, w: vw, lx: vx + W * .17 };
     const vg = x.createLinearGradient(0, vt, 0, groundY); vg.addColorStop(0, "#5b4b57"); vg.addColorStop(1, "#7d6d6a");
     poly(x, vg, [[vx - W * .16, groundY], [vx - vw, vt], [vx + vw, vt], [vx + W * .17, groundY]]);
-    const lg2 = x.createRadialGradient(vx, vt, 0, vx, vt, vw * 1.6); lg2.addColorStop(0, "rgba(255,160,60,.9)"); lg2.addColorStop(1, "rgba(255,100,40,0)");
-    x.fillStyle = lg2; x.fillRect(vx - vw * 1.6, vt - vw * 1.6, vw * 3.2, vw * 3.2);
-    x.strokeStyle = "#f97316"; x.lineWidth = Math.max(2, B * .007); x.lineCap = "round";
-    x.beginPath(); x.moveTo(vx + vw * .3, vt + 2); x.quadraticCurveTo(vx + vw * 1.4, vt + H * .08, vx + vw * 2.6, vt + H * .16); x.stroke();
+    ell(x, vx, vt + 1, vw, vw * .18, "#3f3040");   // Krater
     // ferne Hügel
     x.fillStyle = "#7d9a7a"; x.beginPath(); x.moveTo(0, groundY);
     for (let i = 0; i <= 12; i++) x.lineTo(W * i / 12, groundY - H * (.025 + .04 * Math.abs(Math.sin(i * 1.7 + .4))));
@@ -2506,11 +2587,11 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if (world === "space") drawSpace(dt, now / 1000); else if (isLand()) drawSafari(dt, now / 1000); else drawAqua(dt, now / 1000);
   }
   const WORDS = {
-    aqua: { one: "1 Fisch", many: " Fische", next: "Nächster Fisch", full: "Aquarium voll", fullPop: "Das Aquarium ist voll. Super!", newPop: "Ein neuer Fisch!", gone: "Zu laut! Ein Fisch schwimmt weg.",
+    aqua: { one: "1 Fisch", many: " Fische", next: "Nächster Fisch", full: "Aquarium voll", fullPop: "Das Aquarium ist voll. Super!", newPop: "Ein neuer Fisch!", rare: "Selten! Ein ganz großer Fisch kommt!", gone: "Zu laut! Ein Fisch schwimmt weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Fische ins Aquarium.", label: "Aquarium. Ist die Klasse leise, kommen neue Fische dazu." },
-    space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
+    space: { one: "1 im Weltall", many: " im Weltall", next: "Nächster Besuch", full: "Weltall voll", fullPop: "Das Weltall ist voll. Super!", newPop: "Neuer Besuch im Weltall!", rare: "Selten! Großer Besuch im Weltall!", gone: "Zu laut! Etwas fliegt davon.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Raketen, Raumstationen und Planeten ins Weltall.", label: "Weltall. Ist die Klasse leise, kommen Raketen, Raumstationen und Planeten dazu." },
-    safari: { one: "1 Tier", many: " Tiere", next: "Nächstes Tier", full: "Safari voll", fullPop: "Die Safari ist voll. Super!", newPop: "Ein neues Tier!", gone: "Zu laut! Ein Tier läuft weg.",
+    safari: { one: "1 Tier", many: " Tiere", next: "Nächstes Tier", full: "Safari voll", fullPop: "Die Safari ist voll. Super!", newPop: "Ein neues Tier!", rare: "Selten! Ein ganz großes Tier kommt!", gone: "Zu laut! Ein Tier läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." },
     dino: { one: "1 Urzeittier", many: " Urzeittiere", next: "Nächstes Urzeittier", full: "Dino-Welt voll", fullPop: "Die Dino-Welt ist voll. Super!", newPop: "Ein neues Urzeittier!", gone: "Zu laut! Ein Dino läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Dinos und andere Urzeittiere. Manche sind häufig, manche ganz selten.", label: "Dino-Welt. Ist die Klasse leise, kommen neue Dinos dazu." }
@@ -2558,7 +2639,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function addFish() {
     if (aq.n >= MAX_FISH) return;
     let news = WORDS[world].newPop;
-    if (world === "dino") { const [ti, si] = dinoFor(aq.n); news = (ti === 2 ? "Selten! " : "") + DINO[ti][si].n + " ist da!"; }
+    if (world !== "dino") { const ti = (world === "space" ? spaceFor : world === "aqua" ? speciesFor : (i) => drawPick("safari", SAFARI, i, RARITY))(aq.n)[0]; if (ti === 3) news = WORDS[world].rare; }
+    else { const [ti, si] = dinoFor(aq.n); news = DINO[ti][si].k === "vulkan" ? "Selten! Der Vulkan bricht aus!" : (ti === 2 ? "Selten! " : "") + DINO[ti][si].n + " ist da!"; }
     if (tankOn) { if (world === "space") objs.push(makeObj(aq.n, true)); else if (isLand()) animals.push(makeSafariAnimal(aq.n, true)); else fish.push(makeFish(aq.n, true)); }
     aq.n++; aqSave();
     pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : news);
@@ -2566,7 +2648,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   function removeFish() {
     if (aq.n <= 0) return;
     aq.n--;
-    if (Array.isArray(aq.dinos)) aq.dinos.length = Math.min(aq.dinos.length, aq.n);   // nächstes Tier wird neu ausgelost
+    if (aq.draws) for (const k in aq.draws) if (Array.isArray(aq.draws[k])) aq.draws[k].length = Math.min(aq.draws[k].length, aq.n);   // der Nächste wird neu ausgelost
     aqSave();
     if (tankOn) {
       const list = world === "space" ? objs : isLand() ? animals : fish;
