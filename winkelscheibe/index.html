@@ -403,6 +403,41 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     var dx = (D.welt[0] - 1000) / 2, dy = (D.welt[1] - 1000) / 2;
     D.P = VORLAGEN[v].map(function (p) { return [p[0] + dx, p[1] + dy]; });
   }
+  // Neues Dreieck einer Art: Winkel würfeln, Lage drehen, Größe und Position anpassen
+  function zz(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function winkelFuer(art) {
+    var w, k;
+    for (var n = 0; n < 200; n++) {
+      if (art === 'spitz') { w = [zz(35, 85), zz(35, 85)]; w.push(180 - w[0] - w[1]); if (w[2] >= 35 && w[2] <= 85 && w.indexOf(90) < 0) break; }
+      else if (art === 'recht') { k = zz(25, 65); w = [90, k, 90 - k]; break; }
+      else if (art === 'stumpf') { k = zz(100, 125); var r1 = zz(25, 180 - k - 25); w = [k, r1, 180 - k - r1]; break; }
+      else if (art === 'gleichschenklig') { k = zz(15, 60) * 2; if (k > 52 && k < 68) continue; w = [k, (180 - k) / 2, (180 - k) / 2]; break; }
+      else { w = [60, 60, 60]; break; }
+    }
+    // die besondere Ecke zufällig auf A, B oder C legen
+    var v = zz(0, 2);
+    return [w[(3 - v) % 3], w[(4 - v) % 3], w[(5 - v) % 3]];
+  }
+  function neuesDreieck(art) {
+    var w = winkelFuer(art), al = rad(w[0]), be = rad(w[1]), ga = rad(w[2]);
+    var b = Math.sin(be) / Math.sin(ga);
+    var pts = [[0, 0], [1, 0], [b * Math.cos(al), -b * Math.sin(al)]];
+    // längste Seite ungefähr waagerecht (± 25°), dritte Ecke oben: so wird das Dreieck groß
+    var L = [[1, 2], [2, 0], [0, 1]].map(function (e) { return len(sub(pts[e[0]], pts[e[1]])); });
+    var gi = L.indexOf(Math.max.apply(0, L)), e1 = pts[(gi + 1) % 3], e2 = pts[(gi + 2) % 3], gs = sub(e2, e1);
+    var dr = -Math.atan2(gs[1], gs[0]);
+    var dritte = pts[gi], qy = (dritte[0] - e1[0]) * Math.sin(dr) + (dritte[1] - e1[1]) * Math.cos(dr);
+    if (qy > 0) dr += Math.PI;
+    dr += rad(zz(-25, 25));
+    var c = Math.cos(dr), s = Math.sin(dr);
+    pts = pts.map(function (p) { return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; });
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
+    var rand = 150, frei = [D.welt[0] - 2 * rand, D.welt[1] - 2 * rand - 40];
+    var sk = Math.min(frei[0] / (x1 - x0), frei[1] / (y1 - y0)) * (0.75 + Math.random() * 0.25);
+    var mx = D.welt[0] / 2, my = D.welt[1] / 2 + 20;
+    D.P = pts.map(function (p) { return [mx + (p[0] - (x0 + x1) / 2) * sk, my + (p[1] - (y0 + y1) / 2) * sk]; });
+  }
   function sub(p, q) { return [p[0] - q[0], p[1] - q[1]]; }
   function len(v) { return Math.hypot(v[0], v[1]); }
   function richt(v) { return deg(Math.atan2(v[1], v[0])); }      // Bildschirm-Richtung (y nach unten)
@@ -495,9 +530,12 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       for (var s = 0; s < 3; s++) {
         var E1 = P[(s + 1) % 3], E2 = P[(s + 2) % 3], m = [(E1[0] + E2[0]) / 2, (E1[1] + E2[1]) / 2];
         var n = sub(m, schwerp), nl = len(n) || 1;
-        var lageText = [m[0] + n[0] / nl * 46, m[1] + n[1] / nl * 46];
-        var t = text(lageText[0], lageText[1], SEITEN[s] + ' = ' + cm[s] + ' cm', 'var(--fg)', 32, d.texte);
-        if (Math.abs(n[0] / nl) > 0.6) t.setAttribute('text-anchor', n[0] > 0 ? 'start' : 'end');
+        var inhalt = SEITEN[s] + ' = ' + cm[s] + ' cm', halbB = inhalt.length * 8.5;
+        // senkrecht zur Seite nach außen, so weit, dass der Text die Seite nicht berührt
+        var sv = sub(E2, E1), svl = len(sv) || 1, no = [-sv[1] / svl, sv[0] / svl];
+        if (no[0] * n[0] + no[1] * n[1] < 0) no = [-no[0], -no[1]];
+        var ab = 22 + halbB * Math.abs(no[0]) + 20 * Math.abs(no[1]);
+        text(m[0] + no[0] * ab, m[1] + no[1] * ab, inhalt, 'var(--fg)', 32, d.texte);
         if (striche[s]) {
           var e = sub(E2, E1), el2 = len(e) || 1, q = [-e[1] / el2 * 16, e[0] / el2 * 16];
           el('line', { x1: f(m[0] - q[0]), y1: f(m[1] - q[1]), x2: f(m[0] + q[0]), y2: f(m[1] + q[1]),
@@ -653,7 +691,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
         } while ([0, 1, 2].some(function (k) { return innenwinkel(k) < 15; }) ||
                  [0, 1, 2].some(function (k) { return len(sub(D.P[k], D.P[(k + 1) % 3])) < 260; }));
       } else {
-        vorlage(v);
+        neuesDreieck(v);
       }
       zeichnen();
     });
