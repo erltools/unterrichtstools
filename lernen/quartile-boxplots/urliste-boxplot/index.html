@@ -3,26 +3,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Boxplot aus Klassendaten</title>
-<link rel="stylesheet" href="../schrift/schrift.css">
-<link rel="stylesheet" href="../gemeinsam/zurueck.css">
-<link rel="stylesheet" href="../gemeinsam/thema.css">
-<script src="../gemeinsam/thema.js"></script>
+<title>Boxplot – Von der Urliste bis zum Boxplot</title>
+<link rel="stylesheet" href="../../../schrift/schrift.css">
+<link rel="stylesheet" href="../../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../../gemeinsam/thema.css">
+<script src="../../../gemeinsam/thema.js"></script>
 <style>
-/* Boxplot aus Klassendaten: Die Klasse tippt Messwerte (z. B. Körpergröße) verdeckt ins iPad,
+/* Boxplot – Von der Urliste bis zum Boxplot (Sonderkapitel der Lerneinheit Quartile und Boxplots): Die Klasse tippt Messwerte (z. B. Körpergröße) verdeckt ins iPad,
    danach Auswertung Schritt für Schritt: Urliste, Rangliste, Kenngrößen, Boxplot.
    Werte bleiben nur auf diesem Gerät (localStorage „klassenkit-boxplot“), keine Namen, kein Server.
    Rechenregel für Median und Quartile genau wie im Schulbuch (siehe kennwert()). */
 :root {
   --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
-  --minmax: #4ade80; --quartil: #c084fc; --median: #f87171; --ok: #4ade80; --warn: #fbbf24;
-  --minmax-bg: rgba(74,222,128,.15); --quartil-bg: rgba(192,132,252,.18); --median-bg: rgba(248,113,113,.18);
+  --min: #4ade80; --max: #60a5fa; --quartil: #c084fc; --median: #f87171; --ok: #4ade80; --warn: #fbbf24;
+  --min-bg: rgba(74,222,128,.15); --max-bg: rgba(96,165,250,.16); --quartil-bg: rgba(192,132,252,.18); --median-bg: rgba(248,113,113,.18);
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
 :root[data-thema="hell"] {
-  --minmax: #15803d; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --warn: #b45309;
-  --minmax-bg: rgba(21,128,61,.10); --quartil-bg: rgba(126,34,206,.10); --median-bg: rgba(220,38,38,.10);
+  --min: #15803d; --max: #1d4ed8; --quartil: #7e22ce; --median: #dc2626; --ok: #15803d; --warn: #b45309;
+  --min-bg: rgba(21,128,61,.10); --max-bg: rgba(29,78,216,.10); --quartil-bg: rgba(126,34,206,.10); --median-bg: rgba(220,38,38,.10);
 }
 [hidden] { display: none !important; }
 html, body { min-height: 100%; }
@@ -115,13 +115,15 @@ label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing:
 .karte .wert { font-size: clamp(21px, 2.4vw, 27px); font-weight: 700; line-height: 1.1; }
 .karte .platz { font-size: 13px; color: var(--muted); }
 .karte .tags { display: flex; gap: 4px; font-size: 14px; font-weight: 700; min-height: 0; }
-.karte.r-minmax { border-color: var(--minmax); background: var(--minmax-bg); }
-.karte.r-minmax .wert { color: var(--minmax); }
+.karte.r-min { border-color: var(--min); background: var(--min-bg); }
+.karte.r-min .wert { color: var(--min); }
+.karte.r-max { border-color: var(--max); background: var(--max-bg); }
+.karte.r-max .wert { color: var(--max); }
 .karte.r-quartil { border-color: var(--quartil); background: var(--quartil-bg); }
 .karte.r-quartil .wert { color: var(--quartil); }
 .karte.r-median { border-color: var(--median); background: var(--median-bg); }
 .karte.r-median .wert { color: var(--median); }
-.c-minmax { color: var(--minmax); } .c-quartil { color: var(--quartil); } .c-median { color: var(--median); }
+.c-min { color: var(--min); } .c-max { color: var(--max); } .c-quartil { color: var(--quartil); } .c-median { color: var(--median); }
 
 .tafel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .tafel .zelle { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; min-height: 64px; align-content: center; }
@@ -160,14 +162,14 @@ sub { font-size: .65em; line-height: 0; }
 }
 </style>
 
-<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<a class="zurueck" href="../" aria-label="Zurück zur Lerneinheit">‹ Quartile und Boxplots</a>
 <button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
 
 <!-- Phase 1: Eingabe -->
 <div class="app" id="phaseEingabe">
   <div class="eingabe">
     <div>
-      <h1>Boxplot aus Klassendaten</h1>
+      <h1>Boxplot – Von der Urliste bis zum Boxplot</h1>
       <p class="unter">Alle tippen nacheinander ihren Messwert ein. Die Werte bleiben verdeckt und nur auf diesem Gerät.</p>
     </div>
     <div class="felder">
@@ -400,10 +402,10 @@ function rechenweg(k, key) {
 function kartenHtml(k, schritt) {
   // Rollen pro Platz sammeln (ein Platz kann mehrere haben, z. B. xMin und qᵤ)
   const rollen = k.a.map(() => []);
-  if (schritt >= 4) { rollen[0].push(['minmax', XMIN]); rollen[k.n - 1].push(['minmax', XMAX]); }
+  if (schritt >= 4) { rollen[0].push(['min', XMIN]); rollen[k.n - 1].push(['max', XMAX]); }
   if (schritt >= 6) k.med.plaetze.forEach(p => rollen[p - 1].push(['median', MED]));
   if (schritt >= 8) { k.qu.plaetze.forEach(p => rollen[p - 1].push(['quartil', QU])); k.qo.plaetze.forEach(p => rollen[p - 1].push(['quartil', QO])); }
-  const prio = ['median', 'quartil', 'minmax'];
+  const prio = ['median', 'quartil', 'min', 'max'];
   return k.a.map((v, i) => {
     const r = rollen[i];
     const haupt = prio.find(p => r.some(x => x[0] === p));
@@ -422,8 +424,8 @@ function tafelHtml(k, schritt) {
   const a = st(3, 4), m = st(5, 6), qq = st(7, 8);
   return `<div class="tafel">
     ${zelle('Anzahl <span class="var">n</span>', k.n, a)}
-    ${zelle('Minimum ' + XMIN, mitE(k.min), a, 'c-minmax')}
-    ${zelle('Maximum ' + XMAX, mitE(k.max), a, 'c-minmax')}
+    ${zelle('Minimum ' + XMIN, mitE(k.min), a, 'c-min')}
+    ${zelle('Maximum ' + XMAX, mitE(k.max), a, 'c-max')}
     ${zelle('Spannweite', mitE(k.spann), a)}
     ${zelle('unteres Quartil ' + QU, mitE(k.qu.wert), qq, 'c-quartil')}
     ${zelle('Median ' + MED, mitE(k.med.wert), m, 'c-median')}
@@ -432,7 +434,7 @@ function tafelHtml(k, schritt) {
   </div>`;
 }
 
-const frage = t => `<div class="auftrag frage"><div class="art">Auftrag an die Klasse</div><div class="text">${t}</div></div>`;
+const frage = t => `<div class="auftrag frage"><div class="art">Aufgabe</div><div class="text">${t}</div></div>`;
 const info = (art, t) => `<div class="auftrag"><div class="art">${art}</div><div class="text">${t}</div></div>`;
 const loesung = zeilen => `<div class="loesung"><div class="art">Lösung</div>${zeilen.map(z => `<div class="weg">${z}</div>`).join('')}</div>`;
 
@@ -447,20 +449,20 @@ function auswertungZeigen() {
   let h = '';
   if (s === 1) {
     const karten = S.werte.map(v => `<div class="karte"><span class="wert">${fmt(v)}</span></div>`).join('');
-    h = `<div class="inhalt">${frage('Erstellt aus der Urliste eine Rangliste.')}
+    h = `<div class="inhalt">${frage('Erstelle aus der Urliste eine Rangliste.')}
       <div><p class="listetitel">Urliste${einheitTitel}, ${k.n} Werte in Eingabereihenfolge</p><div class="karten${dicht}">${karten}</div></div></div>`;
   } else if (s <= 8) {
     let rechts = '';
     if (s === 2) rechts = info('Rangliste', 'Alle Werte der Größe nach geordnet, vom kleinsten zum größten.');
-    if (s === 3) rechts = frage('Bestimmt <span class="var">n</span>, Minimum, Maximum und Spannweite.');
+    if (s === 3) rechts = frage('Bestimme <span class="var">n</span>, Minimum, Maximum und Spannweite.');
     if (s === 4) rechts = loesung([
       `Anzahl der Werte: <span class="var">n</span> = ${k.n}`,
-      `Minimum: <span class="c-minmax">${XMIN}</span> = <b class="c-minmax">${mitE(k.min)}</b>`,
-      `Maximum: <span class="c-minmax">${XMAX}</span> = <b class="c-minmax">${mitE(k.max)}</b>`,
+      `Minimum: <span class="c-min">${XMIN}</span> = <b class="c-min">${mitE(k.min)}</b>`,
+      `Maximum: <span class="c-max">${XMAX}</span> = <b class="c-max">${mitE(k.max)}</b>`,
       `Spannweite = ${XMAX} − ${XMIN} = ${fmt(k.max)} − ${fmt(k.min)} = <b>${mitE(k.spann)}</b>`]);
-    if (s === 5) rechts = frage('Bestimmt den Median ' + MED + '.');
+    if (s === 5) rechts = frage('Bestimme den Median ' + MED + '.');
     if (s === 6) rechts = loesung([rechenweg(k, 'med')]);
-    if (s === 7) rechts = frage('Bestimmt das untere und das obere Quartil.');
+    if (s === 7) rechts = frage('Bestimme das untere und das obere Quartil.');
     if (s === 8) rechts = loesung([rechenweg(k, 'qu'), rechenweg(k, 'qo'),
       `Quartilabstand: ${Q} = ${QO} − ${QU} = ${fmt(k.qo.wert)} − ${fmt(k.qu.wert)} = <b>${mitE(k.q)}</b>`]);
     if (s >= 3) rechts += tafelHtml(k, s);
@@ -468,9 +470,9 @@ function auswertungZeigen() {
       <div class="links"><div><p class="listetitel">Rangliste${einheitTitel}</p><div class="karten${dicht}">${kartenHtml(k, s)}</div></div></div></div>`;
   } else {
     const texte = {
-      9: 'Zeichnet eine Skala, die vom Minimum bis zum Maximum reicht.',
-      10: 'Markiert die fünf Kenngrößen auf der Skala.',
-      11: 'Zeichnet die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
+      9: 'Zeichne eine Skala, die vom Minimum bis zum Maximum reicht.',
+      10: 'Markiere die fünf Kenngrößen auf der Skala.',
+      11: 'Zeichne die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
     };
     h = `<div class="inhalt">${info('Boxplot – Schritt ' + (s - 8) + ' von 3', texte[s])}
       <div class="bp-box" id="bpBox"></div>${tafelHtml(k, 8)}</div>`;
@@ -518,9 +520,9 @@ function boxplotZeichnen(k, s) {
 
   // Beschriftungen der Kenngrößen in Reihen verteilen, damit sich nichts überlappt
   const punkte = [
-    { key: 'min', v: k.min, c: farbe('minmax') }, { key: 'qu', v: k.qu.wert, c: farbe('quartil') },
+    { key: 'min', v: k.min, c: farbe('min') }, { key: 'qu', v: k.qu.wert, c: farbe('quartil') },
     { key: 'med', v: k.med.wert, c: farbe('median') }, { key: 'qo', v: k.qo.wert, c: farbe('quartil') },
-    { key: 'max', v: k.max, c: farbe('minmax') }
+    { key: 'max', v: k.max, c: farbe('max') }
   ];
   const symBreite = { min: 2.1, max: 2.2, qu: 1.2, qo: 1.2, med: .7 };
   const reihenEnde = [];
@@ -575,8 +577,8 @@ function boxplotZeichnen(k, s) {
     const xm = x(k.min), xu = x(k.qu.wert), xd = x(k.med.wert), xo = x(k.qo.wert), xx = x(k.max);
     g += `<line x1="${xm}" y1="${ym}" x2="${xu}" y2="${ym}" stroke="${fg}" stroke-width="3"/>`;
     g += `<line x1="${xo}" y1="${ym}" x2="${xx}" y2="${ym}" stroke="${fg}" stroke-width="3"/>`;
-    g += `<line x1="${xm}" y1="${ym - boxH * .3}" x2="${xm}" y2="${ym + boxH * .3}" stroke="${farbe('minmax')}" stroke-width="4"/>`;
-    g += `<line x1="${xx}" y1="${ym - boxH * .3}" x2="${xx}" y2="${ym + boxH * .3}" stroke="${farbe('minmax')}" stroke-width="4"/>`;
+    g += `<line x1="${xm}" y1="${ym - boxH * .3}" x2="${xm}" y2="${ym + boxH * .3}" stroke="${farbe('min')}" stroke-width="4"/>`;
+    g += `<line x1="${xx}" y1="${ym - boxH * .3}" x2="${xx}" y2="${ym + boxH * .3}" stroke="${farbe('max')}" stroke-width="4"/>`;
     g += `<rect x="${xu}" y="${boxY}" width="${Math.max(xo - xu, 1)}" height="${boxH}" fill="${farbe('quartil')}" fill-opacity=".14" stroke="${fg}" stroke-width="3"/>`;
     g += `<line x1="${xu}" y1="${boxY}" x2="${xu}" y2="${boxY + boxH}" stroke="${farbe('quartil')}" stroke-width="4"/>`;
     g += `<line x1="${xo}" y1="${boxY}" x2="${xo}" y2="${boxY + boxH}" stroke="${farbe('quartil')}" stroke-width="4"/>`;
