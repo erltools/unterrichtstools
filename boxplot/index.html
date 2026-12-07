@@ -448,7 +448,7 @@ function auswertungZeigen() {
   if (s === 1) {
     const karten = S.werte.map(v => `<div class="karte"><span class="wert">${fmt(v)}</span></div>`).join('');
     h = `<div class="inhalt">${frage('Erstellt aus der Urliste eine Rangliste.')}
-      <div><p class="listetitel">Urliste${einheitTitel} · ${k.n} Werte in Eingabereihenfolge</p><div class="karten${dicht}">${karten}</div></div></div>`;
+      <div><p class="listetitel">Urliste${einheitTitel}, ${k.n} Werte in Eingabereihenfolge</p><div class="karten${dicht}">${karten}</div></div></div>`;
   } else if (s <= 8) {
     let rechts = '';
     if (s === 2) rechts = info('Rangliste', 'Alle Werte der Größe nach geordnet, vom kleinsten zum größten.');
@@ -472,7 +472,7 @@ function auswertungZeigen() {
       10: 'Markiert die fünf Kenngrößen auf der Skala.',
       11: 'Zeichnet die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
     };
-    h = `<div class="inhalt">${info('Boxplot · Schritt ' + (s - 8) + ' von 3', texte[s])}
+    h = `<div class="inhalt">${info('Boxplot – Schritt ' + (s - 8) + ' von 3', texte[s])}
       <div class="bp-box" id="bpBox"></div>${tafelHtml(k, 8)}</div>`;
   }
   $('awInhalt').innerHTML = h;
