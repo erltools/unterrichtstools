@@ -39,13 +39,15 @@ footer a { color:var(--muted); text-decoration:none; padding:8px 4px; }
 footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underline; }
 h1 { padding-right:56px; }
 .dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
-.filter { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.filter { display:flex; flex-wrap:wrap; gap:10px; }
 .filter button { font:inherit; font-size:18px; min-height:48px; padding:10px 20px; border-radius:999px; cursor:pointer;
   color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
 .filter button:hover { border-color:var(--muted); }
 .filter button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
 .filter button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
 section.gruppe { display:grid; gap:20px; }
+h2.bereich { margin-top:28px; font-size:clamp(28px,4.5vw,36px); }
+h2.bereich::after { height:3px; }
 /* Suche */
 .suche { position:relative; margin-top:4px; }
 .suche svg { position:absolute; left:18px; top:50%; width:24px; height:24px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
@@ -76,7 +78,7 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
 </button>
 <main>
   <h1>Unterrichtstools</h1>
-  <p>Kleine Helfer für den Unterricht.</p>
+  <p>Kleine Helfer für den Unterricht und zu Hause.</p>
 
   <a class="lernen" href="lernen/">
     <span class="symbol" aria-hidden="true">📘</span>
@@ -84,10 +86,7 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
 
-  <div class="suche" role="search">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-    <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
-  </div>
+  <h2 class="bereich">Tools</h2>
 
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
        Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
@@ -96,6 +95,11 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
     <button type="button" data-filter="alle" aria-pressed="false">Für jedes Fach</button>
     <button type="button" data-filter="mathe" aria-pressed="false">Mathe</button>
     <button type="button" data-filter="sprachen" aria-pressed="false">Sprachen</button>
+  </div>
+
+  <div class="suche" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   </div>
 
   <!-- Favoriten: wird per Skript aus den markierten Kacheln gefüllt (Stern), nur lokal auf dem Gerät. -->
