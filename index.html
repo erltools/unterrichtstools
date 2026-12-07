@@ -84,11 +84,6 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
     <span class="pfeil" aria-hidden="true">›</span>
   </a>
 
-  <div class="suche" role="search">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-    <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
-  </div>
-
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
        Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
   <div class="filter" role="group" aria-label="Tools nach Fach zeigen">
@@ -96,6 +91,11 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
     <button type="button" data-filter="alle" aria-pressed="false">Für jedes Fach</button>
     <button type="button" data-filter="mathe" aria-pressed="false">Mathe</button>
     <button type="button" data-filter="sprachen" aria-pressed="false">Sprachen</button>
+  </div>
+
+  <div class="suche" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   </div>
 
   <!-- Favoriten: wird per Skript aus den markierten Kacheln gefüllt (Stern), nur lokal auf dem Gerät. -->
