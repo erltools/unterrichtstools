@@ -339,13 +339,6 @@ function parallelModell(w, phi) {
   const fit = [vom(O, phi, 1.9), vom(O, phi + 180, 1.9), vom(U, phi, 1.9), vom(U, phi + 180, 1.9), vom(O, t, 1.1), vom(U, t + 180, 1.1)];
   return { P: { O, U }, geraden: [{ at: 'O', w: phi, name: 'g' }, { at: 'U', w: phi, name: 'h' }, { at: 'O', w: t }], sek, fit, parallel: true };
 }
-// Drei Geraden durch einen Punkt
-function dreiModell(a, b, phi) {
-  const O = { x: 0, y: 0 }; const d = [phi, phi + a, phi + a + b, phi + 180, phi + 180 + a, phi + 180 + a + b, phi + 360];
-  const werte = [a, b, 180 - a - b];
-  const sek = [0, 1, 2, 3, 4, 5].map((k) => ({ id: 'O' + k, P: 'O', k, w1: d[k], w2: d[k + 1], wert: werte[k % 3] }));
-  return { P: { O }, geraden: [{ at: 'O', w: d[0] }, { at: 'O', w: d[1] }, { at: 'O', w: d[2] }], sek, fit: [0, 1, 2, 3, 4, 5].map((k) => vom(O, d[k], 1.8)) };
-}
 // Zeichnet eine Geraden-Figur. marks: { O0: {t:'120°', c:'geg'}, ... }. o.hits: Antipp-Flächen für alle Sektoren.
 function geradenSvg(m, marks = {}, o = {}) {
   const W = GW, H = o.H || 330; const B = rahmen(m.fit, W, H, 34);
@@ -504,19 +497,8 @@ function neuPaareTippen() {
 
 // Station 2: Winkel an zwei (oder drei) Geraden berechnen
 function neuZweiGeraden(stufe) {
-  if (stufe === 'schwer' && Math.random() < 0.6) {
-    let a, b; do { a = rnd(28, 95); b = rnd(28, 95); } while (180 - a - b < 28);
-    const m = dreiModell(a, b, rnd(-10, 15)); const c = 180 - a - b;
-    const marks = { O0: { t: a + '°' }, O1: { t: b + '°' }, O2: { t: 'α', c: 'ges' }, O4: { t: 'β', c: 'ges' } };
-    return {
-      typ: 'drei', art: 'felder', text: 'Drei Geraden schneiden sich in einem Punkt. Berechne <b class="c-ges">α</b> und <b class="c-ges">β</b>.',
-      darst: `<div class="geo">${geradenSvg(m, marks)}</div>`,
-      felder: [{ label: 'α in Grad', ans: c }, { label: 'β in Grad', ans: b }],
-      tipps: ['Drei Winkel, die zusammen einen gestreckten Winkel bilden, ergeben 180°. Scheitelwinkel sind gleich groß.', `${a}° + ${b}° + α = 180°. β liegt dem Winkel mit ${b}° genau gegenüber.`],
-      loesung: `α = 180° − ${a}° − ${b}° = ${c}°. Die drei Winkel auf einer Seite bilden zusammen einen gestreckten Winkel (180°).<br>β = ${b}°. β und der ${b}°-Winkel sind <b>Scheitelwinkel</b>, also gleich groß.`
-    };
-  }
-  const w = stufe === 'schwer' ? rnd(25, 155) : zufallsW(stufe), m = kreuzModell(w, neigung());
+  if (stufe === 'schwer') return neuZweiGeradenText();
+  const w = zufallsW(stufe), m = kreuzModell(w, neigung());
   const k = rnd(0, 3), g = m.sek[k], v = g.wert;
   const al = m.sek[(k + 2) % 4], be = m.sek[(k + pick([1, 3])) % 4];
   if (stufe === 'mittel') { // ein Winkel, selbst erkennen: Scheitel- oder Nebenwinkel
@@ -540,15 +522,34 @@ function neuZweiGeraden(stufe) {
   }
   const marks = { [g.id]: { t: v + '°' }, [al.id]: { t: 'α', c: 'ges' } };
   const felder = [{ label: 'α in Grad', ans: v }];
-  let loesung = `α = ${v}°. α und der ${v}°-Winkel liegen sich gegenüber, sie sind <b>Scheitelwinkel</b>. Scheitelwinkel sind gleich groß.`;
-  if (stufe !== 'leicht') { marks[be.id] = { t: 'β', c: 'ges' }; felder.push({ label: 'β in Grad', ans: 180 - v }); loesung += `<br>β = 180° − ${v}° = ${180 - v}°. β und der ${v}°-Winkel liegen nebeneinander, sie sind <b>Nebenwinkel</b>. Nebenwinkel ergeben zusammen 180°.`; }
+  const loesung = `α = ${v}°. α und der ${v}°-Winkel liegen sich gegenüber, sie sind <b>Scheitelwinkel</b>. Scheitelwinkel sind gleich groß.`;
   return {
-    typ: stufe === 'leicht' ? 'kreuz-scheitel' : 'kreuz', art: 'felder', text: `Zwei Geraden schneiden sich. Berechne ${stufe === 'leicht' ? '<b class="c-ges">α</b>' : '<b class="c-ges">α</b> und <b class="c-ges">β</b>'}.`,
+    typ: 'kreuz-scheitel', art: 'felder', text: 'Zwei Geraden schneiden sich. Berechne <b class="c-ges">α</b>.',
     darst: `<div class="geo">${geradenSvg(m, marks)}</div>`, felder,
-    tipps: [stufe === 'leicht' ? 'α liegt dem gegebenen Winkel genau gegenüber. Solche Winkel heißen Scheitelwinkel.' : 'Scheitelwinkel (gegenüber) sind gleich groß. Nebenwinkel (nebeneinander) ergeben zusammen 180°.',
-      stufe === 'leicht' ? `Scheitelwinkel sind gleich groß. Also ist α auch ${v}°.` : `α ist Scheitelwinkel zu ${v}°. β ist Nebenwinkel: 180° − ${v}°.`],
+    tipps: ['α liegt dem gegebenen Winkel genau gegenüber. Solche Winkel heißen Scheitelwinkel.', `Scheitelwinkel sind gleich groß. Also ist α auch ${v}°.`],
     loesung
   };
+}
+
+// Schwer: Textaufgaben ohne Zeichnung (wie Buch S. 71 Nr. 5)
+function neuZweiGeradenText() {
+  const art = pick(['beide', 'beide', 'gleich', 'doppelt']); const n = pick(NAMEN);
+  if (art === 'beide') {
+    const v = rnd(21, 159); if (v === 90) return neuZweiGeradenText();
+    const satz = pick([`Zwei Geraden schneiden sich. Einer der vier Winkel ist ${v}° groß.`, `Am Schnittpunkt von zwei Geraden misst ${n} einen Winkel von ${v}°.`, `Zwei Geraden kreuzen sich. Ein Winkel hat ${v}°.`]);
+    return { typ: 'text-beide', art: 'felder', text: satz + ' Wie groß sind sein Scheitelwinkel und sein Nebenwinkel?',
+      felder: [{ label: 'Scheitelwinkel in Grad', ans: v }, { label: 'Nebenwinkel in Grad', ans: 180 - v }],
+      tipps: ['Zeichne dir eine kleine Skizze. Der Scheitelwinkel liegt gegenüber, der Nebenwinkel daneben.', `Scheitelwinkel sind gleich groß. Nebenwinkel: 180° − ${v}°.`],
+      loesung: `Scheitelwinkel = ${v}° (gleich groß).<br>Nebenwinkel = 180° − ${v}° = ${180 - v}° (zusammen 180°).` };
+  }
+  if (art === 'gleich') return { typ: 'text-gleich', art: 'felder', text: `${n} sagt: „Ich kenne einen Winkel, der genauso groß ist wie sein Nebenwinkel.“ Wie groß ist dieser Winkel?`,
+    felder: [{ label: 'Winkel in Grad', ans: 90 }],
+    tipps: ['Ein Winkel und sein Nebenwinkel sind zusammen 180°.', 'Zwei gleich große Winkel ergeben zusammen 180°: 180° : 2'],
+    loesung: '180° : 2 = 90°. Ein rechter Winkel ist genauso groß wie sein Nebenwinkel.' };
+  return { typ: 'text-doppelt', art: 'felder', text: `${n} sagt: „Ich kenne einen Winkel, der doppelt so groß ist wie sein Nebenwinkel.“ Wie groß sind der Winkel und sein Nebenwinkel?`,
+    felder: [{ label: 'Winkel in Grad', ans: 120 }, { label: 'Nebenwinkel in Grad', ans: 60 }],
+    tipps: ['Zusammen sind sie 180°. Der große Winkel besteht aus 2 Teilen, der Nebenwinkel aus 1 Teil: 3 Teile = 180°.', '1 Teil = 180° : 3 = 60°. Der Winkel ist doppelt so groß.'],
+    loesung: '3 Teile = 180°, also 1 Teil = 60°. Nebenwinkel = 60°, Winkel = 2 · 60° = 120°.' };
 }
 
 // Station 3: Winkel an Parallelen
@@ -685,30 +686,16 @@ function neuStimmt(stufe) {
     ]
   };
 }
-function neuStimmtAussagen() {
-  const a = rnd(20, 70), b = rnd(20, 70), sp = rnd(15, 40);
-  const wahr = shuffle([
-    'Ein Dreieck hat höchstens einen stumpfen Winkel.',
-    `In einem rechtwinkligen Dreieck sind die beiden anderen Winkel zusammen 90° groß.`,
-    `Ein Dreieck mit den Winkeln ${a}°, ${b}° und ${180 - a - b}° ist möglich.`,
-    `Ist in einem Dreieck α = ${a}° und β = ${b}°, dann ist γ = ${180 - a - b}°.`,
-    'Ein Dreieck hat höchstens einen rechten Winkel.',
-    `Ist ein Winkel ${90 + sp}° groß, sind die anderen zusammen ${90 - sp}° groß.`
-  ]);
-  const falsch = shuffle([
-    'Ein Dreieck kann zwei rechte Winkel haben.',
-    `Ein Dreieck mit den Winkeln ${a}°, ${b}° und ${190 - a - b}° ist möglich.`,
-    'In großen Dreiecken ist die Winkelsumme größer als in kleinen.',
-    `Ist ein Winkel ${90 + sp}° groß, kann ein zweiter Winkel ${95 + rnd(0, 20)}° groß sein.`,
-    `In einem rechtwinkligen Dreieck kann ein zweiter Winkel ${rnd(91, 120)}° groß sein.`,
-    `Ist α = ${a}° und β = ${b}°, dann ist γ = ${170 - a - b}°.`,
-    'Ein Dreieck kann zwei stumpfe Winkel haben.'
-  ]);
+function neuStimmtAussagen() { // Abgerissene Ecken (Buch S. 73 Nr. 5)
+  const [x, y, z] = winkelPaar('schwer', 20, 120); const rest = 180 - x;
+  const paare = []; const schon = new Set([y + '/' + z, z + '/' + y]);
+  while (paare.length < 3) { const d = pick([-20, -15, -10, -6, 6, 10, 15, 20]); const a = Math.max(10, y + pick([-12, -5, 0, 5, 12])); const b = rest + d - a; const k = a + '/' + b; if (b > 5 && !schon.has(k)) { schon.add(k); schon.add(b + '/' + a); paare.push(`${a}° und ${b}°`); } }
+  const satz = pick([`Von einem Dreieck wurden die drei Ecken abgerissen. Eine Ecke hat ${x}°.`, `${pick(NAMEN)} hat die Ecken eines Papierdreiecks abgerissen. Auf einer Ecke steht ${x}°.`, `Drei abgerissene Ecken gehören zu einem Dreieck. Die erste Ecke hat ${x}°.`]);
   return {
-    typ: 'aussagen', art: 'auswahl', text: 'Nur eine Aussage stimmt. Welche?',
-    optionen: optionen(wahr[0], falsch.slice(0, 3)),
-    tipps: ['Denk an α + β + γ = 180°. Rechne bei Zahlen nach.', 'Zwei rechte oder zwei stumpfe Winkel wären zusammen schon 180° oder mehr.'],
-    loesung: `Richtig ist: ${wahr[0]} Die Winkelsumme im Dreieck ist immer genau 180°.`
+    typ: 'ecken', art: 'auswahl', text: satz + ' Welche zwei Ecken passen dazu?',
+    optionen: optionen(`${y}° und ${z}°`, paare),
+    tipps: ['Die drei Ecken eines Dreiecks sind zusammen 180°.', `Die beiden anderen Ecken müssen zusammen 180° − ${x}° = ${rest}° ergeben.`],
+    loesung: `${x}° + ${y}° + ${z}° = 180°. Die beiden anderen Ecken sind zusammen 180° − ${x}° = ${rest}°.`
   };
 }
 
@@ -811,7 +798,7 @@ function neuParalleleC(stufe) {
 }
 const STATIONEN_32 = [
   { id: 's1', titel: 'Fehlenden Winkel berechnen', text: 'Zwei Winkel sind bekannt, der dritte fehlt.', neu: neuFehlend },
-  { id: 's2', titel: 'Kann das stimmen?', text: 'Messungen und Aussagen mit der Winkelsumme prüfen.', neu: neuStimmt },
+  { id: 's2', titel: 'Kann das stimmen?', text: 'Messungen prüfen und abgerissene Ecken zuordnen.', neu: neuStimmt },
   { id: 's3', titel: 'Winkel außen am Dreieck', text: 'Mit Nebenwinkeln und der Winkelsumme rechnen.', neu: neuAussen },
   { id: 's4', titel: 'Dreieck mit Parallele', text: 'Winkelbeziehungen im Dreieck erkennen und begründen.', neu: neuParalleleC }
 ];
@@ -990,51 +977,11 @@ function neuBesondere(stufe) {
     tipps: ['γ ist Nebenwinkel zum Außenwinkel bei C. α und β sind gleich groß (Basiswinkel).', `γ = 180° − ${au}°, α = β = (180° − γ) : 2`],
     loesung: `γ = 180° − ${au}° = ${g}° (Nebenwinkel)<br>α = β = (180° − ${g}°) : 2 = ${b}° (Basiswinkel)` };
 }
-// Station 5: Gibt es das? (drei Fragen, jede zählt)
-const GIBT_FRAGE = [(x) => `Gibt es ${x}?`, (x) => `Kann man ${x} zeichnen?`, (x) => `Ist ${x} möglich?`];
-function gibtPool(stufe) {
-  if (stufe === 'leicht') return [
-    ['ein gleichschenkliges Dreieck mit einem rechten Winkel', true, 'Zum Beispiel mit den Winkeln 45°, 45° und 90°.'],
-    ['ein gleichseitiges Dreieck mit einem rechten Winkel', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.'],
-    ['ein Dreieck mit zwei rechten Winkeln', false, 'Zwei rechte Winkel sind schon 180°, für den dritten bleibt nichts.'],
-    ['ein allgemeines Dreieck mit einem stumpfen Winkel', true, 'Zum Beispiel 20°, 50° und 110°.'],
-    ['ein gleichseitiges Dreieck mit einem stumpfen Winkel', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.'],
-    ['ein gleichschenkliges Dreieck mit einem stumpfen Winkel', true, 'Zum Beispiel 30°, 30° und 120°.'],
-    ['ein Dreieck mit zwei stumpfen Winkeln', false, 'Zwei stumpfe Winkel wären zusammen mehr als 180°.'],
-    ['ein allgemeines rechtwinkliges Dreieck', true, 'Zum Beispiel 30°, 60° und 90°.'],
-    ['ein gleichseitiges spitzwinkliges Dreieck', true, 'Jedes gleichseitige Dreieck ist spitzwinklig (3 · 60°).']
-  ];
-  const b = rnd(20, 85), g = rnd(95, 150), x = rnd(20, 70), y = rnd(91, 120), s = 2 * rnd(10, 70);
-  const p = [
-    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${b}°`, true, `Die Spitze ist dann 180° − 2 · ${b}° = ${180 - 2 * b}°.`],
-    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${g}°`, false, `Zwei Basiswinkel mit ${g}° wären zusammen ${2 * g}°, mehr als 180°.`],
-    [`ein rechtwinkliges Dreieck mit einem Winkel von ${x}°`, true, `Der dritte Winkel ist 90° − ${x}° = ${90 - x}°.`],
-    [`ein rechtwinkliges Dreieck mit einem zweiten Winkel von ${y}°`, false, `90° + ${y}° sind schon mehr als 180°.`],
-    [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${180 - x - b}°`, 180 - x - b > 0, 180 - x - b > 0 ? `${x}° + ${b}° + ${180 - x - b}° = 180°.` : 'Die Summe ist nicht 180°.'],
-    [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${Math.max(5, 190 - x - b)}°`, false, `Die Summe ist ${x + b + Math.max(5, 190 - x - b)}°, nicht 180°.`],
-    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2}°`, true, `${s}° + 2 · ${(180 - s) / 2}° = 180°.`],
-    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2 + 5}°`, false, `${s}° + 2 · ${(180 - s) / 2 + 5}° = ${s + 180 - s + 10}°, nicht 180°.`]
-  ];
-  if (stufe === 'schwer') p.push(
-    ['ein gleichschenkliges Dreieck, in dem ein Winkel 100° und ein anderer 50° groß ist', false, '100° kann nur die Spitze sein. Dann sind die Basiswinkel je 40°, nicht 50°.'],
-    ['ein rechtwinkliges Dreieck mit einem Winkel von 45°, das nicht gleichschenklig ist', false, 'Der dritte Winkel wäre auch 45°. Zwei gleiche Winkel heißt gleichschenklig.'],
-    [`ein stumpfwinkliges Dreieck, dessen zwei spitze Winkel zusammen ${180 - g}° groß sind`, true, `Der stumpfe Winkel ist dann ${g}°.`],
-    ['ein gleichschenkliges Dreieck, in dem ein Winkel 120° und ein anderer 30° groß ist', true, '120° + 30° + 30° = 180°.'],
-    ['ein rechtwinkliges Dreieck, das auch stumpfwinklig ist', false, 'Neben 90° bleiben nur 90° für zwei Winkel, die sind beide spitz.']
-  );
-  return p;
-}
-function neuGibtEs(stufe) {
-  const wahl = shuffle(gibtPool(stufe)).slice(0, 3); const f = pick(GIBT_FRAGE);
-  return { typ: 'gibt', art: 'schritte', text: 'Beantworte alle drei Fragen. Jede Antwort zählt.',
-    schritte: wahl.map(([x, ok, warum]) => ({ frage: f(x), janein: true, ans: ok, tipps: ['Prüfe mit der Winkelsumme 180° und den Eigenschaften der Dreiecke.', warum.replace(/^(Zum Beispiel.*)$/, 'Probiere ein Beispiel.')], fertig: `${f(x)} <b>${ok ? 'Ja' : 'Nein'}.</b> ${warum}` })) };
-}
 const STATIONEN_33 = [
   { id: 's1', titel: 'Nach Seiten einordnen', text: 'Gleichseitig, gleichschenklig oder allgemein?', neu: neuNachSeiten },
   { id: 's2', titel: 'Nach Winkeln einordnen', text: 'Spitzwinklig, rechtwinklig oder stumpfwinklig?', neu: neuNachWinkeln },
   { id: 's3', titel: 'Eigenschaften zuordnen', text: 'Welcher Name passt zu welcher Eigenschaft?', neu: neuEigenschaften },
-  { id: 's4', titel: 'Winkel in besonderen Dreiecken', text: 'Basiswinkel, Spitze und rechtwinklig-gleichschenklige Dreiecke.', neu: neuBesondere },
-  { id: 's5', titel: 'Gibt es das?', text: 'Welche Dreiecke kann es geben, welche nicht?', neu: neuGibtEs }
+  { id: 's4', titel: 'Winkel in besonderen Dreiecken', text: 'Basiswinkel, Spitze und rechtwinklig-gleichschenklige Dreiecke.', neu: neuBesondere }
 ];
 
 // ---------- Merkwissen ----------
