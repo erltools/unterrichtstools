@@ -926,7 +926,7 @@ function neuEigenschaften(stufe) {
   }
   // schwer: aus drei Winkeln beide Eigenschaften bestimmen
   const [s, wk] = zufallsForm(); const w = shuffle(formWinkel(s, wk, 'schwer'));
-  const sa = seitenArt(w), wa = winkelArt(w); const name = (x, y) => `${x} und ${y}`;
+  const sa = seitenArt(w), wa = winkelArt(w); const name = (x, y) => `${x}-${y}`;
   const falsche = shuffle(SEITEN.flatMap((x) => WINKELART.map((y) => [x, y])).filter(([x, y]) => !(x === sa && y === wa) && !(x === 'gleichseitig' && y !== 'spitzwinklig')));
   const gut = falsche.filter(([x, y]) => x === sa || y === wa).slice(0, 2).concat(falsche.filter(([x, y]) => x !== sa && y !== wa).slice(0, 1));
   return { typ: 'eig3-' + sa + wa, art: 'auswahl', text: `Ein Dreieck hat die Winkel ${w[0]}°, ${w[1]}° und ${w[2]}°. Welche Beschreibung passt?`,
@@ -977,11 +977,62 @@ function neuBesondere(stufe) {
     tipps: ['γ ist Nebenwinkel zum Außenwinkel bei C. α und β sind gleich groß (Basiswinkel).', `γ = 180° − ${au}°, α = β = (180° − γ) : 2`],
     loesung: `γ = 180° − ${au}° = ${g}° (Nebenwinkel)<br>α = β = (180° − ${g}°) : 2 = ${b}° (Basiswinkel)` };
 }
+// Station 5: Gibt es das? (drei Fragen, jede zählt)
+const GIBT_FRAGE = [(x) => `Gibt es ${x}?`, (x) => `Kann man ${x} zeichnen?`, (x) => `Ist ${x} möglich?`];
+function gibtPool(stufe) {
+  if (stufe === 'leicht') return [ // wie Buch S. 75 Nr. 4
+    ['ein gleichschenklig-rechtwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 45°, 45° und 90°.'],
+    ['ein gleichseitig-rechtwinkliges Dreieck', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.'],
+    ['ein gleichschenklig-stumpfwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 30°, 30° und 120°.'],
+    ['ein gleichseitig-stumpfwinkliges Dreieck', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.'],
+    ['ein allgemein-stumpfwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 20°, 50° und 110°.'],
+    ['ein allgemein-rechtwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 30°, 60° und 90°.'],
+    ['ein gleichseitig-spitzwinkliges Dreieck', true, 'Jedes gleichseitige Dreieck ist spitzwinklig (3 · 60°).'],
+    ['ein gleichschenklig-spitzwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 70°, 70° und 40°.'],
+    ['ein Dreieck mit zwei rechten Winkeln', false, 'Zwei rechte Winkel sind schon 180°, für den dritten bleibt nichts.']
+  ];
+  if (stufe === 'mittel') return [ // Wahr oder falsch? wie Buch S. 75 Nr. 6
+    ['Ein gleichseitiges Dreieck hat einen rechten Winkel.', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.', 'satz'],
+    ['Ein allgemeines Dreieck ist immer spitzwinklig.', false, 'Ein allgemeines Dreieck kann auch einen rechten oder stumpfen Winkel haben, z. B. 30°, 60°, 90°.', 'satz'],
+    ['Ein gleichseitiges Dreieck ist immer spitzwinklig.', true, 'Alle Winkel sind 60°, also spitz.', 'satz'],
+    ['Ein gleichschenkliges Dreieck kann rechtwinklig sein.', true, 'Zum Beispiel 45°, 45° und 90°.', 'satz'],
+    ['Ein rechtwinkliges Dreieck kann gleichseitig sein.', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60°, nie 90°.', 'satz'],
+    ['Ein stumpfwinkliges Dreieck kann gleichschenklig sein.', true, 'Zum Beispiel 25°, 25° und 130°.', 'satz'],
+    ['In einem gleichschenkligen Dreieck sind die Basiswinkel gleich groß.', true, 'Die Basiswinkel liegen den gleich langen Schenkeln gegenüber.', 'satz'],
+    ['Ein Dreieck kann zwei stumpfe Winkel haben.', false, 'Zwei stumpfe Winkel wären zusammen mehr als 180°.', 'satz'],
+    ['Ein gleichschenkliges Dreieck ist immer spitzwinklig.', false, 'Es kann auch recht- oder stumpfwinklig sein, z. B. 30°, 30°, 120°.', 'satz']
+  ];
+  const b = rnd(20, 85), g = rnd(95, 150), x = rnd(20, 70), y = rnd(91, 120), s = 2 * rnd(10, 70);
+  const p = [
+    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${b}°`, true, `Die Spitze ist dann 180° − 2 · ${b}° = ${180 - 2 * b}°.`],
+    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${g}°`, false, `Zwei Basiswinkel mit ${g}° wären zusammen ${2 * g}°, mehr als 180°.`],
+    [`ein rechtwinkliges Dreieck mit einem Winkel von ${x}°`, true, `Der dritte Winkel ist 90° − ${x}° = ${90 - x}°.`],
+    [`ein rechtwinkliges Dreieck mit einem zweiten Winkel von ${y}°`, false, `90° + ${y}° sind schon mehr als 180°.`],
+    [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${180 - x - b}°`, 180 - x - b > 0, 180 - x - b > 0 ? `${x}° + ${b}° + ${180 - x - b}° = 180°.` : 'Die Summe ist nicht 180°.'],
+    [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${Math.max(5, 190 - x - b)}°`, false, `Die Summe ist ${x + b + Math.max(5, 190 - x - b)}°, nicht 180°.`],
+    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2}°`, true, `${s}° + 2 · ${(180 - s) / 2}° = 180°.`],
+    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2 + 5}°`, false, `${s}° + 2 · ${(180 - s) / 2 + 5}° = ${s + 180 - s + 10}°, nicht 180°.`]
+  ];
+  if (stufe === 'schwer') p.push(
+    ['ein gleichschenkliges Dreieck, in dem ein Winkel 100° und ein anderer 50° groß ist', false, '100° kann nur die Spitze sein. Dann sind die Basiswinkel je 40°, nicht 50°.'],
+    ['ein rechtwinkliges Dreieck mit einem Winkel von 45°, das nicht gleichschenklig ist', false, 'Der dritte Winkel wäre auch 45°. Zwei gleiche Winkel heißt gleichschenklig.'],
+    [`ein stumpfwinkliges Dreieck, dessen zwei spitze Winkel zusammen ${180 - g}° groß sind`, true, `Der stumpfe Winkel ist dann ${g}°.`],
+    ['ein gleichschenkliges Dreieck, in dem ein Winkel 120° und ein anderer 30° groß ist', true, '120° + 30° + 30° = 180°.'],
+    ['ein rechtwinkliges Dreieck, das auch stumpfwinklig ist', false, 'Neben 90° bleiben nur 90° für zwei Winkel, die sind beide spitz.']
+  );
+  return p;
+}
+function neuGibtEs(stufe) {
+  const wahl = shuffle(gibtPool(stufe)).slice(0, 3); const f = pick(GIBT_FRAGE);
+  return { typ: 'gibt', art: 'schritte', text: stufe === 'mittel' ? 'Wahr oder falsch? Beantworte alle drei. Jede Antwort zählt.' : 'Beantworte alle drei Fragen. Jede Antwort zählt.',
+    schritte: wahl.map(([x, ok, warum, satz]) => ({ frage: satz ? `„${x}“ Stimmt das?` : f(x), janein: true, ans: ok, tipps: ['Prüfe mit der Winkelsumme 180° und den Eigenschaften der Dreiecke.', warum.replace(/^(Zum Beispiel.*)$/, 'Probiere ein Beispiel.')], fertig: `${satz ? `„${x}“` : f(x)} <b>${satz ? (ok ? 'Wahr' : 'Falsch') : (ok ? 'Ja' : 'Nein')}.</b> ${warum}` })) };
+}
 const STATIONEN_33 = [
   { id: 's1', titel: 'Nach Seiten einordnen', text: 'Gleichseitig, gleichschenklig oder allgemein?', neu: neuNachSeiten },
   { id: 's2', titel: 'Nach Winkeln einordnen', text: 'Spitzwinklig, rechtwinklig oder stumpfwinklig?', neu: neuNachWinkeln },
   { id: 's3', titel: 'Eigenschaften zuordnen', text: 'Welcher Name passt zu welcher Eigenschaft?', neu: neuEigenschaften },
-  { id: 's4', titel: 'Winkel in besonderen Dreiecken', text: 'Basiswinkel, Spitze und rechtwinklig-gleichschenklige Dreiecke.', neu: neuBesondere }
+  { id: 's4', titel: 'Winkel in besonderen Dreiecken', text: 'Basiswinkel, Spitze und rechtwinklig-gleichschenklige Dreiecke.', neu: neuBesondere },
+  { id: 's5', titel: 'Gibt es das?', text: 'Welche Dreiecke kann es geben? Wahr oder falsch?', neu: neuGibtEs }
 ];
 
 // ---------- Merkwissen ----------
