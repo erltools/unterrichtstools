@@ -1384,6 +1384,17 @@ function neuVgTabelle(stufe) {
     };
   }
   const schwer = stufe === 'schwer';
+  if (schwer && Math.random() < 0.5) {
+    // zwei lange Ranglisten mit größeren Zahlen: Median, Quartilabstand und Spannweite selbst bestimmen
+    const d = vgDaten('schwer', { rang: true });
+    const felder = d.gruppen.flatMap((g) => [{ label: `${esc(g.kurz)}: Median ${MED}`, ans: g.kw.med }, { label: `${esc(g.kurz)}: Quartilabstand ${Q}`, ans: vgQ(g.kw) }, { label: `${esc(g.kurz)}: Spannweite`, ans: vgSp(g.kw) }]);
+    return {
+      art: 'felder', text: `${d.c.satz('Zwei')} Bestimme für beide Gruppen den Median, den Quartilabstand und die Spannweite.`, darst: vgRanglisten(d), felder,
+      tipps: [`Median: Rangplatz <i>n</i> · 2/4. Quartilabstand ${Q} = ${QO} − ${QU}. Spannweite = Maximum − Minimum.`, vgRangTipp(d)],
+      loesung: d.gruppen.map((g) => `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}, Spannweite = ${fmt(g.kw.max)} − ${fmt(g.kw.min)} = ${fmt(vgSp(g.kw))}`).join('<br>'),
+      nachher: `<div class="loesung"><b>So sehen die Boxplots aus:</b>${mehrBpStatic(d)}</div>`
+    };
+  }
   const d = vgDaten(stufe, { anz: schwer ? 3 : 2 });
   const felder = d.gruppen.flatMap((g) => schwer ? [{ label: `${esc(g.kurz)}: Quartilabstand ${Q}`, ans: vgQ(g.kw) }, { label: `${esc(g.kurz)}: Spannweite`, ans: vgSp(g.kw) }]
     : [{ label: `${esc(g.kurz)}: Median ${MED}`, ans: g.kw.med }, { label: `${esc(g.kurz)}: Quartilabstand ${Q}`, ans: vgQ(g.kw) }]);
@@ -1395,6 +1406,12 @@ function neuVgTabelle(stufe) {
   };
 }
 
+// leicht: Tabelle komplett + Boxplots; mittel: Tabelle ohne Quartilabstand/Spannweite + Boxplots; schwer: meist nur Boxplots, manchmal nur die Tabelle
+const vgStufenDarst = (d, stufe) => {
+  if (stufe === 'leicht') return { html: vgTabelle(d.gruppen) + mehrBpStatic(d), rechnen: false };
+  if (stufe === 'mittel') return { html: vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) + mehrBpStatic(d), rechnen: true };
+  return Math.random() < 0.3 ? { html: vgTabelle(d.gruppen, { weg: ['q', 'sp'] }), rechnen: true } : { html: mehrBpStatic(d), rechnen: false };
+};
 // Station 4: Wahr oder falsch? (wie Buch S. 81, Aufgaben 2, A, B und S. 82, Aufgabe 4b)
 function vgAussagen(d, stufe) {
   const c = d.c; const [A, B] = shuffle(d.gruppen); const a = A.kw, b = B.kw; const f = fmt, L = [];
@@ -1432,18 +1449,19 @@ function neuVgAussagen(stufe) {
   const a = bev.length && Math.random() < 0.6 ? pick(bev) : pick(alle);
   const opt = [{ html: 'stimmt', ok: a.ans === 'ja' }, { html: 'stimmt nicht', ok: a.ans === 'nein' }];
   if (stufe === 'schwer') opt.push({ html: 'kann man nicht wissen', ok: a.ans === 'offen' });
-  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) + mehrBpStatic(d) : mehrBpStatic(d);
+  const dv = vgStufenDarst(d, stufe), darst = dv.html;
   return aussageAufgabe(a, stufe, opt,
-    ['Suche die passenden Kenngrößen beider Gruppen und vergleiche sie. In jedem der vier Bereiche liegen mindestens 25 % der Werte.' + (stufe === 'schwer' ? ' Manches zeigt ein Boxplot gar nicht.' : ''),
+    ['Suche die passenden Kenngrößen beider Gruppen und vergleiche sie. In jedem der vier Bereiche liegen mindestens 25 % der Werte.' + (stufe === 'schwer' && !dv.rechnen ? ' Manches zeigt ein Boxplot gar nicht.' : ''),
       d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}, ${Q} = ${fmt(vgQ(g.kw))}, Spannweite = ${fmt(vgSp(g.kw))}`).join('<br>')],
     darst,
-    `${d.c.satz('Zwei')}${stufe === 'mittel' ? ' Quartilabstand und Spannweite musst du selbst berechnen.' : ''}<br><b>„${a.satz}“</b>`);
+    `${d.c.satz('Zwei')}${dv.rechnen ? ' Quartilabstand und Spannweite musst du selbst berechnen.' : ''}<br><b>„${a.satz}“</b>`);
 }
 
 // Station 5: Wer liegt vorne? (wie Buch S. 82, Aufgabe 3b und 3)
 function neuVgFragen(stufe) {
-  const drei = stufe === 'schwer';
-  const d = vgDaten(stufe, { anz: drei ? 3 : 2, rang: stufe === 'mittel' });
+  const langeListen = stufe === 'schwer' && Math.random() < 0.5; // schwer: halb drei Boxplots, halb zwei lange Ranglisten
+  const drei = stufe === 'schwer' && !langeListen;
+  const d = vgDaten(stufe, { anz: drei ? 3 : 2, rang: stufe === 'mittel' || langeListen });
   const G = d.gruppen, c = d.c, f = fmt;
   const maxG = (fn) => G.reduce((m, g) => (fn(g.kw) > fn(m.kw) ? g : m));
   const minG = (fn) => G.reduce((m, g) => (fn(g.kw) < fn(m.kw) ? g : m));
@@ -1461,13 +1479,13 @@ function neuVgFragen(stufe) {
   if (G.every((g) => g === qg || g.kw.med < qg.kw.qu)) fr.push([`In welcher Gruppe ${c.mehr(f(qg.kw.qu))} mindestens 75 %?`, qg, (g) => `${QU} = ${f(g.kw.qu)}, ${MED} = ${f(g.kw.med)}`]);
   const [frage, ziel, wert] = stufe === 'leicht' ? pick(fr.slice(0, 5)) : pick(fr);
   return {
-    art: 'auswahl', darst: stufe === 'mittel' ? vgRanglisten(d) : mehrBpStatic(d),
-    text: `${c.satz(drei ? 'Drei' : 'Zwei')}${stufe === 'mittel' ? ' Bestimme zuerst die nötigen Kenngrößen.' : ''}<br><b>${frage}</b>`,
+    art: 'auswahl', darst: stufe === 'mittel' || langeListen ? vgRanglisten(d) : mehrBpStatic(d),
+    text: `${c.satz(drei ? 'Drei' : 'Zwei')}${(stufe === 'mittel' || langeListen) ? ' Bestimme zuerst die nötigen Kenngrößen.' : ''}<br><b>${frage}</b>`,
     optionen: G.map((g) => ({ html: esc(g.kurz), ok: g === ziel })),
     tipps: ['Median: Strich in der Box. Streuung der mittleren 50 %: Länge der Box (Quartilabstand). Spannweite: von Antennenende zu Antennenende. Ab dem Median liegen mindestens 50 %, ab dem unteren Quartil mindestens 75 % der Werte.',
-      stufe === 'mittel' ? vgRangTipp(d) : G.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
+      (stufe === 'mittel' || langeListen) ? vgRangTipp(d) : G.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
     loesung: `Richtig ist ${esc(ziel.kurz)}.<br>` + G.map((g) => `${esc(g.kurz)}: ${wert(g)}`).join('<br>'),
-    loesungBild: stufe === 'mittel' ? mehrBpStatic(d) : ''
+    loesungBild: (stufe === 'mittel' || langeListen) ? mehrBpStatic(d) : ''
   };
 }
 
@@ -1528,7 +1546,7 @@ function neuInterpretieren(stufe) {
       `Die Mediane sind fast gleich. Also sind auch die Quartilabstände ${H.in} und ${L.in} gleich.`
     ]) });
   }
-  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) + mehrBpStatic(d) : mehrBpStatic(d);
+  const dv = vgStufenDarst(d, stufe), darst = dv.html;
   return {
     art: 'auswahl', darst,
     text: `${c.satz('Zwei')}<br><b>Welche Interpretation ist richtig begründet?</b>`,
