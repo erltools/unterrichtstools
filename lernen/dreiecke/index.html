@@ -513,7 +513,7 @@ function neuZweiGeraden(stufe) {
       darst: `<div class="geo">${geradenSvg(m, marks)}</div>`,
       felder: [{ label: 'α in Grad', ans: c }, { label: 'β in Grad', ans: b }],
       tipps: ['Drei Winkel, die zusammen einen gestreckten Winkel bilden, ergeben 180°. Scheitelwinkel sind gleich groß.', `${a}° + ${b}° + α = 180°. β liegt dem Winkel mit ${b}° genau gegenüber.`],
-      loesung: `α = 180° − ${a}° − ${b}° = ${c}°<br>β = ${b}° (Scheitelwinkel)`
+      loesung: `α = 180° − ${a}° − ${b}° = ${c}°. Die drei Winkel auf einer Seite bilden zusammen einen gestreckten Winkel (180°).<br>β = ${b}°. β und der ${b}°-Winkel sind <b>Scheitelwinkel</b>, also gleich groß.`
     };
   }
   const w = stufe === 'schwer' ? rnd(25, 155) : zufallsW(stufe), m = kreuzModell(w, neigung());
@@ -521,8 +521,8 @@ function neuZweiGeraden(stufe) {
   const al = m.sek[(k + 2) % 4], be = m.sek[(k + pick([1, 3])) % 4];
   const marks = { [g.id]: { t: v + '°' }, [al.id]: { t: 'α', c: 'ges' } };
   const felder = [{ label: 'α in Grad', ans: v }];
-  let loesung = `α = ${v}° (Scheitelwinkel)`;
-  if (stufe !== 'leicht') { marks[be.id] = { t: 'β', c: 'ges' }; felder.push({ label: 'β in Grad', ans: 180 - v }); loesung += `<br>β = 180° − ${v}° = ${180 - v}° (Nebenwinkel)`; }
+  let loesung = `α = ${v}°. α und der ${v}°-Winkel liegen sich gegenüber, sie sind <b>Scheitelwinkel</b>. Scheitelwinkel sind gleich groß.`;
+  if (stufe !== 'leicht') { marks[be.id] = { t: 'β', c: 'ges' }; felder.push({ label: 'β in Grad', ans: 180 - v }); loesung += `<br>β = 180° − ${v}° = ${180 - v}°. β und der ${v}°-Winkel liegen nebeneinander, sie sind <b>Nebenwinkel</b>. Nebenwinkel ergeben zusammen 180°.`; }
   return {
     typ: 'kreuz', art: 'felder', text: `Zwei Geraden schneiden sich. Berechne ${stufe === 'leicht' ? '<b class="c-ges">α</b>' : '<b class="c-ges">α</b> und <b class="c-ges">β</b>'}.`,
     darst: `<div class="geo">${geradenSvg(m, marks)}</div>`, felder,
@@ -1386,7 +1386,11 @@ function abschliessen() {
   const st = stStand(lauf.kap, lauf.station.id);
   st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
   if (lauf.loesung) meldung(lauf.wahlFalsch ? 'Leider falsch, die richtige Antwort ist markiert. Diese Aufgabe zählt nicht als gelöst.' : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
-  else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+  else {
+    meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+    // Auch bei richtiger Antwort kurz zeigen, warum (z. B. welche Winkelbeziehung)
+    if (lauf.aufgabe.loesung && lauf.aufgabe.art !== 'schritte') $('loesungBox').innerHTML = `<div class="loesung"><b>Darum</b><div>${lauf.aufgabe.loesung}</div></div>`;
+  }
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
