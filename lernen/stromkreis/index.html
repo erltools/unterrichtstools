@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stromkreis und Widerstand</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<script src="../../gemeinsam/thema.js"></script>
+<style>
+/* Lerneinheit Technik Klasse 8: Stromkreis und Widerstand (einfacher Stromkreis, Reihe/Parallel, U/I/R, ohmsches Gesetz).
+   Eigene Texte, Aufgaben und Zeichnungen. Alle Aufgaben werden zufällig erzeugt.
+   Nichts geht an einen Server, nur Häkchen und Zähler liegen im Browser (localStorage). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #222933; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --ok: #22c55e; --err: #ef4444; --gelb: #facc15;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --merk: #13263d; --merk-rand: #3b6ea5; --auf-gruen: #06210f; --gelb-bg: rgba(250,204,21,.22);
+  /* Blockfarben (in beiden Modi gleich) */
+  --b-ereignis: #ffbf00; --b-bewegung: #4c97ff; --b-aussehen: #9966ff; --b-klang: #cf63cf; --b-steuerung: #ffab19;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --akzent: #1d4ed8; --ok: #15803d; --err: #dc2626; --gelb: #a16207;
+  --merk: #e3eefc; --merk-rand: #2563eb; --auf-gruen: #ffffff; --gelb-bg: rgba(250,204,21,.35);
+}
+:root[data-thema="hell"] .fortschritt i.halb { background: #facc15; border-color: #a16207; }
+:root[data-thema="hell"] .ergebnis { border: 2px solid var(--line); }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; min-height: 100%; }
+body {
+  min-height: 100vh; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 19px; line-height: 1.45;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
+main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
+h3 { margin: 0; font-size: 21px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.klein { font-size: 16px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+@media (max-width: 480px) { .karte { padding: 14px; } }
+.kopfzeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kopfzeile .platz { flex: 1; }
+.marke { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+button.btn, a.btn {
+  font: inherit; font-size: 19px; font-weight: 700; color: var(--fg); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: 14px; min-height: 52px; padding: 0 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center;
+}
+button.btn:focus-visible, a.btn:focus-visible, input:focus-visible, button.chip:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+button.btn:disabled { opacity: .35; cursor: default; }
+.btn.primaer { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.gruen { background: var(--ok); color: var(--auf-gruen); border-color: var(--ok); }
+.btn.klein { font-size: 16px; min-height: 44px; padding: 0 14px; }
+.kapitelkopf { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Übersicht der Einheit */
+.kapitel { display: grid; gap: 12px; }
+.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
+.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
+.kap a.titel:hover { text-decoration: underline; }
+.kap.bald { opacity: .5; }
+.kap.bald .nr { color: var(--muted); }
+.kap .knopfreihe { justify-content: flex-end; }
+@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Unterkapitel */
+.stationen { display: grid; gap: 12px; }
+.station { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--fg); text-decoration: none; }
+.station:hover, .station:focus-visible { border-color: var(--fg); outline: none; }
+.station strong { font-size: 21px; display: block; }
+.stufen { display: flex; gap: 6px; }
+.stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
+.stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 600px) { .station { grid-template-columns: 1fr; } }
+
+/* Merkwissen */
+.merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.merk ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.schritte-liste { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+.schritte-liste .blk { vertical-align: middle; margin: 2px 0; }
+details.spicken { background: var(--panel2); border-radius: 12px; padding: 12px 14px; }
+details.spicken > summary { cursor: pointer; font-weight: 700; }
+details.spicken[open] > summary { margin-bottom: 12px; }
+details.verstehen > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
+details.verstehen > summary::-webkit-details-marker { display: none; }
+#verstandenBtn { justify-self: start; margin-top: 6px; }
+details.verstehen > summary b { font-size: 21px; }
+details.verstehen > summary b::after { content: " ›"; color: var(--muted); }
+details.verstehen[open] > summary b::after { content: " ⌄"; }
+details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
+.zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+
+/* Aufgabe */
+.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.fortschritt i.jetzt { border-color: var(--fg); }
+.fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
+.fortschritt i.halb { background: var(--gelb); border-color: var(--gelb); }
+.fortschritt i.nein { background: var(--err); border-color: var(--err); }
+.stufenwahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.stufenwahl .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.aufgabentext { font-size: 21px; }
+.felder { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.feld { display: grid; gap: 4px; }
+.feld label { font-size: 17px; font-weight: 700; }
+input.zahl {
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--fg); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; min-height: 54px; padding: 0 14px; width: 100%; font-variant-numeric: tabular-nums;
+}
+input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
+input.zahl.falsch { border-color: var(--err); }
+.feld .loes { font-size: 15px; color: var(--gelb); }
+.tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
+.meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
+.meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
+.loesung { background: var(--panel2); border-radius: 12px; padding: 12px 16px; display: grid; gap: 10px; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; }
+.aktionen .btn { flex: 1 1 160px; }
+.hinweis-klein { font-size: 16px; color: var(--muted); }
+.wahlen { display: flex; flex-wrap: wrap; gap: 10px; }
+.wahlen.spalte { display: grid; }
+.wahlen.spalte .btn { justify-content: flex-start; text-align: left; font-weight: 400; padding: 10px 16px; }
+.btn.wahl.richtig { background: var(--ok); border-color: var(--ok); color: var(--auf-gruen); }
+.btn.wahl.falsch { border-color: var(--err); opacity: .55; }
+.btn.wahl.block-wahl { background: var(--panel2); padding: 10px; justify-content: flex-start; }
+.btn.wahl.block-wahl.richtig { background: var(--panel2); box-shadow: 0 0 0 3px var(--ok); }
+.ablauf { margin: 0; padding-left: 26px; display: grid; gap: 4px; }
+
+/* Ergebnis: kompakt, passt als Screenshot auch auf einen Handybildschirm */
+.ergebnis { background: #f8fafc; color: #0f172a; border-radius: 18px; padding: 16px 18px; display: grid; gap: 12px; width: 100%; max-width: 440px; justify-self: center; }
+.ergebnis .marke { color: #475569; font-size: 13px; }
+.ergebnis h2 { font-size: 26px; }
+.ergebnis .zeit { font-size: 15px; color: #475569; }
+.pruefcode { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 14px; }
+.pruefcode span { font-size: 14px; color: #cbd5e1; }
+.pruefcode b { font-size: 28px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.summe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.summe div { background: #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.2; }
+.summe b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.e-zeilen { display: grid; gap: 0; }
+.e-zeile { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 2px solid #e2e8f0; font-size: 15px; }
+.e-zeile:last-child { border-bottom: 0; }
+.e-zeile .name { flex: 1; font-weight: 700; min-width: 0; }
+.e-stufen { display: flex; gap: 4px; }
+.e-stufe { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #cbd5e1; color: #94a3b8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.e-stufe.fertig { border-color: #16a34a; background: #16a34a; color: #fff; }
+.e-legende { font-size: 13px; color: #475569; }
+/* QR-Overlay */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
+.overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; color: #f3f5f7; }
+.overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
+.overlay .qr svg { width: 100%; height: auto; display: block; }
+
+/* Schaltpläne */
+.plan { display: block; height: auto; max-width: 100%; color: var(--fg); margin: 0 auto; }
+.plan .tippbar { cursor: pointer; }
+.plan .tippbar:focus { outline: none; }
+.plan-box { background: var(--panel2); border-radius: 14px; padding: 10px; display: grid; gap: 8px; justify-items: center; }
+.zitat { margin-top: 10px; background: var(--panel2); border-left: 4px solid var(--akzent); border-radius: 8px; padding: 12px 16px; font-size: 20px; }
+.wahlen.bilder { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.wahlen.bilder .btn { padding: 10px; min-height: 0; flex-direction: column; font-weight: 700; }
+.wahlen.bilder .btn svg { width: 100%; height: auto; max-height: 220px; }
+.btn.wahl.symbol svg { width: 96px; height: 72px; }
+.symbolgross { display: grid; place-items: center; background: var(--panel2); border-radius: 14px; padding: 14px; }
+.symbolgross svg { width: 200px; height: 150px; color: var(--fg); }
+
+/* Begriffe */
+.begriffe { display: grid; gap: 10px; margin: 0; }
+.begriffe > div { display: grid; grid-template-columns: minmax(130px, 210px) 1fr; gap: 4px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--merk-rand); }
+.begriffe > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.begriffe dt { font-weight: 700; }
+.begriffe dd { margin: 0; }
+@media (max-width: 560px) { .begriffe > div { grid-template-columns: 1fr; } }
+.zeichen-tabelle { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.zeichen-tabelle div { background: var(--panel); border-radius: 12px; padding: 8px; display: grid; justify-items: center; gap: 2px; font-size: 15px; text-align: center; }
+.zeichen-tabelle svg { width: 90px; height: 66px; color: var(--fg); }
+
+/* Ausprobieren */
+.labor { display: grid; gap: 14px; }
+.labor .status { font-size: 20px; font-weight: 700; min-height: 1.5em; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chips .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.regler { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.regler b { min-width: 6ch; text-align: center; font-size: 24px; font-variant-numeric: tabular-nums; }
+.regler .name { min-width: 9ch; font-weight: 700; }
+.messwert { font-size: clamp(28px, 6vw, 40px); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.formel { text-align: center; font-size: 20px; }
+.balken { height: 18px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.balken i { display: block; height: 100%; background: var(--gelb); border-radius: 9px; transition: width .2s; }
+table.tabelle { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 19px; }
+table.tabelle th, table.tabelle td { border: 2px solid var(--line); padding: 6px 14px; text-align: center; }
+table.tabelle th { background: var(--panel2); }
+.tabellen { display: flex; gap: 16px; flex-wrap: wrap; }
+.tabellen figure { margin: 0; display: grid; gap: 6px; }
+.tabellen figcaption { font-weight: 700; }
+.drahtbild { display: grid; gap: 10px; }
+.drahtbild svg { width: 100%; max-width: 420px; height: auto; }
+.oben-link { justify-self: start; }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../" aria-label="Zurück zu den Lerneinheiten">‹ Lerneinheiten</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
+<main id="app"></main>
+<div class="overlay" id="qrOverlay" hidden>
+  <div class="inhalt">
+    <h2 id="qrTitel"></h2>
+    <div class="qr" id="qrBild"></div>
+    <div class="url" id="qrUrl"></div>
+    <div class="knopfreihe" style="justify-content:center">
+      <button class="btn primaer" type="button" id="qrKopieren">Link kopieren</button>
+      <button class="btn" type="button" id="qrSenden" hidden>Senden …</button>
+      <button class="btn" type="button" id="qrZu">Schließen</button>
+    </div>
+  </div>
+</div>
+<script src="../../gemeinsam/qrcode.js"></script>
+<script>
+'use strict';
+// ---------- Hilfen ----------
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ziehe = (arr, n) => shuffle(arr).slice(0, n);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function parseZahl(s) { const t = String(s).trim().replace(/\s/g, '').replace(',', '.'); if (!/^-?\d*(\.\d+)?$/.test(t) || t === '' || t === '.') return null; return parseFloat(t); }
+const gleich = (a, b) => a !== null && Math.abs(a - b) < 1e-6;
+// Zahl deutsch schreiben: höchstens d Nachkommastellen, ohne überflüssige Nullen
+const fmt = (x, d = 3) => String(Math.round(x * 10 ** d) / 10 ** d).replace('.', ',');
+const Gross = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// =====================================================================
+// ---------- Schaltpläne zeichnen ----------
+// Ein Stromkreis ist eine „Leiter“: links die Batterie, oben eine Reihe von Bauteilen (top),
+// rechts ein oder mehrere senkrechte Zweige (zweige) zwischen oberer und unterer Leitung.
+// Ein Zweig ohne Bauteil ist ein blanker Draht. Ein Zweig allein = einfacher Stromkreis.
+// Bauteile: lampe {nr, kaputt}, schalter {zu, nr}, luecke, stoff {k, leiter}, motor, widerstand {nr}, A, V
+const L = (nr, o = {}) => ({ t: 'lampe', nr, ...o });
+const S = (zu, nr) => ({ t: 'schalter', zu, nr });
+const D = 76;
+const alleTeile = (c) => [...c.top, ...c.zweige.flat()];
+
+// Welche Lampen leuchten? Gibt die leuchtenden Lampen (mit Helligkeit) zurück.
+function strom(c) {
+  const leitet = (e) => !((e.t === 'schalter' && !e.zu) || e.t === 'luecke' || (e.t === 'stoff' && !e.leiter) || e.t === 'V' || (e.t === 'lampe' && e.kaputt));
+  const last = (e) => e.t === 'lampe' || e.t === 'motor' || e.t === 'widerstand';
+  const an = new Map();
+  const topOk = c.top.every(leitet);
+  const zu = c.zweige.map((z) => z.every(leitet));
+  const topLasten = c.top.filter(last).length;
+  if (!topOk) return { an, fliesst: false, kurz: false };
+  const kurzZweig = c.zweige.some((z, i) => zu[i] && !z.some(last));
+  if (kurzZweig) {
+    c.top.forEach((e) => { if (e.t === 'lampe') an.set(e, 1 / topLasten); });
+    return { an, fliesst: true, kurz: !topLasten, kurzZweig: true };
+  }
+  if (!zu.some(Boolean)) return { an, fliesst: false, kurz: false };
+  const zweigLasten = Math.max(...c.zweige.map((z, i) => (zu[i] ? z.filter(last).length : 0)));
+  c.top.forEach((e) => { if (e.t === 'lampe') an.set(e, 1 / (topLasten + zweigLasten)); });
+  c.zweige.forEach((z, i) => { if (zu[i]) { const n = topLasten + z.filter(last).length; z.forEach((e) => { if (e.t === 'lampe') an.set(e, 1 / n); }); } });
+  return { an, fliesst: true, kurz: false };
+}
+
+// Ein Bauteil, waagerecht um (0|0) gezeichnet, von -30 bis 30. rot = 90 bei senkrechten Zweigen.
+function bauteilSvg(e, rot, hell) {
+  const txt = (s, size = 17) => `<text x="0" y="${size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="700" fill="currentColor" stroke="none"${rot ? ` transform="rotate(${-rot})"` : ''}>${s}</text>`;
+  const treffer = '<rect x="-32" y="-28" width="64" height="56" fill="transparent" stroke="none"/>';
+  switch (e.t) {
+    case 'lampe': {
+      const g = hell ? `<circle r="${17 + 12 * hell}" fill="#facc15" opacity="${(0.2 + 0.35 * hell).toFixed(2)}" stroke="none"/>` : '';
+      const fuell = hell ? `fill="#fde047"` : 'fill="none"';
+      const kreuz = hell ? 'stroke="#713f12"' : '';
+      if (e.kaputt) return `${treffer}<path d="M-30 0H-15M15 0H30"/><circle r="15" fill="none" stroke-dasharray="5 5" opacity=".6"/><path d="M-6 -6L6 6M-6 6L6 -6" stroke="#ef4444" stroke-width="3.5"/>`;
+      return `${treffer}<path d="M-30 0H-15M15 0H30"/>${g}<circle r="15" ${fuell}/><path d="M-10.6 -10.6L10.6 10.6M-10.6 10.6L10.6 -10.6" ${kreuz}/>`;
+    }
+    case 'schalter':
+      return `${treffer}<path d="M-30 0H-18M18 0H30"/><circle cx="-18" r="3.8" fill="currentColor"/><circle cx="18" r="3.8" fill="currentColor"/><path d="M-18 0L${e.zu ? '18 0' : '14 -18'}"/>`;
+    case 'luecke':
+      return '<path d="M-30 0H-9M9 0H30"/><circle cx="-9" r="2.5" fill="currentColor"/><circle cx="9" r="2.5" fill="currentColor"/>';
+    case 'stoff':
+      return `<path d="M-38 0H-34M34 0H38"/><rect x="-34" y="-13" width="68" height="26" rx="6" fill="var(--panel)"/>${txt(esc(e.k), 13)}`;
+    case 'motor': return `<path d="M-30 0H-15M15 0H30"/><circle r="15" fill="none"/>${txt('M')}`;
+    case 'widerstand': return '<path d="M-30 0H-20M20 0H30"/><rect x="-20" y="-8" width="40" height="16" fill="none"/>';
+    case 'A': case 'V': return `<path d="M-30 0H-15M15 0H30"/><circle r="15" fill="none"/>${txt(e.t)}`;
+    default: return '<path d="M-30 0H30"/>';
+  }
+}
+const batterieSvg = (x, y) => `<path d="M${x - 22} ${y - 6}H${x + 22}"/><path d="M${x - 11} ${y + 6}H${x + 11}" stroke-width="8" stroke-linecap="butt"/>
+  <text x="${x - 30}" y="${y - 10}" font-size="18" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">+</text><text x="${x - 30}" y="${y + 22}" font-size="20" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">−</text>`;
+
+// opt: licht (Lampen leuchten zeigen), tipp (Funktion: Bauteil antippbar?), markiert (Set mit Bauteilen), hell (Map Bauteil→Helligkeit)
+function plan(c, opt = {}) {
+  const licht = opt.hell || (opt.licht ? strom(c).an : new Map());
+  const y0 = 36; const maxN = Math.max(1, ...c.zweige.map((z) => z.length));
+  const y1 = y0 + Math.max(150, (maxN + 1) * D - 10);
+  const xb = 44; let x = xb;
+  const breit = (e) => (e.t === 'stoff' ? 38 : 30);
+  const tx = c.top.map((e, i) => (x += (i === 0 ? 70 : D) + (e.t === 'stoff' ? 10 : 0) + (i > 0 && c.top[i - 1].t === 'stoff' ? 10 : 0)));
+  const zx = c.zweige.map((_, i) => (x += i === 0 ? (c.top.length ? D + (c.top[c.top.length - 1].t === 'stoff' ? 10 : 0) : D + 26) : 100));
+  const xr = zx[zx.length - 1];
+  const W = xr + 54, H = y1 + 22, cy = (y0 + y1) / 2;
+  let d = '';
+  const segH = (a, b, y) => (b - a > 0.5 ? `M${a} ${y}H${b}` : '');
+  const segV = (a, b, xx) => (b - a > 0.5 ? `M${xx} ${a}V${b}` : '');
+  let px = xb;
+  c.top.forEach((e, i) => { d += segH(px, tx[i] - breit(e), y0); px = tx[i] + breit(e); });
+  d += segH(px, xr, y0) + segH(xb, xr, y1) + segV(y0, cy - 6, xb) + segV(cy + 6, y1, xb);
+  const zys = c.zweige.map((z) => z.map((_, k) => y0 + (y1 - y0) * (k + 1) / (z.length + 1)));
+  c.zweige.forEach((z, i) => { let py = y0; zys[i].forEach((yy) => { d += segV(py, yy - 30, zx[i]); py = yy + 30; }); d += segV(py, y1, zx[i]); });
+  let s = `<path d="${d}"/>` + batterieSvg(xb, cy);
+  if (c.u) s += `<text x="${xb + 28}" y="${cy + 6}" font-size="16" font-weight="700" fill="currentColor" stroke="none">${c.u}</text>`;
+  zx.slice(0, -1).forEach((xx) => { s += `<circle cx="${xx}" cy="${y0}" r="5.5" fill="currentColor" stroke="none"/><circle cx="${xx}" cy="${y1}" r="5.5" fill="currentColor" stroke="none"/>`; });
+  const teil = (e, id, cx, cyy, rot) => {
+    const tipp = opt.tipp && opt.tipp(e);
+    const mark = opt.markiert && opt.markiert.has(e) ? `<circle r="25" fill="none" stroke="var(--akzent)" stroke-width="4" stroke-dasharray="7 5"/>` : '';
+    let h = `<g transform="translate(${cx} ${cyy})${rot ? ` rotate(${rot})` : ''}" data-el="${id}"${tipp ? ' class="tippbar" role="button" tabindex="0"' : ''}>${mark}${bauteilSvg(e, rot, licht.get(e))}</g>`;
+    const label = e.nr ? e.nr + (e.kaputt ? ' (kaputt)' : '') : '';
+    if (label) h += rot ? `<text x="${cx + 26}" y="${cyy + 6}" font-size="16" font-weight="700" fill="currentColor" stroke="none">${label}</text>`
+      : `<text x="${cx}" y="${cyy - 22}" font-size="16" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">${label}</text>`;
+    return h;
+  };
+  c.top.forEach((e, i) => { s += teil(e, 't' + i, tx[i], y0, 0); });
+  c.zweige.forEach((z, i) => z.forEach((e, k) => { s += teil(e, `z${i}-${k}`, zx[i], zys[i][k], 90); }));
+  const max = opt.max || 1.45;
+  return `<svg class="plan" viewBox="0 0 ${W} ${H}" style="width:${Math.round(W * max)}px" role="img" aria-label="${esc(opt.alt || 'Schaltplan')}"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${s}</g></svg>`;
+}
+function teilVon(c, id) {
+  if (id[0] === 't') return c.top[+id.slice(1)];
+  const [i, k] = id.slice(1).split('-').map(Number); return c.zweige[i][k];
+}
+// Antippbare Bauteile in einem Schaltplan: el = Container, bei jedem Tipp wird neu gezeichnet
+function planMontieren(el, c, opt, beimTipp) {
+  const zeichnen = () => {
+    el.innerHTML = plan(c, opt);
+    el.querySelectorAll('.tippbar').forEach((g) => {
+      const los = (ev) => { ev.preventDefault(); beimTipp(teilVon(c, g.dataset.el)); zeichnen(); };
+      g.addEventListener('click', los);
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') los(ev); });
+    });
+  };
+  zeichnen();
+  return zeichnen;
+}
+
+// Einzelne Schaltzeichen (für Teil 1)
+const SYMBOLE = {
+  batterie: { name: 'Batterie', lang: 'Batterie (Stromquelle)', svg: '<path d="M-36 0H-6M6 0H36"/><path d="M-6 -22V22"/><path d="M6 -11V11" stroke-width="8" stroke-linecap="butt"/>' },
+  lampe: { name: 'Lampe', lang: 'Lampe', svg: bauteilSvg({ t: 'lampe' }) },
+  offen: { name: 'Schalter, offen', lang: 'Schalter (offen)', svg: bauteilSvg({ t: 'schalter', zu: false }) },
+  zu: { name: 'Schalter, geschlossen', lang: 'Schalter (geschlossen)', svg: bauteilSvg({ t: 'schalter', zu: true }) },
+  motor: { name: 'Motor', lang: 'Motor', svg: bauteilSvg({ t: 'motor' }) },
+  widerstand: { name: 'Widerstand', lang: 'Widerstand', svg: bauteilSvg({ t: 'widerstand' }) },
+  A: { name: 'Amperemeter', lang: 'Amperemeter (misst die Stromstärke)', svg: bauteilSvg({ t: 'A' }) },
+  V: { name: 'Voltmeter', lang: 'Voltmeter (misst die Spannung)', svg: bauteilSvg({ t: 'V' }) },
+  knoten: { name: 'Verzweigung', lang: 'Verzweigung (Knoten)', svg: '<path d="M-36 0H36M0 0V30"/><circle r="5.5" fill="currentColor" stroke="none"/>' }
+};
+const symbolSvg = (id) => `<svg viewBox="-44 -32 88 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${SYMBOLE[id].svg}</g></svg>`;
+
+// =====================================================================
+// ---------- Begriffe abfragen (für jeden Teil gleich gebaut) ----------
+// B: [{ b: Begriff, d: [mehrere Erklärungen], nicht: [Begriffe, die zu ähnlich sind] }]
+function begriffeStation(B, WAHR, FALSCH) {
+  const passtNicht = (e, x) => x !== e && !(e.nicht || []).includes(x.b) && !(x.nicht || []).includes(e.b);
+  return (stufe) => {
+    if (stufe === 'leicht') {
+      const e = pick(B); const andere = ziehe(B.filter((x) => passtNicht(e, x)), 2);
+      return { art: 'auswahl', typ: 'b-' + e.b,
+        text: `${pick(['Welcher Begriff passt zu dieser Erklärung?', 'Wie heißt der Fachbegriff?', 'Welches Wort ist hier gemeint?'])}<div class="zitat">${pick(e.d)}</div>`,
+        optionen: shuffle([e, ...andere].map((x) => ({ html: esc(x.b), ok: x === e }))),
+        tipps: [`Lies jedes Wort und überlege, was es bedeutet. Passt es zur Erklärung?`, `Es ist nicht „${esc(andere[0].b)}“.`],
+        loesung: `<b>${esc(e.b)}</b>: ${e.d[0]}` };
+    }
+    if (stufe === 'mittel') {
+      const e = pick(B); const andere = ziehe(B.filter((x) => passtNicht(e, x)), 3);
+      return { art: 'auswahl', spalte: true, typ: 'd-' + e.b,
+        text: pick([`Was bedeutet <b>${esc(e.b)}</b>?`, `Welche Erklärung passt zu <b>${esc(e.b)}</b>?`, `Was ist mit <b>${esc(e.b)}</b> gemeint?`]),
+        optionen: shuffle([{ html: pick(e.d), ok: true }, ...andere.map((x) => ({ html: pick(x.d), ok: false }))]),
+        tipps: [`Lies die Erklärungen genau. Welche gehört zu einem anderen Begriff?`, `Diese Erklärung gehört zu „${esc(andere[0].b)}“, nicht zu „${esc(e.b)}“: ${pick(andere[0].d)}`],
+        loesung: `<b>${esc(e.b)}</b>: ${e.d.join(' ')}` };
+    }
+    const nicht = Math.random() < 0.5;
+    const opt = (liste, ok) => liste.map((t) => ({ html: esc(t), ok }));
+    const w = ziehe(WAHR, nicht ? 3 : 1), f = ziehe(FALSCH, nicht ? 1 : 3);
+    return { art: 'auswahl', spalte: true,
+      text: nicht ? pick(['Welche Aussage stimmt <b>nicht</b>?', 'Eine Aussage ist falsch. Welche?', 'Welcher Satz ist <b>falsch</b>?']) : pick(['Welche Aussage stimmt?', 'Welcher Satz ist richtig?', 'Nur eine Aussage stimmt. Welche?']),
+      optionen: shuffle(nicht ? [...opt(w, false), ...opt(f, true)] : [...opt(w, true), ...opt(f, false)]),
+      tipps: ['Lies jeden Satz einzeln und frag dich: Stimmt das immer?', 'Schau im Kasten „Kurz erklärt“ nach, wenn du unsicher bist.'],
+      loesung: nicht ? `Falsch ist: „${esc(f[0])}“` : `Richtig ist: „${esc(w[0])}“` };
+  };
+}
+
+// =====================================================================
+// ---------- Teil 1: Der einfache Stromkreis ----------
+const STOFFE_LEITER = [
+  { n: 'einen Eisennagel', k: 'Nagel', m: 'Eisen' }, { n: 'ein Stück Kupferdraht', d: 'Kupferdraht', k: 'Kupfer', m: 'Kupfer' }, { n: 'einen Streifen Alufolie', d: 'Alufolie', k: 'Alufolie', m: 'Aluminium' },
+  { n: 'eine Büroklammer', k: 'Klammer', m: 'Metall' }, { n: 'eine Münze', k: 'Münze', m: 'Metall' }, { n: 'einen Schlüssel', k: 'Schlüssel', m: 'Metall' }, { n: 'einen Metalllöffel', k: 'Löffel', m: 'Metall' }];
+const STOFFE_LEITER_SCHWER = [{ n: 'eine Bleistiftmine', k: 'Mine', m: 'Graphit' }, { n: 'einen Becher Salzwasser', d: 'Salzwasser', k: 'Salzwasser', m: 'Salzwasser' }];
+const STOFFE_ISO = [
+  { n: 'einen Holzstab', k: 'Holz', m: 'Holz' }, { n: 'einen Radiergummi', k: 'Radierer', m: 'Gummi' }, { n: 'ein Plastiklineal', k: 'Lineal', m: 'Kunststoff' },
+  { n: 'ein Gummiband', k: 'Gummiband', m: 'Gummi' }, { n: 'einen Streifen Papier', d: 'Papierstreifen', k: 'Papier', m: 'Papier' }, { n: 'einen Glasstab', k: 'Glas', m: 'Glas' },
+  { n: 'einen Wollfaden', k: 'Wolle', m: 'Wolle' }, { n: 'einen Korken', k: 'Korken', m: 'Kork' }];
+const dingName = (s) => s.d || Gross(s.n.replace(/^\S+ /, ''));
+// Bauteile in fester Reihenfolge zufällig auf „oben“ und „rechts“ verteilen (mindestens eins rechts)
+function einfacherKreis(teile) { const k = rnd(0, teile.length - 1); return { top: teile.slice(0, k), zweige: [teile.slice(k)] }; }
+
+const SATZ = {
+  jaZu: ['Ja, der Stromkreis ist geschlossen.', 'Ja, der Strom hat einen geschlossenen Weg.', 'Ja, nichts unterbricht den Stromkreis.'],
+  neinOffen: ['Nein, der Schalter ist offen.', 'Nein, der offene Schalter unterbricht den Stromkreis.', 'Nein, weil der Schalter nicht geschlossen ist.'],
+  neinLuecke: ['Nein, die Leitung ist unterbrochen.', 'Nein, in der Leitung ist eine Lücke.', 'Nein, das Kabel hat eine Unterbrechung.'],
+  neinIso: (m) => [`Nein, ${m} leitet den Strom nicht.`, `Nein, ${m} ist ein Isolator.`, `Nein, durch ${m} kann kein Strom fließen.`],
+  jaLeiter: (m) => [`Ja, ${m} leitet den Strom.`, `Ja, ${m} ist ein Leiter.`, `Ja, der Strom kann durch ${m} fließen.`],
+  neinKurz: ['Nein, der Strom fließt an der Lampe vorbei.', 'Nein, es gibt einen Kurzschluss.', 'Nein, der Strom nimmt den Weg ohne Lampe.'],
+  jaUmweg: ['Ja, der offene Schalter sperrt den Umweg.', 'Ja, der Weg an der Lampe vorbei ist unterbrochen.', 'Ja, der Strom muss durch die Lampe fließen.'],
+  jaKurz: ['Ja, der Strom fließt durch beide Wege.', 'Ja, der zweite Weg hilft der Lampe.', 'Ja, mit mehr Leitungen leuchtet sie heller.'],
+  batterie: ['Nein, die Batterie ist falsch herum eingebaut.', 'Nein, eine Lampe braucht zwei Batterien.', 'Nein, die Batterie ist zu weit weg.']
+};
+function neuLeuchtet(stufe) {
+  const F = { leicht: ['zu', 'offen', 'luecke', 'leiter', 'iso'], mittel: ['zu', 'offen', 'luecke', 'leiter', 'iso', 'zwei'], schwer: ['kurzDraht', 'kurzSchZu', 'kurzSchOffen', 'iso', 'leiter', 'zwei'] };
+  const fall = pick(F[stufe]);
+  let c, st = null, richtig, falsch;
+  const P = (x) => pick(typeof x === 'function' ? x(st.m) : x);
+  if (fall === 'zu' || fall === 'offen') c = einfacherKreis(shuffle([S(fall === 'zu'), L()]));
+  else if (fall === 'luecke') c = einfacherKreis(shuffle([S(true), L(), { t: 'luecke' }]));
+  else if (fall === 'zwei') c = einfacherKreis(shuffle([S(Math.random() < 0.5), L(), L()]));
+  else if (fall === 'leiter' || fall === 'iso') {
+    st = fall === 'leiter' ? pick(stufe === 'schwer' ? [...STOFFE_LEITER_SCHWER, ...STOFFE_LEITER_SCHWER, ...STOFFE_LEITER] : STOFFE_LEITER) : pick(STOFFE_ISO);
+    c = { top: shuffle([S(true), { t: 'stoff', k: st.k, leiter: fall === 'leiter' }]), zweige: [[L()]] };
+  } else if (fall === 'kurzDraht') c = { top: [S(true)], zweige: [[L()], []] };
+  else c = { top: [], zweige: shuffle([[L()], [S(fall === 'kurzSchZu')]]) };
+  const an = strom(c).an.size > 0;
+  const offen = alleTeile(c).some((e) => e.t === 'schalter' && !e.zu);
+  if (fall === 'zu' || (fall === 'zwei' && an)) { richtig = SATZ.jaZu; falsch = [SATZ.neinOffen, SATZ.neinLuecke, SATZ.batterie]; }
+  else if (fall === 'offen' || fall === 'zwei') { richtig = SATZ.neinOffen; falsch = [SATZ.jaZu, SATZ.neinLuecke, SATZ.batterie]; }
+  else if (fall === 'luecke') { richtig = SATZ.neinLuecke; falsch = [SATZ.jaZu, SATZ.neinOffen, SATZ.batterie]; }
+  else if (fall === 'leiter') { richtig = SATZ.jaLeiter; falsch = [SATZ.neinIso, SATZ.neinOffen, SATZ.neinLuecke]; }
+  else if (fall === 'iso') { richtig = SATZ.neinIso; falsch = [SATZ.jaLeiter, SATZ.neinOffen, SATZ.neinLuecke]; }
+  else if (fall === 'kurzDraht' || fall === 'kurzSchZu') { richtig = SATZ.neinKurz; falsch = [SATZ.jaKurz, SATZ.jaZu, fall === 'kurzSchZu' ? SATZ.neinOffen : SATZ.neinLuecke]; }
+  else { richtig = SATZ.jaUmweg; falsch = [SATZ.neinOffen, SATZ.neinKurz, SATZ.neinLuecke]; }
+  const dasDing = st ? `${Gross(st.n)} steckt im Stromkreis. ` : '';
+  const frage = pick(['Leuchtet die Lampe?', 'Leuchtet das Lämpchen?', 'Geht die Lampe an?']);
+  const optionen = stufe === 'leicht'
+    ? shuffle([{ html: pick(['Ja, sie leuchtet.', 'Ja.', 'Ja, die Lampe geht an.']), ok: an }, { html: pick(['Nein, sie leuchtet nicht.', 'Nein.', 'Nein, die Lampe bleibt aus.']), ok: !an }])
+    : shuffle([{ html: P(richtig), ok: true }, ...falsch.map((f) => ({ html: P(f), ok: false }))]);
+  const tipp2 = {
+    zu: 'Ist irgendwo ein Schalter offen oder eine Lücke? Wenn nicht, ist der Stromkreis geschlossen.', zwei: 'Schau dir den Schalter an: Ist er offen oder geschlossen?',
+    offen: 'Schau dir den Schalter an: Ist er offen oder geschlossen?', luecke: 'Ist die Leitung überall verbunden?',
+    leiter: st && `Leitet ${st.m} den Strom? Metalle leiten, aber auch Graphit und Salzwasser.`, iso: st && `Leitet ${st.m} den Strom? Holz, Kunststoff, Gummi, Glas und Papier leiten nicht.`,
+    kurzDraht: 'Gibt es einen Weg, auf dem der Strom an der Lampe vorbeikommt? Den nimmt er fast ganz.', kurzSchZu: 'Ein geschlossener Schalter ist wie ein Stück Draht. Gibt es damit einen Weg an der Lampe vorbei?',
+    kurzSchOffen: 'Durch einen offenen Schalter fließt kein Strom. Welcher Weg bleibt dann noch?'
+  }[fall];
+  const erkl = {
+    zu: 'Der Stromkreis ist geschlossen. Der Strom fließt von einem Pol der Batterie durch die Lampe zum anderen Pol.',
+    zwei: an ? 'Der Schalter ist geschlossen, der Stromkreis hat keine Lücke. Beide Lampen leuchten.' : 'Der Schalter ist offen. Der Stromkreis ist unterbrochen, keine Lampe leuchtet.',
+    offen: 'Der Schalter ist offen. Der Stromkreis ist unterbrochen, also fließt kein Strom.',
+    luecke: 'Die Leitung hat eine Lücke. Der Stromkreis ist offen, also fließt kein Strom.',
+    leiter: st && `${Gross(st.m)} ist ein <b>Leiter</b>. Der Stromkreis ist geschlossen und die Lampe leuchtet.`,
+    iso: st && `${Gross(st.m)} ist ein <b>Isolator</b>. Er unterbricht den Stromkreis wie ein offener Schalter.`,
+    kurzDraht: 'Der Draht rechts ist ein Weg ohne Lampe. Der Strom fließt fast nur dort entlang: ein <b>Kurzschluss</b>. Die Lampe bleibt dunkel, Batterie und Draht werden heiß.',
+    kurzSchZu: 'Der geschlossene Schalter überbrückt die Lampe. Der Strom fließt durch den Schalter an der Lampe vorbei: ein <b>Kurzschluss</b>.',
+    kurzSchOffen: 'Der offene Schalter sperrt den Weg an der Lampe vorbei. Der Strom muss durch die Lampe, sie leuchtet. Wird der Schalter geschlossen, gibt es einen Kurzschluss.'
+  }[fall];
+  return { art: 'auswahl', spalte: stufe !== 'leicht', typ: fall + (offen ? 'o' : ''),
+    text: dasDing + frage, darst: `<div class="plan-box">${plan(c, { alt: 'Schaltplan der Aufgabe' })}</div>`,
+    optionen, tipps: ['Fahre mit dem Finger von einem Pol der Batterie durch alle Bauteile zum anderen Pol. Kommst du ohne Unterbrechung durch?', tipp2],
+    loesung: erkl, loesungBild: `<div class="plan-box">${plan(c, { licht: true, max: 1.1, alt: 'Schaltplan mit Lösung' })}</div>` };
+}
+
+function neuSymbole(stufe) {
+  const pool = { leicht: ['batterie', 'lampe', 'offen', 'motor'], mittel: ['batterie', 'lampe', 'offen', 'motor', 'widerstand', 'A', 'V'], schwer: Object.keys(SYMBOLE) }[stufe];
+  const id = pick(pool);
+  const andere = ziehe(pool.filter((x) => x !== id && !(stufe !== 'schwer' && ['offen', 'zu'].includes(x) && ['offen', 'zu'].includes(id))), 3);
+  const tipp1 = { batterie: 'Ein langer und ein kurzer, dicker Strich: der lange ist der Pluspol.', lampe: 'Ein Kreis mit einem Kreuz darin, wie ein leuchtender Glühdraht.', offen: 'Der Hebel steht schräg, er berührt den zweiten Punkt nicht.', zu: 'Der Hebel liegt auf beiden Punkten, der Weg ist verbunden.',
+    motor: 'Ein Kreis mit dem Buchstaben M.', widerstand: 'Ein schmales Rechteck in der Leitung.', A: 'A steht für Ampere, die Einheit der Stromstärke.', V: 'V steht für Volt, die Einheit der Spannung.', knoten: 'Ein dicker Punkt: Hier teilt sich die Leitung.' }[id];
+  if (stufe === 'leicht' || (stufe === 'schwer' && Math.random() < 0.5)) {
+    return { art: 'auswahl', typ: 'n-' + id, text: pick(['Welches Bauteil zeigt dieses Schaltzeichen?', 'Was bedeutet dieses Zeichen im Schaltplan?', 'Wofür steht dieses Schaltzeichen?']),
+      darst: `<div class="symbolgross">${symbolSvg(id)}</div>`, spalte: stufe === 'schwer',
+      optionen: shuffle([id, ...andere.slice(0, stufe === 'leicht' ? 2 : 3)].map((x) => ({ html: esc(stufe === 'schwer' ? SYMBOLE[x].lang : SYMBOLE[x].name), ok: x === id }))),
+      tipps: [tipp1, `Es ist nicht „${esc(SYMBOLE[andere[0]].name)}“.`], loesung: `Das Zeichen steht für: <b>${esc(SYMBOLE[id].lang)}</b>.` };
+  }
+  return { art: 'auswahl', typ: 's-' + id, text: pick([`Welches Schaltzeichen gehört zu <b>${esc(SYMBOLE[id].lang)}</b>?`, `Tippe auf das Zeichen für <b>${esc(SYMBOLE[id].lang)}</b>.`, `Wie zeichnet man <b>${esc(SYMBOLE[id].lang)}</b> im Schaltplan?`]),
+    symbole: true, optionen: shuffle([id, ...andere].map((x) => ({ html: symbolSvg(x), ok: x === id, name: SYMBOLE[x].name }))),
+    tipps: [tipp1, `Das Zeichen für „${esc(SYMBOLE[andere[0]].name)}“ ist es nicht.`], loesung: `So sieht das Zeichen für <b>${esc(SYMBOLE[id].lang)}</b> aus:<div class="symbolgross" style="margin-top:8px">${symbolSvg(id)}</div>` };
+}
+
+const LEITER_SZENEN = [
+  { typ: 'kabel', text: 'Ein Kabel ist innen aus Kupfer und außen aus Kunststoff. Warum?',
+    ok: ['Innen leitet das Kupfer den Strom, außen schützt der Kunststoff als Isolator.', 'Das Kupfer leitet den Strom, der Kunststoff verhindert, dass man einen Schlag bekommt.', 'Kupfer ist ein Leiter, Kunststoff ein Isolator: Der Strom bleibt im Kabel.'],
+    nein: ['Der Kunststoff leitet den Strom, das Kupfer schützt ihn.', 'Kupfer und Kunststoff leiten beide gleich gut.', 'Der Kunststoff macht das Kabel nur bunt und schön.', 'Der Kunststoff macht den Strom schneller.'],
+    tipp: 'Welcher der beiden Stoffe ist ein Leiter, welcher ein Isolator?', loesung: 'Kupfer ist ein guter <b>Leiter</b>, Kunststoff ein <b>Isolator</b>. Die Hülle schützt uns vor dem Strom.' },
+  { typ: 'griff', text: 'Werkzeug für Elektriker hat Griffe aus Kunststoff oder Gummi. Warum?',
+    ok: ['Kunststoff und Gummi sind Isolatoren und schützen die Hand vor Strom.', 'Durch den Griff kann kein Strom in die Hand fließen.', 'Der Griff isoliert, damit der Elektriker keinen Schlag bekommt.'],
+    nein: ['Kunststoff und Gummi leiten den Strom besonders gut.', 'Damit das Werkzeug mehr Strom leitet.', 'Gummi macht den Strom schwächer, aber leitet ihn weiter.', 'Nur damit das Werkzeug leichter ist.'],
+    tipp: 'Sind Kunststoff und Gummi Leiter oder Isolatoren?', loesung: 'Kunststoff und Gummi sind <b>Isolatoren</b>. Der Griff verhindert, dass Strom durch die Hand fließt.' },
+  { typ: 'mensch', text: 'Warum darf man nie mit einem Nagel oder einer Schere in eine Steckdose fassen?',
+    ok: ['Metall leitet, und auch der Körper leitet den Strom. Das ist lebensgefährlich.', 'Der Strom kann durch das Metall und durch den Körper fließen.', 'Metall und menschlicher Körper sind Leiter, der Strom fließt durch dich.'],
+    nein: ['Metall ist ein Isolator, deshalb passiert nichts.', 'Der Körper leitet keinen Strom, nur die Steckdose wird kaputt.', 'Nur nasse Nägel leiten Strom.', 'Weil der Strom sonst die Steckdose verlässt und weg ist.'],
+    tipp: 'Leitet Metall? Und leitet der menschliche Körper?', loesung: 'Metall ist ein <b>Leiter</b>, und auch der <b>menschliche Körper</b> leitet. Der Strom aus der Steckdose (230 V) kann tödlich sein.' },
+  { typ: 'graphit', text: 'Du klemmst eine Bleistiftmine in den Stromkreis. Die Lampe leuchtet schwach. Was zeigt das?',
+    ok: ['Graphit leitet den Strom, obwohl es kein Metall ist.', 'Die Mine aus Graphit ist ein Leiter.', 'Auch Graphit gehört zu den Leitern.'],
+    nein: ['Graphit ist ein Isolator.', 'Nur Holz um die Mine herum leitet.', 'Nur Metalle können Strom leiten, die Lampe ist kaputt.', 'Die Mine erzeugt selbst Strom.'],
+    tipp: 'Die Lampe leuchtet. Fließt also Strom durch die Mine?', loesung: 'Bleistiftminen sind aus <b>Graphit</b>. Graphit ist kein Metall, aber ein <b>Leiter</b>.' },
+  { typ: 'salz', text: 'Zwei Drähte stecken in einem Becher mit Salzwasser. Die Lampe im Stromkreis leuchtet. Was heißt das?',
+    ok: ['Salzwasser leitet den elektrischen Strom.', 'Salzwasser ist ein Leiter.', 'Der Strom fließt durch das Salzwasser.'],
+    nein: ['Salzwasser ist ein Isolator.', 'Der Strom springt durch die Luft über das Wasser.', 'Wasser leitet nie Strom.', 'Das Salz erzeugt den Strom für die Lampe.'],
+    tipp: 'Die Lampe leuchtet nur, wenn der Stromkreis geschlossen ist.', loesung: '<b>Salzwasser</b> ist ein Leiter. Deshalb sind Wasser und Strom zusammen gefährlich.' },
+  { typ: 'luft', text: 'Warum fließt bei einem offenen Schalter kein Strom?',
+    ok: ['Zwischen den Kontakten ist Luft, und Luft ist ein Isolator.', 'Die Luft im Spalt leitet den Strom nicht.', 'Der Spalt mit Luft unterbricht den Stromkreis.'],
+    nein: ['Der Strom ist im Schalter gespeichert.', 'Luft ist ein sehr guter Leiter.', 'Der Schalter verbraucht den ganzen Strom.', 'Der Strom fließt dann rückwärts.'],
+    tipp: 'Was ist zwischen den beiden Kontakten, wenn der Schalter offen ist?', loesung: 'Im offenen Schalter ist ein Spalt mit <b>Luft</b>. Luft ist ein <b>Isolator</b>.' }
+];
+function neuLeiter(stufe) {
+  if (stufe === 'leicht') {
+    const leiter = Math.random() < 0.5; const st = pick(leiter ? STOFFE_LEITER : STOFFE_ISO);
+    return { art: 'auswahl', typ: st.k, text: `${pick(['Du testest', 'Du klemmst', 'Du baust'])} ${st.n} in den Stromkreis. Leuchtet die Lampe?`,
+      darst: `<div class="plan-box">${plan({ top: [S(true), { t: 'stoff', k: st.k, leiter }], zweige: [[L()]] })}</div>`,
+      optionen: shuffle([{ html: pick([`Ja, ${st.m} ist ein Leiter.`, `Ja, ${st.m} leitet den Strom.`]), ok: leiter }, { html: pick([`Nein, ${st.m} ist ein Isolator.`, `Nein, ${st.m} leitet keinen Strom.`]), ok: !leiter }]),
+      tipps: ['Metalle leiten den Strom. Holz, Kunststoff, Gummi, Glas und Papier nicht.', `${dingName(st)} ist aus ${st.m}.`],
+      loesung: `${Gross(st.m)} ist ein <b>${leiter ? 'Leiter' : 'Isolator'}</b>. Die Lampe ${leiter ? 'leuchtet' : 'bleibt aus'}.`,
+      loesungBild: `<div class="plan-box">${plan({ top: [S(true), { t: 'stoff', k: st.k, leiter }], zweige: [[L()]] }, { licht: true, max: 1.1 })}</div>` };
+  }
+  if (stufe === 'mittel') {
+    const nicht = Math.random() < 0.5;
+    const eins = pick(nicht ? STOFFE_ISO : STOFFE_LEITER); const rest = ziehe(nicht ? STOFFE_LEITER : STOFFE_ISO, 3);
+    const ding = dingName;
+    return { art: 'auswahl', typ: eins.k,
+      text: nicht ? pick(['Welcher Gegenstand leitet den Strom <b>nicht</b>?', 'Welches Ding ist ein Isolator?', 'Mit welchem Gegenstand bleibt die Lampe aus?']) : pick(['Welcher Gegenstand leitet den Strom?', 'Welches Ding ist ein Leiter?', 'Mit welchem Gegenstand leuchtet die Lampe?']),
+      optionen: shuffle([{ html: ding(eins), ok: true }, ...rest.map((s) => ({ html: ding(s), ok: false }))]),
+      tipps: ['Überlege bei jedem Ding: Aus welchem Stoff ist es?', nicht ? 'Drei Dinge sind aus Metall. Eins nicht.' : 'Nur ein Ding ist aus Metall.'],
+      loesung: `${ding(eins)} ist aus ${eins.m}, ${nicht ? 'ein Isolator' : 'ein Leiter'}. Die anderen sind ${nicht ? 'aus Metall, also Leiter' : 'Isolatoren'}.` };
+  }
+  const sz = pick(LEITER_SZENEN);
+  return { art: 'auswahl', spalte: true, typ: sz.typ, text: sz.text,
+    optionen: shuffle([{ html: pick(sz.ok), ok: true }, ...ziehe(sz.nein, 3).map((t) => ({ html: t, ok: false }))]),
+    tipps: [sz.tipp, 'Leiter: Metalle, Graphit, Salzwasser, der menschliche Körper. Isolatoren: Kunststoff, Gummi, Glas, Holz, Luft.'], loesung: sz.loesung };
+}
+
+const BEGRIFFE_1 = [
+  { b: 'Stromquelle', d: ['Sie liefert den elektrischen Strom, zum Beispiel eine Batterie.', 'Sie treibt den Strom im Stromkreis an. Sie hat einen Pluspol und einen Minuspol.', 'Batterie, Akku oder Netzgerät: Sie versorgt den Stromkreis.'] },
+  { b: 'Elektrisches Gerät', d: ['Ein Bauteil, das mit dem Strom etwas tut, zum Beispiel leuchten oder sich drehen.', 'Lampe, Motor oder Klingel: Hier wird der Strom genutzt.', 'Das Bauteil, das durch den Strom arbeitet. Man sagt auch Verbraucher.'] },
+  { b: 'Leitung', d: ['Sie verbindet die Bauteile, damit der Strom fließen kann.', 'Ein Draht aus Metall, meist mit einer Hülle aus Kunststoff.', 'Sie führt den Strom von einem Bauteil zum nächsten.'], nicht: ['Leiter'] },
+  { b: 'Schalter', d: ['Mit ihm kann man den Stromkreis öffnen und schließen.', 'Er unterbricht den Stromkreis oder verbindet ihn wieder.', 'Mit ihm schaltet man ein Gerät an und aus.'] },
+  { b: 'Geschlossener Stromkreis', d: ['Der Strom hat einen Weg ohne Lücke von einem Pol durch das Gerät zum anderen Pol.', 'Alles ist lückenlos verbunden, deshalb fließt Strom und die Lampe leuchtet.', 'Der Weg über die Lampe ist überall verbunden, die Lampe kann leuchten.'], nicht: ['Kurzschluss'] },
+  { b: 'Offener Stromkreis', d: ['Der Weg des Stroms ist irgendwo unterbrochen, es fließt kein Strom.', 'Ein Schalter ist offen oder ein Kabel ist lose, die Lampe bleibt aus.', 'Es gibt eine Lücke im Weg, deshalb fließt kein Strom.'] },
+  { b: 'Leiter', d: ['Ein Stoff, durch den der Strom gut fließen kann, zum Beispiel Kupfer.', 'Alle Metalle gehören dazu, auch Graphit und Salzwasser.', 'Ein Stoff, der den Strom durchlässt.'], nicht: ['Leitung'] },
+  { b: 'Isolator', d: ['Ein Stoff, durch den kein Strom fließen kann, zum Beispiel Kunststoff.', 'Holz, Glas, Gummi und Luft gehören dazu.', 'Ein Stoff, der den Strom nicht durchlässt.'] },
+  { b: 'Schaltplan', d: ['Eine Zeichnung des Stromkreises mit genormten Zeichen.', 'Er zeigt mit einfachen Zeichen, wie die Bauteile verbunden sind.', 'Eine Skizze aus Schaltzeichen, die jeder Elektriker versteht.'] },
+  { b: 'Kurzschluss', d: ['Der Strom fließt an allen Geräten vorbei direkt von Pol zu Pol.', 'Ein Weg ohne Gerät: Der Strom wird sehr groß, Kabel und Batterie werden heiß.', 'Gefährlich: Der Strom nimmt einen Weg ohne Lampe oder Motor.'], nicht: ['Geschlossener Stromkreis'] }
+];
+const WAHR_1 = ['Strom fließt nur in einem geschlossenen Stromkreis.', 'Ein offener Schalter unterbricht den Stromkreis.', 'Metalle leiten den elektrischen Strom.', 'Kunststoff, Gummi und Glas sind Isolatoren.',
+  'Im Schaltplan zeichnet man eine Lampe als Kreis mit Kreuz.', 'Ein Kabel ist innen aus Metall und außen aus Kunststoff.', 'Bei einem Kurzschluss fließt der Strom an den Geräten vorbei.', 'Eine Batterie hat einen Pluspol und einen Minuspol.'];
+const FALSCH_1 = ['Strom fließt auch, wenn der Stromkreis offen ist.', 'Ein offener Schalter lässt den Strom durch.', 'Holz und Kunststoff leiten den Strom gut.', 'Eine Lampe braucht nur ein Kabel zur Batterie.',
+  'Im Schaltplan zeichnet man eine Lampe als Rechteck.', 'Ein Kurzschluss ist ungefährlich.', 'Luft leitet den Strom besonders gut.', 'Eine Batterie hat zwei Pluspole.'];
+
+const MERK_1 = `<dl class="begriffe">
+  <div><dt>Stromkreis</dt><dd>Strom fließt nur, wenn ein <b>geschlossener</b> Weg von einem Pol der Batterie durch das Gerät zum anderen Pol führt. Ist der Weg unterbrochen, ist der Stromkreis <b>offen</b>.</dd></div>
+  <div><dt>Stromquelle</dt><dd>Batterie, Akku oder Netzgerät. Sie treibt den Strom an und hat einen <b>Pluspol (+)</b> und einen <b>Minuspol (−)</b>.</dd></div>
+  <div><dt>Elektrisches Gerät</dt><dd>Lampe, Motor, Klingel: Hier wird der Strom genutzt. Man sagt auch <b>Verbraucher</b>.</dd></div>
+  <div><dt>Leitung</dt><dd>Kabel verbinden die Bauteile. Innen Metall, außen Kunststoff.</dd></div>
+  <div><dt>Schalter</dt><dd>Öffnet und schließt den Stromkreis. Offen: kein Strom. Geschlossen: Strom fließt.</dd></div>
+  <div><dt>Leiter</dt><dd>Stoffe, die den Strom durchlassen: alle <b>Metalle</b> (Kupfer, Eisen, Aluminium), <b>Graphit</b>, <b>Salzwasser</b> und auch der <b>menschliche Körper</b>.</dd></div>
+  <div><dt>Isolator</dt><dd>Stoffe, die keinen Strom durchlassen: <b>Kunststoff, Gummi, Glas, Holz, Papier, Luft</b>.</dd></div>
+  <div><dt>Kurzschluss</dt><dd>Der Strom findet einen Weg <b>ohne</b> Gerät. Er wird sehr groß, Kabel und Batterie werden heiß. Gefährlich!</dd></div>
+  <div><dt>Schaltplan</dt><dd>Eine Zeichnung des Stromkreises mit Schaltzeichen. Leitungen zeichnet man mit dem Lineal, gerade und mit rechten Winkeln.</dd></div>
+</dl>
+<h3>Schaltzeichen</h3>
+<div class="zeichen-tabelle">${['batterie', 'lampe', 'offen', 'zu', 'motor', 'knoten'].map((id) => `<div>${symbolSvg(id)}<span>${SYMBOLE[id].lang}</span></div>`).join('')}</div>`;
+
+// =====================================================================
+// ---------- Teil 2: Reihen- und Parallelschaltung ----------
+// Lampen der Reihe nach nummerieren (erst oben, dann die Zweige)
+function nummern(c) { let n = 0; alleTeile(c).forEach((e) => { if (e.t === 'lampe') e.nr = 'L' + (++n); }); let s = 0; const sch = alleTeile(c).filter((e) => e.t === 'schalter'); if (sch.length > 1) sch.forEach((e) => { e.nr = 'S' + (++s); }); return c; }
+function zufallsReihe(n, mitSchalter) { const t = Array.from({ length: n }, () => L()); if (mitSchalter) t.splice(rnd(0, n), 0, S(true)); return einfacherKreis(t); }
+function zufallsParallel(n, mitHaupt) { return { top: mitHaupt ? [S(true)] : [], zweige: Array.from({ length: n }, () => [L()]) }; }
+function neuWelcheSchaltung(stufe) {
+  if (stufe === 'schwer') return neuAlltag();
+  const reihe = Math.random() < 0.5; const n = stufe === 'leicht' ? 2 : rnd(2, 3);
+  const c = nummern(reihe ? zufallsReihe(n, Math.random() < 0.5) : zufallsParallel(n, Math.random() < 0.5));
+  if (stufe === 'mittel' && !reihe && Math.random() < 0.5) c.zweige[rnd(0, n - 1)].push(S(true));
+  nummern(c);
+  const R = ['nur einen Weg für den Strom', 'alle Lampen hintereinander in einem Weg', 'die Lampen nacheinander wie Perlen auf einer Kette'];
+  const P = ['für jede Lampe einen eigenen Zweig', 'mehrere Wege, auf die sich der Strom aufteilt', 'die Lampen nebeneinander in getrennten Zweigen'];
+  const optionen = stufe === 'leicht'
+    ? [{ html: 'Reihenschaltung', ok: reihe }, { html: 'Parallelschaltung', ok: !reihe }]
+    : shuffle([{ html: `Reihenschaltung: ${pick(R)}`, ok: reihe }, { html: `Parallelschaltung: ${pick(P)}`, ok: !reihe }, { html: `Reihenschaltung: ${pick(P)}`, ok: false }, { html: `Parallelschaltung: ${pick(R)}`, ok: false }]);
+  return { art: 'auswahl', spalte: stufe !== 'leicht', typ: (reihe ? 'r' : 'p') + n + JSON.stringify(c).length,
+    text: pick(['Welche Schaltung siehst du?', 'Wie sind die Lampen geschaltet?', 'Reihe oder parallel?']),
+    darst: `<div class="plan-box">${plan(c)}</div>`, optionen,
+    tipps: ['Fahre mit dem Finger vom Pluspol los. Musst du durch alle Lampen nacheinander, oder kannst du dich an einem Punkt für einen Weg entscheiden?', reihe ? 'Es gibt keinen Verzweigungspunkt: Der Strom hat nur einen Weg.' : 'Siehst du die dicken Punkte? Dort teilt sich der Strom auf.'],
+    loesung: reihe ? 'Das ist eine <b>Reihenschaltung</b>: Es gibt nur einen Weg, alle Lampen liegen hintereinander.' : 'Das ist eine <b>Parallelschaltung</b>: An den Verzweigungen teilt sich der Strom, jede Lampe hat einen eigenen Zweig.' };
+}
+const ALLTAG = [
+  { typ: 'klingel', text: 'Eine Klingel soll läuten, wenn man unten an der Haustür <b>oder</b> oben an der Wohnungstür auf den Taster drückt. Wie schaltet man die beiden Taster?',
+    ok: ['Parallel, das ist eine ODER-Schaltung.', 'Nebeneinander in zwei Zweigen (ODER-Schaltung).', 'Als ODER-Schaltung: jeder Taster in einem eigenen Zweig.'],
+    nein: ['In Reihe, das ist eine UND-Schaltung.', 'Hintereinander in einem Weg (UND-Schaltung).', 'Als UND-Schaltung: beide Taster in einem Weg.'], loesung: 'Ein Taster soll reichen. Das geht mit einer <b>Parallelschaltung</b> der Taster: <b>ODER-Schaltung</b>.' },
+  { typ: 'presse', text: 'Eine Maschine in der Werkstatt darf nur laufen, wenn man mit der linken <b>und</b> der rechten Hand je einen Taster drückt. Wie schaltet man die Taster?',
+    ok: ['In Reihe, das ist eine UND-Schaltung.', 'Hintereinander in einem Weg (UND-Schaltung).', 'Als UND-Schaltung: beide Taster in einem Weg.'],
+    nein: ['Parallel, das ist eine ODER-Schaltung.', 'Nebeneinander in zwei Zweigen (ODER-Schaltung).', 'Als ODER-Schaltung: jeder Taster in einem eigenen Zweig.'], loesung: 'Nur wenn beide Taster gedrückt sind, ist der Weg geschlossen: <b>Reihenschaltung</b> der Taster, eine <b>UND-Schaltung</b>. So sind beide Hände sicher weg von der Maschine.' },
+  { typ: 'auto', text: 'Im Auto geht das Licht innen an, wenn die Fahrertür <b>oder</b> die Beifahrertür offen ist. Wie sind die beiden Türschalter geschaltet?',
+    ok: ['Parallel, das ist eine ODER-Schaltung.', 'Nebeneinander in zwei Zweigen (ODER-Schaltung).', 'Als ODER-Schaltung: jeder Schalter in einem eigenen Zweig.'],
+    nein: ['In Reihe, das ist eine UND-Schaltung.', 'Hintereinander in einem Weg (UND-Schaltung).', 'Als UND-Schaltung: beide Schalter in einem Weg.'], loesung: 'Eine offene Tür reicht schon: <b>Parallelschaltung</b> der Schalter, eine <b>ODER-Schaltung</b>.' },
+  { typ: 'haus', text: 'Im Haus soll jede Lampe für sich an- und ausgehen. Geht eine Lampe kaputt, sollen die anderen weiter leuchten. Wie schaltet man die Lampen?',
+    ok: ['Parallel, jede Lampe in einem eigenen Zweig.', 'In einer Parallelschaltung mit eigenem Schalter pro Lampe.', 'Nebeneinander, jede mit eigenem Weg.'],
+    nein: ['In Reihe, alle in einem Weg.', 'In einer Reihenschaltung mit einem Schalter für alle.', 'Hintereinander, alle mit demselben Weg.'], loesung: 'Im Haus sind Lampen und Steckdosen <b>parallel</b> geschaltet. Jede bekommt die volle Spannung und lässt sich einzeln schalten.' },
+  { typ: 'kette', text: 'Bei einer alten Lichterkette geht eine einzige Lampe kaputt. Danach ist die ganze Kette dunkel. Wie sind die Lampen geschaltet?',
+    ok: ['In Reihe: Die kaputte Lampe unterbricht den einzigen Weg.', 'Als Reihenschaltung, es gibt nur einen Weg für den Strom.', 'Hintereinander, deshalb ist der ganze Stromkreis offen.'],
+    nein: ['Parallel: Jede Lampe hat einen eigenen Zweig.', 'Als Parallelschaltung, der Strom hat viele Wege.', 'Nebeneinander, deshalb gehen alle aus.'], loesung: 'In einer <b>Reihenschaltung</b> gibt es nur einen Weg. Ist eine Lampe kaputt, ist der Stromkreis offen und alle gehen aus.' },
+  { typ: 'tresor', text: 'Ein Tresor öffnet sich nur, wenn zwei Personen gleichzeitig ihren Schlüsselschalter drehen. Wie sind die Schlüsselschalter geschaltet?',
+    ok: ['In Reihe, das ist eine UND-Schaltung.', 'Hintereinander in einem Weg (UND-Schaltung).', 'Als UND-Schaltung: beide Schalter in einem Weg.'],
+    nein: ['Parallel, das ist eine ODER-Schaltung.', 'Nebeneinander in zwei Zweigen (ODER-Schaltung).', 'Als ODER-Schaltung: jeder Schalter in einem eigenen Zweig.'], loesung: 'Beide Schalter müssen geschlossen sein: <b>Reihenschaltung</b> der Schalter, eine <b>UND-Schaltung</b>.' }
+];
+function neuAlltag() {
+  const a = pick(ALLTAG);
+  const nein = ziehe(a.nein, 2);
+  const extra = pick(['Egal, beide Schaltungen machen genau dasselbe.', 'Man braucht dafür zwei Batterien.', 'Gar nicht, das geht mit Schaltern nicht.']);
+  return { art: 'auswahl', spalte: true, typ: a.typ, text: a.text,
+    optionen: shuffle([{ html: pick(a.ok), ok: true }, ...nein.map((t) => ({ html: t, ok: false })), { html: extra, ok: false }]),
+    tipps: ['UND: Es müssen beide Schalter geschlossen sein. ODER: Einer reicht schon.', 'Schalter in Reihe = UND. Schalter parallel = ODER.'], loesung: a.loesung };
+}
+
+function neuWelcheLampen(stufe) {
+  let c;
+  const fall = pick({ leicht: ['reihe', 'parallel'], mittel: ['parallelSchalter', 'reiheKaputt', 'parallelKaputt', 'haupt'], schwer: ['gemischt', 'gemischtKaputt', 'kurz', 'gemischtSchalter'] }[stufe]);
+  if (fall === 'reihe') { c = zufallsReihe(2, true); alleTeile(c).forEach((e) => { if (e.t === 'schalter') e.zu = Math.random() < 0.5; }); }
+  else if (fall === 'parallel') { c = { top: [], zweige: shuffle([[L(), S(false)], [L()]]) }; if (Math.random() < 0.5) c.zweige.forEach((z) => z.reverse()); }
+  else if (fall === 'parallelSchalter') { c = { top: [], zweige: [[L(), S(Math.random() < 0.5)], [L(), S(Math.random() < 0.5)], [L()]] }; c.zweige = shuffle(c.zweige); }
+  else if (fall === 'reiheKaputt') { c = zufallsReihe(3, false); pick(alleTeile(c).filter((e) => e.t === 'lampe')).kaputt = true; }
+  else if (fall === 'parallelKaputt') { c = zufallsParallel(3, false); pick(c.zweige)[0].kaputt = true; }
+  else if (fall === 'haupt') { c = { top: [S(Math.random() < 0.4)], zweige: [[L()], [L(), S(Math.random() < 0.5)], [L()]] }; }
+  else if (fall === 'gemischt') { c = { top: [L()], zweige: [[L(), S(Math.random() < 0.5)], [L()]] }; }
+  else if (fall === 'gemischtKaputt') { c = { top: [L()], zweige: [[L()], [L()]] }; pick(alleTeile(c).filter((e) => e.t === 'lampe')).kaputt = true; }
+  else if (fall === 'kurz') { c = { top: Math.random() < 0.5 ? [L()] : [], zweige: shuffle([[L()], [L()], [S(true)]]) }; if (!c.top.length) c.top = [L()]; }
+  else { c = { top: [S(true), L()], zweige: [[L(), S(false)], [L(), S(true)]] }; c.zweige = shuffle(c.zweige); }
+  nummern(c);
+  const res = strom(c); const lampen = alleTeile(c).filter((e) => e.t === 'lampe');
+  const an = lampen.filter((e) => res.an.has(e));
+  const namen = (arr) => (arr.length ? arr.map((e) => e.nr).join(', ').replace(/, ([^,]*)$/, ' und $1') : 'keine Lampe');
+  let erkl = an.length ? `Es leuchten: <b>${namen(an)}</b>.` : 'Es leuchtet <b>keine</b> Lampe.';
+  if (res.kurzZweig) erkl += ' Der geschlossene Schalter ist ein Weg ohne Lampe: Der Strom fließt dort an den Lampen im Zweig vorbei (Kurzschluss im Zweig).';
+  else if (lampen.some((e) => e.kaputt)) erkl += alleTeile(c).length && c.zweige.length === 1 ? ' Die kaputte Lampe unterbricht den einzigen Weg.' : ' Die kaputte Lampe unterbricht nur ihren eigenen Weg.';
+  else if (alleTeile(c).some((e) => e.t === 'schalter' && !e.zu)) erkl += ' Ein offener Schalter unterbricht nur den Weg, in dem er liegt.';
+  return { art: 'lampen', typ: fall + JSON.stringify(c), c, richtig: new Set(an),
+    text: `${pick(['Welche Lampen leuchten?', 'Welche Lampen sind an?', 'Welche Lampen gehen an?'])} <span class="muted klein">Tippe sie an. Leuchtet keine, tippe gleich auf „Prüfen“.</span>`,
+    tipps: ['Fahre für jede Lampe einen Weg vom Pluspol durch die Lampe zum Minuspol. Ist der Weg irgendwo unterbrochen?', fall.includes('aputt') ? 'Eine kaputte Lampe wirkt wie ein offener Schalter.' : fall === 'kurz' ? 'Ein geschlossener Schalter ist wie ein Draht. Gibt es einen Weg ganz ohne Lampe?' : fall.startsWith('reihe') ? 'In einer Reihenschaltung gibt es nur einen Weg: Entweder alle oder keine.' : 'Ein Schalter im Zweig schaltet nur diesen Zweig. Ein Schalter vor der Verzweigung schaltet alle.'],
+    loesung: erkl, loesungBild: `<div class="plan-box">${plan(c, { licht: true, max: 1.1 })}</div>` };
+}
+
+const BEGRIFFE_2 = [
+  { b: 'Reihenschaltung', d: ['Alle Bauteile liegen hintereinander in einem einzigen Weg.', 'Es gibt nur einen Weg für den Strom. Fällt eine Lampe aus, gehen alle aus.', 'Die Lampen sind wie Perlen auf einer Kette nacheinander angeschlossen.'], nicht: ['UND-Schaltung'] },
+  { b: 'Parallelschaltung', d: ['Jede Lampe liegt in einem eigenen Zweig.', 'Es gibt mehrere Wege für den Strom. Fällt eine Lampe aus, leuchten die anderen weiter.', 'Die Lampen sind nebeneinander an dieselbe Stromquelle angeschlossen.'], nicht: ['ODER-Schaltung', 'Zweig'] },
+  { b: 'Zweig', d: ['Einer von mehreren Wegen, auf die sich der Strom aufteilt.', 'Ein Teil des Stromkreises zwischen zwei Verzweigungen.', 'Ein eigener Weg im Stromkreis, zum Beispiel für eine Lampe.'], nicht: ['Parallelschaltung'] },
+  { b: 'Verzweigung', d: ['Ein Punkt, an dem sich der Weg des Stroms aufteilt.', 'Hier treffen sich drei oder mehr Leitungen. Im Schaltplan ist das ein dicker Punkt.', 'Die Stelle, an der sich die Leitung gabelt.'] },
+  { b: 'UND-Schaltung', d: ['Zwei Schalter in Reihe: Die Lampe leuchtet nur, wenn beide geschlossen sind.', 'Nur wenn Schalter 1 und Schalter 2 gedrückt sind, fließt Strom.', 'Beide Schalter müssen zu sein, zum Beispiel bei einer Maschine mit Zweihand-Bedienung.'], nicht: ['Reihenschaltung'] },
+  { b: 'ODER-Schaltung', d: ['Zwei Schalter parallel: Die Lampe leuchtet schon, wenn einer geschlossen ist.', 'Es reicht, Schalter 1 oder Schalter 2 zu drücken.', 'Ein Schalter genügt, zum Beispiel bei einer Klingel mit zwei Tastern.'], nicht: ['Parallelschaltung'] },
+  { b: 'Hauptschalter', d: ['Ein Schalter vor der Verzweigung: Er schaltet alle Zweige gleichzeitig.', 'Ist er offen, geht im ganzen Stromkreis nichts mehr.', 'Er liegt im Weg, durch den der gesamte Strom fließt.'] }
+];
+const WAHR_2 = ['In einer Reihenschaltung gibt es nur einen Weg für den Strom.', 'In einer Parallelschaltung hat jede Lampe einen eigenen Zweig.', 'Fällt in einer Reihenschaltung eine Lampe aus, gehen alle aus.',
+  'Fällt in einer Parallelschaltung eine Lampe aus, leuchten die anderen weiter.', 'Die Steckdosen im Haus sind parallel geschaltet.', 'Zwei Lampen in Reihe leuchten schwächer als eine allein.', 'Bei einer ODER-Schaltung reicht ein geschlossener Schalter.'];
+const FALSCH_2 = ['In einer Reihenschaltung hat jede Lampe einen eigenen Weg.', 'In einer Parallelschaltung gehen alle Lampen aus, wenn eine kaputt ist.', 'Die Steckdosen im Haus sind in Reihe geschaltet.',
+  'Zwei Lampen in Reihe leuchten heller als eine allein.', 'Bei einer UND-Schaltung reicht ein geschlossener Schalter.', 'In einer Parallelschaltung kann man keine Lampe einzeln schalten.', 'Ein Hauptschalter schaltet nur einen Zweig.'];
+const MERK_2 = `<dl class="begriffe">
+  <div><dt>Reihenschaltung</dt><dd>Alle Lampen liegen <b>hintereinander</b> in einem Weg. Ein Schalter schaltet alle. Ist eine Lampe kaputt, gehen <b>alle</b> aus. Mehrere Lampen in Reihe leuchten <b>schwächer</b>.</dd></div>
+  <div><dt>Parallelschaltung</dt><dd>Jede Lampe hat einen <b>eigenen Zweig</b>. Jede kann einen eigenen Schalter haben. Ist eine kaputt, leuchten die anderen <b>weiter</b>, jede so hell wie allein.</dd></div>
+  <div><dt>Verzweigung</dt><dd>Ein Punkt, an dem sich der Strom aufteilt. Im Schaltplan ein <b>dicker Punkt</b>.</dd></div>
+  <div><dt>Hauptschalter</dt><dd>Liegt vor der Verzweigung und schaltet <b>alle</b> Zweige gleichzeitig.</dd></div>
+  <div><dt>UND-Schaltung</dt><dd>Zwei Schalter <b>in Reihe</b>: Strom fließt nur, wenn <b>beide</b> geschlossen sind. Beispiel: Maschine mit Zweihand-Bedienung.</dd></div>
+  <div><dt>ODER-Schaltung</dt><dd>Zwei Schalter <b>parallel</b>: Ein geschlossener Schalter <b>reicht</b>. Beispiel: Klingel an Haustür und Wohnungstür.</dd></div>
+  <div><dt>Im Haus</dt><dd>Lampen und Steckdosen sind <b>parallel</b> geschaltet. So bekommt jedes Gerät die volle Spannung und lässt sich einzeln schalten.</dd></div>
+</dl>`;
+
+// =====================================================================
+// ---------- Teil 3: Spannung, Stromstärke, Widerstand ----------
+const GROESSEN = [
+  { g: 'Spannung', art: 'die', z: 'U', e: 'Volt', ez: 'V', m: 'Voltmeter' },
+  { g: 'Stromstärke', art: 'die', z: 'I', e: 'Ampere', ez: 'A', m: 'Amperemeter' },
+  { g: 'Widerstand', art: 'der', z: 'R', e: 'Ohm', ez: 'Ω', m: 'Ohmmeter' }
+];
+const WERTE = [
+  { t: 'Eine normale Batterie (Größe AA)', w: '1,5 V' }, { t: 'Eine Blockbatterie', w: '9 V' }, { t: 'Eine Autobatterie', w: '12 V' }, { t: 'Eine Steckdose im Haus', w: '230 V' }, { t: 'Ein Handy-Ladegerät (USB)', w: '5 V' }
+];
+function neuEinheiten(stufe) {
+  if (stufe === 'leicht') {
+    const g = pick(GROESSEN); const art = pick(['einheit', 'zeichen', 'zurueck']);
+    if (art === 'einheit') return { art: 'auswahl', typ: 'e' + g.z, text: pick([`In welcher Einheit gibt man ${g.art} <b>${g.g}</b> an?`, `Welche Einheit hat ${g.art} <b>${g.g}</b>?`, `${Gross(g.art)} <b>${g.g}</b> misst man in …`]),
+      optionen: shuffle(GROESSEN.map((x) => ({ html: `${x.e} (${x.ez})`, ok: x === g }))), tipps: ['Volt, Ampere und Ohm sind nach Forschern benannt.', `Das Messgerät heißt ${g.m}.`], loesung: `${Gross(g.art)} ${g.g} hat die Einheit <b>${g.e} (${g.ez})</b>.` };
+    if (art === 'zeichen') return { art: 'auswahl', typ: 'z' + g.z, text: pick([`Welches Formelzeichen hat ${g.art} <b>${g.g}</b>?`, `Mit welchem Buchstaben kürzt man ${g.art} <b>${g.g}</b> in Formeln ab?`]),
+      optionen: shuffle(GROESSEN.map((x) => ({ html: x.z, ok: x === g }))), tipps: ['Die Spannung hat ein U, der Widerstand ein R.', 'Die Stromstärke hat das I (von „Intensität“).'], loesung: `${Gross(g.art)} ${g.g} hat das Formelzeichen <b>${g.z}</b>.` };
+    return { art: 'auswahl', typ: 'r' + g.z, text: pick([`Zu welcher Größe gehört die Einheit <b>${g.e}</b>?`, `Was misst man in <b>${g.e}</b>?`]),
+      optionen: shuffle(GROESSEN.map((x) => ({ html: Gross(x.g), ok: x === g }))), tipps: ['Volt gehört zum Voltmeter, Ampere zum Amperemeter.', `Das Messgerät für ${g.e} heißt ${g.m}.`], loesung: `In <b>${g.e}</b> misst man ${g.art} ${g.g}.` };
+  }
+  if (stufe === 'mittel') {
+    const art = pick(['angabe', 'angabe', 'wert', 'messgeraet']);
+    if (art === 'angabe') {
+      const g = pick(GROESSEN); const zahl = { U: pick(['4,5 V', '9 V', '12 V', '230 V']), I: pick(['0,2 A', '2 A', '500 mA', '16 A']), R: pick(['100 Ω', '47 Ω', '2 kΩ', '220 Ω']) }[g.z];
+      const wo = { U: pick(['Auf einer Batterie steht', 'Auf einem Netzgerät steht', 'Auf dem Typenschild steht']), I: pick(['Auf einer Sicherung steht', 'Das Messgerät zeigt', 'Auf einem Ladegerät steht']), R: pick(['Auf einem Bauteil steht', 'Das Messgerät zeigt', 'Im Schaltplan steht neben dem Rechteck']) }[g.z];
+      return { art: 'auswahl', typ: 'a' + zahl, text: `${wo} <b>${zahl}</b>. Was gibt diese Zahl an?`,
+        optionen: shuffle(GROESSEN.map((x) => ({ html: `${Gross(x.art)} ${x.g}`, ok: x === g }))), tipps: ['Schau auf die Einheit hinter der Zahl.', 'V = Volt = Spannung, A = Ampere = Stromstärke, Ω = Ohm = Widerstand. Ein k oder m davor ändert nur die Größe der Zahl.'],
+        loesung: `Die Einheit ist ${g.e} (${g.ez}). Die Zahl gibt ${g.art} <b>${g.g}</b> an.` };
+    }
+    if (art === 'wert') {
+      const w = pick(WERTE); const andere = ziehe(WERTE.filter((x) => x !== w), 3);
+      return { art: 'auswahl', typ: 'w' + w.w, text: `${w.t}: Welche Spannung hat sie?`, optionen: shuffle([w, ...andere].map((x) => ({ html: x.w, ok: x === w }))),
+        tipps: ['Kleine Batterien haben wenig Volt, die Steckdose sehr viel.', 'AA-Batterie 1,5 V, USB 5 V, Block 9 V, Auto 12 V, Steckdose 230 V.'], loesung: `${w.t} hat <b>${w.w}</b>.` };
+    }
+    const g = pick(GROESSEN.slice(0, 2));
+    return { art: 'auswahl', typ: 'm' + g.z, text: pick([`Mit welchem Messgerät misst man ${g.art} <b>${g.g}</b>?`, `Du willst ${g.art} ${g.g} messen. Welches Gerät nimmst du?`]),
+      optionen: shuffle([{ html: g.m, ok: true }, { html: g.z === 'U' ? 'Amperemeter' : 'Voltmeter', ok: false }, { html: 'Thermometer', ok: false }]), tipps: ['Das Messgerät ist nach der Einheit benannt.', `${g.g} misst man in ${g.e}.`], loesung: `${Gross(g.art)} ${g.g} misst man mit dem <b>${g.m}</b>.` };
+  }
+  // schwer: Einheiten umrechnen
+  const art = pick(['mA-A', 'A-mA', 'kO-O', 'O-kO', 'mV-V']);
+  let von, nach, ans, tipp;
+  if (art === 'mA-A') { const x = pick([20, 50, 100, 150, 250, 400, 500, 750, 1200, 1500]); von = `${x} mA`; nach = 'A'; ans = x / 1000; tipp = '1 A = 1000 mA. Teile durch 1000.'; }
+  else if (art === 'A-mA') { const x = pick([0.5, 0.25, 0.1, 0.04, 0.2, 1.5, 0.03, 0.8]); von = `${fmt(x)} A`; nach = 'mA'; ans = Math.round(x * 1000); tipp = '1 A = 1000 mA. Multipliziere mit 1000.'; }
+  else if (art === 'kO-O') { const x = pick([1, 2, 2.2, 4.7, 1.5, 10, 3.3]); von = `${fmt(x)} kΩ`; nach = 'Ω'; ans = Math.round(x * 1000); tipp = '1 kΩ = 1000 Ω. Multipliziere mit 1000.'; }
+  else if (art === 'O-kO') { const x = pick([1000, 2500, 470, 3300, 1200, 680, 10000]); von = `${x} Ω`; nach = 'kΩ'; ans = x / 1000; tipp = '1 kΩ = 1000 Ω. Teile durch 1000.'; }
+  else { const x = pick([500, 1500, 250, 3000, 750]); von = `${x} mV`; nach = 'V'; ans = x / 1000; tipp = '1 V = 1000 mV. Teile durch 1000.'; }
+  return { art: 'felder', typ: art + von, text: `Rechne um: <b>${von}</b> = ? ${nach}`, felder: [{ label: `in ${nach}`, ans }],
+    tipps: ['„m“ heißt milli, also ein Tausendstel. „k“ heißt kilo, also tausend.', tipp], loesung: `${von} = <b>${fmt(ans)} ${nach}</b>. ${tipp}` };
+}
+
+// Messgeräte richtig anschließen
+const KREIS_A_RICHTIG = () => ({ top: [{ t: 'A' }], zweige: [[L()]] });
+const KREIS_A_FALSCH = () => ({ top: [], zweige: [[L()], [{ t: 'A' }]] });
+const KREIS_V_RICHTIG = () => ({ top: [], zweige: [[L()], [{ t: 'V' }]] });
+const KREIS_V_FALSCH = () => ({ top: [{ t: 'V' }], zweige: [[L()]] });
+function neuMessgeraete(stufe) {
+  if (stufe === 'leicht' && Math.random() < 0.5) {
+    const inReihe = Math.random() < 0.5;
+    return { art: 'auswahl', typ: inReihe ? 'lr' : 'lp', text: inReihe ? pick(['Ein Messgerät ist <b>in Reihe</b> mit einer Lampe eingebaut. Was misst es?', 'Ein Messgerät liegt im <b>selben Weg</b> wie die Lampe. Was misst es?']) : pick(['Ein Messgerät ist <b>parallel</b> zu einer Lampe angeschlossen. Was misst es?', 'Ein Messgerät liegt in einem <b>eigenen Zweig</b> neben der Lampe. Was misst es?']),
+      optionen: shuffle([{ html: 'Die Stromstärke (Amperemeter)', ok: inReihe }, { html: 'Die Spannung (Voltmeter)', ok: !inReihe }, { html: 'Den Widerstand der Batterie', ok: false }]),
+      tipps: ['Das Amperemeter muss vom Strom durchflossen werden. Das Voltmeter vergleicht zwei Punkte.', 'Amperemeter in Reihe, Voltmeter parallel.'],
+      loesung: inReihe ? 'In Reihe misst man die <b>Stromstärke</b> mit dem Amperemeter.' : 'Parallel misst man die <b>Spannung</b> mit dem Voltmeter.' };
+  }
+  if (stufe === 'mittel' && Math.random() < 0.5) {
+    const fall = pick(['a', 'v', 'v2', 'a2']);
+    const c = { a: () => ({ top: [{ t: 'A' }], zweige: [[L()]] }), v: KREIS_V_RICHTIG, v2: () => ({ top: [L('L1')], zweige: [[L('L2')], [{ t: 'V' }]] }), a2: () => ({ top: [L('L1')], zweige: [[{ t: 'A' }, L('L2')]] }) }[fall]();
+    const T = { a: 'Die Stromstärke durch die Lampe.', a2: 'Die Stromstärke durch beide Lampen.', v: 'Die Spannung an der Lampe.', v2: 'Die Spannung an Lampe L2.' };
+    const F = { a: ['Die Spannung an der Lampe.', 'Den Widerstand der Lampe.'], a2: ['Die Spannung an Lampe L2.', 'Die Stromstärke nur durch Lampe L1, nicht durch L2.'], v: ['Die Stromstärke durch die Lampe.', 'Den Widerstand der Batterie.'], v2: ['Die Spannung an Lampe L1.', 'Die Stromstärke durch Lampe L2.'] };
+    return { art: 'auswahl', spalte: true, typ: 'm' + fall, text: pick(['Was misst das Messgerät in diesem Schaltplan?', 'Was zeigt das Messgerät hier an?']), darst: `<div class="plan-box">${plan(c)}</div>`,
+      optionen: shuffle([{ html: T[fall], ok: true }, ...F[fall].map((t) => ({ html: t, ok: false }))]),
+      tipps: ['Steht im Kreis ein A oder ein V?', fall[0] === 'a' ? 'In einer Reihenschaltung fließt überall derselbe Strom.' : 'Das Voltmeter misst die Spannung an dem Bauteil, neben dem es liegt.'],
+      loesung: `${T[fall].replace('Die ', 'Es misst die ')} ${fall === 'a2' ? 'In einer Reihenschaltung ist die Stromstärke überall gleich.' : ''}` };
+  }
+  if (stufe === 'leicht') {
+    const amp = Math.random() < 0.5;
+    const reihe = ['In Reihe, im selben Weg wie die Lampe.', 'In Reihe: Man baut es in den Stromkreis ein.', 'Hintereinander mit der Lampe, wie ein Stück Kabel.'];
+    const para = ['Parallel, mit zwei Kabeln neben der Lampe.', 'Parallel: Man schließt es neben dem Bauteil an.', 'Nebeneinander mit der Lampe, in einem eigenen Zweig.'];
+    return { art: 'auswahl', spalte: true, typ: amp ? 'a' : 'v', text: pick([`Wie schließt man ein <b>${amp ? 'Amperemeter' : 'Voltmeter'}</b> an, um ${amp ? 'die Stromstärke durch' : 'die Spannung an'} einer Lampe zu messen?`, `Du willst ${amp ? 'die Stromstärke' : 'die Spannung'} bei einer Lampe messen. Wie baust du das ${amp ? 'Amperemeter' : 'Voltmeter'} ein?`]),
+      optionen: shuffle([{ html: pick(amp ? reihe : para), ok: true }, { html: pick(amp ? para : reihe), ok: false }, { html: pick(['Nur an den Pluspol der Batterie, ohne Lampe.', 'Gar nicht, man hält es nur an das Kabel.']), ok: false }]),
+      tipps: [amp ? 'Durch das Amperemeter muss derselbe Strom fließen wie durch die Lampe.' : 'Das Voltmeter vergleicht den Antrieb vor und hinter der Lampe.', 'Amperemeter in Reihe, Voltmeter parallel.'],
+      loesung: amp ? 'Das <b>Amperemeter</b> wird <b>in Reihe</b> geschaltet. Der Strom muss durch das Messgerät fließen.' : 'Das <b>Voltmeter</b> wird <b>parallel</b> zum Bauteil geschaltet, mit zwei Kabeln links und rechts davon.' };
+  }
+  if (stufe === 'mittel') {
+    const amp = Math.random() < 0.5;
+    const kreise = amp ? [[KREIS_A_RICHTIG(), true], [KREIS_A_FALSCH(), false], [KREIS_V_FALSCH(), false]] : [[KREIS_V_RICHTIG(), true], [KREIS_V_FALSCH(), false], [KREIS_A_FALSCH(), false]];
+    return { art: 'auswahl', bilder: true, typ: amp ? 'ba' : 'bv',
+      text: amp ? pick(['In welchem Schaltplan misst das Amperemeter die Stromstärke richtig?', 'Wo ist das Amperemeter richtig angeschlossen?']) : pick(['In welchem Schaltplan misst das Voltmeter die Spannung an der Lampe richtig?', 'Wo ist das Voltmeter richtig angeschlossen?']),
+      optionen: shuffle(kreise.map(([c, ok]) => ({ html: plan(c, { max: 0.9 }), ok }))),
+      tipps: ['Achte auf den Buchstaben im Kreis: A oder V?', amp ? 'Das Amperemeter muss im selben Weg liegen wie die Lampe, nicht daneben.' : 'Das Voltmeter liegt in einem eigenen Zweig neben der Lampe.'],
+      loesung: amp ? '<b>Amperemeter in Reihe</b>: Es liegt im selben Weg wie die Lampe.' : '<b>Voltmeter parallel</b>: Es liegt in einem eigenen Zweig neben der Lampe.',
+      loesungBild: `<div class="plan-box">${plan(amp ? KREIS_A_RICHTIG() : KREIS_V_RICHTIG(), { licht: true, max: 1.1 })}</div>` };
+  }
+  const fall = pick(['aParallel', 'vReihe', 'vRichtig', 'aRichtig']);
+  const c = { aParallel: KREIS_A_FALSCH, vReihe: KREIS_V_FALSCH, vRichtig: KREIS_V_RICHTIG, aRichtig: KREIS_A_RICHTIG }[fall]();
+  const T = {
+    aParallel: { ok: ['Kurzschluss: Der Strom fließt am Amperemeter vorbei statt durch die Lampe. Die Lampe bleibt dunkel.', 'Das Amperemeter wirkt wie ein Draht neben der Lampe. Die Lampe bleibt aus, das Gerät kann kaputtgehen.'], tipp: 'Ein Amperemeter lässt den Strom fast ohne Widerstand durch, wie ein Draht.' },
+    vReihe: { ok: ['Die Lampe bleibt dunkel, weil das Voltmeter fast keinen Strom durchlässt.', 'Das Voltmeter sperrt den Weg fast ganz. Die Lampe leuchtet nicht.'], tipp: 'Ein Voltmeter hat einen sehr großen Widerstand. Es lässt fast keinen Strom durch.' },
+    vRichtig: { ok: ['Alles richtig: Die Lampe leuchtet, das Voltmeter zeigt die Spannung an der Lampe.', 'Die Lampe leuchtet und das Voltmeter misst die Spannung an ihr.'], tipp: 'Liegt das Voltmeter in einem eigenen Zweig neben der Lampe?' },
+    aRichtig: { ok: ['Alles richtig: Die Lampe leuchtet, das Amperemeter zeigt die Stromstärke.', 'Die Lampe leuchtet und das Amperemeter misst den Strom durch sie.'], tipp: 'Liegt das Amperemeter im selben Weg wie die Lampe?' }
+  };
+  const andere = Object.keys(T).filter((k) => k !== fall && !(fall[0] === 'a' && k[0] === 'a' && false));
+  return { art: 'auswahl', spalte: true, typ: 's' + fall, text: pick(['Was passiert in diesem Stromkreis?', 'Was zeigt dieser Aufbau?', 'Was passiert, wenn man den Stromkreis so aufbaut?']),
+    darst: `<div class="plan-box">${plan(c)}</div>`,
+    optionen: shuffle([{ html: pick(T[fall].ok), ok: true }, ...andere.map((k) => ({ html: pick(T[k].ok), ok: false }))]),
+    tipps: [T[fall].tipp, 'Amperemeter gehört in Reihe, Voltmeter parallel. Falsch angeschlossen leuchtet die Lampe nicht.'], loesung: T[fall].ok[0],
+    loesungBild: `<div class="plan-box">${plan(c, { licht: true, max: 1.1 })}</div>` };
+}
+
+// Widerstand eines Drahts: R ~ Länge / Dicke, je nach Material
+const MATERIAL = { Kupfer: { f: 1, farbe: '#d97706' }, Eisen: { f: 6, farbe: '#94a3b8' }, Konstantan: { f: 30, farbe: '#a3a35c' } };
+const drahtR = (d) => MATERIAL[d.m].f * d.l / (d.dick ? 2 : 1);
+const drahtText = (d) => `${d.l} m lang, ${d.dick ? 'dick' : 'dünn'}, aus ${d.m}`;
+function drahtBild(a, b) {
+  const zeile = (d, y, name) => `<text x="0" y="${y + 6}" font-size="17" font-weight="700" fill="currentColor">${name}</text><line x1="90" y1="${y}" x2="${90 + d.l * 150}" y2="${y}" stroke="${MATERIAL[d.m].farbe}" stroke-width="${d.dick ? 12 : 5}" stroke-linecap="round"/>`;
+  return `<div class="drahtbild"><svg viewBox="0 0 400 90">${zeile(a, 25, 'Draht A')}${zeile(b, 70, 'Draht B')}</svg>
+    <div class="klein"><b>Draht A:</b> ${drahtText(a)}<br><b>Draht B:</b> ${drahtText(b)}</div></div>`;
+}
+function neuDraht(stufe) {
+  const zufall = () => ({ l: rnd(1, 2), dick: Math.random() < 0.5, m: pick(Object.keys(MATERIAL)) });
+  if (stufe === 'schwer' && Math.random() < 0.5) {
+    const R0 = pick([2, 3, 4, 5, 6, 8, 10]); const art = pick(['laenger', 'dicker', 'beides']);
+    const ans = art === 'laenger' ? 2 * R0 : art === 'dicker' ? R0 / 2 : R0;
+    const was = { laenger: 'doppelt so lang', dicker: 'doppelt so dick (doppelte Querschnittsfläche)', beides: 'doppelt so lang und doppelt so dick' }[art];
+    return { art: 'felder', typ: 'n' + art + R0, text: `Ein Draht hat einen Widerstand von <b>${R0} Ω</b>. Ein zweiter Draht aus demselben Material ist <b>${was}</b>. Welchen Widerstand hat er?`,
+      felder: [{ label: 'R in Ω', ans }], tipps: ['Doppelte Länge: doppelter Widerstand. Doppelte Dicke: halber Widerstand.', art === 'beides' ? 'Die Länge verdoppelt, die Dicke halbiert wieder.' : art === 'laenger' ? `Rechne ${R0} · 2.` : `Rechne ${R0} : 2.`],
+      loesung: `${Gross(was)}: R = <b>${fmt(ans)} Ω</b>. ${art === 'beides' ? 'Die doppelte Länge verdoppelt den Widerstand, die doppelte Dicke halbiert ihn wieder.' : ''}` };
+  }
+  // Richtung je Eigenschaft: +1 = Draht A bremst dadurch stärker, -1 = schwächer, 0 = gleich
+  const richt = (a, b) => [Math.sign(a.l - b.l), Math.sign(+b.dick - +a.dick), Math.sign(MATERIAL[a.m].f - MATERIAL[b.m].f)];
+  const passt = (a, b) => {
+    const r = richt(a, b); const nz = r.filter(Boolean);
+    if (!nz.length) return false;
+    if (stufe !== 'schwer') return nz.every((x) => x === nz[0]);
+    // schwer: Länge und Dicke heben sich auf, oder das Material entscheidet gegen Länge/Dicke
+    return (r[2] === 0 && r[0] !== 0 && r[0] === -r[1]) || (r[2] !== 0 && (r[0] === -r[2] || r[1] === -r[2]));
+  };
+  let a, b, n = 0;
+  do {
+    a = zufall(); b = { ...a };
+    const anzahl = stufe === 'leicht' ? 1 : stufe === 'mittel' ? rnd(1, 2) : rnd(2, 3);
+    ziehe(['l', 'dick', 'm'], anzahl).forEach((k) => { if (k === 'l') b.l = 3 - a.l; else if (k === 'dick') b.dick = !a.dick; else b.m = pick(Object.keys(MATERIAL).filter((x) => x !== a.m)); });
+    n++;
+  } while (n < 200 && !passt(a, b));
+  const ra = drahtR(a), rb = drahtR(b);
+  const fragStrom = stufe !== 'leicht' && Math.random() < 0.4;
+  const groesser = ra > rb ? 'A' : rb > ra ? 'B' : null;
+  const sieger = fragStrom ? (groesser ? (groesser === 'A' ? 'B' : 'A') : null) : groesser;
+  const grund = [];
+  if (a.l !== b.l) grund.push('Ein längerer Draht hat einen größeren Widerstand.');
+  if (a.dick !== b.dick) grund.push('Ein dickerer Draht hat einen kleineren Widerstand.');
+  if (a.m !== b.m) grund.push('Kupfer hat den kleinsten Widerstand, Eisen einen größeren, Konstantan einen viel größeren.');
+  return { art: 'auswahl', typ: JSON.stringify([a, b, fragStrom]),
+    text: fragStrom ? 'Beide Drähte liegen nacheinander an derselben Batterie. Bei welchem Draht fließt der <b>größere Strom</b>?' : pick(['Welcher Draht hat den <b>größeren Widerstand</b>?', 'Welcher Draht bremst den Strom <b>stärker</b>?']),
+    darst: drahtBild(a, b),
+    optionen: [{ html: 'Draht A', ok: sieger === 'A' }, { html: 'Draht B', ok: sieger === 'B' }, { html: 'Beide gleich', ok: sieger === null }],
+    tipps: ['Länger: größerer Widerstand. Dicker: kleinerer Widerstand. Kupfer leitet viel besser als Eisen oder Konstantan.', fragStrom ? 'Je größer der Widerstand, desto kleiner der Strom.' : stufe === 'schwer' ? 'Das Material macht viel mehr aus als Länge oder Dicke. Doppelte Länge und doppelte Dicke heben sich auf.' : 'Vergleiche Länge, Dicke und Material einzeln.'],
+    loesung: `${sieger ? `<b>Draht ${sieger}</b>.` : '<b>Beide gleich.</b>'} ${grund.join(' ')}${fragStrom ? ' Und: Je größer der Widerstand, desto kleiner der Strom.' : ''}${stufe === 'schwer' ? (groesser ? ' Das Material macht mehr aus als Länge und Dicke.' : ' Hier heben sich die Unterschiede genau auf.') : ''}` };
+}
+
+const BEGRIFFE_3 = [
+  { b: 'Spannung', d: ['Sie treibt den Strom an. Man gibt sie in Volt an.', 'Formelzeichen U, Einheit V. Eine Batterie hat zum Beispiel 1,5 V.', 'Der Antrieb für den Strom, wie der Druck einer Wasserpumpe.'], nicht: ['Volt'] },
+  { b: 'Stromstärke', d: ['Sie gibt an, wie viel Strom pro Sekunde fließt. Man misst sie in Ampere.', 'Formelzeichen I, Einheit A.', 'Wie viel Ladung pro Sekunde durch den Draht fließt, wie die Wassermenge in einem Rohr.'], nicht: ['Ampere'] },
+  { b: 'Widerstand', d: ['Er gibt an, wie stark ein Bauteil den Strom bremst. Man gibt ihn in Ohm an.', 'Formelzeichen R, Einheit Ω.', 'Je größer er ist, desto weniger Strom fließt, wie eine enge Stelle im Rohr.'], nicht: ['Ohm'] },
+  { b: 'Amperemeter', d: ['Messgerät für die Stromstärke. Es wird in Reihe geschaltet.', 'Es liegt im selben Weg wie das Bauteil, durch das der Strom fließt.', 'Man baut es in den Stromkreis ein wie ein Stück Kabel.'] },
+  { b: 'Voltmeter', d: ['Messgerät für die Spannung. Es wird parallel zum Bauteil geschaltet.', 'Man schließt es mit zwei Kabeln neben dem Bauteil an.', 'Es vergleicht den Antrieb vor und hinter einem Bauteil.'] },
+  { b: 'Volt', d: ['Die Einheit der Spannung, Zeichen V.', 'Benannt nach dem Forscher Alessandro Volta.', 'Eine Steckdose hat 230 davon.'], nicht: ['Spannung'] },
+  { b: 'Ampere', d: ['Die Einheit der Stromstärke, Zeichen A.', 'Benannt nach dem Forscher André-Marie Ampère.', '1000 Milli… davon sind genau eins: 1000 mA.'], nicht: ['Stromstärke'] },
+  { b: 'Ohm', d: ['Die Einheit des Widerstands, Zeichen Ω.', 'Benannt nach dem Forscher Georg Simon Ohm.', 'In dieser Einheit gibt man an, wie stark ein Bauteil bremst.'], nicht: ['Widerstand'] }
+];
+const WAHR_3 = ['Die Spannung gibt man in Volt an.', 'Die Stromstärke hat das Formelzeichen I.', 'Ein Amperemeter wird in Reihe geschaltet.', 'Ein Voltmeter wird parallel zum Bauteil geschaltet.',
+  'Ein langer Draht hat einen größeren Widerstand als ein kurzer.', 'Ein dicker Draht hat einen kleineren Widerstand als ein dünner.', 'Kupfer hat einen kleineren Widerstand als Konstantan.', '1 A sind 1000 mA.'];
+const FALSCH_3 = ['Die Spannung gibt man in Ampere an.', 'Die Stromstärke hat das Formelzeichen S.', 'Ein Amperemeter wird parallel zur Lampe geschaltet.', 'Ein Voltmeter wird in Reihe geschaltet.',
+  'Ein langer Draht hat einen kleineren Widerstand als ein kurzer.', 'Ein dicker Draht hat einen größeren Widerstand als ein dünner.', 'Alle Metalle haben genau denselben Widerstand.', '1 A sind 100 mA.'];
+const MERK_3 = `<dl class="begriffe">
+  <div><dt>Spannung U</dt><dd>Der <b>Antrieb</b> für den Strom. Einheit <b>Volt (V)</b>. Gemessen mit dem <b>Voltmeter</b>, das <b>parallel</b> zum Bauteil angeschlossen wird. Beispiele: Batterie 1,5 V, Steckdose 230 V.</dd></div>
+  <div><dt>Stromstärke I</dt><dd>Wie viel Strom pro Sekunde fließt. Einheit <b>Ampere (A)</b>, 1 A = 1000 mA. Gemessen mit dem <b>Amperemeter</b>, das <b>in Reihe</b> eingebaut wird.</dd></div>
+  <div><dt>Widerstand R</dt><dd>Wie stark ein Bauteil den Strom <b>bremst</b>. Einheit <b>Ohm (Ω)</b>, 1 kΩ = 1000 Ω. Großer Widerstand: wenig Strom.</dd></div>
+  <div><dt>Wasser-Modell</dt><dd>Die Batterie ist wie eine <b>Pumpe</b> (Spannung = Druck). Der Strom ist das <b>Wasser</b>, das pro Sekunde fließt. Ein Widerstand ist eine <b>enge Stelle</b> im Rohr.</dd></div>
+  <div><dt>Widerstand eines Drahts</dt><dd><b>Länger</b> → größerer Widerstand. <b>Dicker</b> → kleinerer Widerstand. <b>Material</b>: Kupfer hat einen kleinen, Eisen einen größeren, Konstantan einen sehr großen Widerstand. Heiße Metalldrähte haben einen größeren Widerstand als kalte.</dd></div>
+</dl>
+<h3>Schaltzeichen</h3>
+<div class="zeichen-tabelle">${['widerstand', 'A', 'V'].map((id) => `<div>${symbolSvg(id)}<span>${SYMBOLE[id].lang}</span></div>`).join('')}</div>`;
+
+// =====================================================================
+// ---------- Teil 4: Das ohmsche Gesetz ----------
+const DINGE = ['eine Lampe', 'ein Heizdraht', 'ein Widerstand', 'eine Fahrradlampe', 'ein Draht aus Konstantan', 'ein Heizstab'];
+const FORMEL = { I: 'I = U : R', U: 'U = R · I', R: 'R = U : I' };
+function ohmText(ding, ges, U, R, I) {
+  const D_ = Gross(ding);
+  if (ges === 'I') return pick([`${D_} hat einen Widerstand von <b>${R}</b>. Es liegt eine Spannung von <b>${U}</b> an. Wie groß ist die Stromstärke?`, `An ${ding.replace(/^ein /, 'einem ').replace(/^eine /, 'einer ')} mit <b>${R}</b> liegen <b>${U}</b>. Welcher Strom fließt?`]);
+  if (ges === 'U') return pick([`Durch ${ding.replace(/^ein /, 'einen ')} mit <b>${R}</b> fließt ein Strom von <b>${I}</b>. Wie groß ist die Spannung?`, `${D_} hat <b>${R}</b>. Das Amperemeter zeigt <b>${I}</b>. Welche Spannung liegt an?`]);
+  return pick([`An ${ding.replace(/^ein /, 'einem ').replace(/^eine /, 'einer ')} liegen <b>${U}</b>. Es fließt ein Strom von <b>${I}</b>. Wie groß ist der Widerstand?`, `Das Voltmeter zeigt <b>${U}</b>, das Amperemeter <b>${I}</b>. Wie groß ist der Widerstand?`]);
+}
+function neuOhm(stufe) {
+  const ges = pick(['I', 'U', 'R']); const ding = pick(DINGE);
+  let R, I, U, sR, sI, sU, ans, einheit, rechnung;
+  if (stufe !== 'schwer') {
+    R = pick([2, 3, 4, 5, 6, 8, 10, 12, 15, 20]); I = rnd(1, stufe === 'leicht' ? 4 : 6); U = R * I;
+    if (stufe === 'mittel' && Math.random() < 0.4) { R = pick([10, 20, 50, 100]); I = pick([0.1, 0.2, 0.5]); U = Math.round(R * I * 100) / 100; }
+    sR = `${R} Ω`; sI = `${fmt(I)} A`; sU = `${fmt(U)} V`;
+    ans = { I, U, R }[ges]; einheit = { I: 'A', U: 'V', R: 'Ω' }[ges];
+    rechnung = { I: `I = U : R = ${sU} : ${sR} = <b>${fmt(I)} A</b>`, U: `U = R · I = ${sR} · ${sI} = <b>${fmt(U)} V</b>`, R: `R = U : I = ${sU} : ${sI} = <b>${R} Ω</b>` }[ges];
+  } else {
+    let n = 0;
+    do { R = pick([100, 150, 200, 220, 300, 450, 500, 1000, 1200, 1500, 2000, 4700]); I = pick([5, 10, 20, 30, 40, 50, 60, 100, 150]) / 1000; U = R * I; n++; } while (n < 50 && (U > 240 || Math.abs(U * 100 - Math.round(U * 100)) > 1e-6));
+    U = Math.round(U * 100) / 100;
+    sR = R >= 1000 ? `${fmt(R / 1000)} kΩ` : `${R} Ω`; sI = `${fmt(I * 1000)} mA`; sU = `${fmt(U)} V`;
+    if (ges === 'I') { ans = I * 1000; einheit = 'mA'; rechnung = `${sR} = ${R} Ω. I = U : R = ${sU} : ${R} Ω = ${fmt(I, 4)} A = <b>${fmt(I * 1000)} mA</b>`; }
+    if (ges === 'U') { ans = U; einheit = 'V'; rechnung = `${sR} = ${R} Ω, ${sI} = ${fmt(I, 4)} A. U = R · I = ${R} Ω · ${fmt(I, 4)} A = <b>${sU}</b>`; }
+    if (ges === 'R') { ans = R; einheit = 'Ω'; rechnung = `${sI} = ${fmt(I, 4)} A. R = U : I = ${sU} : ${fmt(I, 4)} A = <b>${R} Ω</b>`; }
+  }
+  const name = { I: 'Stromstärke I', U: 'Spannung U', R: 'Widerstand R' }[ges];
+  const text = ohmText(ding, ges, sU, sR, sI) + (stufe === 'leicht' ? `<div class="zitat">Formel: <b>${FORMEL[ges]}</b></div>` : '');
+  return { art: 'felder', typ: ges + sU + sR + sI, text, felder: [{ label: `${name} in ${einheit}`, ans }],
+    tipps: [stufe === 'leicht' ? 'Setze die Zahlen in die Formel ein. Die Einheiten lässt du beim Rechnen weg.' : `Gesucht ist ${name.replace(/ \w$/, '')}. Die Formel dafür: ${FORMEL[ges]}.`,
+      stufe === 'schwer' ? 'Rechne zuerst in Grundeinheiten um: mA in A (durch 1000), kΩ in Ω (mal 1000). Am Ende in die gefragte Einheit.' : `Rechne: ${rechnung.replace(/<b>.*<\/b>/, '?')}`],
+    loesung: rechnung };
+}
+
+function neuJeDesto(stufe) {
+  if (stufe === 'mittel' || (stufe === 'schwer' && Math.random() < 0.4)) {
+    const art = pick(['U', 'R']);
+    if (art === 'U') {
+      let U0 = rnd(2, 6), I0 = stufe === 'schwer' ? pick([0.2, 0.3, 0.5, 1.5]) : rnd(1, 3), k = pick([2, 3, 4]);
+      const U1 = U0 * k, ans = Math.round(I0 * k * 100) / 100;
+      return { art: 'felder', typ: `u${U0}${I0}${k}`, text: `Bei <b>${U0} V</b> fließen <b>${fmt(I0)} A</b> durch einen Widerstand. Wie groß ist die Stromstärke bei <b>${U1} V</b>? Der Widerstand bleibt gleich.`,
+        felder: [{ label: 'I in A', ans }], tipps: [`Die Spannung wird ${k === 2 ? 'doppelt' : k === 3 ? 'dreimal' : 'viermal'} so groß. Was passiert mit dem Strom?`, `Bei gleichem Widerstand gilt: k-fache Spannung, k-facher Strom. Rechne ${fmt(I0)} · ${k}.`],
+        loesung: `Die Spannung wird ${k}-mal so groß, also auch der Strom: ${fmt(I0)} A · ${k} = <b>${fmt(ans)} A</b>.` };
+    }
+    const R0 = pick([5, 10, 20, 30]), I0 = pick(stufe === 'schwer' ? [0.6, 1.2, 1.8, 2.4] : [2, 4, 6, 12]), k = pick([2, 3]);
+    const R1 = R0 * k, ans = Math.round(I0 / k * 1000) / 1000;
+    return { art: 'felder', typ: `r${R0}${I0}${k}`, text: `An einem Widerstand von <b>${R0} Ω</b> fließen <b>${fmt(I0)} A</b>. Nun nimmst du einen Widerstand von <b>${R1} Ω</b>. Die Spannung bleibt gleich. Wie groß ist die Stromstärke jetzt?`,
+      felder: [{ label: 'I in A', ans }], tipps: [`Der Widerstand wird ${k === 2 ? 'doppelt' : 'dreimal'} so groß. Wird der Strom größer oder kleiner?`, `Bei gleicher Spannung gilt: k-facher Widerstand, Strom geteilt durch k. Rechne ${fmt(I0)} : ${k}.`],
+      loesung: `Der Widerstand wird ${k}-mal so groß, der Strom ${k}-mal so klein: ${fmt(I0)} A : ${k} = <b>${fmt(ans)} A</b>.` };
+  }
+  const F = stufe === 'leicht'
+    ? [{ w: 'Die Spannung wird verdoppelt. Der Widerstand bleibt gleich.', f: 2 }, { w: 'Die Spannung wird halbiert. Der Widerstand bleibt gleich.', f: 0.5 }, { w: 'Der Widerstand wird verdoppelt. Die Spannung bleibt gleich.', f: 0.5 }, { w: 'Der Widerstand wird halbiert. Die Spannung bleibt gleich.', f: 2 }, { w: 'Die Spannung wird verdreifacht. Der Widerstand bleibt gleich.', f: 3 }]
+    : [{ w: 'Die Spannung wird verdoppelt und der Widerstand auch.', f: 1 }, { w: 'Die Spannung wird verdoppelt, der Widerstand halbiert.', f: 4 }, { w: 'Die Spannung wird halbiert, der Widerstand verdoppelt.', f: 0.25 }, { w: 'Spannung und Widerstand werden beide verdreifacht.', f: 1 }, { w: 'Die Spannung bleibt gleich, der Widerstand wird viermal so groß.', f: 0.25 }];
+  const x = pick(F);
+  const SAETZE = { 2: ['Sie wird doppelt so groß.', 'Sie verdoppelt sich.'], 0.5: ['Sie wird halb so groß.', 'Sie halbiert sich.'], 3: ['Sie wird dreimal so groß.', 'Sie verdreifacht sich.'], 1: ['Sie bleibt gleich.', 'Sie ändert sich nicht.'], 4: ['Sie wird viermal so groß.', 'Sie vervierfacht sich.'], 0.25: ['Sie wird viermal so klein.', 'Sie wird ein Viertel so groß.'] };
+  const moeglich = stufe === 'leicht' ? [2, 0.5, 1, 3] : [1, 4, 0.25, 2, 0.5];
+  const falsch = ziehe(moeglich.filter((f) => f !== x.f), 3);
+  return { art: 'auswahl', spalte: true, typ: x.w, text: `${x.w} Was passiert mit der <b>Stromstärke</b>?`,
+    optionen: shuffle([x.f, ...falsch].map((f) => ({ html: pick(SAETZE[f]), ok: f === x.f }))),
+    tipps: ['I = U : R. Mehr Spannung: mehr Strom. Mehr Widerstand: weniger Strom.', stufe === 'leicht' ? 'Probiere es mit Zahlen: U = 12 V, R = 4 Ω. Dann ändere einen Wert.' : 'Probiere es mit Zahlen: U = 12 V, R = 4 Ω, also I = 3 A. Ändere dann beide Werte und rechne neu.'],
+    loesung: `${pick(SAETZE[x.f])} Denn I = U : R. ${{ 2: 'Beispiel: 24 V : 4 Ω = 6 A statt 3 A.', 0.5: 'Beispiel: 12 V : 8 Ω = 1,5 A statt 3 A.', 3: 'Beispiel: 36 V : 4 Ω = 9 A statt 3 A.', 1: 'Beispiel: 24 V : 8 Ω = 3 A, wie vorher 12 V : 4 Ω.', 4: 'Beispiel: 24 V : 2 Ω = 12 A statt 3 A.', 0.25: x.w.startsWith('Die Spannung wird halbiert') ? 'Beispiel: 6 V : 8 Ω = 0,75 A statt 3 A.' : 'Beispiel: 12 V : 16 Ω = 0,75 A statt 3 A.' }[x.f]}` };
+}
+
+const tabelleHtml = (zeilen, titel) => `<figure>${titel ? `<figcaption>${titel}</figcaption>` : ''}<table class="tabelle"><tr><th>U in V</th>${zeilen.map((z) => `<td>${z[0]}</td>`).join('')}</tr><tr><th>I in A</th>${zeilen.map((z) => `<td>${z[1]}</td>`).join('')}</tr></table></figure>`;
+function neuMessreihe(stufe) {
+  if (stufe === 'schwer') {
+    const lampe = [[2, 0.2], [4, 0.3], [6, 0.36], [8, 0.4]].map(([u, i]) => [u, fmt(i)]);
+    const R = pick([10, 20, 40]); const draht = [2, 4, 6, 8].map((u) => [u, fmt(u / R)]);
+    const lampeA = Math.random() < 0.5; const art = pick(['welche', 'warum']);
+    const tab = `<div class="tabellen">${tabelleHtml(lampeA ? lampe : draht, 'Bauteil A')}${tabelleHtml(lampeA ? draht : lampe, 'Bauteil B')}</div>`;
+    if (art === 'welche') return { art: 'auswahl', spalte: true, typ: 'welche' + R + lampeA, text: 'Ein Bauteil ist ein Konstantandraht, das andere eine Glühlampe. Für welches gilt das ohmsche Gesetz, also bleibt R = U : I immer gleich?', darst: tab,
+      optionen: shuffle([{ html: `Für Bauteil ${lampeA ? 'B' : 'A'}, dort ist U : I in jeder Spalte gleich.`, ok: true }, { html: `Für Bauteil ${lampeA ? 'A' : 'B'}, dort ist U : I in jeder Spalte gleich.`, ok: false }, { html: 'Für beide, denn bei beiden steigt der Strom.', ok: false }, { html: 'Für keins, denn U und I sind verschieden.', ok: false }]),
+      tipps: ['Rechne für jede Spalte U : I aus.', 'Beim Draht kommt immer dasselbe heraus, bei der Lampe nicht.'], loesung: `Beim Konstantandraht ist U : I immer <b>${R} Ω</b>. Bei der Glühlampe steigt der Widerstand von 10 Ω auf 20 Ω, weil der Glühdraht heiß wird.` };
+    return { art: 'auswahl', spalte: true, typ: 'warum', text: `Bauteil ${lampeA ? 'A' : 'B'} ist eine Glühlampe. Ihr Widerstand U : I wird mit steigender Spannung größer. Warum?`, darst: tab,
+      optionen: shuffle([{ html: pick(['Der Glühdraht wird heißer, und heiße Metalle haben einen größeren Widerstand.', 'Mit mehr Strom wird der Draht heiß. Dadurch steigt sein Widerstand.']), ok: true },
+        ...ziehe(['Die Lampe wird mit der Zeit kürzer.', 'Die Batterie wird schwächer.', 'Die Lampe verbraucht den Widerstand.', 'Der Draht wird dicker, wenn er leuchtet.'], 3).map((t) => ({ html: t, ok: false }))]),
+      tipps: ['Was passiert mit dem Glühdraht, wenn mehr Strom fließt?', 'Metalle: je heißer, desto größer der Widerstand.'], loesung: 'Der Glühdraht wird mit mehr Strom <b>heißer</b>. Bei heißem Metall wird der <b>Widerstand größer</b>. Deshalb gilt das ohmsche Gesetz für die Glühlampe nicht genau.' };
+  }
+  const R = pick([2, 4, 5, 10, 20]); const us = [2, 4, 6, 8, 10].slice(0, 4);
+  const zeilen = us.map((u) => [u, fmt(u / R)]);
+  if (stufe === 'leicht') {
+    const z = pick(zeilen);
+    return { art: 'felder', typ: 'l' + R + z[0], text: `Ein Widerstand wird gemessen. Berechne den Widerstand aus der Spalte mit <b>U = ${z[0]} V</b>.<div class="zitat">Formel: <b>R = U : I</b></div>`, darst: `<div class="tabellen">${tabelleHtml(zeilen)}</div>`,
+      felder: [{ label: 'R in Ω', ans: R }], tipps: ['Lies in der Spalte U und I ab und teile.', `R = ${z[0]} V : ${z[1]} A.`], loesung: `R = ${z[0]} V : ${z[1]} A = <b>${R} Ω</b>. In jeder Spalte kommt dasselbe heraus.` };
+  }
+  const k = rnd(0, 3); const welche = Math.random() < 0.5 ? 1 : 0;
+  const ans = welche ? +zeilen[k][1].replace(',', '.') : zeilen[k][0];
+  const anzeigen = zeilen.map((z, j) => (j === k ? (welche ? [z[0], '?'] : ['?', z[1]]) : z));
+  return { art: 'felder', typ: 'm' + R + k + welche, text: `Bei diesem Widerstand ist U : I immer gleich. Welcher Wert fehlt?`, darst: `<div class="tabellen">${tabelleHtml(anzeigen)}</div>`,
+    felder: [{ label: welche ? 'I in A' : 'U in V', ans }], tipps: ['Rechne aus einer vollständigen Spalte R = U : I aus.', welche ? `Dann I = U : R. Der Widerstand ist ${R} Ω.` : `Dann U = R · I. Der Widerstand ist ${R} Ω.`],
+    loesung: `R = ${zeilen[(k + 1) % 4][0]} V : ${zeilen[(k + 1) % 4][1]} A = ${R} Ω. Also ${welche ? `I = ${zeilen[k][0]} V : ${R} Ω = <b>${zeilen[k][1]} A</b>` : `U = ${R} Ω · ${zeilen[k][1]} A = <b>${zeilen[k][0]} V</b>`}.` };
+}
+const MERK_4 = `<dl class="begriffe">
+  <div><dt>Ohmsches Gesetz</dt><dd>Bei gleichem Widerstand gilt: <b>Doppelte Spannung, doppelte Stromstärke.</b> U und I sind proportional, U : I bleibt gleich.</dd></div>
+  <div><dt>Formel</dt><dd><b>U = R · I</b>, umgestellt <b>I = U : R</b> und <b>R = U : I</b>.</dd></div>
+  <div><dt>Merkhilfe</dt><dd>Im Dreieck steht U oben, R und I unten. Halte den gesuchten Buchstaben zu: Was übrig bleibt, ist die Rechnung.</dd></div>
+  <div><dt>Je – desto</dt><dd>Je größer die Spannung, desto größer der Strom. Je größer der Widerstand, desto kleiner der Strom.</dd></div>
+  <div><dt>Einheiten</dt><dd>Rechne mit V, A und Ω. Vorher umrechnen: 250 mA = 0,25 A, 2 kΩ = 2000 Ω.</dd></div>
+  <div><dt>Glühlampe</dt><dd>Ihr Widerstand steigt, wenn der Draht heiß wird. Für sie gilt das ohmsche Gesetz nicht genau.</dd></div>
+</dl>
+<svg viewBox="0 0 200 150" style="width:180px;height:auto;color:var(--fg)" role="img" aria-label="Formeldreieck: U oben, R und I unten"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M100 10L190 140H10Z"/><path d="M45 90H155M100 90V140"/></g><g fill="currentColor" font-size="30" font-weight="700" text-anchor="middle"><text x="100" y="78">U</text><text x="65" y="128">R</text><text x="135" y="128">I</text><text x="100" y="125" font-size="22">·</text></g></svg>`;
+
+// =====================================================================
+// ---------- Ausprobieren (ein kleines Labor pro Teil) ----------
+const LABORE = {
+  // Teil 1: Schalter antippen, Gegenstand einbauen
+  '1'(el) {
+    const alle = [...STOFFE_LEITER.slice(0, 4), STOFFE_LEITER_SCHWER[0], ...STOFFE_ISO.slice(0, 5)];
+    const sch = S(false); const stoff = { t: 'stoff', k: alle[0].k, leiter: true };
+    const c = { top: [sch, stoff], zweige: [[L()]] };
+    el.innerHTML = `<div class="labor"><p>Tippe auf den <b>Schalter</b>. Wähle dann unten aus, was zwischen die Klemmen kommt.</p><div class="plan-box" id="labPlan"></div><div class="status" id="labStatus" aria-live="polite"></div>
+      <div class="chips">${alle.map((s, i) => `<button class="btn klein" type="button" data-stoff="${i}" aria-pressed="${i === 0}">${esc(dingName(s))}</button>`).join('')}</div></div>`;
+    const neu = planMontieren($('labPlan'), c, { licht: true, tipp: (e) => e.t === 'schalter', alt: 'Stromkreis zum Ausprobieren' }, (e) => { e.zu = !e.zu; status(); });
+    const status = () => { const an = strom(c).an.size > 0; $('labStatus').textContent = !sch.zu ? 'Schalter offen: Der Stromkreis ist unterbrochen.' : an ? `Die Lampe leuchtet: ${stoff.m} ist ein Leiter.` : `Die Lampe bleibt aus: ${stoff.m} ist ein Isolator.`; };
+    stoff.m = alle[0].m;
+    el.querySelectorAll('[data-stoff]').forEach((b) => { b.onclick = () => { const s = alle[+b.dataset.stoff]; stoff.k = s.k; stoff.m = s.m; stoff.leiter = STOFFE_ISO.indexOf(s) < 0; el.querySelectorAll('[data-stoff]').forEach((x) => x.setAttribute('aria-pressed', x === b)); neu(); status(); }; });
+    status();
+  },
+  // Teil 2: Reihe oder parallel, Schalter und Lampen antippen
+  '2'(el) {
+    let art = 'reihe';
+    const bau = () => (art === 'reihe' ? { top: [S(true)], zweige: [[L('L1'), L('L2')]] } : { top: [S(true, 'S')], zweige: [[L('L1'), S(true, 'S1')], [L('L2'), S(true, 'S2')]] });
+    let c = bau();
+    el.innerHTML = `<div class="labor"><div class="chips"><button class="btn klein" type="button" data-art="reihe" aria-pressed="true">Reihenschaltung</button><button class="btn klein" type="button" data-art="parallel" aria-pressed="false">Parallelschaltung</button></div>
+      <p>Tippe auf einen <b>Schalter</b> zum Öffnen und Schließen. Tippe auf eine <b>Lampe</b>, um sie herauszudrehen (kaputt).</p><div class="plan-box" id="labPlan"></div><div class="status" id="labStatus" aria-live="polite"></div></div>`;
+    let neu;
+    const status = () => { const an = strom(c).an; const l = alleTeile(c).filter((e) => e.t === 'lampe'); $('labStatus').textContent = l.map((e) => `${e.nr} ${e.kaputt ? 'ist herausgedreht' : an.has(e) ? (an.get(e) < 1 ? 'leuchtet schwach' : 'leuchtet hell') : 'ist aus'}`).join(' · '); };
+    const zeigen = () => { neu = planMontieren($('labPlan'), c, { licht: true, tipp: (e) => e.t === 'schalter' || e.t === 'lampe', alt: 'Reihen- oder Parallelschaltung zum Ausprobieren' }, (e) => { if (e.t === 'schalter') e.zu = !e.zu; else e.kaputt = !e.kaputt; status(); }); status(); };
+    el.querySelectorAll('[data-art]').forEach((b) => { b.onclick = () => { art = b.dataset.art; c = bau(); el.querySelectorAll('[data-art]').forEach((x) => x.setAttribute('aria-pressed', x === b)); zeigen(); }; });
+    zeigen();
+  },
+  // Teil 3: Draht-Prüfstand (Modellwerte)
+  '3'(el) {
+    const d = { l: 1, dick: false, m: 'Konstantan' };
+    const Rd = () => ({ Kupfer: 0.1, Eisen: 1.5, Konstantan: 6 }[d.m] * d.l / (d.dick ? 2 : 1));
+    const knopf = (k, v, t) => `<button class="btn klein" type="button" data-k="${k}" data-v="${v}">${t}</button>`;
+    el.innerHTML = `<div class="labor"><p>Ein Draht liegt zusammen mit einer Lampe und einem Amperemeter an einer 6-V-Batterie. Ändere den Draht und beobachte die Stromstärke.</p>
+      <div class="chips">${knopf('l', 1, '1 m')}${knopf('l', 2, '2 m')}</div><div class="chips">${knopf('dick', 0, 'dünn')}${knopf('dick', 1, 'dick')}</div><div class="chips">${Object.keys(MATERIAL).map((m) => knopf('m', m, m)).join('')}</div>
+      <div class="plan-box" id="labPlan"></div><div class="messwert" id="labI"></div><div class="balken"><i id="labBalken"></i></div><p class="hinweis-klein" id="labR"></p></div>`;
+    const zeigen = () => {
+      const R = Rd(), I = 6 / (6 + R);
+      const lampe = L(); const c = { top: [{ t: 'A' }, { t: 'widerstand', nr: 'Draht' }], zweige: [[lampe]], u: '6 V' };
+      $('labPlan').innerHTML = plan(c, { hell: new Map([[lampe, I * I]]), alt: 'Draht-Prüfstand' });
+      $('labI').textContent = `I = ${fmt(I, 2)} A`; $('labBalken').style.width = `${Math.round(I * 100)}%`;
+      $('labR').textContent = `Widerstand des Drahts: ${fmt(R, 2)} Ω (Modellwerte)`;
+      el.querySelectorAll('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(d[b.dataset.k]) === b.dataset.v || (b.dataset.k === 'dick' && String(+d.dick) === b.dataset.v)));
+    };
+    el.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { const k = b.dataset.k; d[k] = k === 'm' ? b.dataset.v : k === 'dick' ? b.dataset.v === '1' : +b.dataset.v; zeigen(); }; });
+    zeigen();
+  },
+  // Teil 4: Spannung und Widerstand einstellen, Messwerte sammeln
+  '4'(el) {
+    const RS = [1, 2, 3, 4, 6, 12]; let U = 6, ri = 3; const tab = [];
+    el.innerHTML = `<div class="labor"><p>Stelle Spannung und Widerstand ein. Das Amperemeter zeigt die Stromstärke. Mit „Messwert notieren“ sammelst du eine Tabelle.</p>
+      <div class="regler"><span class="name">Spannung</span><button class="btn" type="button" id="uMinus" aria-label="Spannung kleiner">−</button><b id="uWert"></b><button class="btn" type="button" id="uPlus" aria-label="Spannung größer">+</button></div>
+      <div class="regler"><span class="name">Widerstand</span><button class="btn" type="button" id="rMinus" aria-label="Widerstand kleiner">−</button><b id="rWert"></b><button class="btn" type="button" id="rPlus" aria-label="Widerstand größer">+</button></div>
+      <div class="plan-box" id="labPlan"></div><div class="messwert" id="labI"></div><div class="formel" id="labF"></div>
+      <div class="knopfreihe" style="justify-content:center"><button class="btn" type="button" id="labNotieren">Messwert notieren</button><button class="btn" type="button" id="labLeeren">Tabelle leeren</button></div><div id="labTab" style="overflow-x:auto"></div></div>`;
+    const zeigen = () => {
+      const R = RS[ri], I = U / R;
+      $('uWert').textContent = `${U} V`; $('rWert').textContent = `${R} Ω`;
+      $('labPlan').innerHTML = plan({ top: [{ t: 'A' }], zweige: [[{ t: 'widerstand', nr: `${R} Ω` }], [{ t: 'V' }]], u: `${U} V` }, { alt: 'Stromkreis mit Widerstand, Amperemeter und Voltmeter' });
+      $('labI').textContent = `I = ${fmt(I, 2)} A`; $('labF').innerHTML = `I = U : R = ${U} V : ${R} Ω = <b>${fmt(I, 2)} A</b>`;
+      $('labTab').innerHTML = tab.length ? `<table class="tabelle"><tr><th>U in V</th>${tab.map((z) => `<td>${z[0]}</td>`).join('')}</tr><tr><th>R in Ω</th>${tab.map((z) => `<td>${z[1]}</td>`).join('')}</tr><tr><th>I in A</th>${tab.map((z) => `<td>${fmt(z[0] / z[1], 2)}</td>`).join('')}</tr><tr><th>U : I</th>${tab.map((z) => `<td>${z[0] ? fmt(z[1], 2) + ' Ω' : '–'}</td>`).join('')}</tr></table>` : '';
+      $('uMinus').disabled = U <= 0; $('uPlus').disabled = U >= 12; $('rMinus').disabled = ri <= 0; $('rPlus').disabled = ri >= RS.length - 1;
+    };
+    $('uMinus').onclick = () => { U = Math.max(0, U - 1); zeigen(); }; $('uPlus').onclick = () => { U = Math.min(12, U + 1); zeigen(); };
+    $('rMinus').onclick = () => { ri = Math.max(0, ri - 1); zeigen(); }; $('rPlus').onclick = () => { ri = Math.min(RS.length - 1, ri + 1); zeigen(); };
+    $('labNotieren').onclick = () => { tab.push([U, RS[ri]]); if (tab.length > 6) tab.shift(); zeigen(); };
+    $('labLeeren').onclick = () => { tab.length = 0; zeigen(); };
+    zeigen();
+  }
+};
+
+// =====================================================================
+// ---------- Struktur der Einheit ----------
+const EINHEIT = { titel: 'Stromkreis und Widerstand', klasse: 'Technik · Klasse 8' };
+const KAPITEL = {
+  '1': { titel: 'Der einfache Stromkreis', text: 'Schalter, Leiter, Isolatoren und Schaltzeichen.', merk: MERK_1,
+    stationen: [
+      { id: 's1', titel: 'Leuchtet die Lampe?', text: 'Schaltpläne lesen: offen, geschlossen, Kurzschluss.', neu: neuLeuchtet },
+      { id: 's2', titel: 'Schaltzeichen', text: 'Welches Zeichen gehört zu welchem Bauteil?', neu: neuSymbole },
+      { id: 's3', titel: 'Leiter oder Isolator?', text: 'Welche Stoffe leiten den Strom?', neu: neuLeiter },
+      { id: 's4', titel: 'Begriffe', text: 'Kurze Fragen zu den Fachbegriffen.', neu: begriffeStation(BEGRIFFE_1, WAHR_1, FALSCH_1) }] },
+  '2': { titel: 'Reihen- und Parallelschaltung', text: 'Ein Weg oder mehrere Zweige? UND und ODER.', merk: MERK_2,
+    stationen: [
+      { id: 's1', titel: 'Welche Schaltung?', text: 'Reihe oder parallel erkennen, auch im Alltag.', neu: neuWelcheSchaltung },
+      { id: 's2', titel: 'Welche Lampen leuchten?', text: 'Die leuchtenden Lampen antippen.', neu: neuWelcheLampen },
+      { id: 's3', titel: 'Begriffe', text: 'Kurze Fragen zu den Fachbegriffen.', neu: begriffeStation(BEGRIFFE_2, WAHR_2, FALSCH_2) }] },
+  '3': { titel: 'Spannung, Stromstärke, Widerstand', text: 'Größen, Einheiten, Messgeräte, Drähte.', merk: MERK_3,
+    stationen: [
+      { id: 's1', titel: 'Größen und Einheiten', text: 'Volt, Ampere, Ohm und Umrechnen.', neu: neuEinheiten },
+      { id: 's2', titel: 'Messgeräte anschließen', text: 'Amperemeter in Reihe, Voltmeter parallel.', neu: neuMessgeraete },
+      { id: 's3', titel: 'Widerstand von Drähten', text: 'Länge, Dicke und Material vergleichen.', neu: neuDraht },
+      { id: 's4', titel: 'Begriffe', text: 'Kurze Fragen zu den Fachbegriffen.', neu: begriffeStation(BEGRIFFE_3, WAHR_3, FALSCH_3) }] },
+  '4': { titel: 'Das ohmsche Gesetz', text: 'U = R · I: rechnen und Messreihen auswerten.', merk: MERK_4,
+    stationen: [
+      { id: 's1', titel: 'Rechnen mit U = R · I', text: 'Stromstärke, Spannung oder Widerstand berechnen.', neu: neuOhm },
+      { id: 's2', titel: 'Je größer, desto …', text: 'Was passiert mit dem Strom?', neu: neuJeDesto },
+      { id: 's3', titel: 'Messreihen auswerten', text: 'Tabellen lesen und ergänzen.', neu: neuMessreihe }] }
+};
+const KAP_NR = Object.keys(KAPITEL);
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+const RUNDE = 3;      // Aufgaben pro Runde
+const GESCHAFFT = 2;  // so viele ohne Lösung gelöst = Stufe geschafft
+
+// ---------- Fortschritt (nur auf diesem Gerät) ----------
+const SPEICHER = 'lernen-stromkreis-v1';
+let stand = store.get(SPEICHER, {});
+function stStand(kap, sid) {
+  stand[kap] = stand[kap] || {};
+  stand[kap][sid] = stand[kap][sid] || { stufen: {}, aufgaben: 0, anhieb: 0, geloest: 0, tipps: 0 };
+  return stand[kap][sid];
+}
+const sichern = () => store.set(SPEICHER, stand);
+
+// ---------- Ansichten ----------
+function zeigeUebersicht() {
+  document.title = EINHEIT.titel;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
+    <p class="muted">Tippe auf einen Teil. Jeder Teil hat ein kleines Labor zum Ausprobieren, die wichtigsten Begriffe kurz erklärt und Aufgaben in drei Stufen. Mit „Teilen“ erscheint ein QR-Code für das Smartboard.</p></header><div class="kapitel">`;
+  KAP_NR.forEach((nr) => {
+    const k = KAPITEL[nr];
+    h += `<div class="kap"><span class="nr">${nr}</span><div><a class="titel" href="#${nr}">${k.titel}</a><p class="muted klein">${k.text}</p></div>
+      <div class="knopfreihe"><button class="btn klein" type="button" data-qr="${nr}" data-titel="${EINHEIT.titel}: ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${nr}">Öffnen</a></div></div>`;
+  });
+  app.innerHTML = h + '</div>';
+}
+const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div>`; };
+function zeigeKapitel(kap) {
+  const K = KAPITEL[kap]; const naechster = KAPITEL[+kap + 1];
+  document.title = K.titel;
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>Teil ${kap}: ${K.titel}</h1>
+    <a class="btn klein oben-link" href="#${kap}" data-spring="aufgaben">Direkt zu den Aufgaben ↓</a></header>
+  <section class="karte"><span class="marke">Ausprobieren</span><div id="labor"></div></section>
+  <section class="merk"><span class="marke">Kurz erklärt</span>${K.merk}</section>
+  <section class="karte" id="aufgaben"><span class="marke">Aufgaben</span><p class="muted klein">Jede Runde hat drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
+    <div class="stationen">${K.stationen.map((s) => `<a class="station" href="#${kap}/${s.id}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, s.id)}</a>`).join('')}</div></section>
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">Teilen</button>${naechster ? `<a class="btn" href="#${+kap + 1}">Weiter mit Teil ${+kap + 1} ›</a>` : ''}</div>`;
+  LABORE[kap]($('labor'));
+  app.querySelector('[data-spring]').onclick = (e) => { e.preventDefault(); $('aufgaben').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
+
+// ---------- Station spielen ----------
+let lauf = null;
+function startStation(kap, station, stufe) {
+  const st = stStand(kap, station.id);
+  if (!stufe) stufe = STUFEN.find((x) => !st.stufen[x]) || 'schwer';
+  lauf = { kap, station, stufe, nr: 0, ergebnisse: [], gesehen: [] };
+  neueAufgabe();
+}
+function neueAufgabe() {
+  // Innerhalb einer Runde dieselbe Frage nicht zweimal: neu würfeln, solange es geht
+  let a, k, n = 0;
+  do { a = lauf.station.neu(lauf.stufe); k = a.typ || a.loesung; } while (lauf.gesehen.includes(k) && ++n < 30);
+  lauf.gesehen.push(k); lauf.aufgabe = a;
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false;
+  zeigeAufgabe();
+}
+function kopfStation() {
+  const s = lauf.station; const K = KAPITEL[lauf.kap];
+  const punkte = Array.from({ length: RUNDE }, (_, j) => {
+    const e = lauf.ergebnisse[j];
+    const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ Teil ${lauf.kap}: ${K.titel}</a>
+    <h2>${s.titel}</h2>
+    <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
+    <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
+}
+function zeigeAufgabe() {
+  const a = lauf.aufgabe;
+  let h = kopfStation() + `<div class="karte"><div class="aufgabentext">${a.text}</div>`;
+  if (a.darst) h += `<div id="darst">${a.darst}</div>`;
+  if (a.art === 'lampen') h += '<div class="plan-box" id="lampenPlan"></div>';
+  if (a.art === 'felder') {
+    h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
+  } else if (a.art === 'auswahl') {
+    h += `<div class="wahlen${a.spalte ? ' spalte' : ''}${a.bilder ? ' bilder' : ''}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl${a.symbole ? ' symbol' : ''}" data-w="${i}"${o.name ? ` aria-label="${esc(o.name)}"` : ''}>${o.html}</button>`).join('')}</div>`;
+  }
+  h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
+    <div class="aktionen">
+      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      ${a.art === 'felder' || a.art === 'lampen' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
+    </div></div>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => { if (b.dataset.stufe !== lauf.stufe) startStation(lauf.kap, lauf.station, b.dataset.stufe); }; });
+  $('tippBtn').onclick = tippGeben;
+  $('weiterBtn').onclick = weiter;
+  if (a.art === 'auswahl') initAuswahl();
+  if (a.art === 'lampen') {
+    lauf.markiert = new Set();
+    lauf.zeichneLampen = planMontieren($('lampenPlan'), a.c, { markiert: lauf.markiert, tipp: (e) => e.t === 'lampe' && !e.kaputt && !lauf.fertig, alt: 'Schaltplan, Lampen zum Antippen' },
+      (e) => { if (lauf.fertig) return; if (lauf.markiert.has(e)) lauf.markiert.delete(e); else lauf.markiert.add(e); meldung('', ''); });
+    $('pruefBtn').onclick = pruefeLampen;
+  }
+  if (a.art === 'felder') {
+    $('pruefBtn').onclick = pruefeFelder;
+    app.querySelectorAll('input.zahl').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefeFelder(); } });
+      inp.addEventListener('input', () => inp.classList.remove('falsch'));
+    });
+  }
+}
+function initAuswahl() {
+  app.querySelectorAll('[data-w]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig || b.disabled) return;
+      if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; wahlFalsch(); zeigeLoesung(); }
+    };
+  });
+}
+// Lampen antippen: wie eine Auswahl zählt schon der erste falsche Versuch als nicht gelöst.
+function pruefeLampen() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  const ok = a.richtig.size === lauf.markiert.size && [...a.richtig].every((e) => lauf.markiert.has(e));
+  if (ok) { lauf.fertig = true; lauf.zeichneLampen(); aufgabeGeloest(); return; }
+  lauf.fehler++;
+  const gewaehlt = [...lauf.markiert].map((e) => e.nr).sort().join(', ');
+  wahlFalsch(gewaehlt ? `Du hast ${gewaehlt} gewählt.` : 'Du hast keine Lampe gewählt.'); zeigeLoesung();
+}
+function pruefeFelder() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe; let alle = true;
+  a.felder.forEach((f, i) => {
+    const inp = $('f' + i); const ok = gleich(parseZahl(inp.value), f.ans);
+    inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
+    if (!ok) alle = false;
+  });
+  if (alle) { aufgabeGeloest(); return; }
+  if (!app.querySelector('input.zahl.falsch')) { meldung('Gib eine Zahl ein.', ''); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Das stimmt noch nicht. Prüfe deine Rechnung und die Einheit.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
+}
+function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
+function tippGeben() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  lauf.tippBenutzt = true; lauf.tippStufe++;
+  if (lauf.tippStufe > 2) { zeigeLoesung(); return; }
+  zeigeTipp(a.tipps[lauf.tippStufe - 1]);
+  stStand(lauf.kap, lauf.station.id).tipps++; sichern();
+  $('tippBtn').textContent = lauf.tippStufe >= 2 ? 'Lösung zeigen' : 'Noch ein Tipp';
+}
+function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
+function zeigeLoesung() {
+  const a = lauf.aufgabe; lauf.loesung = true; lauf.fertig = true;
+  if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
+  if (a.art === 'lampen') lauf.zeichneLampen();
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (!gleich(parseZahl(inp.value), f.ans)) { $('l' + i).textContent = 'richtig: ' + fmt(f.ans); inp.classList.add('falsch'); } inp.readOnly = true; });
+  $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  abschliessen();
+}
+// Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
+function wahlFalsch(info) { lauf.loesung = true; lauf.wahlFalsch = true; lauf.wahlInfo = info || ''; }
+function aufgabeGeloest() {
+  const a = lauf.aufgabe;
+  app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
+  $('loesungBox').innerHTML = `<div class="loesung"><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  abschliessen();
+}
+function abschliessen() {
+  lauf.fertig = true;
+  const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
+  lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
+  const st = stStand(lauf.kap, lauf.station.id);
+  st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
+  if (lauf.loesung) meldung(lauf.wahlFalsch ? `${lauf.wahlInfo ? lauf.wahlInfo + ' ' : ''}Leider falsch, die richtige Antwort ${lauf.aufgabe.art === 'lampen' ? 'steht unten' : 'ist markiert'}. Diese Aufgabe zählt nicht als gelöst.` : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
+  else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function weiter() {
+  lauf.nr++;
+  if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
+  zeigeRundenende();
+}
+function zeigeRundenende() {
+  const geloest = lauf.ergebnisse.filter((e) => !e.loesung).length;
+  const anhieb = lauf.ergebnisse.filter((e) => e.anhieb).length;
+  const geschafft = geloest >= GESCHAFFT;
+  const st = stStand(lauf.kap, lauf.station.id);
+  if (geschafft) { st.stufen[lauf.stufe] = true; sichern(); }
+  const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
+  // Nach „mittel“ oder „schwer“ geschafft: Knopf zum nächsten Schritt (weiß, freie Wahl neben „Weiter mit schwer“)
+  let weiterLink = '';
+  if (geschafft && lauf.stufe !== 'leicht') {
+    const K = KAPITEL[lauf.kap]; const si = K.stationen.indexOf(lauf.station); const nK = KAPITEL[+lauf.kap + 1];
+    if (K.stationen[si + 1]) weiterLink = `<a class="btn primaer" href="#${lauf.kap}/${K.stationen[si + 1].id}">Weiter mit „${K.stationen[si + 1].titel}“ ›</a>`;
+    else if (nK) weiterLink = `<a class="btn primaer" href="#${+lauf.kap + 1}">Weiter mit Teil ${+lauf.kap + 1}: ${nK.titel} ›</a>`;
+    else weiterLink = `<a class="btn primaer" href="#${lauf.kap}/ergebnis">Ergebnis anzeigen ›</a>`;
+  }
+  app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
+    <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
+    <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    <div class="knopfreihe" style="justify-content:center">
+      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}${weiterLink}
+      <button class="btn${geschafft ? '' : ' primaer'}" type="button" id="rNochmal">Noch eine Runde</button>
+      <a class="btn" href="#${lauf.kap}">Zurück zum Teil</a>
+    </div></div>`;
+  if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
+  $('rNochmal').onclick = () => startStation(lauf.kap, lauf.station, lauf.stufe);
+  app.querySelectorAll('[data-stufe]').forEach((b) => { b.onclick = () => startStation(lauf.kap, lauf.station, b.dataset.stufe); });
+}
+
+// ---------- Ergebnisbildschirm ----------
+// Prüfcode: einmal pro Gerät zufällig erzeugt (gleicher Schlüssel wie in den anderen Lerneinheiten).
+function geraetecode() {
+  let c = store.get('lernen-geraetecode', '');
+  if (!/^[A-Z]{3}-\d{3}$/.test(c)) {
+    const B = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+    const r = crypto.getRandomValues(new Uint32Array(4));
+    c = B[r[0] % B.length] + B[r[1] % B.length] + B[r[2] % B.length] + '-' + String(r[3] % 900 + 100);
+    store.set('lernen-geraetecode', c);
+  }
+  return c;
+}
+function zeigeErgebnis(kap) {
+  const K = KAPITEL[kap];
+  document.title = `Ergebnis: ${K.titel}`;
+  let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
+  const zeilen = K.stationen.map((s) => {
+    const st = stStand(kap, s.id);
+    sumA += st.aufgaben; sumG += st.geloest; sumT += st.tipps;
+    STUFEN.forEach((x) => { if (st.stufen[x]) stufenFertig++; });
+    return `<div class="e-zeile"><span class="name">${s.titel}</span>
+      <span class="e-stufen">${STUFEN.map((x) => `<span class="e-stufe${st.stufen[x] ? ' fertig' : ''}" title="${x}">${st.stufen[x] ? '✓' : x[0].toUpperCase()}</span>`).join('')}</span></div>`;
+  }).join('');
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${K.titel}</a></header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis: ${K.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe" style="grid-template-columns:repeat(3,1fr)">
+      <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
+      <div><b>${sumG}/${sumA}</b>gelöst</div>
+      <div><b>${sumT}</b>Tipps</div>
+    </div>
+    <div class="e-zeilen">${zeilen}</div>
+    <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    delete stand[kap]; sichern(); zeigeErgebnis(kap);
+  };
+}
+
+// ---------- QR-Code ----------
+let qrLink = '', qrName = '';
+function zeigeQr(id, titel) {
+  // Ohne id: ganzes Kapitel (Übersicht) ohne #-Teil teilen.
+  const url = location.href.split('#')[0] + (id ? '#' + id : '');
+  let svg = '';
+  try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(url)), 'Byte'); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { svg = '<p style="color:#000">QR-Code konnte nicht erzeugt werden.</p>'; }
+  $('qrTitel').textContent = titel;
+  $('qrBild').innerHTML = svg;
+  $('qrUrl').textContent = url.replace(/^https?:\/\//, '');
+  qrLink = url; qrName = titel;
+  $('qrKopieren').textContent = 'Link kopieren';
+  $('qrSenden').hidden = !navigator.share;
+  $('qrOverlay').hidden = false;
+}
+async function linkKopieren() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(qrLink); ok = true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = qrLink; t.setAttribute('readonly', '');
+    t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t);
+    t.select(); t.setSelectionRange(0, qrLink.length);
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    t.remove();
+  }
+  $('qrKopieren').textContent = ok ? 'Kopiert ✓' : 'Kopieren ging nicht';
+}
+$('qrKopieren').onclick = linkKopieren;
+$('qrSenden').onclick = () => { navigator.share({ title: qrName, url: qrLink }).catch(() => {}); };
+$('qrZu').onclick = () => { $('qrOverlay').hidden = true; };
+$('qrOverlay').addEventListener('click', (e) => { if (!e.target.closest('.qr, button, .url')) $('qrOverlay').hidden = true; });
+document.addEventListener('click', (e) => {
+  if (!location.hash.endsWith('/ergebnis') || !$('ergebnis')) return;
+  if (e.target.closest('#ergebnis, button, a, input, .overlay')) return;
+  location.hash = '#' + location.hash.slice(1).split('/')[0];
+});
+app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) zeigeQr(b.dataset.qr, b.dataset.titel); });
+
+// ---------- Navigation ----------
+function route() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  $('qrOverlay').hidden = true;
+  const m = h.match(/^(\d+)(?:\/(.+))?$/);
+  if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
+  else {
+    const kap = m[1], rest = m[2];
+    if (!rest) zeigeKapitel(kap);
+    else if (rest === 'ergebnis') zeigeErgebnis(kap);
+    else {
+      const s = KAPITEL[kap].stationen.find((x) => x.id === rest);
+      if (s) startStation(kap, s); else zeigeKapitel(kap);
+    }
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
