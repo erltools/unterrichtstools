@@ -519,12 +519,21 @@ function neuZweiGeraden(stufe) {
   const w = stufe === 'schwer' ? rnd(25, 155) : zufallsW(stufe), m = kreuzModell(w, neigung());
   const k = rnd(0, 3), g = m.sek[k], v = g.wert;
   const al = m.sek[(k + 2) % 4], be = m.sek[(k + pick([1, 3])) % 4];
+  if (stufe === 'leicht' && Math.random() < 0.5) { // Nebenwinkel, Rechnung steht schon da
+    return {
+      typ: 'kreuz-neben', art: 'felder', text: 'Zwei Geraden schneiden sich. Berechne <b class="c-ges">α</b>.',
+      darst: `<div class="geo">${geradenSvg(m, { [g.id]: { t: v + '°' }, [be.id]: { t: 'α', c: 'ges' } })}</div>`,
+      felder: [{ label: `α = 180° − ${v}° =`, ans: 180 - v }],
+      tipps: ['α und der gegebene Winkel liegen nebeneinander. Solche Winkel heißen Nebenwinkel. Zusammen sind sie 180°.', `Rechne 180 − ${v}.`],
+      loesung: `α = 180° − ${v}° = ${180 - v}°. α und der ${v}°-Winkel liegen nebeneinander, sie sind <b>Nebenwinkel</b>. Nebenwinkel ergeben zusammen 180°.`
+    };
+  }
   const marks = { [g.id]: { t: v + '°' }, [al.id]: { t: 'α', c: 'ges' } };
   const felder = [{ label: 'α in Grad', ans: v }];
   let loesung = `α = ${v}°. α und der ${v}°-Winkel liegen sich gegenüber, sie sind <b>Scheitelwinkel</b>. Scheitelwinkel sind gleich groß.`;
   if (stufe !== 'leicht') { marks[be.id] = { t: 'β', c: 'ges' }; felder.push({ label: 'β in Grad', ans: 180 - v }); loesung += `<br>β = 180° − ${v}° = ${180 - v}°. β und der ${v}°-Winkel liegen nebeneinander, sie sind <b>Nebenwinkel</b>. Nebenwinkel ergeben zusammen 180°.`; }
   return {
-    typ: 'kreuz', art: 'felder', text: `Zwei Geraden schneiden sich. Berechne ${stufe === 'leicht' ? '<b class="c-ges">α</b>' : '<b class="c-ges">α</b> und <b class="c-ges">β</b>'}.`,
+    typ: stufe === 'leicht' ? 'kreuz-scheitel' : 'kreuz', art: 'felder', text: `Zwei Geraden schneiden sich. Berechne ${stufe === 'leicht' ? '<b class="c-ges">α</b>' : '<b class="c-ges">α</b> und <b class="c-ges">β</b>'}.`,
     darst: `<div class="geo">${geradenSvg(m, marks)}</div>`, felder,
     tipps: [stufe === 'leicht' ? 'α liegt dem gegebenen Winkel genau gegenüber. Solche Winkel heißen Scheitelwinkel.' : 'Scheitelwinkel (gegenüber) sind gleich groß. Nebenwinkel (nebeneinander) ergeben zusammen 180°.',
       stufe === 'leicht' ? `Scheitelwinkel sind gleich groß. Also ist α auch ${v}°.` : `α ist Scheitelwinkel zu ${v}°. β ist Nebenwinkel: 180° − ${v}°.`],
