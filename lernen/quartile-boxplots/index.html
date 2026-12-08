@@ -1432,7 +1432,7 @@ function neuVgAussagen(stufe) {
   const a = bev.length && Math.random() < 0.6 ? pick(bev) : pick(alle);
   const opt = [{ html: 'stimmt', ok: a.ans === 'ja' }, { html: 'stimmt nicht', ok: a.ans === 'nein' }];
   if (stufe === 'schwer') opt.push({ html: 'kann man nicht wissen', ok: a.ans === 'offen' });
-  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) : mehrBpStatic(d);
+  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) + mehrBpStatic(d) : mehrBpStatic(d);
   return aussageAufgabe(a, stufe, opt,
     ['Suche die passenden Kenngrößen beider Gruppen und vergleiche sie. In jedem der vier Bereiche liegen mindestens 25 % der Werte.' + (stufe === 'schwer' ? ' Manches zeigt ein Boxplot gar nicht.' : ''),
       d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}, ${Q} = ${fmt(vgQ(g.kw))}, Spannweite = ${fmt(vgSp(g.kw))}`).join('<br>')],
@@ -1528,7 +1528,7 @@ function neuInterpretieren(stufe) {
       `Die Mediane sind fast gleich. Also sind auch die Quartilabstände ${H.in} und ${L.in} gleich.`
     ]) });
   }
-  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) : mehrBpStatic(d);
+  const darst = stufe === 'leicht' ? vgTabelle(d.gruppen) + mehrBpStatic(d) : stufe === 'mittel' ? vgTabelle(d.gruppen, { weg: ['q', 'sp'] }) + mehrBpStatic(d) : mehrBpStatic(d);
   return {
     art: 'auswahl', darst,
     text: `${c.satz('Zwei')}<br><b>Welche Interpretation ist richtig begründet?</b>`,
