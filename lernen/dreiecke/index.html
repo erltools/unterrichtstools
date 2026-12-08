@@ -227,6 +227,25 @@ table.kg td.luecke { color: var(--median); }
 .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 17px; }
 .legende b { font-weight: 700; }
 .aussage { font-size: 21px; font-weight: 700; }
+.geo .k-leer { fill: none; stroke: var(--muted); stroke-width: 2; }
+.geo .seite-mark { stroke: var(--median); stroke-width: 6; stroke-linecap: round; }
+.geo .hitlinie { stroke: transparent; stroke-width: 34; cursor: pointer; }
+.geo .k-kreis { fill: none; stroke: var(--minmax); stroke-width: 2.5; }
+.geo .duenn2 { stroke-width: 1.2; stroke-dasharray: 5 6; opacity: .7; }
+.geo .k-strahl { stroke: var(--fg); stroke-width: 2; opacity: .75; }
+.geo .k-neu { fill: none; stroke: var(--gelb); stroke-width: 3; }
+.geo .griff { fill: var(--gelb); stroke: var(--bg); stroke-width: 3; }
+.konst svg { touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+.konst-schritt { font-size: 20px; }
+.regler { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.regler .btn { min-width: 56px; font-size: 26px; padding: 0 12px; }
+.kwert { font-size: 24px; font-weight: 700; min-width: 7.5em; text-align: center; font-variant-numeric: tabular-nums; }
+ol.ordnen-liste { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; font-size: 19px; }
+ol.ordnen-liste:empty { display: none; }
+ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
+.wahlen.ordnen { flex-direction: column; }
+.wahlen.ordnen .btn { justify-content: flex-start; text-align: left; min-height: 52px; }
+.btn.wahl span { white-space: normal; }
 </style>
 </head>
 <body>
@@ -421,7 +440,7 @@ function dreieckSvg(m, cfg = {}) {
   });
   if (cfg.extra) h += cfg.extra(B, S);
   const vers = cfg.namenVersatz || {};
-  if (cfg.namen !== false) ['A', 'B', 'C'].forEach((k) => { const d = abst(S[k], M) || 1; h += txt(vers[k] ? { x: S[k].x + vers[k].x, y: S[k].y + vers[k].y } : { x: S[k].x + (S[k].x - M.x) / d * 24, y: S[k].y + (S[k].y - M.y) / d * 24 }, k, '', 21); });
+  if (cfg.namen !== false) ['A', 'B', 'C'].forEach((k) => { const d = abst(S[k], M) || 1; h += txt(vers[k] ? { x: S[k].x + vers[k].x, y: S[k].y + vers[k].y } : { x: S[k].x + (S[k].x - M.x) / d * 24, y: S[k].y + (S[k].y - M.y) / d * 24 }, (cfg.eckNamen || {})[k] ?? k, '', 21); });
   return svgHuelle(W, H, h, { label: 'Dreieck' });
 }
 // Zufälliges Dreieck mit Winkeln, die sich gut zeichnen lassen (alle ≥ min)
@@ -1035,6 +1054,391 @@ const STATIONEN_33 = [
   { id: 's5', titel: 'Gibt es das?', text: 'Welche Dreiecke kann es geben? Wahr oder falsch?', neu: neuGibtEs }
 ];
 
+// ---------- 3.4 Dreiecke konstruieren ----------
+const KEYS_S = ['a', 'b', 'c'], KEYS_W = ['al', 'be', 'ga'];
+const SATZ_OPT = ['SSS', 'SWS', 'WSW', 'SsW'];
+const SATZ_WARUM = {
+  SSS: ['Gegeben sind drei Seiten.', 'Alle drei Seiten sind bekannt.'],
+  SWS: ['Gegeben sind zwei Seiten und der Winkel, der zwischen ihnen liegt.', 'Der Winkel liegt zwischen den beiden gegebenen Seiten.'],
+  WSW: ['Gegeben sind eine Seite und die beiden Winkel, die an ihr liegen.', 'Beide Winkel liegen an der gegebenen Seite.'],
+  SsW: ['Gegeben sind zwei Seiten und der Winkel gegenüber der längeren Seite.', 'Der Winkel liegt der längeren der beiden Seiten gegenüber.']
+};
+const NAMENSAETZE = [{ e: ['A', 'B', 'C'], g: ['α', 'β', 'γ'] }, { e: ['R', 'S', 'T'], g: ['ρ', 'σ', 'τ'] }, { e: ['K', 'L', 'M'], g: ['κ', 'λ', 'μ'] }, { e: ['D', 'E', 'F'], g: ['δ', 'ε', 'φ'] }];
+const PERMS = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
+// Namen im Bild: kanonische Ecke i (A, B, C) heißt satz.e[perm[i]]
+function namen(perm = [0, 1, 2], satz = NAMENSAETZE[0]) {
+  const N = { e: {}, s: {}, w: {} };
+  ['A', 'B', 'C'].forEach((E, i) => { const L = satz.e[perm[i]]; N.e[E] = L; N.s[KEYS_S[i]] = L.toLowerCase(); N.w[KEYS_W[i]] = satz.g[perm[i]]; });
+  N.e.M = 'M';
+  return N;
+}
+const gross = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const laenge = (lo, hi, stufe) => (stufe === 'leicht' ? rnd(lo, hi) : rnd(lo * 2, hi * 2) / 2);
+function dreieckVoll(a, b, c) {
+  const w = (x, y, z) => Math.acos((y * y + z * z - x * x) / (2 * y * z)) / RAD;
+  const al = w(a, b, c), be = w(b, c, a);
+  return { a, b, c, al, be, ga: 180 - al - be };
+}
+const gutesDreieck = (t, min = 22) => KEYS_W.every((k) => Number.isFinite(t[k]) && t[k] >= min && t[k] <= 135) && KEYS_S.every((k) => Number.isFinite(t[k]) && t[k] > 0.8);
+const eckeC = (t) => ({ x: t.b * Math.cos(t.al * RAD), y: t.b * Math.sin(t.al * RAD) });
+// Zufälliges Dreieck für einen Kongruenzsatz (kanonisch: Grundseite c = AB, C oben)
+function neuesDreieck(satz, stufe, lmax = 8) {
+  for (let i = 0; i < 400; i++) {
+    const c = laenge(4, lmax, stufe); let t, geg;
+    if (satz === 'SSS') { t = dreieckVoll(laenge(3, lmax, stufe), laenge(3, lmax, stufe), c); geg = ['c', 'b', 'a']; }
+    else if (satz === 'SWS') { const b = laenge(3, lmax, stufe), al = rndW(30, 120, stufe); t = dreieckVoll(Math.sqrt(b * b + c * c - 2 * b * c * Math.cos(al * RAD)), b, c); t.be = 180 - al - t.ga; t.al = al; t.be = 180 - t.al - t.ga; geg = ['c', 'al', 'b']; }
+    else if (satz === 'WSW') { const al = rndW(30, 100, stufe), be = rndW(30, 100, stufe), ga = 180 - al - be; t = { c, al, be, ga, a: c * Math.sin(al * RAD) / Math.sin(ga * RAD), b: c * Math.sin(be * RAD) / Math.sin(ga * RAD) }; geg = ['c', 'al', 'be']; }
+    else { const al = rndW(30, 110, stufe), a = c + laenge(1, 3, stufe); const ga = Math.asin(c * Math.sin(al * RAD) / a) / RAD, be = 180 - al - ga; t = { c, a, al, ga, be, b: a * Math.sin(be * RAD) / Math.sin(al * RAD) }; geg = ['c', 'al', 'a']; }
+    if (!gutesDreieck(t)) continue;
+    if (Math.max(t.a, t.b) > lmax + 1.5 || eckeC(t).y < 2) continue;
+    return { t, geg, satz };
+  }
+  return neuesDreieck('WSW', 'leicht', 8);
+}
+// Kongruenzsatz zu drei gegebenen Stücken
+function satzVon(geg) {
+  const s = geg.filter((k) => KEYS_S.includes(k)), w = geg.filter((k) => KEYS_W.includes(k));
+  if (s.length === 3) return 'SSS';
+  if (s.length === 2) { const i = KEYS_W.indexOf(w[0]); return s.includes(KEYS_S[i]) ? 'SsW' : 'SWS'; }
+  return 'WSW';
+}
+const wertText = (k, t, N, mm = false) => (KEYS_S.includes(k) ? `${N.s[k]} = ${mm ? Math.round(t[k] * 10) + ' mm' : fmt(r1(t[k])) + ' cm'}` : `${N.w[k]} = ${fmt(Math.round(t[k]))}°`);
+const datenText = (d, N, mm = false) => d.geg.map((k) => wertText(k, d.t, N, mm && KEYS_S.includes(k) && Math.random() < 0.5)).join('; ');
+const stueckName = (k, N) => (KEYS_S.includes(k) ? `die Seite ${N.s[k]}` : `der Winkel ${N.w[k]}`);
+
+// Planfigur: Dreieck mit Namen, gegebene Stücke rot; mit hits zum Antippen
+function planfigur(t, o = {}) {
+  const N = o.N || namen(); const marks = o.marks || new Set();
+  const m = dreieckModell(Math.round(t.al), Math.round(t.be), o.dreh || 0);
+  const winkel = {}; KEYS_W.forEach((k, i) => { winkel['ABC'[i]] = { t: N.w[k], c: marks.has(k) ? 'ges' : 'leer', r: 30 }; });
+  const seiten = {}; KEYS_S.forEach((k) => { seiten[k] = { t: N.s[k], c: marks.has(k) ? 'ges' : '' }; });
+  const ecken = { a: ['B', 'C'], b: ['C', 'A'], c: ['A', 'B'] };
+  return dreieckSvg(m, { winkel, seiten, eckNamen: N.e, H: o.H || 320, pad: 54, extra: (B, S) => {
+    let h = '';
+    KEYS_S.forEach((k) => { if (marks.has(k)) h += strecke(S[ecken[k][0]], S[ecken[k][1]], 'seite-mark'); });
+    if (o.hits) {
+      KEYS_S.forEach((k) => { h += `<line class="hitlinie" data-st="${k}" x1="${n1(S[ecken[k][0]].x)}" y1="${n1(S[ecken[k][0]].y)}" x2="${n1(S[ecken[k][1]].x)}" y2="${n1(S[ecken[k][1]].y)}"/>`; });
+      const nb = { A: ['B', 'C'], B: ['C', 'A'], C: ['A', 'B'] };
+      ['A', 'B', 'C'].forEach((E, i) => { const [w1, w2] = innenWinkel(S[E], S[nb[E][0]], S[nb[E][1]]); h += keil(S[E], w1, w2, 60, 'hit', ` data-st="${KEYS_W[i]}"`); });
+    }
+    return h;
+  } });
+}
+
+// Konstruktionsschritte (kanonisch). thales: 'a' | 'b' | 'al' für den zweiten Teil der Thales-Konstruktion
+function konstSchritte(satz, t, thales) {
+  const P = { A: { x: 0, y: 0 }, B: { x: t.c, y: 0 }, C: eckeC(t) };
+  const S = [{ id: 'c', k: 'strecke', von: 'A', nach: 'B', seite: 'c', L: t.c, vor: [] }];
+  if (thales) {
+    P.M = { x: t.c / 2, y: 0 }; P.T = { x: t.c / 2, y: t.c / 2 };
+    S.push({ id: 'M', k: 'punkt', name: 'M', von: 'A', ray: 'c', L: t.c / 2, vor: ['c'] });
+    S.push({ id: 'kM', k: 'kreis', um: 'M', r: t.c / 2, halb: true, vor: ['M'] });
+    if (thales === 'a') S.push({ id: 'kB', k: 'kreis', um: 'B', seite: 'a', r: t.a, vor: ['c'] });
+    else if (thales === 'b') S.push({ id: 'kA', k: 'kreis', um: 'A', seite: 'b', r: t.b, vor: ['c'] });
+    else S.push({ id: 'wA', k: 'winkel', an: 'A', gegen: 'B', key: 'al', w: t.al, vor: ['c'] });
+    S.push({ id: 'C', k: 'schnitt', art: thales === 'al' ? 'halbStrahl' : 'kreise', vor: ['kM', S[3].id] });
+  } else if (satz === 'SSS') S.push({ id: 'kA', k: 'kreis', um: 'A', seite: 'b', r: t.b, vor: ['c'] }, { id: 'kB', k: 'kreis', um: 'B', seite: 'a', r: t.a, vor: ['c'] }, { id: 'C', k: 'schnitt', art: 'kreise', vor: ['kA', 'kB'] });
+  else if (satz === 'SWS') S.push({ id: 'wA', k: 'winkel', an: 'A', gegen: 'B', key: 'al', w: t.al, vor: ['c'] }, { id: 'C', k: 'punkt', name: 'C', von: 'A', ray: 'wA', seite: 'b', L: t.b, vor: ['wA'] });
+  else if (satz === 'WSW') S.push({ id: 'wA', k: 'winkel', an: 'A', gegen: 'B', key: 'al', w: t.al, vor: ['c'] }, { id: 'wB', k: 'winkel', an: 'B', gegen: 'A', key: 'be', w: t.be, vor: ['c'] }, { id: 'C', k: 'schnitt', art: 'strahlen', vor: ['wA', 'wB'] });
+  else S.push({ id: 'wA', k: 'winkel', an: 'A', gegen: 'B', key: 'al', w: t.al, vor: ['c'] }, { id: 'kB', k: 'kreis', um: 'B', seite: 'a', r: t.a, vor: ['c'] }, { id: 'C', k: 'schnitt', art: 'kreisStrahl', vor: ['wA', 'kB'] });
+  S.push({ id: 'seiten', k: 'seiten', nurBC: satz === 'SWS' && !thales, vor: ['C'] });
+  return { P, S };
+}
+// Text zu einem Schritt. stil 0: „Zeichne …“, stil 1: wie im Buch „die Seite c = AB“. zeige: Stücke, deren Wert genannt wird
+function schrittText(s, N, t, stil, zeige) {
+  const E = N.e; const mitS = (k) => (!zeige || zeige.includes(k)); const cm = (x) => fmt(r1(x)) + ' cm';
+  const AB = E.A + E.B, AC = E.A + E.C, BC = E.B + E.C;
+  if (s.k === 'strecke') return stil ? `die Seite ${N.s.c} = ${AB}${mitS('c') ? ` (${cm(t.c)})` : ''}` : `Zeichne die Seite ${N.s.c} = ${AB}${mitS('c') ? ` mit ${cm(t.c)}` : ''}.`;
+  if (s.k === 'winkel') { const g = N.w[s.key] + (mitS(s.key) ? ` = ${Math.round(s.w)}°` : ''); return stil ? `der Winkel ${g} bei ${E[s.an]}` : `Trage bei ${E[s.an]} den Winkel ${g} an.`; }
+  if (s.k === 'kreis' && s.halb) return stil ? `der Halbkreis über ${AB} um M mit r = ${cm(s.r)}` : `Zeichne den Halbkreis um M mit r = ${cm(s.r)} (Thaleskreis).`;
+  if (s.k === 'kreis') { const r = N.s[s.seite] + (mitS(s.seite) ? ` = ${cm(s.r)}` : ''); return stil ? `der Kreisbogen um ${E[s.um]} mit Radius ${r}` : `Zeichne einen Kreisbogen um ${E[s.um]} mit dem Radius ${r}.`; }
+  if (s.k === 'punkt' && s.name === 'M') return stil ? `der Mittelpunkt M von ${AB}` : `Markiere den Mittelpunkt M von ${AB}.`;
+  if (s.k === 'punkt') { const b = N.s.b + (mitS('b') ? ` = ${cm(t.b)}` : ''); return stil ? `die Seite ${b} auf dem freien Schenkel von ${N.w.al}` : `Trage die Seite ${b} auf dem freien Schenkel von ${N.w.al} ab.`; }
+  if (s.k === 'schnitt') { const wo = { kreise: 'der Kreisbögen', strahlen: `der freien Schenkel von ${N.w.al} und ${N.w.be}`, kreisStrahl: `des Kreisbogens mit dem freien Schenkel von ${N.w.al}`, halbStrahl: `des Halbkreises mit dem freien Schenkel von ${N.w.al}` }[s.art]; return stil ? `der Schnittpunkt ${E.C} ${wo}` : `Markiere den Schnittpunkt ${E.C} ${wo}.`; }
+  if (s.nurBC) return stil ? `die Seite ${BC}` : `Verbinde ${E.B} mit ${E.C}.`;
+  return stil ? `die Seiten ${AC} und ${BC}` : `Zeichne die Seiten ${AC} und ${BC}.`;
+}
+// Falsche Schritte für die Auswahl (mittel): falscher Einstichpunkt, Winkel an der falschen Ecke, Radius zu groß
+function falscheSchritte(k) {
+  const f = [];
+  k.S.forEach((s) => {
+    if (s.k === 'kreis' && !s.halb) f.push({ ...s, id: s.id + 'x', um: s.um === 'A' ? 'B' : 'A' });
+    if (s.k === 'kreis' && s.halb) f.push({ ...s, id: 'kMx', halb: false, um: 'A', seite: 'c', r: s.r * 2 });
+    if (s.k === 'winkel') f.push({ ...s, id: s.id + 'x', an: s.an === 'A' ? 'B' : 'A' });
+  });
+  return f;
+}
+const beschreibung = (k, N, t, zeige) => k.S.map((s, i) => `${i + 1}. ${schrittText(s, N, t, 1, zeige)}`).join('<br>');
+
+// Station 1: Gegebene Stücke in der Planfigur antippen (Buch S. 76 Merke, AH S. 30 Nr. 1)
+const ST_SATZ = [(d) => `Gegeben: ${d}. Tippe in der Planfigur die drei gegebenen Stücke an.`, (d) => `Von einem Dreieck kennt man ${d}. Markiere diese Stücke in der Planfigur.`, (d) => `Für eine Konstruktion sind gegeben: ${d}. Tippe die gegebenen Stücke an.`];
+function neuStuecke(stufe) {
+  const satz = pick(SATZ_OPT); const d = neuesDreieck(satz, stufe);
+  const perm = stufe === 'leicht' ? [0, 1, 2] : pick(PERMS);
+  const N = namen(perm, stufe === 'schwer' ? pick(NAMENSAETZE.slice(1)) : NAMENSAETZE[0]);
+  const dreh = stufe === 'leicht' ? 0 : rnd(-25, 25);
+  d.geg = shuffle(d.geg);
+  return { typ: satz, art: 'stuecke', text: pick(ST_SATZ)(datenText(d, N, stufe === 'schwer')), ziel: d.geg,
+    figur: (marks, hits) => planfigur(d.t, { N, marks, hits, dreh }),
+    tipps: ['Seiten haben kleine Buchstaben. Die Seite a liegt der Ecke A gegenüber. Winkel haben griechische Buchstaben und liegen an der Ecke mit dem passenden Namen.', `Gesucht sind ${d.geg.map((k) => stueckName(k, N)).join(', ')}.`],
+    loesung: `Gegeben sind ${d.geg.map((k) => stueckName(k, N)).join(', ')}. ${pick(SATZ_WARUM[satz])} Man konstruiert nach <b>${satz}</b>.` };
+}
+// Station 2: Kongruenzsatz bestimmen (Buch S. 77 Nr. 5, AH S. 30 Nr. 1, 3 und 4)
+const satzOptionen = (richtig) => SATZ_OPT.map((s) => ({ html: s, ok: s === richtig }));
+function neuKongruenz(stufe) {
+  const satz = pick(SATZ_OPT);
+  if (stufe === 'leicht') {
+    const d = neuesDreieck(satz, 'mittel'); const N = namen();
+    return { typ: satz, art: 'auswahl', text: pick(['Die gegebenen Stücke sind rot markiert. Nach welchem Kongruenzsatz konstruiert man das Dreieck?', 'In der Planfigur ist rot markiert, was gegeben ist. Welcher Kongruenzsatz passt?', 'Welcher Kongruenzsatz passt zu den rot markierten Stücken?']),
+      darst: `<div class="geo">${planfigur(d.t, { N, marks: new Set(d.geg), dreh: rnd(-20, 20) })}</div>`, optionen: satzOptionen(satz),
+      tipps: ['Zähle: Wie viele Seiten und wie viele Winkel sind markiert?', satz === 'SSS' ? 'Es sind drei Seiten.' : satz === 'WSW' ? 'Eine Seite und zwei Winkel. Liegen die Winkel an der Seite?' : 'Zwei Seiten und ein Winkel. Liegt der Winkel zwischen den beiden Seiten?'],
+      loesung: `${pick(SATZ_WARUM[satz])} Also <b>${satz}</b>.` };
+  }
+  if (stufe === 'schwer' && Math.random() < 0.5) { // Zwei Winkel, aber nicht beide an der Seite: erst den dritten Winkel berechnen (AH S. 30 Nr. 3)
+    const d = neuesDreieck('WSW', 'mittel'); const perm = pick(PERMS); const N = namen(perm, pick(NAMENSAETZE));
+    d.t.al = Math.round(d.t.al); d.t.be = Math.round(d.t.be); d.t.ga = 180 - d.t.al - d.t.be;
+    const geg = shuffle(['c', 'al', 'ga']);
+    return { typ: 'rechnen', art: 'schritte', text: `Gegeben: ${geg.map((k) => wertText(k, d.t, N)).join('; ')}. Die beiden Winkel liegen nicht beide an der Seite ${N.s.c}.`,
+      schritte: [
+        { frage: `Berechne zuerst ${N.w.be} =`, ans: d.t.be, tipps: ['Die Winkelsumme im Dreieck ist 180°.', `${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}°`], fertig: `${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}° = <b>${d.t.be}°</b>` },
+        { frage: `Jetzt kennst du ${N.s.c}, ${N.w.al} und ${N.w.be}. Welcher Kongruenzsatz passt?`, optionen: satzOptionen('WSW'), tipps: [`Liegen ${N.w.al} und ${N.w.be} an der Seite ${N.s.c}?`, 'Eine Seite und die beiden anliegenden Winkel.'], fertig: `Konstruktion nach <b>WSW</b>: ${N.s.c} mit den anliegenden Winkeln ${N.w.al} und ${N.w.be}.` }
+      ] };
+  }
+  const d = neuesDreieck(satz, stufe === 'schwer' ? 'schwer' : 'mittel'); const N = namen(pick(PERMS), stufe === 'schwer' ? pick(NAMENSAETZE) : NAMENSAETZE[0]);
+  d.geg = shuffle(d.geg);
+  return { typ: satz, art: 'auswahl', text: `Gegeben: ${datenText(d, N, stufe === 'schwer')}. ${pick(['Nach welchem Kongruenzsatz kann man das Dreieck konstruieren?', 'Welcher Kongruenzsatz passt?', 'Mit welchem Kongruenzsatz wird das Dreieck eindeutig?'])}`,
+    optionen: satzOptionen(satz),
+    tipps: ['Skizziere eine Planfigur und markiere das Gegebene.', satz === 'SSS' ? 'Es sind drei Seiten gegeben.' : satz === 'WSW' ? 'Eine Seite und zwei Winkel sind gegeben.' : `Zwei Seiten und ein Winkel. Liegt ${N.w[d.geg.find((k) => KEYS_W.includes(k))]} zwischen den beiden Seiten?`],
+    loesung: `${pick(SATZ_WARUM[satz])} Also <b>${satz}</b>.` };
+}
+// Station 3: Konstruktionsschritte ordnen (Beispiele Buch S. 76, Arbeit B3)
+function ordnenAufgabe(d, N, k, stil, zeige, text) {
+  const teile = k.S.map((s) => ({ id: s.id, vor: s.vor, txt: gross(schrittText(s, N, d.t, stil, zeige)) }));
+  return { typ: d.satz + (k.S.some((s) => s.halb) ? 'T' : ''), art: 'ordnen', text, teile, reihe: shuffle(teile.map((x) => x.id)),
+    darst: `<div class="geo" style="max-width:420px">${planfigur(d.t, { N, marks: new Set(d.geg), H: 260 })}</div>`,
+    tipps: ['Zuerst kommt immer eine Seite. Was brauchst du, bevor du den nächsten Schritt machen kannst?', 'Der Punkt ' + N.e.C + ' entsteht erst, wenn beide Linien gezeichnet sind. Die Seiten zeichnest du zum Schluss.'],
+    loesung: teile.map((x, i) => `${i + 1}. ${x.txt}`).join('<br>') };
+}
+function neuOrdnen(stufe) {
+  const satz = pick(stufe === 'leicht' ? ['SSS', 'WSW'] : stufe === 'mittel' ? ['SWS', 'SsW', 'SSS', 'WSW'] : SATZ_OPT);
+  const d = neuesDreieck(satz, stufe); const N = namen(stufe === 'schwer' ? pick(PERMS) : [0, 1, 2]);
+  const text = `Gegeben: ${datenText(d, N)}. ${pick(['Bringe die Konstruktionsschritte in die richtige Reihenfolge. Tippe sie nacheinander an.', 'Tippe die Schritte der Konstruktion in der richtigen Reihenfolge an.', 'In welcher Reihenfolge konstruierst du? Tippe die Schritte nacheinander an.'])}`;
+  return ordnenAufgabe(d, N, konstSchritte(satz, d.t), pick([0, 1]), null, text);
+}
+// Station 4: Konstruieren. leicht: geführt; mittel: nächsten Schritt selbst wählen; schwer: im Heft konstruieren und messen
+function konstAufgabe(d, N, o) {
+  const k = konstSchritte(d.satz, d.t, o.thales);
+  return { typ: o.typ || d.satz, art: 'konst', text: o.text, konst: { ...k, N, t: d.t, wahl: !!o.wahl, zeige: o.zeige || null, tipps: o.tipps || {} },
+    loesung: `Konstruktion${o.thales ? ' mit dem Thaleskreis' : ` nach ${d.satz}`}:<br>${beschreibung(k, N, d.t, null)}` };
+}
+function heftAufgabe(d, N, o = {}) {
+  const frei = [...KEYS_S, ...KEYS_W].filter((k) => !d.geg.includes(k) && !(o.ohne || []).includes(k));
+  const k = pick(frei); const seite = KEYS_S.includes(k); const ans = seite ? r1(d.t[k]) : Math.round(d.t[k]);
+  const ks = konstSchritte(d.satz, d.t, o.thales);
+  const bild = dreieckSvg(dreieckModell(d.t.al, d.t.be), { eckNamen: N.e, H: 260, winkel: Object.fromEntries(KEYS_W.filter((w) => d.geg.includes(w) || w === k).map((w) => ['ABC'[KEYS_W.indexOf(w)], { t: w === k ? N.w[w] : Math.round(d.t[w]) + '°', c: w === k ? 'ges' : 'geg' }])), seiten: Object.fromEntries(KEYS_S.filter((s) => d.geg.includes(s) || s === k).map((s) => [s, { t: s === k ? N.s[s] : fmt(r1(d.t[s])) + ' cm', c: s === k ? 'ges' : '' }])) });
+  return { typ: 'heft-' + (o.typ || d.satz), art: 'felder',
+    text: `${o.vorText || ''}Konstruiere im Heft das Dreieck mit ${datenText(d, N)}${o.zusatz || ''}. Miss dann ${seite ? 'die Seite' : 'den Winkel'} <b class="c-ges">${seite ? N.s[k] : N.w[k]}</b>.`,
+    felder: [{ label: seite ? `${N.s[k]} in cm` : `${N.w[k]} in Grad`, ans, tol: seite ? 0.2 : 2 }],
+    tipps: [`Skizziere zuerst eine Planfigur und markiere das Gegebene.${o.thales ? ' Der rechte Winkel liegt auf dem Thaleskreis.' : ` Hier passt ${d.satz}.`}`, 'Konstruiere so:<br>' + beschreibung(ks, N, d.t, null)],
+    loesung: `${beschreibung(ks, N, d.t, null)}<br>Gemessen: ${seite ? N.s[k] : N.w[k]} ≈ ${fmt(ans)}${seite ? ' cm' : '°'} (kleine Messfehler sind erlaubt)<div class="geo" style="max-width:420px">${bild}</div>` };
+}
+function neuKonstruieren(stufe) {
+  const satz = pick(stufe === 'leicht' ? ['SSS', 'SWS', 'WSW'] : SATZ_OPT);
+  const d = neuesDreieck(satz, stufe === 'schwer' ? 'mittel' : stufe, 7);
+  if (stufe === 'schwer') return heftAufgabe(d, namen(pick(PERMS)));
+  const N = namen(); d.geg = shuffle(d.geg);
+  return konstAufgabe(d, N, { wahl: stufe === 'mittel', text: `Konstruiere das Dreieck mit ${datenText(d, N)}. ${stufe === 'mittel' ? 'Wähle immer zuerst den nächsten Schritt, dann zeichne.' : 'Folge den Schritten.'}` });
+}
+// Station 5: Gleichschenklige Dreiecke (Buch S. 77 Nr. 6, S. 78 Nr. 8 und 9, Arbeit B5)
+function gsFall(stufe) {
+  const fall = pick(stufe === 'schwer' ? ['cs', 'cb', 'sg', 'cg'] : ['cs', 'cb', 'sg', 'cg', 'gs']);
+  const st = stufe === 'schwer' ? 'mittel' : stufe;
+  if (fall === 'cs') { // Basis c und Schenkel a: b = a, SSS
+    let c, s; do { c = laenge(4, 8, st); s = laenge(3, 8, st); } while (s <= c / 2 + 0.8 || s === c);
+    const t = dreieckVoll(s, s, c); return { fall, satz: 'SSS', d: { t, geg: ['c', 'a'], satz: 'SSS' }, perm: [0, 1, 2], neu: 'b', zeige: ['c', 'a'], text: `die Basis c = ${cm(c)} und dem Schenkel a = ${cm(s)}`, regel: `b = a = ${cm(s)}` };
+  }
+  if (fall === 'cb' || fall === 'cg') { // Basis und Basiswinkel bzw. Spitze: WSW
+    const c = laenge(4, 8, st); let b, g;
+    if (fall === 'cb') { b = rndW(30, 75, st); g = 180 - 2 * b; } else { g = 2 * rnd(15, 55); if (st === 'leicht') g = 10 * rnd(2, 11); b = (180 - g) / 2; }
+    const t = { c, al: b, be: b, ga: g, a: c * Math.sin(b * RAD) / Math.sin(g * RAD), b: c * Math.sin(b * RAD) / Math.sin(g * RAD) };
+    return fall === 'cb'
+      ? { fall, satz: 'WSW', d: { t, geg: ['c', 'be'], satz: 'WSW' }, perm: [0, 1, 2], neu: 'al', zeige: ['c', 'be'], text: `der Basis c = ${cm(c)} und dem Basiswinkel β = ${b}°`, regel: `α = β = ${b}°` }
+      : { fall, satz: 'WSW', d: { t, geg: ['c', 'ga'], satz: 'WSW' }, perm: [0, 1, 2], neu: 'al', zeige: ['c'], text: `der Basis c = ${cm(c)} und γ = ${g}°`, regel: `α = β = (180° − ${g}°) : 2 = ${b}°` };
+  }
+  if (fall === 'sg') { // Schenkel a und Spitze γ: b = a, SWS mit γ zwischen a und b
+    const s = laenge(4, 7, st), g = rndW(40, 130, st); const t = dreieckVoll(Math.sqrt(2 * s * s - 2 * s * s * Math.cos(g * RAD)), s, s); t.al = g; t.be = t.ga = (180 - g) / 2;
+    return { fall, satz: 'SWS', d: { t, geg: ['b', 'al'], satz: 'SWS' }, perm: [2, 0, 1], neu: 'c', zeige: ['b', 'al'], text: `dem Schenkel a = ${cm(s)} und γ = ${g}°`, regel: `b = a = ${cm(s)}` };
+  }
+  const c = laenge(4, 8, st); const t = dreieckVoll(c, c, c); t.al = t.be = t.ga = 60; // gleichseitig
+  return { fall, satz: 'SSS', d: { t, geg: ['c'], satz: 'SSS' }, perm: [0, 1, 2], neu: 'a', zeige: ['c'], gleichseitig: true, text: `c = ${cm(c)}`, regel: `a = b = c = ${cm(c)}` };
+}
+function neuGleichschenklig(stufe) {
+  const f = gsFall(stufe); const N = namen(f.perm); const art = f.gleichseitig ? 'gleichseitige' : 'gleichschenklige';
+  const titel = `Konstruiere das ${art} Dreieck ABC mit ${f.text}.`;
+  const neuName = KEYS_S.includes(f.neu) ? N.s[f.neu] : N.w[f.neu]; const neuWert = KEYS_S.includes(f.neu) ? r1(f.d.t[f.neu]) : f.d.t[f.neu];
+  if (stufe === 'leicht') return { typ: f.fall, art: 'schritte', text: titel.replace('Konstruiere', 'Du sollst konstruieren:') + ' Was weißt du noch?',
+    schritte: [
+      { frage: `${neuName} =`, ans: neuWert, tipps: [f.gleichseitig ? 'Im gleichseitigen Dreieck sind alle Seiten gleich lang.' : 'Im gleichschenkligen Dreieck sind die Schenkel a und b gleich lang und die Basiswinkel α und β gleich groß.', f.regel], fertig: f.regel.replace(/= ([^=]+)$/, '= <b>$1</b>') },
+      { frage: 'Welcher Kongruenzsatz passt jetzt?', optionen: satzOptionen(f.satz), tipps: ['Zähle die Seiten und Winkel, die du jetzt kennst.', pick(SATZ_WARUM[f.satz])], fertig: `Konstruktion nach <b>${f.satz}</b>.` }
+    ] };
+  const d = { ...f.d, geg: [...f.d.geg, f.neu].filter((k, i, a) => a.indexOf(k) === i) };
+  if (f.gleichseitig) d.geg = ['c', 'a', 'b'];
+  if (stufe === 'mittel') return konstAufgabe(d, N, { typ: f.fall, text: `${titel} Folge den Schritten. Nicht jeder Wert steht da: Denk an die Eigenschaften des Dreiecks.`, zeige: f.zeige, tipps: { gleich: f.regel } });
+  return heftAufgabe(f.d, N, { typ: f.fall, ohne: f.fall === 'cs' ? ['b'] : [f.neu, ...KEYS_W], vorText: `Das Dreieck ist ${art}${f.gleichseitig ? '' : ' mit der Basis ' + N.s.c}. ` });
+}
+// Station 6: Sachaufgaben mit Maßstab (Buch S. 78 Nr. 11, AH S. 30 Nr. 3)
+function sachFall() {
+  const art = pick(['turm', 'leiter', 'haus']);
+  if (art === 'turm') { const d = 10 * rnd(5, 9), al = rnd(55, 68); const h = d * Math.tan(al * RAD); return { art, mst: 1000, geg: `${d} m`, z: d / 10, ges: h, gesR: Math.round(h), tol: 3, einheit: 'm', satz: 'WSW',
+    text: `Aus ${d} m Entfernung sieht man die Spitze eines Turms unter einem Winkel von ${al}°. Wie hoch ist der Turm? Zeichne im Maßstab 1 : 1000.`,
+    bild: dreieckSvg(dreieckModell(al, 90), { H: 260, eckNamen: { A: '', B: '', C: '' }, winkel: { A: { t: al + '°' }, B: { t: '' } }, seiten: { c: { t: d + ' m' }, a: { t: 'Höhe', c: 'ges' } } }),
+    satzText: `Du kennst die Strecke ${d} m und die beiden Winkel an ihr (${al}° und 90°).`, was: 'die Entfernung' }; }
+  if (art === 'leiter') { const L = rnd(8, 16) / 2, al = rnd(65, 75); const h = L * Math.sin(al * RAD); return { art, mst: 100, geg: `${fmt(L)} m`, z: L, ges: h, gesR: r1(h), tol: 0.25, einheit: 'm', satz: null, al,
+    text: `Eine ${fmt(L)} m lange Leiter wird mit einem Anstellwinkel von ${al}° an eine Wand gelehnt. Wie hoch reicht sie? Zeichne im Maßstab 1 : 100.`,
+    bild: dreieckSvg(dreieckModell(al, 90), { H: 260, eckNamen: { A: '', B: '', C: '' }, winkel: { A: { t: al + '°' }, B: { t: '' } }, seiten: { b: { t: fmt(L) + ' m' }, a: { t: 'Höhe', c: 'ges' } } }), was: 'die Leiterlänge' }; }
+  const s = rnd(8, 18) / 4, g = pick([80, 90, 90, 100]); const br = 2 * s * Math.sin(g / 2 * RAD);
+  return { art, mst: 50, geg: `${fmt(s)} m`, z: s * 2, ges: br, gesR: r1(br), tol: 0.15, einheit: 'm', satz: 'SWS',
+    text: `Der Giebel eines Hauses ist ein gleichschenkliges Dreieck. Die Dachkanten sind je ${fmt(s)} m lang und schließen oben einen Winkel von ${g}° ein. Wie breit ist das Haus? Zeichne im Maßstab 1 : 50.`,
+    bild: dreieckSvg(gsModell((180 - g) / 2), { H: 240, eckNamen: { A: '', B: '', C: '' }, winkel: { C: { t: g + '°' } }, seiten: { a: { t: fmt(s) + ' m', striche: 1 }, b: { t: fmt(s) + ' m', striche: 1 }, c: { t: 'Breite', c: 'ges' } } }),
+    satzText: `Du kennst beide Dachkanten (${fmt(s)} m) und den Winkel zwischen ihnen (${g}°).`, was: 'eine Dachkante' };
+}
+const mstText = (m) => `1 : ${m}`;
+const mstRegel = (m) => `Im Maßstab ${mstText(m)} ist 1 cm in der Zeichnung ${m} cm = ${fmt(m / 100)} m in Wirklichkeit.`;
+function neuMassstab(stufe) {
+  const f = sachFall(); const darst = `<div class="geo" style="max-width:380px">${f.bild}</div>`; const zR = r1(f.ges * 100 / f.mst);
+  if (stufe === 'leicht') return { typ: f.art, art: 'felder', text: f.text.replace(/ Zeichne.*$/, '') + ` Für die Zeichnung im Maßstab ${mstText(f.mst)} musst du umrechnen.`, darst,
+    felder: [{ label: `${f.was} in der Zeichnung (cm)`, ans: f.z }, { label: `In der Zeichnung misst man ${fmt(zR)} cm. Das sind in Wirklichkeit (m):`, ans: r1(zR * f.mst / 100) }],
+    tipps: [mstRegel(f.mst), `${f.geg} = ${fmt(f.z * f.mst)} cm, geteilt durch ${f.mst}. Zurück: ${fmt(zR)} · ${f.mst} cm.`],
+    loesung: `${f.geg} = ${fmt(f.z * f.mst)} cm, ${fmt(f.z * f.mst)} cm : ${f.mst} = ${fmt(f.z)} cm<br>${fmt(zR)} cm · ${f.mst} = ${fmt(zR * f.mst)} cm = ${fmt(r1(zR * f.mst / 100))} m` };
+  if (stufe === 'mittel') {
+    const s2 = f.satz ? { frage: 'Welcher Kongruenzsatz passt?', optionen: satzOptionen(f.satz), tipps: ['Welche Stücke kennst du? Der rechte Winkel zählt mit.', f.satzText], fertig: `${f.satzText} Also <b>${f.satz}</b>.` }
+      : { frage: 'Welcher Winkel liegt oben an der Wand? Er ist', ans: 90 - f.al, tipps: ['Die Wand steht senkrecht: unten an der Wand ist ein rechter Winkel. Die Winkelsumme ist 180°.', `180° − 90° − ${f.al}°`], fertig: `oben: 180° − 90° − ${f.al}° = <b>${90 - f.al}°</b>. Jetzt kennst du eine Seite und zwei anliegende Winkel (WSW).` };
+    return { typ: f.art, art: 'schritte', text: f.text, darst, schritte: [
+      { frage: `${gross(f.was)} in der Zeichnung in cm:`, ans: f.z, tipps: [mstRegel(f.mst), `${f.geg} = ${fmt(f.z * f.mst)} cm, dann : ${f.mst}`], fertig: `${gross(f.was)}: ${f.geg} → <b>${fmt(f.z)} cm</b>` },
+      s2,
+      { frage: `In der Zeichnung misst man ${fmt(zR)} cm. In Wirklichkeit sind das (m):`, ans: r1(zR * f.mst / 100), tipps: ['Rechne zurück: mal ' + f.mst + '.', `${fmt(zR)} cm · ${f.mst} = ${fmt(zR * f.mst)} cm`], fertig: `${fmt(zR)} cm · ${f.mst} = ${fmt(zR * f.mst)} cm = <b>${fmt(r1(zR * f.mst / 100))} m</b>` }
+    ] };
+  }
+  return { typ: f.art, art: 'felder', text: f.text + ' Konstruiere im Heft, miss und rechne zurück.', darst,
+    felder: [{ label: `Ergebnis in ${f.einheit}`, ans: f.gesR, tol: f.tol }],
+    tipps: [`${mstRegel(f.mst)} ${f.geg} sind also ${fmt(f.z)} cm.`, `Zeichne ${fmt(f.z)} cm und trage die Winkel an. Miss die gesuchte Strecke und rechne mal ${f.mst}.`],
+    loesung: `${f.geg} → ${fmt(f.z)} cm in der Zeichnung. Gemessen etwa ${fmt(zR)} cm → ${fmt(zR)} cm · ${f.mst} ≈ <b>${fmt(f.gesR)} m</b> (kleine Messfehler sind erlaubt)` };
+}
+const STATIONEN_34 = [
+  { id: 's1', titel: 'Planfigur: Gegebenes markieren', text: 'Die gegebenen Seiten und Winkel in der Planfigur antippen.', neu: neuStuecke },
+  { id: 's2', titel: 'Kongruenzsatz bestimmen', text: 'SSS, SWS, WSW oder SsW?', neu: neuKongruenz },
+  { id: 's3', titel: 'Konstruktion ordnen', text: 'Die Konstruktionsschritte in die richtige Reihenfolge bringen.', neu: neuOrdnen },
+  { id: 's4', titel: 'Konstruieren', text: 'Mit Lineal, Zirkel und Geodreieck in der App, schwer im Heft.', neu: neuKonstruieren },
+  { id: 's5', titel: 'Gleichschenklige Dreiecke', text: 'Was weißt du noch? Dann konstruieren.', neu: neuGleichschenklig },
+  { id: 's6', titel: 'Sachaufgaben mit Maßstab', text: 'Turm, Leiter und Hausgiebel: umrechnen und konstruieren.', neu: neuMassstab }
+];
+
+// ---------- 3.5 Satz des Thales ----------
+const thalesBogen = (S) => { const r = abst(S.A, S.B) / 2; return `<path class="duenn" d="M${n1(S.A.x)} ${n1(S.A.y)} A${n1(r)} ${n1(r)} 0 0 1 ${n1(S.B.x)} ${n1(S.B.y)}"/>`; };
+const mitte = (P, Q) => ({ x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 });
+// Punkt über AB (A = 0, B = 1), unter dem AB im Winkel th erscheint; u = Lage von links (0 … 1)
+function punktMitWinkel(th, u) {
+  const cy = 0.5 / Math.tan(th * RAD), R = 0.5 / Math.sin(th * RAD);
+  return { x: u, y: cy + Math.sqrt(R * R - (u - 0.5) ** 2) };
+}
+// Station 1: Hat das Dreieck einen rechten Winkel? (AH S. 31 Nr. 3 und 4, Buch S. 80 Nr. 5)
+function neuRechterWinkel(stufe) {
+  if (stufe === 'leicht') {
+    const lage = pick(['auf', 'auf', 'innen', 'aussen']); const phi = rnd(35, 145); const k = lage === 'auf' ? 1 : lage === 'innen' ? rnd(55, 75) / 100 : rnd(125, 140) / 100;
+    const C = { x: 0.5 + 0.5 * k * Math.cos(phi * RAD), y: 0.5 * k * Math.sin(phi * RAD) };
+    const m = { P: { A: { x: 0, y: 0 }, B: { x: 1, y: 0 }, C } };
+    const svg = dreieckSvg(m, { H: 330, fitExtra: [{ x: 0.5, y: 0.5 }], winkel: { C: { t: 'γ', c: 'leer' } }, vorher: (B, S) => thalesBogen(S), extra: (B, S) => { const M = mitte(S.A, S.B); return punkt(M) + txt({ x: M.x, y: M.y + 22 }, 'M', '', 19); } });
+    const ok = lage === 'auf';
+    return { typ: 'r-' + lage, art: 'schritte', text: pick(['Über AB ist der Halbkreis gezeichnet.', 'Gestrichelt siehst du den Thaleskreis über AB.', 'Um M ist der Halbkreis über AB gezeichnet.']), darst: `<div class="geo">${svg}</div>`,
+      schritte: [{ frage: pick(['Hat das Dreieck ABC bei C einen rechten Winkel?', 'Ist γ ein rechter Winkel?', 'Ist γ = 90°?']), janein: true, ans: ok, tipps: ['Satz des Thales: Liegt C auf dem Halbkreis über AB, ist γ ein rechter Winkel.', 'Liegt C genau auf dem Bogen?'],
+        fertig: ok ? 'Ja. C liegt auf dem Thaleskreis, also ist γ = 90°.' : `Nein. C liegt ${lage === 'innen' ? 'innerhalb' : 'außerhalb'} des Halbkreises, also ist γ kein rechter Winkel.` }] };
+  }
+  if (stufe === 'mittel') { // drei Punkte mit Winkelangaben, ohne Kreis (AH S. 31 Nr. 3)
+    const dd = rnd(3, 5) * 5; const ws = shuffle([90, 90 - dd, 90 + dd]); const us = [0.18, 0.5, 0.82];
+    const P = ws.map((w, i) => punktMitWinkel(w, us[i]));
+    const m = { P: { A: { x: 0, y: 0 }, B: { x: 1, y: 0 }, C: { x: 0.5, y: 0 } } };
+    const svg = dreieckSvg(m, { H: 330, namen: false, fitExtra: P, extra: (B, S) => {
+      let h = ''; P.forEach((p, i) => { const Q = B.T(p); h += strecke(S.A, Q) + strecke(Q, S.B) + punkt(Q); const [w1, w2] = innenWinkel(Q, S.A, S.B); h += winkelMarke(Q, w1, w2, { t: '', c: 'leer', r: 24 }) + txt({ x: Q.x, y: Q.y - 22 }, `C${'₁₂₃'[i]}`, '', 19) + txt(bp(Q, (w1 + norm(w2 - w1) / 2), 62), ws[i] + '°', 't-klein', 16); });
+      return h + txt({ x: S.A.x - 18, y: S.A.y }, 'A', '', 21) + txt({ x: S.B.x + 18, y: S.B.y }, 'B', '', 21);
+    } });
+    const r = ws.indexOf(90);
+    return { typ: 'drei', art: 'auswahl', text: pick(['Welcher Punkt liegt auf dem Thaleskreis über AB?', 'Nur einer der Punkte liegt auf dem Halbkreis über AB. Welcher?', 'Welcher Punkt liegt auf dem Thaleskreis? Entscheide ohne zu zeichnen.']), darst: `<div class="geo">${svg}</div>`,
+      optionen: [0, 1, 2].map((i) => ({ html: `C${'₁₂₃'[i]}`, ok: i === r })),
+      tipps: ['Auf dem Thaleskreis bildet jeder Punkt mit A und B einen rechten Winkel.', 'Suche den Punkt mit 90°.'], loesung: `C${'₁₂₃'[r]} hat einen Winkel von 90°. Nur Punkte auf dem Thaleskreis bilden mit A und B einen rechten Winkel.` };
+  }
+  const c = 2 * rnd(3, 6); const rr = c / 2; const d = pick([0.5, 1, 1.5]); const ab = shuffle([rr, rr - d, rr + d]); const r = ab.indexOf(rr);
+  return { typ: 'abstand', art: 'auswahl', text: `Die Strecke AB ist ${c} cm lang, M ist ihr Mittelpunkt. Die Punkte C₁, C₂ und C₃ liegen über AB. ${ab.map((x, i) => `C${'₁₂₃'[i]} ist ${fmt(x)} cm von M entfernt`).join(', ')}. Bei welchem Punkt hat das Dreieck einen rechten Winkel?`,
+    optionen: [0, 1, 2].map((i) => ({ html: `C${'₁₂₃'[i]}`, ok: i === r })),
+    tipps: ['Der Thaleskreis hat den Mittelpunkt M und geht durch A und B.', `Sein Radius ist ${c} cm : 2 = ${fmt(rr)} cm.`], loesung: `Der Thaleskreis hat den Radius ${fmt(rr)} cm. Nur C${'₁₂₃'[r]} liegt darauf, dort ist der rechte Winkel.` };
+}
+// Station 2: Winkel im Thaleskreis berechnen (AH S. 31 Nr. 2 und 4, Buch S. 80 Nr. 4)
+function thalesFigur(al, marks, mitMC) {
+  const m = dreieckModell(al, 90 - al);
+  return dreieckSvg(m, { H: 330, fitExtra: [{ x: 0.5, y: 0.5 }], winkel: { A: marks.A, B: marks.B, C: mitMC ? null : marks.C }, vorher: (B, S) => thalesBogen(S), extra: (B, S) => {
+    const M = mitte(S.A, S.B); let h = '';
+    if (mitMC) {
+      h += strecke(M, S.C);
+      if (marks.C1) { const [w1, w2] = [bRicht(S.C, S.A), bRicht(S.C, M)]; h += winkelMarke(S.C, ...(norm(w2 - w1) <= 180 ? [w1, w2] : [w2, w1]), { ...marks.C1, r: 40 }); }
+      if (marks.C2) { const [w1, w2] = [bRicht(S.C, M), bRicht(S.C, S.B)]; h += winkelMarke(S.C, ...(norm(w2 - w1) <= 180 ? [w1, w2] : [w2, w1]), { ...marks.C2, r: 46 }); }
+      if (marks.MA) h += winkelMarke(M, bRicht(M, S.C), 180, { ...marks.MA, r: 34 });
+      if (marks.MB) h += winkelMarke(M, 0, bRicht(M, S.C), { ...marks.MB, r: 30 });
+    }
+    return h + punkt(M) + txt({ x: M.x, y: M.y + 22 }, 'M', '', 19);
+  } });
+}
+function neuThalesWinkel(stufe) {
+  if (stufe === 'leicht') {
+    const al = rndW(20, 70, 'mittel'); const ges = pick(['A', 'B']); const v = ges === 'A' ? 90 - al : al;
+    const marks = ges === 'A' ? { A: { t: 'α', c: 'ges' }, B: { t: v + '°' }, C: { t: '' } } : { A: { t: al + '°' }, B: { t: 'β', c: 'ges' }, C: { t: '' } };
+    const name = ges === 'A' ? 'α' : 'β', x = ges === 'A' ? al : 90 - al;
+    return { typ: 'l' + ges, art: 'felder', text: `C liegt auf dem Halbkreis über AB. Berechne <b class="c-ges">${name}</b>.`, darst: `<div class="geo">${thalesFigur(al, marks, false)}</div>`,
+      felder: [{ label: name + ' in Grad', ans: x }], tipps: ['Nach dem Satz des Thales ist γ = 90°.', `${name} = 180° − 90° − ${v}°`], loesung: `γ = 90° (Thales), ${name} = 180° − 90° − ${v}° = ${x}°` };
+  }
+  if (stufe === 'mittel') {
+    const al = rndW(25, 65, 'mittel');
+    if (Math.random() < 0.5) return { typ: 'mA', art: 'felder', text: 'C liegt auf dem Thaleskreis. MC ist ein Radius. Berechne die Winkel <b class="c-ges">γ₁</b> und <b class="c-ges">γ₂</b>.', darst: `<div class="geo">${thalesFigur(al, { A: { t: al + '°' }, C1: { t: 'γ₁', c: 'ges' }, C2: { t: 'γ₂', c: 'ges' } }, true)}</div>`,
+      felder: [{ label: 'γ₁ in Grad', ans: al }, { label: 'γ₂ in Grad', ans: 90 - al }], tipps: ['MA und MC sind beide Radien. Das Dreieck AMC ist gleichschenklig, seine Basiswinkel sind gleich groß.', `γ₁ = ${al}°. Zusammen sind γ₁ und γ₂ ein rechter Winkel.`], loesung: `γ₁ = ${al}° (Dreieck AMC ist gleichschenklig)<br>γ₂ = 90° − ${al}° = ${90 - al}° (Thales: γ = 90°)` };
+    return { typ: 'mC', art: 'felder', text: 'C liegt auf dem Thaleskreis. MC ist ein Radius. Berechne <b class="c-ges">α</b> und den Winkel <b class="c-ges">ε</b> bei M.', darst: `<div class="geo">${thalesFigur(al, { A: { t: 'α', c: 'ges' }, C1: { t: al + '°' }, MA: { t: 'ε', c: 'ges' } }, true)}</div>`,
+      felder: [{ label: 'α in Grad', ans: al }, { label: 'ε in Grad', ans: 180 - 2 * al }], tipps: ['Das Dreieck AMC ist gleichschenklig (MA = MC = r).', `α = ${al}°, ε = 180° − ${al}° − ${al}°`], loesung: `α = ${al}° (Basiswinkel im Dreieck AMC)<br>ε = 180° − 2 · ${al}° = ${180 - 2 * al}°` };
+  }
+  const al = rnd(12, 38); const mb = 2 * al; const ma = 180 - mb; // Winkel BMC gegeben
+  return { typ: 's', art: 'felder', text: 'C liegt auf dem Thaleskreis, MC ist ein Radius. Bestimme die markierten Winkel.', darst: `<div class="geo">${thalesFigur(al, { A: { t: 'α', c: 'ges' }, B: { t: 'β', c: 'ges' }, MB: { t: mb + '°' }, MA: { t: 'ε', c: 'ges' } }, true)}</div>`,
+    felder: [{ label: 'ε in Grad', ans: ma }, { label: 'α in Grad', ans: al }, { label: 'β in Grad', ans: 90 - al }],
+    tipps: ['ε und der Winkel ' + mb + '° sind Nebenwinkel. Die Dreiecke AMC und MBC sind gleichschenklig.', `ε = 180° − ${mb}°. Im Dreieck AMC: α = (180° − ε) : 2. Im Dreieck MBC: β = (180° − ${mb}°) : 2.`],
+    loesung: `ε = 180° − ${mb}° = ${ma}° (Nebenwinkel)<br>α = (180° − ${ma}°) : 2 = ${al}°<br>β = (180° − ${mb}°) : 2 = ${90 - al}°` };
+}
+// Thales-Dreieck: rechter Winkel bei C, gegeben c und a, b oder α
+function thalesDreieck(stufe, zweit) {
+  for (let i = 0; i < 200; i++) {
+    const c = stufe === 'leicht' ? 2 * rnd(3, 5) : laenge(6, 10, 'mittel'); let t;
+    if (zweit === 'al') { const al = rndW(25, 65, stufe); t = { c, al, be: 90 - al, ga: 90, a: c * Math.sin(al * RAD), b: c * Math.cos(al * RAD) }; }
+    else { const x = laenge(2, c - 1, stufe); const y = Math.sqrt(c * c - x * x); t = zweit === 'a' ? { c, a: x, b: y } : { c, b: x, a: y }; t.al = Math.asin(t.a / c) / RAD; t.be = 90 - t.al; t.ga = 90; }
+    if (gutesDreieck(t, 22)) return { t, geg: ['c', zweit, 'ga'], satz: 'Thales' };
+  }
+  return thalesDreieck('leicht', 'a');
+}
+// Station 3: Thales-Konstruktion ordnen (Buch S. 79 Beispiel, Arbeit A4)
+function neuThalesOrdnen(stufe) {
+  const zweit = pick(stufe === 'leicht' ? ['a', 'b'] : ['a', 'b', 'al']); const d = thalesDreieck(stufe, zweit);
+  const perm = stufe === 'schwer' ? pick([[0, 2, 1], [2, 1, 0]]) : [0, 1, 2]; const N = namen(perm);
+  const a = ordnenAufgabe(d, N, konstSchritte(null, d.t, zweit), pick([0, 1]), null, `Gegeben: ${datenText({ t: d.t, geg: shuffle(d.geg) }, N)}. ${pick(['Bringe die Schritte der Thales-Konstruktion in die richtige Reihenfolge.', 'Tippe die Konstruktionsschritte nacheinander an.', 'In welcher Reihenfolge konstruierst du mit dem Thaleskreis?'])}`);
+  a.typ = zweit + perm.join(''); a.tipps = [`Der rechte Winkel liegt bei ${N.e.C}. Also liegt ${N.e.C} auf dem Thaleskreis über ${N.e.A}${N.e.B}.`, 'Für den Thaleskreis brauchst du zuerst die Strecke und ihren Mittelpunkt M.'];
+  return a;
+}
+// Station 4: Mit dem Thaleskreis konstruieren (Buch S. 80 Nr. 2 und 3, AH S. 31 Nr. 2 und 3)
+function neuThalesKonst(stufe) {
+  const zweit = pick(stufe === 'leicht' ? ['a', 'b'] : ['a', 'b', 'al']); const d = thalesDreieck(stufe === 'schwer' ? 'mittel' : stufe, zweit);
+  if (stufe === 'schwer') { const N = namen(pick([[0, 1, 2], [0, 2, 1], [2, 1, 0]])); return heftAufgabe(d, N, { thales: zweit, typ: zweit + N.e.C }); }
+  const N = namen(); d.geg = shuffle(d.geg);
+  return konstAufgabe(d, N, { thales: zweit, wahl: stufe === 'mittel', typ: 'T' + zweit, text: `Konstruiere das Dreieck mit ${datenText(d, N)} mithilfe des Thaleskreises. ${stufe === 'mittel' ? 'Wähle immer zuerst den nächsten Schritt.' : 'Folge den Schritten.'}` });
+}
+const STATIONEN_35 = [
+  { id: 's1', titel: 'Rechter Winkel?', text: 'Liegt der Punkt auf dem Thaleskreis?', neu: neuRechterWinkel },
+  { id: 's2', titel: 'Winkel im Thaleskreis', text: 'Fehlende Winkel mit Thales und gleichschenkligen Dreiecken berechnen.', neu: neuThalesWinkel },
+  { id: 's3', titel: 'Konstruktion ordnen', text: 'Die Schritte der Thales-Konstruktion ordnen.', neu: neuThalesOrdnen },
+  { id: 's4', titel: 'Mit dem Thaleskreis konstruieren', text: 'In der App, schwer im Heft.', neu: neuThalesKonst }
+];
+
 // ---------- Merkwissen ----------
 const kopfMerk = (kap, titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${KAPITEL[kap].titel}</a><h1>${titel}</h1></header>`;
 const miniGeo = (svg, unter) => `<div><div class="geo">${svg}</div><span class="klein">${unter}</span></div>`;
@@ -1204,6 +1608,322 @@ function zeigeMerk33() {
   labor('formen');
 }
 
+// ---------- Stücke antippen (Planfigur) ----------
+function initStuecke() {
+  const a = lauf.aufgabe; lauf.sel = new Set();
+  const zeichne = () => {
+    $('stGeo').innerHTML = a.figur(lauf.sel, !lauf.fertig);
+    $('stGeo').querySelectorAll('[data-st]').forEach((el) => { el.onclick = () => { if (lauf.fertig) return; const k = el.dataset.st; if (lauf.sel.has(k)) lauf.sel.delete(k); else lauf.sel.add(k); meldung('', ''); zeichne(); }; });
+  };
+  lauf.stZeichne = zeichne; zeichne();
+}
+function pruefeStuecke() {
+  if (lauf.fertig) return;
+  const a = lauf.aufgabe;
+  if (lauf.sel.size !== a.ziel.length) { meldung(`Tippe genau ${a.ziel.length} Stücke an. Ausgewählt: ${lauf.sel.size}.`, ''); return; }
+  if (a.ziel.every((k) => lauf.sel.has(k))) { lauf.fertig = true; lauf.stZeichne(); lauf.fertig = false; aufgabeGeloest(); return; }
+  lauf.fehler++; wahlFalsch(); zeigeLoesung();
+}
+
+// ---------- Schritte ordnen ----------
+function initOrdnen() {
+  const a = lauf.aufgabe; lauf.ordnung = [];
+  const txt = (id) => a.teile.find((t) => t.id === id).txt;
+  const zeichne = () => {
+    $('ordListe').innerHTML = lauf.ordnung.map((id) => `<li>${txt(id)}</li>`).join('');
+    const rest = a.reihe.filter((id) => !lauf.ordnung.includes(id));
+    $('ordWahl').innerHTML = rest.map((id) => `<button class="btn wahl" type="button" data-o="${id}"><span>${txt(id)}</span></button>`).join('');
+    $('ordWahl').querySelectorAll('[data-o]').forEach((b) => {
+      b.onclick = () => {
+        if (lauf.fertig) return;
+        const t = a.teile.find((x) => x.id === b.dataset.o);
+        if (t.vor.every((v) => lauf.ordnung.includes(v))) { lauf.ordnung.push(t.id); zeichne(); if (lauf.ordnung.length === a.teile.length) aufgabeGeloest(); return; }
+        lauf.fehler++; b.classList.add('falsch'); wahlFalsch(); zeigeLoesung();
+      };
+    });
+  };
+  lauf.ordZeichne = zeichne; zeichne();
+}
+function ordnenLoesung() {
+  const a = lauf.aufgabe; const schon = lauf.ordnung.length;
+  // Die restlichen Schritte in einer gültigen Reihenfolge anhängen
+  const ord = lauf.ordnung.slice();
+  while (ord.length < a.teile.length) { const t = a.teile.find((x) => !ord.includes(x.id) && x.vor.every((v) => ord.includes(v))); ord.push(t.id); }
+  $('ordListe').innerHTML = ord.map((id, i) => `<li${i >= schon ? ' class="nachgetragen"' : ''}>${a.teile.find((t) => t.id === id).txt}</li>`).join('');
+  $('ordWahl').innerHTML = '';
+}
+
+// ---------- Konstruieren in der App ----------
+// Modell in cm (y nach oben). Werkzeuge: Strecke (Lineal), Winkel (Geodreieck), Kreis (Zirkel), Punkt auf einer Linie, Schnittpunkt antippen.
+let kz = null;
+function initKonst() {
+  const a = lauf.aufgabe; const k = a.konst;
+  const pts = Object.values(k.P);
+  const W = GW, H = Math.round(GW * 0.74), pad = GW < 500 ? 34 : 48;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys, 0), maxy = Math.max(...ys);
+  const K = Math.min(52, (W - 2 * pad) / (maxx - minx), (H - 2 * pad - 20) / Math.max(maxy - miny, 1));
+  const ox = (W - K * (maxx - minx)) / 2 - K * minx, oy = (H + K * (maxy - miny)) / 2 + K * miny;
+  const G = { x: (k.P.A.x + k.P.B.x + k.P.C.x) / 3, y: (k.P.A.y + k.P.B.y + k.P.C.y) / 3 };
+  kz = { W, H, K, ox, oy, G, k, punkte: { A: k.P.A }, fertig: [], obj: [], strahl: {}, akt: null, wert: 0, kreisW: -35, unten: false, wahlZeigen: k.wahl };
+  kz.T = (p) => ({ x: ox + K * p.x, y: oy - K * p.y });
+  kz.I = (q) => ({ x: (q.x - ox) / K, y: (oy - q.y) / K });
+  $('kGeo').innerHTML = `<svg id="kSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Konstruktion"></svg>`;
+  const svg = $('kSvg');
+  const modellPunkt = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return kz.I(p.matrixTransform(svg.getScreenCTM().inverse())); };
+  svg.addEventListener('pointerdown', (e) => {
+    if (lauf.fertig || !kz.akt || kz.wahlZeigen) return;
+    const q = modellPunkt(e);
+    if (kz.akt.k === 'schnitt') { konstTippen(q); return; }
+    kz.unten = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); konstSetzen(q);
+  });
+  svg.addEventListener('pointermove', (e) => { if (kz.unten) konstSetzen(modellPunkt(e)); });
+  const los = () => { kz.unten = false; };
+  svg.addEventListener('pointerup', los); svg.addEventListener('pointercancel', los);
+  konstNaechster();
+}
+const kNamen = (p) => kz.k.N.e[p] || p;
+const kRicht = (P, Q) => norm(Math.atan2(Q.y - P.y, Q.x - P.x) / RAD);
+// Erlaubte Schritte: noch nicht gemacht, alle Voraussetzungen erledigt
+const kErlaubt = () => kz.k.S.filter((s) => !kz.fertig.includes(s.id) && s.vor.every((v) => kz.fertig.includes(v)));
+function konstNaechster() {
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  const offen = kErlaubt();
+  if (offen.length && offen[0].k === 'seiten') { konstFertig(offen[0]); return; }
+  if (!offen.length) return;
+  if (kz.k.wahl) { kz.akt = null; kz.wahlZeigen = true; konstWahl(); }
+  else konstStart(offen[0]);
+}
+function konstWahl() {
+  const k = kz.k; const offen = kErlaubt(); const richtig = offen[0];
+  const falsche = shuffle([...k.S.filter((s) => !kz.fertig.includes(s.id) && !offen.includes(s) && s.k !== 'seiten'), ...falscheSchritte(k).filter((s) => !kz.fertig.includes(s.id.replace('x', '')))]).slice(0, 2);
+  kz.optionen = shuffle([richtig, ...falsche]);
+  $('kInfo').innerHTML = `<div class="schritt"><span style="font-size:21px">Was ist der nächste Schritt?</span><div class="optionen">${kz.optionen.map((s, i) => `<button class="btn wahl" type="button" data-ko="${i}"><span>${schrittText(s, k.N, k.t, 0, k.zeige)}</span></button>`).join('')}</div></div>`;
+  $('kRegler').innerHTML = ''; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  $('kInfo').querySelectorAll('[data-ko]').forEach((b) => {
+    b.onclick = () => {
+      if (lauf.fertig) return;
+      const s = kz.optionen[+b.dataset.ko];
+      if (offen.includes(s)) { konstStart(s); return; }
+      lauf.fehler++; b.classList.add('falsch'); wahlFalsch();
+      meldung('Leider falsch. Der richtige Schritt ist ausgewählt. Die Aufgabe zählt nicht als gelöst, konstruiere trotzdem weiter.', 'err');
+      konstStart(richtig, true);
+    };
+  });
+  konstZeichne();
+}
+function konstStart(s, ohneMeldung) {
+  const k = kz.k; kz.akt = s; kz.wahlZeigen = false;
+  if (!ohneMeldung) meldung('', '');
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  if (s.k === 'strecke' || s.k === 'punkt') kz.wert = s.L > 3.5 ? 2 : s.L + 1.5;
+  if (s.k === 'kreis') { kz.wert = s.r > 3 ? 1.5 : s.r + 2; kz.kreisW = s.halb ? 150 : norm(kRicht(kz.punkte[s.um], kz.G) + (s.um === 'B' ? 55 : -55)); }
+  if (s.k === 'winkel') kz.wert = s.w > 60 ? 25 : 100;
+  const nr = kz.fertig.filter((id) => k.S.find((x) => x.id === id)).length + 1;
+  const bedienung = { strecke: 'Ziehe den gelben Punkt oder nutze − und +.', punkt: 'Ziehe den gelben Punkt oder nutze − und +.', kreis: 'Ziehe am Zirkel (gelber Punkt) oder nutze − und +.', winkel: 'Drehe den Schenkel (gelber Punkt) oder nutze − und +.', schnitt: 'Tippe auf den Schnittpunkt.' }[s.k];
+  $('kInfo').innerHTML = `<div class="konst-schritt"><b>Schritt ${nr}:</b> ${schrittText(s, k.N, k.t, 0, k.zeige)}<br><span class="muted klein">${bedienung}</span></div>`;
+  if (s.k === 'schnitt') { $('kRegler').innerHTML = ''; if ($('pruefBtn')) $('pruefBtn').hidden = true; }
+  else {
+    $('kRegler').innerHTML = `<div class="regler"><button class="btn" type="button" id="kMinus" aria-label="kleiner">−</button><span id="kWert" class="kwert"></span><button class="btn" type="button" id="kPlus" aria-label="größer">+</button></div>`;
+    const d = s.k === 'winkel' ? 1 : 0.1;
+    $('kMinus').onclick = () => { kz.wert = konstGrenzen(rund(kz.wert - d)); konstZeichne(); };
+    $('kPlus').onclick = () => { kz.wert = konstGrenzen(rund(kz.wert + d)); konstZeichne(); };
+    if ($('pruefBtn')) $('pruefBtn').hidden = false;
+  }
+  konstZeichne();
+}
+function konstGrenzen(v) {
+  const s = kz.akt; const maxCm = (kz.W - 10 - kz.ox) / kz.K;
+  if (s.k === 'winkel') return Math.max(0, Math.min(180, Math.round(v)));
+  if (s.k === 'kreis') return Math.max(0.3, Math.min(14, Math.round(v * 10) / 10));
+  return Math.max(0.3, Math.min(s.k === 'strecke' ? maxCm : 14, Math.round(v * 10) / 10));
+}
+// Wert aus der Zeigerposition
+function konstSetzen(q) {
+  const s = kz.akt; const P = kz.punkte;
+  if (s.k === 'strecke') kz.wert = konstGrenzen(q.x - P[s.von].x);
+  else if (s.k === 'punkt') { const w = kz.strahl[s.ray] * RAD; kz.wert = konstGrenzen((q.x - P[s.von].x) * Math.cos(w) + (q.y - P[s.von].y) * Math.sin(w)); }
+  else if (s.k === 'kreis') { kz.wert = konstGrenzen(abst(q, P[s.um])); kz.kreisW = kRicht(P[s.um], q); }
+  else if (s.k === 'winkel') { const V = P[s.an]; const d0 = kRicht(V, P[s.gegen]); const sg = konstSeite(s); let th = norm(sg * (kRicht(V, q) - d0)); if (th > 270) th = 0; kz.wert = konstGrenzen(th); }
+  konstZeichne();
+}
+// Auf welcher Seite der Grundlinie liegt C? (+1: gegen den Uhrzeigersinn)
+function konstSeite(s) { const V = kz.k.P[s.an], R = kz.k.P[s.gegen], C = kz.k.P.C; return ((R.x - V.x) * (C.y - V.y) - (R.y - V.y) * (C.x - V.x)) > 0 ? 1 : -1; }
+const konstRichtung = (s, th) => norm(kRicht(kz.punkte[s.an], kz.punkte[s.gegen]) + konstSeite(s) * th);
+function konstSoll(s) { return s.k === 'winkel' ? Math.round(s.w) : s.k === 'kreis' ? r1(s.r) : r1(s.L); }
+function konstAnzeige(s, v) {
+  const N = kz.k.N;
+  if (s.k === 'strecke') return `${N.s.c} = ${fmt(v)} cm`;
+  if (s.k === 'punkt') return `${kNamen(s.von)}${kNamen(s.name)} = ${fmt(v)} cm`;
+  if (s.k === 'kreis') return `r = ${fmt(v)} cm`;
+  if (s.k === 'winkel') return `${N.w[s.key]} = ${v}°`;
+  return '';
+}
+function pruefeKonst() {
+  if (lauf.fertig || !kz.akt || kz.akt.k === 'schnitt') return;
+  const s = kz.akt;
+  if (Math.abs(kz.wert - konstSoll(s)) < 1e-6) { konstFesthalten(s); return; }
+  lauf.fehler++;
+  meldung(lauf.fehler === 1 ? 'Das passt noch nicht. Schau genau auf die Anzeige.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
+}
+function konstTippen(q) {
+  const C = kz.k.P.C; const tol = Math.max(0.45, 26 / kz.K);
+  if (abst(q, C) <= tol) { konstFesthalten(kz.akt); return; }
+  lauf.fehler++; meldung('Das ist noch nicht der Schnittpunkt. Tippe genau dorthin, wo sich die Linien kreuzen.', 'err');
+}
+// Schritt übernehmen und zeichnen
+function konstFesthalten(s) {
+  const P = kz.punkte; const T = kz.k.P;
+  if (s.k === 'strecke') { P[s.nach] = T[s.nach]; kz.strahl[s.id] = kRicht(T[s.von], T[s.nach]); kz.obj.push({ t: 'linie', p: s.von, q: s.nach }); }
+  if (s.k === 'punkt') { P[s.name] = T[s.name]; if (s.name === 'C') kz.obj.push({ t: 'linie', p: s.von, q: 'C' }); }
+  if (s.k === 'kreis') kz.obj.push({ t: 'kreis', m: s.um, r: s.r, halb: s.halb, w: kRicht(T[s.um], T.C) });
+  if (s.k === 'winkel') { const w = konstRichtung(s, s.w); kz.strahl[s.id] = w; kz.obj.push({ t: 'strahl', p: s.an, w }, { t: 'bogen', p: s.an, w1: kRicht(T[s.an], T[s.gegen]), w2: w, sg: konstSeite(s), text: kz.k.N.w[s.key] }); }
+  if (s.k === 'schnitt') P.C = T.C;
+  kz.fertig.push(s.id); kz.akt = null;
+  if (!lauf.loesung || lauf.wahlFalsch) meldung('', '');
+  konstNaechster();
+  if (!lauf.fertig) konstZeichne();
+}
+function konstFertig(s) {
+  kz.fertig.push(s.id); kz.akt = null; kz.dreieck = true;
+  $('kInfo').innerHTML = '<div class="konst-schritt"><b>Fertig:</b> Das Dreieck ist konstruiert.</div>'; $('kRegler').innerHTML = '';
+  konstZeichne();
+  if (lauf.loesung) abschliessen(); else aufgabeGeloest();
+}
+function konstAuto() {
+  if (kz.wahlZeigen) { konstStart(kErlaubt()[0]); return; }
+  const s = kz.akt; if (!s) return;
+  if (s.k !== 'schnitt') kz.wert = konstSoll(s);
+  meldung('Lösung für diesen Schritt eingesetzt.', '');
+  konstFesthalten(s);
+}
+function konstTipps() {
+  const k = kz.k; const N = k.N; const t = k.t;
+  if (kz.wahlZeigen) { const r = kErlaubt()[0]; return ['Was brauchst du schon, bevor du diesen Schritt machen kannst? Ein Kreis oder Winkel braucht seinen Punkt, ein Schnittpunkt braucht zwei Linien.', `Der nächste Schritt ist: ${schrittText(r, N, t, 0, k.zeige)}`]; }
+  const s = kz.akt; const zeigt = (key) => !k.zeige || k.zeige.includes(key);
+  const erst = k.tipps.gleich && ((s.seite && !zeigt(s.seite)) || (s.key && !zeigt(s.key))) ? `Denk an die Eigenschaften: ${k.tipps.gleich}.` : null;
+  if (s.k === 'strecke') return [erst || `Die Seite ${N.s.c} verbindet ${kNamen('A')} und ${kNamen('B')}.`, `Ziehe, bis die Anzeige ${N.s.c} = ${fmt(r1(s.L))} cm zeigt.`];
+  if (s.k === 'punkt' && s.name === 'M') return ['M liegt genau in der Mitte der Strecke.', `${kNamen('A')}M = ${fmt(r1(t.c))} cm : 2 = ${fmt(r1(s.L))} cm`];
+  if (s.k === 'punkt') return [erst || `Die Seite ${N.s.b} liegt auf dem freien Schenkel von ${N.w.al}.`, `Ziehe, bis ${kNamen('A')}${kNamen('C')} = ${fmt(r1(s.L))} cm.`];
+  if (s.k === 'kreis' && s.halb) return ['Der Thaleskreis hat den Mittelpunkt M und geht durch A und B.', `r = ${fmt(r1(t.c))} cm : 2 = ${fmt(r1(s.r))} cm`];
+  if (s.k === 'kreis') return [erst || `Zirkel: Einstich in ${kNamen(s.um)}, der Radius ist so lang wie die Seite ${N.s[s.seite]}.`, `Stelle r = ${fmt(r1(s.r))} cm ein.`];
+  if (s.k === 'winkel') return [erst || `Der Winkel ${N.w[s.key]} liegt bei ${kNamen(s.an)}. Ein Schenkel ist die Seite ${N.s.c}.`, `Drehe, bis ${N.w[s.key]} = ${Math.round(s.w)}° angezeigt wird.`];
+  return ['Der gesuchte Punkt liegt dort, wo sich die beiden Linien kreuzen.', 'Tippe auf den Kreuzungspunkt oberhalb der Grundseite.'];
+}
+function konstZeichne() {
+  const P = kz.punkte; const T = kz.T; let h = '';
+  const lang = 40;
+  kz.obj.forEach((o) => {
+    if (o.t === 'kreis') {
+      const M = T(P[o.m]), r = o.r * kz.K;
+      if (o.halb) { const L = { x: M.x - r, y: M.y }, R = { x: M.x + r, y: M.y }; h += `<path class="k-kreis" d="M${n1(L.x)} ${n1(L.y)} A${n1(r)} ${n1(r)} 0 0 1 ${n1(R.x)} ${n1(R.y)}"/>`; }
+      else { const A1 = bp(M, o.w - 40, r), B1 = bp(M, o.w + 40, r); h += `<circle class="k-kreis duenn2" cx="${n1(M.x)}" cy="${n1(M.y)}" r="${n1(r)}"/><path class="k-kreis" d="M${n1(A1.x)} ${n1(A1.y)} A${n1(r)} ${n1(r)} 0 0 0 ${n1(B1.x)} ${n1(B1.y)}"/>`; }
+    }
+  });
+  kz.obj.forEach((o) => {
+    if (o.t === 'strahl') h += strecke(T(P[o.p]), bp(T(P[o.p]), o.w, lang * kz.K), 'k-strahl');
+    if (o.t === 'bogen') { const V = T(P[o.p]); const [w1, w2] = o.sg > 0 ? [o.w1, o.w2] : [o.w2, o.w1]; h += keil(V, w1, w2, 34, 'k-geg') + keilText(V, w1, w2, o.text, '', 54); }
+    if (o.t === 'linie') h += strecke(T(P[o.p]), T(P[o.q]), 'linie');
+  });
+  if (kz.dreieck) h += `<polygon class="flaeche" points="${['A', 'B', 'C'].map((k) => `${n1(T(P[k]).x)},${n1(T(P[k]).y)}`).join(' ')}"/>`;
+  // aktueller Schritt (gelb)
+  const s = kz.akt;
+  if (s && !kz.wahlZeigen && s.k !== 'schnitt') {
+    let H = null;
+    if (s.k === 'strecke') { const A = T(P[s.von]); H = { x: A.x + kz.wert * kz.K, y: A.y }; h += strecke(A, H, 'k-neu'); }
+    if (s.k === 'punkt') { const A = T(P[s.von]); H = bp(A, kz.strahl[s.ray], kz.wert * kz.K); h += strecke(A, H, 'k-neu'); }
+    if (s.k === 'kreis') { const M = T(P[s.um]); const r = kz.wert * kz.K; H = bp(M, kz.kreisW, r); h += (s.halb ? `<path class="k-neu" d="M${n1(M.x - r)} ${n1(M.y)} A${n1(r)} ${n1(r)} 0 0 1 ${n1(M.x + r)} ${n1(M.y)}"/>` : `<circle class="k-neu" cx="${n1(M.x)}" cy="${n1(M.y)}" r="${n1(r)}"/>`) + strecke(M, H, 'k-neu duenn2'); }
+    if (s.k === 'winkel') { const V = T(P[s.an]); const w = konstRichtung(s, kz.wert); const d0 = kRicht(P[s.an], P[s.gegen]); H = bp(V, w, Math.min(140, kz.W * 0.25)); h += strecke(V, bp(V, w, lang * kz.K), 'k-neu'); const [w1, w2] = konstSeite(s) > 0 ? [d0, w] : [w, d0]; if (kz.wert > 0) h += keil(V, w1, w2, 34, 'k-wahl'); }
+    if (H) h += `<circle class="griff" cx="${n1(H.x)}" cy="${n1(H.y)}" r="11"/>`;
+    $('kWert').textContent = konstAnzeige(s, kz.wert);
+  }
+  // Punkte und Namen
+  Object.keys(P).forEach((k) => {
+    const S = T(P[k]); const G = T(kz.G); const d = abst(S, G) || 1;
+    const L = k === 'M' ? { x: S.x, y: S.y + 24 } : { x: S.x + (S.x - G.x) / d * 24, y: S.y + (S.y - G.y) / d * 24 };
+    h += punkt(S) + txt(L, kNamen(k), '', 21);
+  });
+  $('kSvg').innerHTML = h;
+}
+
+// ---------- Merkwissen 3.4 und 3.5 ----------
+function zeigeMerk34() {
+  document.title = '3.4 Merkwissen';
+  const N = namen();
+  const fig = (t, geg) => planfigur(t, { N, marks: new Set(geg), H: 230 });
+  const karte = (satz, titel, t, geg, schritte) => `<div><div class="geo">${fig(t, geg)}</div><b>${satz}: ${titel}</b><span class="klein">${schritte}</span></div>`;
+  const t1 = dreieckVoll(4, 5, 6), t2 = { ...dreieckVoll(Math.sqrt(25 + 49 - 70 * Math.cos(30 * RAD)), 5, 7) }, t3 = { c: 5, al: 85, be: 60, ga: 35 }, t4 = { c: 4, al: 40, be: 105, ga: 35 };
+  t2.al = 30;
+  const k = (satz, t) => beschreibung(konstSchritte(satz, t), N, t, []);
+  app.innerHTML = kopfMerk('3.4', 'Merkwissen: Dreiecke konstruieren') + `
+  <div class="merk">
+    <p>Drei passende Stücke (Seiten und Winkel) legen ein Dreieck eindeutig fest. Stimmen zwei Dreiecke darin überein, sind sie <b>deckungsgleich</b> (kongruent).</p>
+    <p>Vor dem Konstruieren skizzierst du eine <b>Planfigur</b> und markierst die gegebenen Stücke farbig. Die genauen Maße sind dabei noch egal.</p>
+    <h3>Die vier Kongruenzsätze</h3>
+    <div class="merkfig">
+      ${karte('SSS', 'drei Seiten', t1, ['a', 'b', 'c'], k('SSS', t1))}
+      ${karte('SWS', 'zwei Seiten und der eingeschlossene Winkel', t2, ['b', 'c', 'al'], k('SWS', t2))}
+      ${karte('WSW', 'eine Seite und die beiden anliegenden Winkel', t3, ['c', 'al', 'be'], k('WSW', t3))}
+      ${karte('SsW', 'zwei Seiten und der Gegenwinkel der längeren Seite', t4, ['c', 'b', 'be'], '1. die Seite c = AB<br>2. der Winkel β bei B<br>3. der Kreisbogen um A mit Radius b<br>4. der Schnittpunkt C des Kreisbogens mit dem freien Schenkel von β<br>5. die Seiten AC und BC')}
+    </div>
+    <h3>Gleichschenklige Dreiecke</h3>
+    <p>Die Schenkel sind gleich lang (a = b), die Basiswinkel sind gleich groß (α = β). Oft kennst du dadurch ein Stück mehr, als in der Aufgabe steht.</p>
+    <h3>Maßstab</h3>
+    <p>Im Maßstab 1 : 100 ist 1 cm in der Zeichnung 100 cm = 1 m in Wirklichkeit. Erst umrechnen, dann konstruieren, messen und zurückrechnen.</p>
+  </div>
+  <a class="btn primaer" href="#3.4">Zu den Stationen</a>`;
+}
+let labThales = null;
+function zeigeMerk35() {
+  document.title = '3.5 Merkwissen';
+  const t = { c: 10, a: 6, b: 8, al: Math.asin(0.6) / RAD, be: 90 - Math.asin(0.6) / RAD, ga: 90 };
+  app.innerHTML = kopfMerk('3.5', 'Merkwissen: Satz des Thales') + `
+  <div class="merk">
+    <h3>Satz des Thales</h3>
+    <p>Liegt der Eckpunkt C eines Dreiecks ABC auf dem Halbkreis über der Seite AB, dann hat das Dreieck bei C einen <b>rechten Winkel</b>. Der Halbkreis heißt <b>Thaleskreis</b>. Sein Mittelpunkt M ist die Mitte von AB.</p>
+    <p>Warum? Verbinde C mit M. MA, MB und MC sind gleich lang (Radien). So entstehen zwei gleichschenklige Dreiecke: α = γ₁ und β = γ₂. Aus α + β + γ₁ + γ₂ = 180° folgt γ₁ + γ₂ = 90°.</p>
+    <div class="geo" style="max-width:520px">${thalesFigur(35, { A: { t: 'α' }, B: { t: 'β' }, C1: { t: 'γ₁', c: 'hilf' }, C2: { t: 'γ₂', c: 'ges' } }, true)}</div>
+    <h3>Beispiel: c = 10 cm, a = 6 cm, γ = 90°</h3>
+    <div class="rechnung">${beschreibung(konstSchritte(null, t, 'a'), namen(), t, null)}</div>
+  </div>
+  <div class="karte labor">
+    <h3>Labor: Ziehe den Punkt C</h3>
+    <p class="muted klein">Wie groß ist γ, wenn C auf dem Halbkreis liegt? Und wenn C innerhalb oder außerhalb liegt?</p>
+    <div class="geo" id="labor"></div>
+    <div class="laborinfo" id="labInfo"></div>
+  </div>
+  <a class="btn primaer" href="#3.5">Zu den Stationen</a>`;
+  laborThales();
+}
+function laborThales() {
+  const W = 600, H = 380, A = { x: 90, y: 330 }, B = { x: 510, y: 330 }, M = { x: 300, y: 330 }, r = 210;
+  if (!labThales) labThales = { x: 380, y: 330 - Math.sqrt(r * r - 80 * 80) };
+  const svg = (() => { $('labor').innerHTML = `<svg id="labSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Thaleskreis mit ziehbarem Punkt C"></svg>`; return $('labSvg'); })();
+  const zeichne = () => {
+    const C = labThales; const [w1, w2] = innenWinkel(C, A, B); const g = Math.round(norm(w2 - w1));
+    const auf = Math.abs(abst(C, M) - r) < 0.5;
+    let h = `<path class="duenn" d="M${A.x} ${A.y} A${r} ${r} 0 0 1 ${B.x} ${B.y}"/>`;
+    h += `<polygon class="flaeche" points="${A.x},${A.y} ${B.x},${B.y} ${n1(C.x)},${n1(C.y)}"/>`;
+    h += keil(C, w1, w2, 34, auf ? 'k-wechsel' : 'k-ges') + keilText(C, w1, w2, g + '°', '', 62);
+    h += punkt(M) + txt({ x: M.x, y: M.y + 24 }, 'M', '', 19) + txt({ x: A.x - 20, y: A.y }, 'A', '', 21) + txt({ x: B.x + 20, y: B.y }, 'B', '', 21) + txt({ x: C.x, y: C.y - 30 }, 'C', '', 21);
+    h += `<circle class="griff" cx="${n1(C.x)}" cy="${n1(C.y)}" r="10"/><circle class="griff-hit" data-p="C" cx="${n1(C.x)}" cy="${n1(C.y)}" r="30"/>`;
+    svg.innerHTML = h;
+    const lage = auf ? 'C liegt auf dem Thaleskreis.' : abst(C, M) < r ? 'C liegt innerhalb des Halbkreises.' : 'C liegt außerhalb des Halbkreises.';
+    $('labInfo').innerHTML = `<div><b class="${auf ? 'c-wechsel' : 'c-ges'}">γ = ${g}°</b> &nbsp; ${lage}</div>`;
+  };
+  let zieht = false;
+  const pkt = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('pointerdown', (e) => { if (!e.target.closest('[data-p]')) return; zieht = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', (e) => {
+    if (!zieht) return; const q = pkt(e);
+    let C = { x: Math.min(W - 20, Math.max(20, q.x)), y: Math.min(A.y - 25, Math.max(15, q.y)) };
+    const d = abst(C, M); if (Math.abs(d - r) < 14) C = { x: M.x + (C.x - M.x) / d * r, y: M.y + (C.y - M.y) / d * r }; // am Kreis einrasten
+    labThales = C; zeichne();
+  });
+  const los = () => { zieht = false; }; svg.addEventListener('pointerup', los); svg.addEventListener('pointercancel', los);
+  zeichne();
+}
+
 // ---------- Kapitel ----------
 const EINHEIT = {
   titel: 'Dreiecke',
@@ -1212,17 +1932,19 @@ const EINHEIT = {
     { nr: '3.1', titel: 'Winkel an Geraden', text: 'Scheitel-, Neben-, Stufen- und Wechselwinkel erkennen und berechnen.', aktiv: true },
     { nr: '3.2', titel: 'Winkelsumme im Dreieck', text: 'α + β + γ = 180°: fehlende Winkel berechnen und begründen.', aktiv: true },
     { nr: '3.3', titel: 'Dreiecksformen', text: 'Dreiecke nach Seiten und Winkeln einordnen.', aktiv: true },
-    { nr: '3.4', titel: 'Dreiecke konstruieren', text: '' },
-    { nr: '3.5', titel: 'Satz des Thales', text: '' },
+    { nr: '3.4', titel: 'Dreiecke konstruieren', text: 'Planfigur, Kongruenzsätze SSS, SWS, WSW, SsW und konstruieren.', aktiv: true },
+    { nr: '3.5', titel: 'Satz des Thales', text: 'Rechte Winkel im Halbkreis erkennen, berechnen und konstruieren.', aktiv: true },
     { nr: '3.6', titel: 'Höhen', text: '' },
     { nr: '3.7', titel: 'Mittelsenkrechte und Umkreis', text: '' },
-    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: '' }
+    { nr: '✓', id: 'abschluss', titel: 'Fit-Check', text: '' }
   ]
 };
 const KAPITEL = {
   '3.1': { titel: 'Winkel an Geraden', stationen: STATIONEN_31, merk: zeigeMerk31, merkText: 'Erst lesen, dann üben. Mit Geraden zum Antippen.' },
   '3.2': { titel: 'Winkelsumme im Dreieck', stationen: STATIONEN_32, merk: zeigeMerk32, merkText: 'Erst lesen, dann üben. Mit Labor: Ecken ziehen.' },
-  '3.3': { titel: 'Dreiecksformen', stationen: STATIONEN_33, merk: zeigeMerk33, merkText: 'Erst lesen, dann üben. Mit Labor: Dreiecke selbst formen.' }
+  '3.3': { titel: 'Dreiecksformen', stationen: STATIONEN_33, merk: zeigeMerk33, merkText: 'Erst lesen, dann üben. Mit Labor: Dreiecke selbst formen.' },
+  '3.4': { titel: 'Dreiecke konstruieren', stationen: STATIONEN_34, merk: zeigeMerk34, merkText: 'Erst lesen, dann üben. Planfigur und die vier Kongruenzsätze.' },
+  '3.5': { titel: 'Satz des Thales', stationen: STATIONEN_35, merk: zeigeMerk35, merkText: 'Erst lesen, dann üben. Mit Labor: C auf dem Halbkreis ziehen.' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
@@ -1305,11 +2027,17 @@ function zeigeAufgabe() {
     h += `<div class="wahlen" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl" data-w="${i}"><span>${o.html}</span></button>`).join('')}</div>`;
   } else if (a.art === 'geoTippen') {
     h += `<div class="geo" id="tipGeo"></div>`;
+  } else if (a.art === 'stuecke') {
+    h += `<div class="geo" id="stGeo" style="max-width:560px"></div>`;
+  } else if (a.art === 'ordnen') {
+    h += `<ol class="ordnen-liste" id="ordListe"></ol><div class="wahlen ordnen" id="ordWahl"></div>`;
+  } else if (a.art === 'konst') {
+    h += `<div id="kInfo"></div><div class="geo konst" id="kGeo"></div><div id="kRegler"></div>`;
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
       <button class="btn" type="button" id="tippBtn">Tipp</button>
-      ${a.art === 'felder' ? '<button class="btn primaer" type="button" id="pruefBtn">Prüfen</button>' : ''}
+      ${['felder', 'stuecke', 'konst'].includes(a.art) ? `<button class="btn primaer" type="button" id="pruefBtn">${a.art === 'konst' ? 'Fertig, prüfen' : 'Prüfen'}</button>` : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
   app.innerHTML = h;
@@ -1326,6 +2054,9 @@ function zeigeAufgabe() {
   if (a.art === 'schritte') zeichneSchritte();
   if (a.art === 'auswahl') initAuswahl();
   if (a.art === 'geoTippen') initGeoTippen();
+  if (a.art === 'stuecke') { $('pruefBtn').onclick = pruefeStuecke; initStuecke(); }
+  if (a.art === 'ordnen') initOrdnen();
+  if (a.art === 'konst') { $('pruefBtn').onclick = pruefeKonst; initKonst(); }
 }
 function initAuswahl() {
   app.querySelectorAll('[data-w]').forEach((b) => {
@@ -1352,7 +2083,11 @@ function tippGeben() {
   if (lauf.fertig) return;
   const a = lauf.aufgabe;
   lauf.tippBenutzt = true;
-  if (a.art === 'schritte') {
+  if (a.art === 'konst') {
+    lauf.tippStufe++;
+    if (lauf.tippStufe <= 2) zeigeTipp(konstTipps()[lauf.tippStufe - 1]);
+    else { lauf.loesung = true; konstAuto(); return; }
+  } else if (a.art === 'schritte') {
     const sch = a.schritte[lauf.schritt];
     lauf.tippStufe++;
     if (lauf.tippStufe <= 2) zeigeTipp(sch.tipps[lauf.tippStufe - 1]);
@@ -1371,7 +2106,7 @@ function pruefeFelder() {
   a.felder.forEach((f, i) => {
     const inp = $('f' + i); const v = parseZahl(inp.value);
     if (inp.value.trim() === '') leer = true;
-    const ok = gleich(v, f.ans);
+    const ok = f.tol ? (v !== null && Math.abs(v - f.ans) <= f.tol + 1e-9) : gleich(v, f.ans);
     inp.classList.toggle('richtig', ok); inp.classList.toggle('falsch', !ok && inp.value.trim() !== '');
     if (!ok) alle = false;
   });
@@ -1383,7 +2118,9 @@ function pruefeFelder() {
 function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
 function zeigeLoesung() {
   const a = lauf.aufgabe; lauf.loesung = true;
-  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); if (!gleich(parseZahl(inp.value), f.ans)) { $('l' + i).textContent = 'richtig: ' + fmt(f.ans); inp.classList.add('falsch'); } inp.readOnly = true; });
+  if (a.art === 'felder') a.felder.forEach((f, i) => { const inp = $('f' + i); const v = parseZahl(inp.value); if (!(f.tol ? v !== null && Math.abs(v - f.ans) <= f.tol + 1e-9 : gleich(v, f.ans))) { $('l' + i).textContent = (f.tol ? 'etwa ' : 'richtig: ') + fmt(f.ans); inp.classList.add('falsch'); } inp.readOnly = true; });
+  if (a.art === 'stuecke') { lauf.fertig = true; $('stGeo').innerHTML = a.figur(new Set(a.ziel), false); }
+  if (a.art === 'ordnen') ordnenLoesung();
   if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
   if (a.art === 'geoTippen') a.ziele.forEach((z) => { const t = $('tipSvg').querySelector(`[data-wk="${z}"]`); if (t) t.classList.add('richtig'); });
   if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div></div>`;
