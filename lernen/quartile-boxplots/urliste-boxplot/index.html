@@ -363,7 +363,9 @@ $('neu').addEventListener('click', () => {
   }, 'Ja, alles löschen');
 });
 function beispielLaden() {
-  S.werte = BEISPIEL.slice(); S.was = 'Körpergröße'; S.einheit = 'cm'; S.schritt = 1;
+  S.werte = BEISPIEL.slice(); S.schritt = 1;
+  // Eingetragenen Namen und Einheit behalten, nur leere Felder füllen
+  S.was = $('was').value.trim() || 'Körpergröße'; S.einheit = $('einheit').value.trim() || 'cm';
   $('was').value = S.was; $('einheit').value = S.einheit; speichern(); zaehlerZeigen(); melden('25 Beispielwerte geladen', 'ok');
 }
 $('beispiel').addEventListener('click', () => {
