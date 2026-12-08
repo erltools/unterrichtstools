@@ -447,7 +447,8 @@ function auswertungZeigen() {
   $('awTitel').textContent = (S.was.trim() || 'Messwerte') + ' – Auswertung';
   $('awStufe').textContent = SCHRITTE[s - 1];
   $('wo').innerHTML = '<span class="lang">Schritt </span>' + s + ' von ' + ANZ;
-  $('zurueckBtn').disabled = s <= 1; $('weiterBtn').disabled = s >= ANZ;
+  $('zurueckBtn').disabled = s <= 1;
+  $('weiterBtn').textContent = s >= ANZ ? 'Zur Übersicht ›' : 'Weiter ›'; // letzter Schritt: zurück zur Lerneinheit
   const einheitTitel = S.einheit ? ' (in ' + esc(S.einheit) + ')' : '';
   const dicht = k.n > 24 ? ' dicht' : '';
   let h = '';
@@ -599,7 +600,7 @@ function gehe(d) {
   S.schritt = n; speichern(); auswertungZeigen(); window.scrollTo(0, 0);
 }
 $('zurueckBtn').addEventListener('click', () => gehe(-1));
-$('weiterBtn').addEventListener('click', () => gehe(1));
+$('weiterBtn').addEventListener('click', () => { if (S.schritt >= ANZ) location.href = document.querySelector('.zurueck').href; else gehe(1); });
 document.addEventListener('keydown', e => {
   if (S.phase !== 'auswertung' || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
