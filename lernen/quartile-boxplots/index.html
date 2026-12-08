@@ -70,6 +70,10 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .kap a.titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
 .kap a.titel:hover { text-decoration: underline; }
 .kap.bald { opacity: .5; }
+.kap.sonder { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); margin-left: 28px; }
+.kap.sonder .nr { color: var(--quartil); }
+.kap .sonder-marke { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--quartil); margin-bottom: 2px; }
+@media (max-width: 600px) { .kap.sonder { margin-left: 0; } }
 .kap.bald .nr { color: var(--muted); }
 .kap .knopfreihe { justify-content: flex-end; }
 @media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
@@ -376,6 +380,7 @@ const EINHEIT = {
   kapitel: [
     { nr: '3.1', titel: 'Quartile', text: 'Minimum, Maximum, Median, unteres und oberes Quartil bestimmen.', aktiv: true },
     { nr: '3.2', titel: 'Boxplots', text: 'Boxplots lesen und zeichnen.', aktiv: true },
+    { nr: '★', link: 'urliste-boxplot/', sonder: true, titel: 'Boxplot – Von der Urliste bis zum Boxplot', text: 'Sonderkapitel: Eigene Messwerte eintippen (z. B. Körpergröße) und Schritt für Schritt bis zum fertigen Boxplot auswerten.', aktiv: true },
     { nr: '3.3', titel: 'Kenngrößen vergleichen und interpretieren', text: 'Zwei Gruppen vergleichen, Aussagen prüfen und interpretieren.', aktiv: true },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
@@ -1863,6 +1868,10 @@ function zeigeUebersicht() {
     <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel. „Ganzes Kapitel teilen“ führt auf diese Übersicht.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     const id = k.id || k.nr;
+    if (k.link) { // Sonderkapitel mit eigener Seite
+      h += `<div class="kap sonder"><span class="nr">${k.nr}</span><div><span class="sonder-marke">Sonderkapitel</span><a class="titel" href="${k.link}">${k.titel}</a><p class="muted klein">${k.text.replace('Sonderkapitel: ', '')}</p></div><div class="knopfreihe"><a class="btn klein primaer" href="${k.link}">Öffnen</a></div></div>`;
+      return;
+    }
     h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
     h += k.aktiv ? `<a class="titel" href="#${id}">${k.titel}</a>` : `<span class="titel" style="font-size:23px;font-weight:700">${k.titel}</span>`;
     h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
