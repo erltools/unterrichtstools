@@ -60,6 +60,7 @@ label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing:
   background: var(--panel); border: 2px solid var(--line); border-radius: 12px; outline: none;
 }
 .feld:focus { border-color: var(--fg); }
+.feld::placeholder { color: var(--muted); opacity: .8; }
 .karte-ein { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .wertzeile { display: flex; gap: 12px; }
 #wert {
@@ -173,8 +174,8 @@ sub { font-size: .65em; line-height: 0; }
       <p class="unter">Alle tippen nacheinander ihren Messwert ein. Die Werte bleiben verdeckt und nur auf diesem Gerät.</p>
     </div>
     <div class="felder">
-      <div><label class="titel" for="was">Was messen wir?</label><input class="feld" id="was" maxlength="40" autocomplete="off"></div>
-      <div><label class="titel" for="einheit">Einheit</label><input class="feld" id="einheit" maxlength="10" autocomplete="off" autocapitalize="off"></div>
+      <div><label class="titel" for="was">Was messen wir?</label><input class="feld" id="was" maxlength="40" autocomplete="off" placeholder="z. B. Körpergröße, Weitsprung, Puls"></div>
+      <div><label class="titel" for="einheit">Einheit</label><input class="feld" id="einheit" maxlength="10" autocomplete="off" autocapitalize="off" placeholder="z. B. cm"></div>
     </div>
 
     <div class="karte-ein">
@@ -277,9 +278,10 @@ function selbsttest() {
 
 // ---------- Speicher ----------
 const KEY = 'klassenkit-boxplot';
-const S = { was: 'Körpergröße', einheit: 'cm', werte: [], phase: 'eingabe', schritt: 1, sichtbar: false };
+const S = { was: '', einheit: 'cm', werte: [], phase: 'eingabe', schritt: 1, sichtbar: false };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 if (!Array.isArray(S.werte)) S.werte = [];
+if (!S.werte.length && S.was === 'Körpergröße') S.was = ''; // frühere Vorbelegung entfernen
 S.werte = S.werte.filter(v => typeof v === 'number' && isFinite(v));
 if (S.werte.length < 4) S.phase = 'eingabe';
 function speichern() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -357,7 +359,7 @@ $('bestaetigenNein').addEventListener('click', () => { $('bestaetigen').hidden =
 $('bestaetigenJa').addEventListener('click', () => { $('bestaetigen').hidden = true; const a = bestaetigenAktion; bestaetigenAktion = null; if (a) a(); });
 $('neu').addEventListener('click', () => {
   fragen('Wirklich neu starten? Alle ' + S.werte.length + ' eingetragenen Werte werden gelöscht.', () => {
-    S.werte = []; S.schritt = 1; speichern(); zaehlerZeigen(); melden('Alles gelöscht – los geht’s', 'ok');
+    S.werte = []; S.schritt = 1; S.was = ''; $('was').value = ''; speichern(); zaehlerZeigen(); melden('Alles gelöscht – los geht’s', 'ok');
   }, 'Ja, alles löschen');
 });
 function beispielLaden() {
@@ -440,7 +442,7 @@ const loesung = zeilen => `<div class="loesung"><div class="art">Lösung</div>${
 
 function auswertungZeigen() {
   const k = kenngroessen(S.werte), s = S.schritt;
-  $('awTitel').textContent = (S.was || 'Daten').trim() + ' – Auswertung';
+  $('awTitel').textContent = (S.was.trim() || 'Messwerte') + ' – Auswertung';
   $('awStufe').textContent = SCHRITTE[s - 1];
   $('wo').innerHTML = '<span class="lang">Schritt </span>' + s + ' von ' + ANZ;
   $('zurueckBtn').disabled = s <= 1; $('weiterBtn').disabled = s >= ANZ;
