@@ -666,7 +666,7 @@ async function api(daten) {
 function hinweis(text, warn) { const h = $('codeHinweis'); h.textContent = text; h.className = 'codehinweis' + (warn ? ' warn' : ''); }
 function codeZeigen(code) {
   $('codeGross').textContent = code;
-  $('codeText').textContent = 'Notiere dir den Code. Damit lädst du diese ' + S.werte.length + ' Werte auf jedem Gerät wieder („Werte mit Code laden“). Der Code gilt ein Jahr ab dem letzten Abruf.';
+  $('codeText').textContent = 'Notiere dir den Code. Damit lädst du diese ' + S.werte.length + ' Werte auf jedem Gerät wieder („Werte mit Code laden“). Der Code gilt 30 Tage, danach werden die Werte gelöscht.';
   $('codeFenster').hidden = false; $('codeZu').focus();
 }
 async function codeErzeugen(knopf) {

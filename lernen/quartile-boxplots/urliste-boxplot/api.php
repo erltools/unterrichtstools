@@ -1,7 +1,7 @@
 <?php
 // Boxplot – Von der Urliste bis zum Boxplot: Messwerte per Code sichern und wieder laden. Ohne Datenbank.
 // Jede Sicherung ist eine JSON-Datei in ./daten/ (nur Bezeichnung, Einheit und Zahlen; keine Namen, keine IP-Adressen).
-// Eine Sicherung wird gelöscht, wenn sie 1 Jahr lang nicht abgerufen wurde. Jeder Abruf setzt die Frist neu.
+// Eine Sicherung wird 30 Tage nach dem Speichern gelöscht (Abrufe verlängern die Frist nicht).
 //
 // Aktionen:
 //   POST {action:"sichern", was, einheit, werte:[162, 158.5, ...]}  -> {ok, code}
@@ -15,7 +15,7 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
 const DIR = __DIR__ . '/daten';
-const MAX_ALTER = 365 * 86400;          // 1 Jahr ohne Abruf
+const MAX_ALTER = 30 * 86400;           // höchstens 30 Tage ab dem Speichern
 const MAX_DATEIEN = 20000;
 const MAX_GESAMT = 100 * 1024 * 1024;   // höchstens 100 MB für alle Sicherungen zusammen
 const MAX_WERTE = 100;
@@ -67,7 +67,7 @@ switch ($action) {
     $index = DIR . '/index-' . substr(hash('sha256', $json), 0, 24);
     if (is_file($index)) {
       $alt = trim((string)file_get_contents($index));
-      if ($alt !== '' && is_file(datei($alt))) { @touch(datei($alt)); @touch($index); out(['ok' => true, 'code' => $alt]); }
+      if ($alt !== '' && is_file(datei($alt))) { out(['ok' => true, 'code' => $alt]); }
     }
 
     $voll = 'Von diesem Netz wurde gerade sehr oft gesichert. Bitte später noch einmal versuchen. Die Werte auf diesem Gerät bleiben erhalten.';
@@ -99,7 +99,6 @@ switch ($action) {
     }
     $daten = json_decode((string)file_get_contents($f), true);
     if (!is_array($daten)) fail('Diese Daten sind beschädigt.', 500);
-    @touch($f);
     out(['ok' => true, 'code' => $code, 'daten' => $daten]);
   }
 
