@@ -2470,7 +2470,7 @@ function zeigeAbschluss() {
   const ab = abStand(), p = ab.probe;
   const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length, plan = uebungsplan();
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
-    <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">Teilen</button></div>
+    <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein teilen-mini" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">${QR_ICON}Teilen</button></div>
     <p class="muted">Bist du fit für die Arbeit? Mach zuerst den Fit-Check, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
   <div class="karte">
     <h3>1. Fit-Check</h3>
@@ -2696,7 +2696,7 @@ function zeigeUebersicht() {
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div></header>
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">${QR_ICON}Teilen</button></div></header>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {

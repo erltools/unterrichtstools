@@ -60,16 +60,25 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
 /* Übersicht */
-.kapitel { display: grid; gap: 12px; }
-.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
-.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
-.kap a.titel:hover { text-decoration: underline; }
-.kap .knopfreihe { justify-content: flex-end; }
+.kapitel { display: grid; gap: 8px; }
+/* Kompakte Zeilen: die ganze Zeile öffnet das Unterkapitel, rechts ein kleiner Teilen-Knopf */
+.kap { display: grid; grid-template-columns: 1fr auto; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
+.kap-link { display: grid; grid-template-columns: 3ch 1fr; gap: 12px; align-items: center; padding: 10px 4px 10px 14px; min-height: 60px; color: var(--fg); text-decoration: none; min-width: 0; }
+.kap-link:hover .titel, .kap-link:active .titel { text-decoration: underline; }
+.kap .nr { font-size: 21px; font-weight: 700; color: var(--akzent); }
+.kap .titel { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.kap .kap-text { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teilen-mini { display: inline-flex; align-items: center; gap: 6px; }
+.teilen-mini svg { width: 18px; height: 18px; flex: none; }
+.kap .teilen-mini { margin: 0 10px 0 4px; min-height: 40px; padding: 0 10px; font-size: 15px; }
+@media (max-width: 600px) { .kapitelkopf .teilen-mini { padding: 0 12px; }
+  .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
+.kap.bald { opacity: .5; }
+.kap.bald .nr { color: var(--muted); }
+.kap .stufen { margin-top: 6px; }
 .stufen { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .stufe-punkt { font-size: 14px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; color: var(--muted); white-space: nowrap; }
 .stufe-punkt.fertig { border-color: var(--ok); color: var(--ok); }
-@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
 
 /* Merkkasten */
 .merk { background: var(--merk); border: 2px dashed var(--merk-rand); border-radius: 16px; padding: 16px 20px; display: grid; gap: 10px; }
@@ -659,18 +668,25 @@ function huebsch(t) {
 }
 
 // ---------- Übersicht ----------
+const QR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
+// Eine kompakte Zeile der Übersicht: ganze Zeile verlinkt, rechts ein kleiner QR-Teilen-Knopf
+function kapZeile(o) {
+  const inhalt = `<span class="nr">${o.nr}</span><span style="min-width:0">${o.marke ? `<span class="sonder-marke">${o.marke}</span>` : ''}<span class="titel">${o.titel}</span><span class="kap-text">${o.text}</span>${o.extra || ''}</span>`;
+  if (o.bald) return `<div class="kap bald"><div class="kap-link">${inhalt}</div></div>`;
+  const qr = o.qr === undefined ? '' : `<button class="btn klein teilen-mini" type="button" data-qr="${o.qr}" data-titel="${o.qrTitel}" aria-label="${o.titel} teilen">${QR_ICON}<span>Teilen</span></button>`;
+  return `<div class="kap${o.cls ? ' ' + o.cls : ''}"><a class="kap-link" href="${o.href}">${inhalt}</a>${qr}</div>`;
+}
+const KOPF_TEILEN = (titel) => `<button class="btn klein teilen-mini" type="button" data-qr="" data-titel="${titel}">${QR_ICON}Ganzes Kapitel teilen</button>`;
 function zeigeUebersicht() {
   document.title = EINHEIT.titel;
   erk.zurueck = null;
-  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
-    <p class="muted">Erst Schritt für Schritt ansehen, dann selbst rechnen. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Teil.</p></header><div class="kapitel">`;
-  h += `<div class="kap"><span class="nr">1</span><div><a class="titel" href="#erklaeren">Schritt für Schritt erklärt</a><p class="muted klein">Eigene Funktion eingeben, die Rechnung baut sich Zeile für Zeile auf. In beide Richtungen.</p></div>
-    <div class="knopfreihe"><button class="btn klein" type="button" data-qr="erklaeren" data-titel="${EINHEIT.titel}: Schritt für Schritt">Teilen</button><a class="btn klein primaer" href="#erklaeren">Öffnen</a></div></div>`;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1>${KOPF_TEILEN(EINHEIT.titel)}</div>
+    <p class="muted klein">Erst Schritt für Schritt ansehen, dann selbst rechnen. „Teilen“ zeigt einen QR-Code fürs Smartboard.</p></header><div class="kapitel">`;
+  h += kapZeile({ nr: '1', titel: 'Schritt für Schritt erklärt', text: 'Eigene Funktion eingeben, die Rechnung baut sich Zeile für Zeile auf. In beide Richtungen.', href: '#erklaeren', qr: 'erklaeren', qrTitel: `${EINHEIT.titel}: Schritt für Schritt` });
   for (const [id, A] of Object.entries(ARTEN)) {
     const st = stand[id] || {};
-    h += `<div class="kap"><span class="nr">${A.nr}</span><div><a class="titel" href="#${id}">Üben: ${A.titel}</a><p class="muted klein">${A.text}</p>
-      <div class="stufen">${STUFEN.map((s) => `<span class="stufe-punkt${st[s] ? ' fertig' : ''}">${st[s] ? '✓ ' : ''}${s}</span>`).join('')}</div></div>
-      <div class="knopfreihe"><button class="btn klein" type="button" data-qr="${id}" data-titel="${EINHEIT.titel}: ${A.titel}">Teilen</button><a class="btn klein primaer" href="#${id}">Öffnen</a></div></div>`;
+    h += kapZeile({ nr: A.nr, titel: `Üben: ${A.titel}`, text: A.text, href: `#${id}`, qr: id, qrTitel: `${EINHEIT.titel}: ${A.titel}`,
+      extra: `<span class="stufen">${STUFEN.map((s) => `<span class="stufe-punkt${st[s] ? ' fertig' : ''}">${st[s] ? '✓ ' : ''}${s}</span>`).join('')}</span>` });
   }
   app.innerHTML = h + '</div>' + merkHtml(false);
 }
@@ -685,7 +701,7 @@ function zeigeErklaeren() {
   document.title = 'Schritt für Schritt: ' + EINHEIT.titel;
   if (!erk.text) erk.text = BEISPIELE[erk.ziel][0];
   app.innerHTML = `<header style="display:grid;gap:8px"><span class="marke">Teil 1 · Erklären</span><div class="kapitelkopf"><h1>Schritt für Schritt</h1>
-      <div class="knopfreihe">${erk.zurueck ? `<a class="btn klein primaer" href="#${erk.zurueck}">‹ Zurück zur Aufgabe</a>` : ''}<button class="btn klein" type="button" data-qr="erklaeren" data-titel="${EINHEIT.titel}: Schritt für Schritt">Teilen</button></div></div></header>
+      <div class="knopfreihe">${erk.zurueck ? `<a class="btn klein primaer" href="#${erk.zurueck}">‹ Zurück zur Aufgabe</a>` : ''}<button class="btn klein teilen-mini" type="button" data-qr="erklaeren" data-titel="${EINHEIT.titel}: Schritt für Schritt">${QR_ICON}Teilen</button></div></div></header>
     <div class="karte">
       <div class="richtung" role="group" aria-label="Richtung">
         <button class="btn" type="button" data-ziel="spf" aria-pressed="${erk.ziel === 'spf'}">Normalform → Scheitelpunktform</button>
@@ -874,7 +890,7 @@ function zeigeUeben(art) {
   let zeilen = `<div class="zeile"><span class="lhs">f(x)</span><span class="f">= ${gegeben}</span><span class="warum">gegeben</span></div>`;
   au.zeilen.forEach((z) => { zeilen += `<div class="zeile"><span class="lhs"></span><span class="f">= ${z.html}</span><span class="warum"><span class="marke-ok">✓</span> ${z.text}</span></div>`; });
   app.innerHTML = `<header style="display:grid;gap:8px"><span class="marke">Teil ${A.nr} · Üben</span><div class="kapitelkopf"><h1>${A.titel}</h1>
-      <button class="btn klein" type="button" data-qr="${art}" data-titel="${EINHEIT.titel}: ${A.titel}">Teilen</button></div></header>
+      <button class="btn klein teilen-mini" type="button" data-qr="${art}" data-titel="${EINHEIT.titel}: ${A.titel}">${QR_ICON}Teilen</button></div></header>
     <div class="kopfzeile"><div class="stufenwahl" role="group" aria-label="Stufe">${STUFEN.map((s) => `<button class="btn klein" type="button" data-stufe="${s}" aria-pressed="${s === lauf.stufe}">${(stand[art] || {})[s] ? '✓ ' : ''}${s}</button>`).join('')}</div>
       <div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von 3">${punkte}</div></div>
     <div class="karte">

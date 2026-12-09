@@ -64,15 +64,22 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Übersicht der Einheit */
-.kapitel { display: grid; gap: 12px; }
-.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--akzent); }
-.kap .titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
-.kap a.titel:hover { text-decoration: underline; }
+.kapitel { display: grid; gap: 8px; }
+/* Kompakte Zeilen: die ganze Zeile öffnet das Unterkapitel, rechts ein kleiner Teilen-Knopf */
+.kap { display: grid; grid-template-columns: 1fr auto; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
+.kap-link { display: grid; grid-template-columns: 3ch 1fr; gap: 12px; align-items: center; padding: 10px 4px 10px 14px; min-height: 60px; color: var(--fg); text-decoration: none; min-width: 0; }
+.kap-link:hover .titel, .kap-link:active .titel { text-decoration: underline; }
+.kap .nr { font-size: 21px; font-weight: 700; color: var(--akzent); }
+.kap .titel { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.kap .kap-text { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teilen-mini { display: inline-flex; align-items: center; gap: 6px; }
+.teilen-mini svg { width: 18px; height: 18px; flex: none; }
+.kap .teilen-mini { margin: 0 10px 0 4px; min-height: 40px; padding: 0 10px; font-size: 15px; }
+@media (max-width: 600px) { .kapitelkopf .teilen-mini { padding: 0 12px; }
+  .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
 .kap.bald { opacity: .5; }
 .kap.bald .nr { color: var(--muted); }
-.kap .knopfreihe { justify-content: flex-end; }
-@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
+
 
 /* Unterkapitel */
 .stationen { display: grid; gap: 12px; }
@@ -1267,14 +1274,22 @@ function stStand(kap, sid) {
 const sichern = () => store.set(SPEICHER, stand);
 
 // ---------- Ansichten ----------
+const QR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
+// Eine kompakte Zeile der Übersicht: ganze Zeile verlinkt, rechts ein kleiner QR-Teilen-Knopf
+function kapZeile(o) {
+  const inhalt = `<span class="nr">${o.nr}</span><span style="min-width:0">${o.marke ? `<span class="sonder-marke">${o.marke}</span>` : ''}<span class="titel">${o.titel}</span><span class="kap-text">${o.text}</span>${o.extra || ''}</span>`;
+  if (o.bald) return `<div class="kap bald"><div class="kap-link">${inhalt}</div></div>`;
+  const qr = o.qr === undefined ? '' : `<button class="btn klein teilen-mini" type="button" data-qr="${o.qr}" data-titel="${o.qrTitel}" aria-label="${o.titel} teilen">${QR_ICON}<span>Teilen</span></button>`;
+  return `<div class="kap${o.cls ? ' ' + o.cls : ''}"><a class="kap-link" href="${o.href}">${inhalt}</a>${qr}</div>`;
+}
+const KOPF_TEILEN = (titel) => `<button class="btn klein teilen-mini" type="button" data-qr="" data-titel="${titel}">${QR_ICON}Ganzes Kapitel teilen</button>`;
 function zeigeUebersicht() {
   document.title = EINHEIT.titel;
-  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
-    <p class="muted">Tippe auf einen Teil. Jeder Teil hat ein kleines Labor zum Ausprobieren, die wichtigsten Begriffe kurz erklärt und Aufgaben in drei Stufen. Mit „Teilen“ erscheint ein QR-Code für das Smartboard.</p></header><div class="kapitel">`;
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1>${KOPF_TEILEN(EINHEIT.titel)}</div>
+    <p class="muted klein">Jeder Teil hat ein Labor, die wichtigsten Begriffe und Aufgaben in drei Stufen. „Teilen“ zeigt einen QR-Code fürs Smartboard.</p></header><div class="kapitel">`;
   KAP_NR.forEach((nr) => {
     const k = KAPITEL[nr];
-    h += `<div class="kap"><span class="nr">${nr}</span><div><a class="titel" href="#${nr}">${k.titel}</a><p class="muted klein">${k.text}</p></div>
-      <div class="knopfreihe"><button class="btn klein" type="button" data-qr="${nr}" data-titel="${EINHEIT.titel}: ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${nr}">Öffnen</a></div></div>`;
+    h += kapZeile({ nr, titel: k.titel, text: k.text, href: `#${nr}`, qr: nr, qrTitel: `${EINHEIT.titel}: ${k.titel}` });
   });
   app.innerHTML = h + '</div>';
 }
@@ -1282,7 +1297,7 @@ const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div cl
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap]; const naechster = KAPITEL[+kap + 1];
   document.title = K.titel;
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>Teil ${kap}: ${K.titel}</h1><button class="btn klein" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">Teilen</button></div>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>Teil ${kap}: ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">${QR_ICON}Teilen</button></div>
     <a class="btn klein oben-link" href="#${kap}" data-spring="aufgaben">Direkt zu den Aufgaben ↓</a></header>
   <section class="karte"><span class="marke">Ausprobieren</span><div id="labor"></div></section>
   <section class="merk"><span class="marke">Kurz erklärt</span>${K.merk}</section>
