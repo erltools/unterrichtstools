@@ -62,19 +62,25 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Übersicht der Einheit */
-.kapitel { display: grid; gap: 12px; }
-.kap { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-.kap .nr { font-size: 30px; font-weight: 700; min-width: 2.2ch; color: var(--minmax); }
-.kap a.titel { color: var(--fg); text-decoration: none; font-size: 23px; font-weight: 700; }
-.kap a.titel:hover { text-decoration: underline; }
+.kapitel { display: grid; gap: 8px; }
+/* Kompakte Zeilen: die ganze Zeile öffnet das Unterkapitel, rechts ein kleiner Teilen-Knopf */
+.kap { display: grid; grid-template-columns: 1fr auto; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
+.kap-link { display: grid; grid-template-columns: 3ch 1fr; gap: 12px; align-items: center; padding: 10px 4px 10px 14px; min-height: 60px; color: var(--fg); text-decoration: none; min-width: 0; }
+.kap-link:hover .titel, .kap-link:active .titel { text-decoration: underline; }
+.kap .nr { font-size: 21px; font-weight: 700; color: var(--minmax); }
+.kap .titel { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.kap .kap-text { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kap .teilen-mini { margin: 0 10px 0 4px; min-height: 40px; padding: 0 10px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.kap .teilen-mini svg { width: 18px; height: 18px; }
+@media (max-width: 600px) { .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
 .kap.bald { opacity: .5; }
+.kapitel .kap:last-child { margin-top: 8px; }
 .kap.sonder { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); margin-left: 28px; }
+.kap .sonder-marke { font-size: 12px; }
 .kap.sonder .nr { color: var(--quartil); }
 .kap .sonder-marke { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--quartil); margin-bottom: 2px; }
 @media (max-width: 600px) { .kap.sonder { margin-left: 0; } }
 .kap.bald .nr { color: var(--muted); }
-.kap .knopfreihe { justify-content: flex-end; }
-@media (max-width: 600px) { .kap { grid-template-columns: auto 1fr; } .kap .knopfreihe { grid-column: 1 / -1; justify-content: flex-start; } }
 
 /* Unterkapitel */
 .stationen { display: grid; gap: 12px; }
@@ -2673,16 +2679,15 @@ function stStand(kap, sid) {
 const sichern = () => store.set(SPEICHER, stand);
 
 // ---------- Ansichten ----------
+const QR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
 function zeigeUebersicht() {
   document.title = 'Dreiecke';
   let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
-    <p class="muted">Tippe auf ein Unterkapitel. Mit „Teilen“ erscheint ein QR-Code für das Smartboard. Die Klasse scannt ihn und landet direkt im Unterkapitel. „Ganzes Kapitel teilen“ führt auf diese Übersicht.</p></header><div class="kapitel">`;
+    <p class="muted klein">Tippe auf ein Unterkapitel. „Teilen“ zeigt einen QR-Code fürs Smartboard.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     const id = k.id || k.nr;
-    h += `<div class="kap${k.aktiv ? '' : ' bald'}"><span class="nr">${k.nr}</span><div>`;
-    h += k.aktiv ? `<a class="titel" href="#${id}">${k.titel}</a>` : `<span class="titel" style="font-size:23px;font-weight:700">${k.titel}</span>`;
-    h += `<p class="muted klein">${k.aktiv ? k.text : 'Kommt bald.'}</p></div>`;
-    h += `<div class="knopfreihe">${k.aktiv ? `<button class="btn klein" type="button" data-qr="${id}" data-titel="${k.nr} ${k.titel}">Teilen</button><a class="btn klein primaer" href="#${id}">Öffnen</a>` : ''}</div></div>`;
+    const inhalt = `<span class="nr">${k.nr}</span><span style="min-width:0"><span class="titel">${k.titel}</span><span class="kap-text">${k.aktiv ? k.text : 'Kommt bald.'}</span></span>`;
+    h += `<div class="kap${k.aktiv ? '' : ' bald'}">${k.aktiv ? `<a class="kap-link" href="#${id}">${inhalt}</a><button class="btn klein teilen-mini" type="button" data-qr="${id}" data-titel="${k.nr === '✓' ? '' : k.nr + ' '}${k.titel}" aria-label="${k.titel} teilen">${QR_ICON}<span>Teilen</span></button>` : `<div class="kap-link">${inhalt}</div>`}</div>`;
   });
   app.innerHTML = h + '</div>';
 }
