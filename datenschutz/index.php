@@ -23,6 +23,7 @@
     <li>Namenslisten, Sitzpläne und Einstellungen bleiben nur auf Ihrem Gerät.</li>
     <li>Nur Wortwolke, Abstimmung und Gruppen einteilen speichern Daten auf dem Server, ohne Namen, und löschen sie nach 24 Stunden.</li>
     <li>Bei Vokabelfußball können Sie eine Vokabelliste mit einem Code teilen. Nur dann liegt diese Liste auf dem Server.</li>
+    <li>Beim Boxplot (Lerneinheit Quartile und Boxplots) können Sie Messwerte mit einem Code sichern. Nur dann liegen diese Zahlen auf dem Server, ohne Namen.</li>
   </ul>
 
   <h2>1. Verantwortlicher</h2>
@@ -45,7 +46,7 @@
   </ul>
   <p>Diese Angaben sind nötig, um die Seite auszuliefern und den Betrieb sicher zu halten, etwa um Angriffe zu erkennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Protokolle werden nach <mark>7 Tagen</mark> automatisch gelöscht und nicht mit anderen Daten zusammengeführt.</p>
 
-  <p>Zum Schutz vor Missbrauch (zum Beispiel, damit niemand mit einem Programm Runden-Codes durchprobiert oder den Speicher füllt) zählt der Server bei Wortwolke, Abstimmung, Gruppen einteilen, beim Teilen von Vokabellisten und beim Feedback-Formular kurz mit, wie viele Anfragen aus einem Netz kommen. Dafür wird nicht die IP-Adresse gespeichert, sondern nur ein Prüfwert, der mit einem geheimen Zufallswert aus ihr gebildet wird. Der Zufallswert wird täglich neu erzeugt, danach lässt sich der Prüfwert keiner Adresse mehr zuordnen. Die Zähler werden spätestens nach einem Tag gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
+  <p>Zum Schutz vor Missbrauch (zum Beispiel, damit niemand mit einem Programm Runden-Codes durchprobiert oder den Speicher füllt) zählt der Server bei Wortwolke, Abstimmung, Gruppen einteilen, beim Teilen von Vokabellisten, beim Sichern von Messwerten (Boxplot) und beim Feedback-Formular kurz mit, wie viele Anfragen aus einem Netz kommen. Dafür wird nicht die IP-Adresse gespeichert, sondern nur ein Prüfwert, der mit einem geheimen Zufallswert aus ihr gebildet wird. Der Zufallswert wird täglich neu erzeugt, danach lässt sich der Prüfwert keiner Adresse mehr zuordnen. Die Zähler werden spätestens nach einem Tag gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
 
   <h2>3. Speicherung auf Ihrem Gerät</h2>
   <p>Einige Werkzeuge merken sich Einstellungen und Listen im lokalen Speicher Ihres Browsers (localStorage), zum Beispiel:</p>
@@ -58,6 +59,7 @@
     <li>Vokabelfußball: Spielstand, Einstellungen und eigene Vokabellisten</li>
     <li>Wortwolke, Abstimmung und Gruppen einteilen: laufende Runde und eine zufällige Geräte-Kennung (siehe Abschnitt 5)</li>
     <li>Gruppen einteilen: zuletzt gewählte Anzahl, Plätze und Gruppennamen</li>
+    <li>Boxplot – Von der Urliste bis zum Boxplot: eingetippte Messwerte, Bezeichnung und Einheit</li>
   </ul>
   <p>Diese Daten werden nicht an den Server übertragen und sind nur auf diesem Gerät in diesem Browser sichtbar. Die Speicherung ist für die von Ihnen gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Sie können sie jederzeit löschen, indem Sie die Website-Daten im Browser entfernen (auf dem iPad: Einstellungen › Apps › Safari › Erweitert › Website-Daten).</p>
 
@@ -80,6 +82,10 @@
   <p>Wenn Sie bei Vokabelfußball auf „Liste teilen“ tippen, wird die Liste auf dem Server gespeichert und Sie erhalten einen fünfstelligen Code. Gespeichert werden nur der Name der Liste, die beiden Sprachen und die Wortpaare. Es werden keine Namen von Personen, keine IP-Adressen und keine Geräte-Kennungen zu der Liste gespeichert. Wer den Code kennt, kann eine Kopie der Liste laden.</p>
   <p>Eine geteilte Liste wird automatisch gelöscht, wenn sie 5 Jahre lang nicht mehr abgerufen wurde. Jeder Abruf startet diese Frist neu. Auf Wunsch wird eine Liste auch sofort gelöscht. Schreiben Sie dazu eine E-Mail mit dem Code an die oben genannte Adresse. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
   <p>Bitte schreiben Sie keine Namen oder andere persönliche Angaben in Listen, die Sie teilen.</p>
+
+  <h2>6a. Messwerte sichern (Boxplot)</h2>
+  <p>Wenn Sie im Sonderkapitel „Boxplot – Von der Urliste bis zum Boxplot“ auf „Code für diese Werte erzeugen“ tippen, werden die Messwerte auf dem Server gespeichert und Sie erhalten einen fünfstelligen Code. Gespeichert werden nur die Zahlen, die Bezeichnung (z. B. „Körpergröße“) und die Einheit. Es werden keine Namen, keine IP-Adressen und keine Geräte-Kennungen zu den Werten gespeichert. Wer den Code kennt, kann die Werte laden.</p>
+  <p>Gesicherte Werte werden 30 Tage nach dem Speichern automatisch gelöscht. Ein Abruf verlängert diese Frist nicht. Auf Wunsch werden sie auch sofort gelöscht. Schreiben Sie dazu eine E-Mail mit dem Code an die oben genannte Adresse. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
 
   <h2>7. Feedback-Formular</h2>
   <p>Wenn Sie das Feedback-Formular abschicken, wird Ihre Nachricht mit dem gewählten Bereich und, falls angegeben, Ihrer E-Mail-Adresse als E-Mail an den Verantwortlichen geschickt. Auf dem Server wird die Nachricht nicht gespeichert. Gespeichert werden nur die Zeitpunkte der Sendungen der letzten 24 Stunden, ohne Inhalt und ohne IP-Adresse, um die Zahl der Nachrichten zu begrenzen. Die E-Mail wird gelöscht, sobald Ihr Anliegen erledigt ist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Beantwortung Ihrer Rückmeldung.</p>

@@ -5,3 +5,5 @@
 /gemeinsam/schutz/salz.txt
 /feedback/daten/zaehler.json
 /feedback/daten/geheim.txt
+/lernen/quartile-boxplots/urliste-boxplot/daten/*.json
+/lernen/quartile-boxplots/urliste-boxplot/daten/index-*

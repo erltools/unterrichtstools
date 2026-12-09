@@ -85,6 +85,20 @@ label.titel { display: block; font-weight: 700; font-size: 14px; letter-spacing:
 .nebenknoepfe { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .bestaetigen { border: 2px solid var(--median); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
 .bestaetigen p { margin: 0; font-size: 19px; }
+/* Code zum Weiterarbeiten */
+.codebereich { border-top: 2px solid var(--line); padding-top: 18px; display: grid; gap: 12px; }
+.codebereich h2 { margin: 0; font-size: 20px; }
+.codezeile { display: flex; gap: 10px; flex-wrap: wrap; }
+#codeFeld { flex: 1; min-width: 0; width: 0; box-sizing: border-box; min-height: 50px; padding: 0 14px; font-size: 24px; letter-spacing: .2em; text-transform: uppercase;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 12px; outline: none; }
+#codeFeld:focus { border-color: var(--fg); }
+#codeFeld::placeholder { letter-spacing: 0; text-transform: none; font-size: 18px; color: var(--muted); }
+.codehinweis { margin: 0; font-size: 16px; color: var(--muted); line-height: 1.4; }
+.codehinweis.warn { color: var(--warn); }
+.code-fenster { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
+.code-fenster .innen { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 24px; max-width: 520px; width: 100%; box-sizing: border-box; display: grid; gap: 14px; text-align: center; }
+.code-fenster .gross { font-size: clamp(48px, 12vw, 80px); font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+.code-fenster p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
 
 /* ---------- Phase 2: Auswertung ---------- */
 .kopf { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 16px; padding-right: 56px; }
@@ -171,7 +185,7 @@ sub { font-size: .65em; line-height: 0; }
   <div class="eingabe">
     <div>
       <h1>Boxplot – Von der Urliste bis zum Boxplot</h1>
-      <p class="unter">Alle tippen nacheinander ihren Messwert ein. Die Werte bleiben verdeckt und nur auf diesem Gerät.</p>
+      <p class="unter">Messwerte eintippen und Schritt für Schritt zum Boxplot kommen.</p>
     </div>
     <div class="felder">
       <div><label class="titel" for="was">Was messen wir?</label><input class="feld" id="was" maxlength="40" autocomplete="off" placeholder="z. B. Körpergröße, Weitsprung, Puls"></div>
@@ -206,6 +220,17 @@ sub { font-size: .65em; line-height: 0; }
       <p id="bestaetigenText"></p>
       <div class="zeile"><button class="knopf gefahr" type="button" id="bestaetigenJa">Ja</button><button class="knopf" type="button" id="bestaetigenNein">Abbrechen</button></div>
     </div>
+
+    <section class="codebereich">
+      <h2>Später weiterarbeiten</h2>
+      <button class="knopf" type="button" id="codeErzeugen" disabled>Code für diese Werte erzeugen</button>
+      <label class="titel" for="codeFeld" style="margin:0">Werte mit Code laden</label>
+      <form class="codezeile" id="codeForm" autocomplete="off">
+        <input id="codeFeld" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. K7M4P">
+        <button class="knopf" type="submit">Laden</button>
+      </form>
+      <p class="codehinweis" id="codeHinweis">Mit dem Code holst du die Werte auf jedem Gerät zurück. Gespeichert werden nur die Zahlen, ohne Namen.</p>
+    </section>
   </div>
 </div>
 
@@ -213,9 +238,17 @@ sub { font-size: .65em; line-height: 0; }
 <div class="app auswertung" id="phaseAuswertung" hidden>
   <div class="kopf">
     <div><h1 id="awTitel">Auswertung</h1><div class="stufe" id="awStufe"></div></div>
-    <button class="knopf klein" type="button" id="zurEingabe">Zurück zur Eingabe</button>
+    <div class="zeile"><button class="knopf klein" type="button" id="codeAw">Code zum Weiterarbeiten</button><button class="knopf klein" type="button" id="zurEingabe">Zurück zur Eingabe</button></div>
   </div>
   <div id="awInhalt"></div>
+</div>
+<div class="code-fenster" id="codeFenster" hidden role="dialog" aria-modal="true" aria-labelledby="codeTitel">
+  <div class="innen">
+    <p id="codeTitel">Dein Code zum Weiterarbeiten</p>
+    <div class="gross" id="codeGross"></div>
+    <p id="codeText"></p>
+    <button class="knopf haupt" type="button" id="codeZu">Fertig</button>
+  </div>
 </div>
 <nav class="navi" id="navi" hidden>
   <button class="knopf" type="button" id="zurueckBtn">‹ Zurück</button>
@@ -313,6 +346,7 @@ function zaehlerZeigen() {
   $('fertig').disabled = n < 4;
   $('fertig').title = n < 4 ? 'Ab 4 Werten' : '';
   $('loeschen').disabled = n === 0;
+  $('codeErzeugen').disabled = n === 0;
 }
 function verdeckung() {
   const sicht = !!S.sichtbar;
@@ -618,6 +652,55 @@ function zeigen() {
   else { $('was').value = S.was; $('einheit').value = S.einheit; zaehlerZeigen(); verdeckung(); }
   window.scrollTo(0, 0);
 }
+// ---------- Code zum Weiterarbeiten (Server: api.php, speichert nur Bezeichnung, Einheit und Zahlen) ----------
+async function api(daten) {
+  if (window.BOXPLOT_DEMO) return window.BOXPLOT_DEMO(daten); // nur in der Vorschau
+  const r = daten.action === 'laden'
+    ? await fetch('api.php?action=laden&code=' + encodeURIComponent(daten.code), { cache: 'no-store' })
+    : await fetch('api.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!j) throw new Error('Keine Verbindung zum Server. Bitte später noch einmal versuchen.');
+  if (!j.ok) throw new Error(j.error || 'Das hat nicht geklappt.');
+  return j;
+}
+function hinweis(text, warn) { const h = $('codeHinweis'); h.textContent = text; h.className = 'codehinweis' + (warn ? ' warn' : ''); }
+function codeZeigen(code) {
+  $('codeGross').textContent = code;
+  $('codeText').textContent = 'Notiere dir den Code. Damit lädst du diese ' + S.werte.length + ' Werte auf jedem Gerät wieder („Werte mit Code laden“). Der Code gilt 30 Tage, danach werden die Werte gelöscht.';
+  $('codeFenster').hidden = false; $('codeZu').focus();
+}
+async function codeErzeugen(knopf) {
+  if (!S.werte.length) return;
+  const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = 'Einen Moment …';
+  try {
+    const j = await api({ action: 'sichern', was: S.was, einheit: S.einheit, werte: S.werte });
+    codeZeigen(j.code);
+  } catch (e) {
+    if (S.phase === 'eingabe') hinweis(e.message, true); else melden(e.message, 'warn');
+  } finally { knopf.textContent = alt; knopf.disabled = S.werte.length === 0; }
+}
+$('codeErzeugen').addEventListener('click', e => codeErzeugen(e.currentTarget));
+$('codeAw').addEventListener('click', e => codeErzeugen(e.currentTarget));
+$('codeZu').addEventListener('click', () => { $('codeFenster').hidden = true; });
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('codeFeld').value.replace(/[\s-]/g, '').toUpperCase();
+  if (code.length !== 5) { hinweis('Der Code hat 5 Zeichen, z. B. K7M4P.', true); $('codeFeld').focus(); return; }
+  hinweis('Einen Moment …');
+  try {
+    const j = await api({ action: 'laden', code });
+    const d = j.daten || {}, werte = (Array.isArray(d.werte) ? d.werte : []).filter(v => typeof v === 'number' && isFinite(v));
+    if (!werte.length) throw new Error('Unter diesem Code sind keine Werte gespeichert.');
+    const laden = () => {
+      S.werte = werte; S.was = String(d.was || ''); S.einheit = String(d.einheit || ''); S.schritt = 1;
+      $('was').value = S.was; $('einheit').value = S.einheit; $('codeFeld').value = '';
+      speichern(); zaehlerZeigen();
+      hinweis('✓ ' + werte.length + ' Werte geladen' + (S.was ? ' (' + S.was + ')' : '') + '.');
+    };
+    if (S.werte.length) { hinweis('Mit dem Code holst du die Werte auf jedem Gerät zurück. Gespeichert werden nur die Zahlen, ohne Namen.'); fragen('Die Werte zum Code ersetzen die ' + S.werte.length + ' eingetragenen Werte.', laden, 'Ersetzen'); }
+    else laden();
+  } catch (err) { hinweis(err.message, true); }
+});
 window.Boxplot = { selbsttest, kenngroessen, lesen };
 zeigen();
 </script>
