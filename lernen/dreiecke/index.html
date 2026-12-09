@@ -1173,12 +1173,31 @@ const beschreibung = (k, N, t, zeige) => k.S.map((s, i) => `${i + 1}. ${schrittT
 // Station 1: Gegebene Stücke in der Planfigur antippen (Buch S. 76 Merke, AH S. 30 Nr. 1)
 const ST_SATZ = [(d) => `Gegeben: ${d}. Tippe in der Planfigur die drei gegebenen Stücke an.`, (d) => `Von einem Dreieck kennt man ${d}. Markiere diese Stücke in der Planfigur.`, (d) => `Für eine Konstruktion sind gegeben: ${d}. Tippe die gegebenen Stücke an.`];
 function neuStuecke(stufe) {
+  if (stufe === 'schwer') { // Was kennst du außerdem? (gleichschenklig wie Buch S. 77 Nr. 6, Winkelsumme wie AH S. 30 Nr. 3)
+    if (Math.random() < 0.6) {
+      let f; do { f = gsFall('mittel'); } while (f.fall === 'gs' || f.fall === 'cg');
+      const N = namen(f.perm); const t = f.d.t;
+      const ziel = f.fall === 'cs' ? ['c', 'a', 'b'] : f.fall === 'cb' ? ['c', 'al', 'be', 'ga'] : ['b', 'c', 'al', 'be', 'ga'];
+      const warum = f.fall === 'cs' ? 'b = a (Schenkel)' : f.fall === 'cb' ? `α = β (Basiswinkel), γ = 180° − 2 · ${Math.round(t.be)}° = ${Math.round(t.ga)}°` : `b = a (Schenkel), α = β = (180° − ${Math.round(t.al)}°) : 2 = ${fmt(t.be)}°`;
+      return { typ: 'gs' + f.fall, art: 'stuecke', text: `Das Dreieck ist gleichschenklig mit ${f.text}. Tippe alles an, was du kennst oder ausrechnen kannst.`, ziel,
+        figur: (marks, hits) => planfigur(t, { N, marks, hits, dreh: rnd(-15, 15) }),
+        tipps: ['Im gleichschenkligen Dreieck sind die Schenkel a und b gleich lang und die Basiswinkel α und β gleich groß. Und die Winkelsumme ist 180°.', `Zusätzlich kennst du: ${warum}.`],
+        loesung: `Gegeben: ${f.text}. Außerdem: ${warum}.` };
+    }
+    const d = neuesDreieck('WSW', 'mittel'); const N = namen(pick(PERMS), pick(NAMENSAETZE.slice(1)));
+    d.t.al = Math.round(d.t.al); d.t.be = Math.round(d.t.be); d.t.ga = 180 - d.t.al - d.t.be;
+    const geg = shuffle(['c', 'al', 'ga']);
+    return { typ: 'summe', art: 'stuecke', text: `Gegeben: ${geg.map((k) => wertText(k, d.t, N)).join('; ')}. Tippe alles an, was du kennst oder ausrechnen kannst.`, ziel: ['c', 'al', 'be', 'ga'],
+      figur: (marks, hits) => planfigur(d.t, { N, marks, hits, dreh: rnd(-25, 25) }),
+      tipps: ['Zwei Winkel sind gegeben. Was weißt du über die Summe der drei Winkel?', `${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}° = ${d.t.be}° kannst du ausrechnen.`],
+      loesung: `Gegeben: ${geg.map((k) => wertText(k, d.t, N)).join('; ')}. Außerdem ${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}° = ${d.t.be}°.` };
+  }
   const satz = pick(SATZ_OPT); const d = neuesDreieck(satz, stufe);
   const perm = stufe === 'leicht' ? [0, 1, 2] : pick(PERMS);
-  const N = namen(perm, stufe === 'schwer' ? pick(NAMENSAETZE.slice(1)) : NAMENSAETZE[0]);
+  const N = namen(perm, stufe === 'mittel' ? pick(NAMENSAETZE.slice(1)) : NAMENSAETZE[0]);
   const dreh = stufe === 'leicht' ? 0 : rnd(-25, 25);
   d.geg = shuffle(d.geg);
-  return { typ: satz, art: 'stuecke', text: pick(ST_SATZ)(datenText(d, N, stufe === 'schwer')), ziel: d.geg,
+  return { typ: satz, art: 'stuecke', anzahl: true, text: pick(ST_SATZ)(datenText(d, N, stufe === 'mittel')) + (stufe === 'mittel' ? ' Bestimme danach den Kongruenzsatz.' : ''), ziel: d.geg, satz: stufe === 'mittel' ? satz : null,
     figur: (marks, hits) => planfigur(d.t, { N, marks, hits, dreh }),
     tipps: ['Seiten haben kleine Buchstaben. Die Seite a liegt der Ecke A gegenüber. Winkel haben griechische Buchstaben und liegen an der Ecke mit dem passenden Namen.', `Gesucht sind ${d.geg.map((k) => stueckName(k, N)).join(', ')}.`],
     loesung: `Gegeben sind ${d.geg.map((k) => stueckName(k, N)).join(', ')}. ${pick(SATZ_WARUM[satz])} Man konstruiert nach <b>${satz}</b>.` };
@@ -1610,7 +1629,7 @@ function zeigeMerk33() {
 
 // ---------- Stücke antippen (Planfigur) ----------
 function initStuecke() {
-  const a = lauf.aufgabe; lauf.sel = new Set();
+  const a = lauf.aufgabe; lauf.sel = new Set(); lauf.stSatz = false;
   const zeichne = () => {
     $('stGeo').innerHTML = a.figur(lauf.sel, !lauf.fertig);
     $('stGeo').querySelectorAll('[data-st]').forEach((el) => { el.onclick = () => { if (lauf.fertig) return; const k = el.dataset.st; if (lauf.sel.has(k)) lauf.sel.delete(k); else lauf.sel.add(k); meldung('', ''); zeichne(); }; });
@@ -1620,8 +1639,23 @@ function initStuecke() {
 function pruefeStuecke() {
   if (lauf.fertig) return;
   const a = lauf.aufgabe;
-  if (lauf.sel.size !== a.ziel.length) { meldung(`Tippe genau ${a.ziel.length} Stücke an. Ausgewählt: ${lauf.sel.size}.`, ''); return; }
-  if (a.ziel.every((k) => lauf.sel.has(k))) { lauf.fertig = true; lauf.stZeichne(); lauf.fertig = false; aufgabeGeloest(); return; }
+  if (lauf.stSatz) return;
+  if (!lauf.sel.size) { meldung('Tippe zuerst Stücke in der Planfigur an.', ''); return; }
+  if (a.anzahl && lauf.sel.size !== a.ziel.length) { meldung(`Tippe genau ${a.ziel.length} Stücke an. Ausgewählt: ${lauf.sel.size}.`, ''); return; }
+  if (a.ziel.length === lauf.sel.size && a.ziel.every((k) => lauf.sel.has(k))) {
+    lauf.fertig = true; lauf.stZeichne(); lauf.fertig = false;
+    if (!a.satz) { aufgabeGeloest(); return; }
+    // Zweiter Teil: Kongruenzsatz wählen (wie AH S. 30 Nr. 1)
+    lauf.stSatz = true; $('pruefBtn').hidden = true; meldung('Richtig markiert!', 'ok');
+    $('stSatz').innerHTML = `<p class="aufgabentext">Welcher Kongruenzsatz passt?</p><div class="wahlen">${SATZ_OPT.map((x) => `<button class="btn wahl" type="button" data-ks="${x}"><span>${x}</span></button>`).join('')}</div>`;
+    $('stSatz').querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => {
+      if (lauf.fertig) return;
+      $('stSatz').querySelectorAll('[data-ks]').forEach((x) => { x.disabled = true; if (x.dataset.ks === a.satz) x.classList.add('richtig'); });
+      if (b.dataset.ks === a.satz) { aufgabeGeloest(); return; }
+      lauf.fehler++; b.classList.add('falsch'); wahlFalsch(); zeigeLoesung();
+    }; });
+    return;
+  }
   lauf.fehler++; wahlFalsch(); zeigeLoesung();
 }
 
@@ -2028,7 +2062,8 @@ function zeigeAufgabe() {
   } else if (a.art === 'geoTippen') {
     h += `<div class="geo" id="tipGeo"></div>`;
   } else if (a.art === 'stuecke') {
-    h += `<div class="geo" id="stGeo" style="max-width:560px"></div>`;
+    h += `<div class="geo" id="stGeo" style="max-width:560px"></div>`
+    h += `<div id="stSatz" style="display:grid;gap:8px"></div>`;
   } else if (a.art === 'ordnen') {
     h += `<ol class="ordnen-liste" id="ordListe"></ol><div class="wahlen ordnen" id="ordWahl"></div>`;
   } else if (a.art === 'konst') {
