@@ -2455,24 +2455,24 @@ function vorschlag(id) {
   return { r, n: t.length, w: r === t.length ? 'gut' : r === 0 ? 'nicht' : 'etwas' };
 }
 const wertungVon = (id) => abStand().einsch[id] || (vorschlag(id) || {}).w || null;
-const kopfFit = (titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Fit-Check</a>${titel ? `<h1>${titel}</h1>` : ''}`;
+const kopfFit = (titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a>${titel ? `<h1>${titel}</h1>` : ''}`;
 
 function zeigeAbschluss() {
-  document.title = 'Fit-Check: Dreiecke';
+  document.title = 'Abschluss: Dreiecke';
   const ab = abStand(), p = ab.probe;
   const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length, plan = uebungsplan();
   app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
-    <div class="kapitelkopf"><h1>Fit-Check</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Fit-Check ${EINHEIT.titel}">Teilen</button></div>
-    <p class="muted">Bist du fit für die Arbeit? Löse zuerst die Aufgaben, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
+    <div class="kapitelkopf"><h1>Abschluss</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Abschluss ${EINHEIT.titel}">Teilen</button></div>
+    <p class="muted">Bist du fit für die Arbeit? Mach zuerst den Fit-Check, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
   <div class="karte">
-    <h3>1. Aufgaben lösen</h3>
+    <h3>1. Fit-Check</h3>
     <p class="muted klein">${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[4] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. Ein paar Aufgaben sind Konstruktionen in der App.</p>
     ${p ? `<p class="klein">Zuletzt: ${teilErgebnis(p.items)}</p>` : ''}
-    <a class="btn primaer" href="#abschluss/check">${p ? 'Nochmal lösen' : 'Aufgaben starten'}</a>
+    <a class="btn primaer" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
   </div>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
-  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Aufgaben, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Fit-Check, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
 }
 
 const teilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
@@ -2499,7 +2499,7 @@ function kopfProbe() {
   const n = lauf.liste.length;
   const punkte = Array.from({ length: n }, (_, j) => { const e = lauf.ergebnisse[j]; return `<i class="${e ? (e.ok ? 'ok' : 'nein') : (j === lauf.nr ? 'jetzt' : '')}"></i>`; }).join('');
   const nr = Math.min(lauf.nr, n - 1);
-  return `<header style="display:grid;gap:10px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Fit-Check</a>
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a>
     <h2>Fit-Check: ${TEIL[lauf.liste[nr][4]]}</h2>
     <div class="kopfzeile"><span class="muted">Aufgabe ${nr + 1} von ${n}: ${stationVon(lauf.liste[nr][0], lauf.liste[nr][1]).titel}</span><span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${nr + 1} von ${n}">${punkte}</div></div></header>`;
 }
@@ -2544,19 +2544,19 @@ function zeigeProbeEnde() {
     <h2>${r} von ${p.items.length} Aufgaben richtig</h2>
     <p>${teilErgebnis(p.items)}</p>
     <div class="e-liste">${p.items.map((x, j) => `<div class="p-zeile"><span class="p-mark ${x.ok ? 'ok' : 'nein'}">${x.ok ? '✓' : '✗'}</span><span>${j + 1}. ${stationVon(x.kap, x.sid).titel}</span></div>`).join('')}</div>
-    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus deinen Aufgaben einen Vorschlag, den du ändern kannst.</p>
-    <div class="knopfreihe"><a class="btn primaer" href="#abschluss/einschaetzung">Weiter zur Selbsteinschätzung</a><a class="btn" href="#abschluss">Zum Fit-Check</a></div></div>`;
+    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus dem Fit-Check einen Vorschlag, den du ändern kannst.</p>
+    <div class="knopfreihe"><a class="btn primaer" href="#abschluss/einschaetzung">Weiter zur Selbsteinschätzung</a><a class="btn" href="#abschluss">Zum Abschluss</a></div></div>`;
   window.scrollTo(0, 0);
 }
 
 function zeigeEinschaetzung() {
   document.title = 'Selbsteinschätzung';
   const ab = abStand();
-  let h = kopfFit('Selbsteinschätzung') + `<p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deinen Aufgaben passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Löse vorher die Aufgaben im Fit-Check, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
+  let h = kopfFit('Selbsteinschätzung') + `<p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deinem Fit-Check passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Mach vorher den Fit-Check, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
   KOENNEN.forEach((k) => {
     const v = vorschlag(k.id), w = wertungVon(k.id);
     h += `<div class="karte e-karte"><p class="aufgabentext" style="margin:0">Ich kann ${k.text}</p>
-      ${v ? `<span class="muted klein">Aufgaben: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
+      ${v ? `<span class="muted klein">Fit-Check: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
       <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
       ${w && w !== 'gut' ? `<div class="hilfe"><span class="marke">Nachlesen</span>
         ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${m}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
@@ -2596,21 +2596,21 @@ function zeigePlan() {
   let h = kopfFit('Übungsplan');
   if (!plan.length) {
     const eingeschaetzt = KOENNEN.some((k) => wertungVon(k.id));
-    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Löse zuerst die Aufgaben im Fit-Check oder mach die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
+    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Mach zuerst den Fit-Check oder die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
       <a class="btn primaer" href="#abschluss/einschaetzung">Zur Selbsteinschätzung</a>`;
     app.innerHTML = h; return;
   }
   h += `<p class="muted">Übe diese Stationen der Reihe nach. Eine Station ist erledigt, wenn du die Stufe „${PLAN_ZIEL}“ geschafft hast. Die Stufe „leicht“ kannst du vorher machen.</p>
     <span class="marke">${plan.length - offen.length} von ${plan.length} erledigt</span></header>`;
   h += naechste ? `<a class="btn primaer gross" href="#${naechste.kap}/${naechste.sid}">Weiter mit: ${planText(naechste)} ›</a>`
-    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Löse zum Schluss noch einmal die Aufgaben und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss/check">Aufgaben starten</a></div>`;
+    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Mach zum Schluss noch einmal den Fit-Check und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss/check">Fit-Check starten</a></div>`;
   h += `<div class="stationen">${plan.map((x) => `<a class="station plan${x.fertig ? ' fertig' : ''}" href="#${x.kap}/${x.sid}"><span class="p-mark ${x.fertig ? 'ok' : 'offen'}">${x.fertig ? '✓' : ''}</span><div><strong>${planText(x)}</strong><span class="muted klein">${x.k.kurz} · ${WERTUNG[wertungVon(x.k.id)][0]} ${WERTUNG[wertungVon(x.k.id)][1]}</span></div></a>`).join('')}</div>
     <a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
   app.innerHTML = h;
 }
 
 function zeigeAbschlussErgebnis() {
-  document.title = 'Ergebnis Fit-Check';
+  document.title = 'Ergebnis Abschluss';
   const ab = abStand(), p = ab.probe;
   const jetzt = new Date();
   const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
@@ -2619,20 +2619,20 @@ function zeigeAbschlussErgebnis() {
   const geuebt = (k) => { const t = plan.filter((x) => x.k === k); return t.length && t.every((x) => x.fertig); };
   app.innerHTML = kopfFit('') + `</header>
   <section class="ergebnis" id="ergebnis">
-    <div><span class="marke">${EINHEIT.klasse}</span><h2>Fit-Check: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Abschluss: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
-      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>Aufgaben richtig</div>
+      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>Fit-Check</div>
       <div><b>${zaehl('gut')}</b>kann ich gut</div>
       <div><b>${plan.length ? `${plan.filter((x) => x.fertig).length}/${plan.length}` : '–'}</b>Übungsplan erledigt</div>
     </div>
     <div class="e-zeilen">${KOENNEN.map((k) => { const w = wertungVon(k.id); return `<div class="e-zeile"><span class="name">${k.kurz}</span>${geuebt(k) ? '<span class="tipps">✓ geübt</span>' : ''}<span class="e-wert" title="${w ? WERTUNG[w][1] : 'nicht eingeschätzt'}">${w ? WERTUNG[w][0] : '–'}</span></div>`; }).join('')}</div>
     <div class="e-legende">🙂 kann ich gut · 😐 etwas · 🙁 nicht gut</div>
   </section>
-  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fit-Check löschen</button></div>`;
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Abschluss löschen</button></div>`;
   const r = $('eReset'); let sicher = false;
   r.onclick = () => {
-    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fit-Check löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Abschluss löschen'; r.classList.remove('primaer'); }, 4000); return; }
     delete stand.abschluss; sichern(); zeigeAbschlussErgebnis();
   };
 }
@@ -2649,7 +2649,7 @@ const EINHEIT = {
     { nr: '3.5', titel: 'Satz des Thales', text: 'Rechte Winkel im Halbkreis erkennen, berechnen und konstruieren.', aktiv: true },
     { nr: '3.6', titel: 'Höhen', text: 'Höhen einzeichnen, benennen, messen und in Sachaufgaben nutzen.', aktiv: true },
     { nr: '3.7', titel: 'Mittelsenkrechte und Umkreis', text: 'Mittelsenkrechte konstruieren, Umkreis finden, Treffpunkte bestimmen.', aktiv: true },
-    { nr: '✓', id: 'abschluss', titel: 'Fit-Check', text: 'Aufgaben, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
+    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
 };
 const KAPITEL = {
@@ -2902,7 +2902,7 @@ function zeigeRundenende() {
     const cls = `btn${geschafft && hervor ? ' primaer' : ''}`;
     if (naechsteStation) weiterLink = `<a class="${cls}" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station ›</a>`;
     else if (geschafft && nKap && !nKap.id) weiterLink = `<a class="${cls}" href="#${nKap.nr}">Weiter mit ${nKap.nr} ${nKap.titel} ›</a>`;
-    else if (geschafft) weiterLink = `<a class="${cls}" href="#abschluss">Zum Fit-Check ›</a>`;
+    else if (geschafft) weiterLink = `<a class="${cls}" href="#abschluss">Zum Abschluss ›</a>`;
   }
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
