@@ -2235,13 +2235,17 @@ function neuMittelsenkrechte(stufe) {
       loesung: 'Die Mittelsenkrechte geht durch den Mittelpunkt M von AB und steht senkrecht auf AB.' };
   }
   // schwer: mit Zirkel und Lineal (Buch S. 83 Beispiel b)
+  // Bildausschnitt so groß, dass die Schnittpunkte auch beim größten erlaubten Radius im Bild liegen
+  const rMax = Math.floor(L * 11) / 10;
+  const ext = Math.sqrt(rMax * rMax - (L / 2) ** 2) + 0.4;
+  fit.push({ x: M.x + ext * Math.cos(nw * RAD), y: M.y + ext * Math.sin(nw * RAD) }, { x: M.x - ext * Math.cos(nw * RAD), y: M.y - ext * Math.sin(nw * RAD) });
   const d = (r) => Math.sqrt(Math.max(0, r * r - (L / 2) ** 2));
   const Sp = (r) => ({ x: M.x + d(r) * Math.cos(nw * RAD), y: M.y + d(r) * Math.sin(nw * RAD) }), Tp = (r) => ({ x: M.x - d(r) * Math.cos(nw * RAD), y: M.y - d(r) * Math.sin(nw * RAD) });
   const kreis = (Z, r, T, K, cls) => `<circle class="${cls}" cx="${n1(T(Z).x)}" cy="${n1(T(Z).y)}" r="${n1(r * K)}"/>`;
   const schritte = [
     { id: 'kA', text: 'Zeichne einen Kreisbogen um A. Der Radius muss größer sein als die halbe Strecke.', init: (st) => { st.r = 1; },
       setze: (st, q) => { st.r = Math.max(0.3, Math.round(abst(q, A) * 10) / 10); }, regler: (st, dd) => { st.r = Math.max(0.3, r1(st.r + dd * 0.1)); },
-      anzeige: (st) => `r = ${fmt(st.r)} cm`, pruefe: (st) => st.r > L / 2 + 0.25 && st.r < L * 1.1, falsch: (st) => (st.r <= L / 2 + 0.25 ? 'Der Radius ist zu klein: Die Bögen müssen sich später schneiden. Nimm mehr als die halbe Strecke.' : 'Der Radius ist zu groß für das Blatt. Nimm etwas weniger.'),
+      anzeige: (st) => `r = ${fmt(st.r)} cm`, pruefe: (st) => st.r > L / 2 + 0.25 && st.r <= rMax + 1e-9, falsch: (st) => (st.r <= L / 2 + 0.25 ? 'Der Radius ist zu klein: Die Bögen müssen sich später schneiden. Nimm mehr als die halbe Strecke.' : 'Der Radius ist zu groß für das Blatt. Nimm etwas weniger.'),
       loese: (st) => { st.r = r1(L * 0.7); }, fertig: (st) => { st.rA = st.r; }, tipps: [`AB ist ${cm(L)} lang. Der Radius muss mehr als ${cm(L / 2)} sein.`, `Zum Beispiel r = ${cm(r1(L * 0.7))}.`] },
     { id: 'kB', text: 'Zeichne mit dem gleichen Radius einen Kreisbogen um B.', init: (st) => { st.r = 1; },
       setze: (st, q) => { st.r = Math.max(0.3, Math.round(abst(q, B) * 10) / 10); }, regler: (st, dd) => { st.r = Math.max(0.3, r1(st.r + dd * 0.1)); },
