@@ -1683,11 +1683,11 @@ function pruefeStuecke() {
       if (lauf.fertig) return;
       $('stSatz').querySelectorAll('[data-ks]').forEach((x) => { x.disabled = true; if (x.dataset.ks === a.satz) x.classList.add('richtig'); });
       if (b.dataset.ks === a.satz) { aufgabeGeloest(); return; }
-      lauf.fehler++; b.classList.add('falsch'); wahlFalsch(); zeigeLoesung();
+      lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch(); zeigeLoesung();
     }; });
     return;
   }
-  lauf.fehler++; wahlFalsch(); zeigeLoesung();
+  lauf.fehler++; if (probeAus()) return; wahlFalsch(); zeigeLoesung();
 }
 
 // ---------- Schritte ordnen ----------
@@ -1703,7 +1703,7 @@ function initOrdnen() {
         if (lauf.fertig) return;
         const t = a.teile.find((x) => x.id === b.dataset.o);
         if (t.vor.every((v) => lauf.ordnung.includes(v))) { lauf.ordnung.push(t.id); zeichne(); if (lauf.ordnung.length === a.teile.length) aufgabeGeloest(); return; }
-        lauf.fehler++; b.classList.add('falsch'); wahlFalsch(); zeigeLoesung();
+        lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch(); zeigeLoesung();
       };
     });
   };
@@ -1753,7 +1753,7 @@ const kRicht = (P, Q) => norm(Math.atan2(Q.y - P.y, Q.x - P.x) / RAD);
 // Erlaubte Schritte: noch nicht gemacht, alle Voraussetzungen erledigt
 const kErlaubt = () => kz.k.S.filter((s) => !kz.fertig.includes(s.id) && s.vor.every((v) => kz.fertig.includes(v)));
 function konstNaechster() {
-  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = lauf.probe ? 'Weiß ich nicht' : 'Tipp';
   const offen = kErlaubt();
   if (offen.length && offen[0].k === 'seiten') { konstFertig(offen[0]); return; }
   if (!offen.length) return;
@@ -1771,7 +1771,7 @@ function konstWahl() {
       if (lauf.fertig) return;
       const s = kz.optionen[+b.dataset.ko];
       if (offen.includes(s)) { konstStart(s); return; }
-      lauf.fehler++; b.classList.add('falsch'); wahlFalsch();
+      lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch();
       meldung('Leider falsch. Der richtige Schritt ist ausgewählt. Die Aufgabe zählt nicht als gelöst, konstruiere trotzdem weiter.', 'err');
       konstStart(richtig, true);
     };
@@ -1781,7 +1781,7 @@ function konstWahl() {
 function konstStart(s, ohneMeldung) {
   const k = kz.k; kz.akt = s; kz.wahlZeigen = false;
   if (!ohneMeldung) meldung('', '');
-  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = lauf.probe ? 'Weiß ich nicht' : 'Tipp';
   if (s.k === 'strecke' || s.k === 'punkt') kz.wert = s.L > 3.5 ? 2 : s.L + 1.5;
   if (s.k === 'kreis') { kz.wert = s.r > 3 ? 1.5 : s.r + 2; kz.kreisW = s.halb ? 150 : norm(kRicht(kz.punkte[s.um], kz.G) + (s.um === 'B' ? 55 : -55)); }
   if (s.k === 'winkel') kz.wert = s.w > 60 ? 25 : 100;
@@ -1829,13 +1829,13 @@ function pruefeKonst() {
   if (lauf.fertig || !kz.akt || kz.akt.k === 'schnitt') return;
   const s = kz.akt;
   if (Math.abs(kz.wert - konstSoll(s)) < 1e-6) { konstFesthalten(s); return; }
-  lauf.fehler++;
+  lauf.fehler++; if (probeAus()) return;
   meldung(lauf.fehler === 1 ? 'Das passt noch nicht. Schau genau auf die Anzeige.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
 }
 function konstTippen(q) {
   const C = kz.k.P.C; const tol = Math.max(0.45, 26 / kz.K);
   if (abst(q, C) <= tol) { konstFesthalten(kz.akt); return; }
-  lauf.fehler++; meldung('Das ist noch nicht der Schnittpunkt. Tippe genau dorthin, wo sich die Linien kreuzen.', 'err');
+  lauf.fehler++; if (probeAus()) return; meldung('Das ist noch nicht der Schnittpunkt. Tippe genau dorthin, wo sich die Linien kreuzen.', 'err');
 }
 // Schritt übernehmen und zeichnen
 function konstFesthalten(s) {
@@ -2047,7 +2047,7 @@ function initZiehen() {
   svg.addEventListener('pointerdown', (e) => {
     const s = z.schritte[zz.nr]; if (lauf.fertig || !s) return;
     const q = mp(e);
-    if (s.tippen) { s.setze(zz.st, q, zz); zzZeichne(); if (s.pruefe(zz.st)) zzWeiter(); else { lauf.fehler++; meldung(s.falsch || 'Noch nicht. Tippe genauer.', 'err'); } return; }
+    if (s.tippen) { s.setze(zz.st, q, zz); zzZeichne(); if (s.pruefe(zz.st)) zzWeiter(); else { lauf.fehler++; if (probeAus()) return; meldung(s.falsch || 'Noch nicht. Tippe genauer.', 'err'); } return; }
     zz.unten = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); s.setze(zz.st, q, zz); zzZeichne();
   });
   svg.addEventListener('pointermove', (e) => { if (!zz.unten) return; z.schritte[zz.nr].setze(zz.st, mp(e), zz); zzZeichne(); });
@@ -2056,7 +2056,7 @@ function initZiehen() {
 }
 function zzStart() {
   const s = zz.z.schritte[zz.nr];
-  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = lauf.probe ? 'Weiß ich nicht' : 'Tipp';
   if (s.init) s.init(zz.st);
   const mehr = zz.z.schritte.length > 1;
   $('zInfo').innerHTML = `<div class="konst-schritt">${mehr ? `<b>Schritt ${zz.nr + 1}:</b> ` : ''}${s.text}<br><span class="muted klein">${s.tippen ? 'Tippe in die Zeichnung.' : 'Ziehe den gelben Punkt' + (s.regler ? ' oder nutze − und +.' : '.')}</span></div>`;
@@ -2077,7 +2077,7 @@ function rasterSvg() { const a = zz.T({ x: 0, y: 0 }); const s = zz.K; let h = '
 function pruefeZiehen() {
   if (lauf.fertig) return; const s = zz.z.schritte[zz.nr];
   if (s.pruefe(zz.st)) { zzWeiter(); return; }
-  lauf.fehler++;
+  lauf.fehler++; if (probeAus()) return;
   meldung((s.falsch && typeof s.falsch === 'function' ? s.falsch(zz.st) : null) || (lauf.fehler === 1 ? 'Das passt noch nicht. Schau genau auf die Anzeige.' : 'Noch nicht. Hol dir ruhig einen Tipp.'), 'err');
 }
 function zzWeiter() {
@@ -2418,6 +2418,221 @@ function zeigeMerk37() {
   labor('umkreis');
 }
 
+// ---------- Fit-Check: Aufgaben, Selbsteinschätzung, Übungsplan, Ergebnis ----------
+// Zeilen wie „Ich kann …“ im Rückspiegel des Buchs. Jede Zeile führt zum Merkwissen und zu den passenden Stationen.
+const KOENNEN = [
+  { id: 'winkel', text: 'Scheitel-, Neben-, Stufen- und Wechselwinkel erkennen, berechnen und begründen.', kurz: 'Winkel an Geraden', merk: ['3.1'], ueben: [['3.1', 's1'], ['3.1', 's2'], ['3.1', 's3'], ['3.1', 's4']] },
+  { id: 'summe', text: 'mit der Winkelsumme fehlende Winkel im Dreieck berechnen, auch mit Außenwinkeln und Parallelen.', kurz: 'Winkelsumme', merk: ['3.2'], ueben: [['3.2', 's1'], ['3.2', 's3'], ['3.2', 's4']] },
+  { id: 'formen', text: 'Dreiecke nach ihren Seiten und Winkeln einordnen.', kurz: 'Dreiecksformen', merk: ['3.3'], ueben: [['3.3', 's1'], ['3.3', 's2'], ['3.3', 's3']] },
+  { id: 'besondere', text: 'Winkel in gleichschenkligen und gleichseitigen Dreiecken berechnen.', kurz: 'Gleichschenklige Dreiecke', merk: ['3.3'], ueben: [['3.3', 's4'], ['3.4', 's5']] },
+  { id: 'kongruenz', text: 'mit einer Planfigur den passenden Kongruenzsatz finden.', kurz: 'Planfigur und Kongruenzsatz', merk: ['3.4'], ueben: [['3.4', 's1'], ['3.4', 's2']] },
+  { id: 'konst', text: 'ein Dreieck konstruieren und die Konstruktion beschreiben.', kurz: 'Dreiecke konstruieren', merk: ['3.4'], ueben: [['3.4', 's3'], ['3.4', 's6'], ['3.4', 's4']] },
+  { id: 'thales', text: 'den Satz des Thales anwenden und damit rechtwinklige Dreiecke konstruieren.', kurz: 'Satz des Thales', merk: ['3.5'], ueben: [['3.5', 's1'], ['3.5', 's2'], ['3.5', 's3'], ['3.5', 's4']] },
+  { id: 'hoehen', text: 'die Höhen in einem Dreieck einzeichnen, benennen und messen.', kurz: 'Höhen', merk: ['3.6'], ueben: [['3.6', 's2'], ['3.6', 's3'], ['3.6', 's4'], ['3.6', 's1']] },
+  { id: 'umkreis', text: 'Mittelsenkrechten konstruieren und den Umkreis eines Dreiecks finden.', kurz: 'Mittelsenkrechte und Umkreis', merk: ['3.7'], ueben: [['3.7', 's2'], ['3.7', 's4'], ['3.7', 's1'], ['3.7', 's3']] }
+];
+// Ein Durchgang: erst Grundlagen (wie die leichtere Arbeit), dann ein Profi-Teil. [Kapitel, Station, Stufe, Zeile, Teil]
+const FIT = [
+  ['3.1', 's2', 'mittel', 'winkel', 'g'], ['3.2', 's1', 'mittel', 'summe', 'g'], ['3.3', 's3', 'mittel', 'formen', 'g'],
+  ['3.3', 's4', 'mittel', 'besondere', 'g'], ['3.4', 's2', 'mittel', 'kongruenz', 'g'], ['3.4', 's3', 'mittel', 'konst', 'g'],
+  ['3.5', 's3', 'mittel', 'thales', 'g'], ['3.6', 's2', 'mittel', 'hoehen', 'g'], ['3.7', 's3', 'mittel', 'umkreis', 'g'],
+  ['3.2', 's3', 'schwer', 'besondere', 'p'], ['3.2', 's4', 'schwer', 'summe', 'p'], ['3.4', 's4', 'mittel', 'konst', 'p'],
+  ['3.5', 's4', 'mittel', 'thales', 'p'], ['3.6', 's1', 'schwer', 'hoehen', 'p'], ['3.7', 's1', 'schwer', 'umkreis', 'p']
+];
+const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
+const WERTUNG = { gut: ['🙂', 'gut'], etwas: ['😐', 'etwas'], nicht: ['🙁', 'nicht gut'] };
+const abStand = () => { stand.abschluss = stand.abschluss || { einsch: {} }; stand.abschluss.einsch = stand.abschluss.einsch || {}; return stand.abschluss; };
+const stationVon = (kap, sid) => KAPITEL[kap].stationen.find((s) => s.id === sid);
+const stationNr = (kap, sid) => KAPITEL[kap].stationen.findIndex((s) => s.id === sid) + 1;
+function vorschlag(id) {
+  const p = abStand().probe; if (!p) return null;
+  const t = p.items.filter((x) => x.kg === id); if (!t.length) return null;
+  const r = t.filter((x) => x.ok).length;
+  return { r, n: t.length, w: r === t.length ? 'gut' : r === 0 ? 'nicht' : 'etwas' };
+}
+const wertungVon = (id) => abStand().einsch[id] || (vorschlag(id) || {}).w || null;
+const kopfFit = (titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Fit-Check</a>${titel ? `<h1>${titel}</h1>` : ''}`;
+
+function zeigeAbschluss() {
+  document.title = 'Fit-Check: Dreiecke';
+  const ab = abStand(), p = ab.probe;
+  const bewertet = KOENNEN.filter((k) => wertungVon(k.id)).length, plan = uebungsplan();
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a>
+    <div class="kapitelkopf"><h1>Fit-Check</h1><button class="btn klein" type="button" data-qr="abschluss" data-titel="Fit-Check ${EINHEIT.titel}">Teilen</button></div>
+    <p class="muted">Bist du fit für die Arbeit? Löse zuerst die Aufgaben, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
+  <div class="karte">
+    <h3>1. Aufgaben lösen</h3>
+    <p class="muted klein">${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[4] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. Ein paar Aufgaben sind Konstruktionen in der App.</p>
+    ${p ? `<p class="klein">Zuletzt: ${teilErgebnis(p.items)}</p>` : ''}
+    <a class="btn primaer" href="#abschluss/check">${p ? 'Nochmal lösen' : 'Aufgaben starten'}</a>
+  </div>
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
+  <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Aufgaben, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+}
+
+const teilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
+function startProbe() {
+  lauf = { probe: 'fit', liste: FIT, nr: 0, ergebnisse: [], gesehen: [] };
+  probeAufgabe();
+}
+function probeAufgabe() {
+  const [kap, sid, stufe] = lauf.liste[lauf.nr];
+  lauf.kap = kap; lauf.station = stationVon(kap, sid); lauf.stufe = stufe; lauf.gesehen = [];
+  neueAufgabe();
+}
+// Im Fit-Check zählt der erste Fehler: Die Aufgabe ist falsch, die Lösung wird gezeigt.
+function probeAus() { if (!lauf.probe || lauf.fertig) return false; aufgeben(); return true; }
+function aufgeben() {
+  const a = lauf.aufgabe; lauf.loesung = true;
+  if (a.art === 'schritte') { while (!lauf.fertig) schrittGeloest(true); return; }
+  if (a.art === 'konst') { let n = 0; while (!lauf.fertig && n++ < 40) konstAuto(); return; }
+  if (a.art === 'ziehen') { let n = 0; while (!lauf.fertig && n++ < 20) zzAuto(); return; }
+  if (a.art === 'stuecke' && lauf.stSatz) $('stSatz').querySelectorAll('[data-ks]').forEach((x) => { x.disabled = true; if (x.dataset.ks === a.satz) x.classList.add('richtig'); });
+  zeigeLoesung();
+}
+function kopfProbe() {
+  const n = lauf.liste.length;
+  const punkte = Array.from({ length: n }, (_, j) => { const e = lauf.ergebnisse[j]; return `<i class="${e ? (e.ok ? 'ok' : 'nein') : (j === lauf.nr ? 'jetzt' : '')}"></i>`; }).join('');
+  const nr = Math.min(lauf.nr, n - 1);
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Fit-Check</a>
+    <h2>Fit-Check: ${TEIL[lauf.liste[nr][4]]}</h2>
+    <div class="kopfzeile"><span class="muted">Aufgabe ${nr + 1} von ${n}: ${stationVon(lauf.liste[nr][0], lauf.liste[nr][1]).titel}</span><span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${nr + 1} von ${n}">${punkte}</div></div></header>`;
+}
+function probeFertig() {
+  const ok = !lauf.loesung && lauf.fehler === 0;
+  lauf.ergebnisse[lauf.nr] = { ok };
+  meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
+  $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
+  w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
+  app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
+  w.focus({ preventScroll: true });
+}
+function probeWeiter() { lauf.nr++; probeNaechste(); }
+function probeNaechste() {
+  const L = lauf.liste;
+  if (lauf.nr < L.length && L[lauf.nr][4] !== L[lauf.nr - 1][4] && !lauf.pause) { zeigeTeilPause(); return; }
+  lauf.pause = false;
+  if (lauf.nr < L.length) { probeAufgabe(); window.scrollTo(0, 0); return; }
+  const ab = abStand();
+  ab.probe = { zeit: Date.now(), items: L.map((x, j) => ({ kap: x[0], sid: x[1], kg: x[3], teil: x[4], ok: lauf.ergebnisse[j].ok })) };
+  ab.einsch = {}; // neue Vorschläge aus dem neuen Durchgang
+  sichern();
+  zeigeProbeEnde();
+}
+// Zwischenstopp nach den Grundlagen: motivieren, dann Profi-Teil
+function zeigeTeilPause() {
+  const n = lauf.nr, r = lauf.ergebnisse.slice(0, n).filter((e) => e.ok).length, rest = lauf.liste.length - n;
+  lauf.nr = n - 1; const kopf = kopfProbe(); lauf.nr = n;
+  app.innerHTML = kopf + `<div class="karte" style="text-align:center;justify-items:center">
+    <div style="font-size:56px;line-height:1">${r === n ? '🏆' : r >= n / 2 ? '💪' : '🙂'}</div>
+    <h2>Grundlagen geschafft!</h2>
+    <p class="muted">Du hast ${r} von ${n} Aufgaben richtig. ${r === n ? 'Stark, alles richtig!' : r >= n / 2 ? 'Gut gemacht!' : 'Dranbleiben lohnt sich.'}</p>
+    <p>Jetzt kommt der <b>Profi-Teil</b>: ${rest} Aufgaben mit Außenwinkeln, Parallelen und Konstruktionen. Schaffst du ihn auch?</p>
+    <button class="btn primaer gross" type="button" id="profiBtn">Profi-Teil starten ›</button></div>`;
+  $('profiBtn').onclick = () => { lauf.pause = true; probeNaechste(); };
+  window.scrollTo(0, 0);
+}
+function zeigeProbeEnde() {
+  const p = abStand().probe; const r = p.items.filter((x) => x.ok).length;
+  app.innerHTML = kopfProbe() + `<div class="karte">
+    <h2>${r} von ${p.items.length} Aufgaben richtig</h2>
+    <p>${teilErgebnis(p.items)}</p>
+    <div class="e-liste">${p.items.map((x, j) => `<div class="p-zeile"><span class="p-mark ${x.ok ? 'ok' : 'nein'}">${x.ok ? '✓' : '✗'}</span><span>${j + 1}. ${stationVon(x.kap, x.sid).titel}</span></div>`).join('')}</div>
+    <p class="muted">Schätze jetzt ein, was du schon gut kannst. Die App macht dir aus deinen Aufgaben einen Vorschlag, den du ändern kannst.</p>
+    <div class="knopfreihe"><a class="btn primaer" href="#abschluss/einschaetzung">Weiter zur Selbsteinschätzung</a><a class="btn" href="#abschluss">Zum Fit-Check</a></div></div>`;
+  window.scrollTo(0, 0);
+}
+
+function zeigeEinschaetzung() {
+  document.title = 'Selbsteinschätzung';
+  const ab = abStand();
+  let h = kopfFit('Selbsteinschätzung') + `<p class="muted">${ab.probe ? 'Vorgeschlagen ist, was zu deinen Aufgaben passt. Tippe an, wenn du es anders siehst.' : 'Tippe bei jeder Zeile an, wie gut du es kannst. Tipp: Löse vorher die Aufgaben im Fit-Check, dann bekommst du einen Vorschlag.'}</p></header><div class="einsch">`;
+  KOENNEN.forEach((k) => {
+    const v = vorschlag(k.id), w = wertungVon(k.id);
+    h += `<div class="karte e-karte"><p class="aufgabentext" style="margin:0">Ich kann ${k.text}</p>
+      ${v ? `<span class="muted klein">Aufgaben: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
+      <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
+      ${w && w !== 'gut' ? `<div class="hilfe"><span class="marke">Nachlesen</span>
+        ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${m}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
+        <span class="marke">Üben</span>
+        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kap} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
+    </div>`;
+  });
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#abschluss/plan">Zum Übungsplan</a><a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a></div>`;
+  app.innerHTML = h;
+  app.querySelectorAll('[data-kg]').forEach((b) => {
+    b.onclick = () => {
+      ab.einsch[b.dataset.kg] = b.dataset.w; sichern();
+      const y = window.scrollY; zeigeEinschaetzung(); window.scrollTo(0, y);
+    };
+  });
+}
+
+// Übungsplan: Stationen aus „nicht gut“ (zuerst) und „etwas“. Erledigt, wenn die Stufe „mittel“ geschafft ist.
+const PLAN_ZIEL = 'mittel';
+function uebungsplan() {
+  const out = [], drin = new Set();
+  ['nicht', 'etwas'].forEach((w) => KOENNEN.forEach((k) => {
+    if (wertungVon(k.id) !== w) return;
+    // „etwas“: nur die umfassendste (letzte) Station der Zeile, „nicht gut“: alle
+    (w === 'etwas' ? k.ueben.slice(-1) : k.ueben).forEach(([kap, sid]) => {
+      const key = kap + '/' + sid; if (drin.has(key)) return; drin.add(key);
+      const st = (stand[kap] || {})[sid];
+      out.push({ kap, sid, k, fertig: !!(st && st.stufen[PLAN_ZIEL]) });
+    });
+  }));
+  return out;
+}
+const planText = (x) => `${x.kap} Station ${stationNr(x.kap, x.sid)}: ${stationVon(x.kap, x.sid).titel}`;
+function zeigePlan() {
+  document.title = 'Übungsplan';
+  const plan = uebungsplan(), offen = plan.filter((x) => !x.fertig), naechste = offen[0];
+  let h = kopfFit('Übungsplan');
+  if (!plan.length) {
+    const eingeschaetzt = KOENNEN.some((k) => wertungVon(k.id));
+    h += `<p class="muted">${eingeschaetzt ? 'Du hast alles mit „gut“ eingeschätzt. Es gibt nichts mehr zu üben.' : 'Löse zuerst die Aufgaben im Fit-Check oder mach die Selbsteinschätzung. Daraus entsteht dein Übungsplan.'}</p></header>
+      <a class="btn primaer" href="#abschluss/einschaetzung">Zur Selbsteinschätzung</a>`;
+    app.innerHTML = h; return;
+  }
+  h += `<p class="muted">Übe diese Stationen der Reihe nach. Eine Station ist erledigt, wenn du die Stufe „${PLAN_ZIEL}“ geschafft hast. Die Stufe „leicht“ kannst du vorher machen.</p>
+    <span class="marke">${plan.length - offen.length} von ${plan.length} erledigt</span></header>`;
+  h += naechste ? `<a class="btn primaer gross" href="#${naechste.kap}/${naechste.sid}">Weiter mit: ${planText(naechste)} ›</a>`
+    : `<div class="karte"><h2>Alles erledigt!</h2><p class="muted">Löse zum Schluss noch einmal die Aufgaben und schau, ob es jetzt besser klappt.</p><a class="btn primaer" href="#abschluss/check">Aufgaben starten</a></div>`;
+  h += `<div class="stationen">${plan.map((x) => `<a class="station plan${x.fertig ? ' fertig' : ''}" href="#${x.kap}/${x.sid}"><span class="p-mark ${x.fertig ? 'ok' : 'offen'}">${x.fertig ? '✓' : ''}</span><div><strong>${planText(x)}</strong><span class="muted klein">${x.k.kurz} · ${WERTUNG[wertungVon(x.k.id)][0]} ${WERTUNG[wertungVon(x.k.id)][1]}</span></div></a>`).join('')}</div>
+    <a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a>`;
+  app.innerHTML = h;
+}
+
+function zeigeAbschlussErgebnis() {
+  document.title = 'Ergebnis Fit-Check';
+  const ab = abStand(), p = ab.probe;
+  const jetzt = new Date();
+  const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  const zaehl = (w) => KOENNEN.filter((k) => wertungVon(k.id) === w).length;
+  const plan = uebungsplan();
+  const geuebt = (k) => { const t = plan.filter((x) => x.k === k); return t.length && t.every((x) => x.fertig); };
+  app.innerHTML = kopfFit('') + `</header>
+  <section class="ergebnis" id="ergebnis">
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Fit-Check: ${EINHEIT.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
+    <div class="summe">
+      <div><b>${p ? `${p.items.filter((x) => x.ok).length}/${p.items.length}` : '–'}</b>Aufgaben richtig</div>
+      <div><b>${zaehl('gut')}</b>kann ich gut</div>
+      <div><b>${plan.length ? `${plan.filter((x) => x.fertig).length}/${plan.length}` : '–'}</b>Übungsplan erledigt</div>
+    </div>
+    <div class="e-zeilen">${KOENNEN.map((k) => { const w = wertungVon(k.id); return `<div class="e-zeile"><span class="name">${k.kurz}</span>${geuebt(k) ? '<span class="tipps">✓ geübt</span>' : ''}<span class="e-wert" title="${w ? WERTUNG[w][1] : 'nicht eingeschätzt'}">${w ? WERTUNG[w][0] : '–'}</span></div>`; }).join('')}</div>
+    <div class="e-legende">🙂 kann ich gut · 😐 etwas · 🙁 nicht gut</div>
+  </section>
+  <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fit-Check löschen</button></div>`;
+  const r = $('eReset'); let sicher = false;
+  r.onclick = () => {
+    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fit-Check löschen'; r.classList.remove('primaer'); }, 4000); return; }
+    delete stand.abschluss; sichern(); zeigeAbschlussErgebnis();
+  };
+}
+
 // ---------- Kapitel ----------
 const EINHEIT = {
   titel: 'Dreiecke',
@@ -2430,7 +2645,7 @@ const EINHEIT = {
     { nr: '3.5', titel: 'Satz des Thales', text: 'Rechte Winkel im Halbkreis erkennen, berechnen und konstruieren.', aktiv: true },
     { nr: '3.6', titel: 'Höhen', text: 'Höhen einzeichnen, benennen, messen und in Sachaufgaben nutzen.', aktiv: true },
     { nr: '3.7', titel: 'Mittelsenkrechte und Umkreis', text: 'Mittelsenkrechte konstruieren, Umkreis finden, Treffpunkte bestimmen.', aktiv: true },
-    { nr: '✓', id: 'abschluss', titel: 'Fit-Check', text: '' }
+    { nr: '✓', id: 'abschluss', titel: 'Fit-Check', text: 'Aufgaben, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
 };
 const KAPITEL = {
@@ -2513,7 +2728,7 @@ function kopfStation() {
 }
 function zeigeAufgabe() {
   const a = lauf.aufgabe;
-  let h = kopfStation() + `<div class="karte"><p class="aufgabentext">${a.text}</p>`;
+  let h = (lauf.probe ? kopfProbe() : kopfStation()) + `<div class="karte"><p class="aufgabentext">${a.text}</p>`;
   if (a.darst) h += `<div id="darst">${a.darst}</div>`;
   if (a.art === 'felder') {
     h += '<div class="felder">' + a.felder.map((f, i) => `<div class="feld"><label for="f${i}">${f.label}</label><input class="zahl" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span></div>`).join('') + '</div>';
@@ -2535,7 +2750,7 @@ function zeigeAufgabe() {
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
-      <button class="btn" type="button" id="tippBtn">Tipp</button>
+      <button class="btn" type="button" id="tippBtn">${lauf.probe ? 'Weiß ich nicht' : 'Tipp'}</button>
       ${['felder', 'stuecke', 'konst', 'ziehen'].includes(a.art) ? `<button class="btn primaer" type="button" id="pruefBtn">${a.art === 'konst' ? 'Fertig, prüfen' : 'Prüfen'}</button>` : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
@@ -2563,7 +2778,7 @@ function initAuswahl() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; wahlFalsch(); zeigeLoesung(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; wahlFalsch(); zeigeLoesung(); }
     };
   });
 }
@@ -2575,12 +2790,13 @@ function initGeoTippen() {
     const t = e.target.closest('[data-wk]'); if (!t || lauf.fertig) return;
     if (a.marks[t.dataset.wk]) { meldung('Das ist α selbst. Tippe einen anderen Winkel an.', ''); return; }
     if (a.ziele.includes(t.dataset.wk)) { t.classList.add('richtig'); aufgabeGeloest(); return; }
-    lauf.fehler++; t.classList.add('falsch'); wahlFalsch(); zeigeLoesung();
+    lauf.fehler++; t.classList.add('falsch'); if (probeAus()) return; wahlFalsch(); zeigeLoesung();
   });
 }
 function zeigeTipp(html) { const d = document.createElement('div'); d.className = 'tipp'; d.innerHTML = html; $('tipps').appendChild(d); }
 function tippGeben() {
   if (lauf.fertig) return;
+  if (lauf.probe) { aufgeben(); return; }
   const a = lauf.aufgabe;
   lauf.tippBenutzt = true;
   if (a.art === 'konst') {
@@ -2617,7 +2833,7 @@ function pruefeFelder() {
   });
   if (alle) { aufgabeGeloest(); return; }
   if (leer && !app.querySelector('input.zahl.falsch')) { meldung('Fülle noch alle Felder aus.', ''); return; }
-  lauf.fehler++;
+  lauf.fehler++; if (probeAus()) return;
   meldung(lauf.fehler === 1 ? 'Noch nicht ganz. Die roten Felder stimmen nicht.' : 'Noch nicht. Hol dir ruhig einen Tipp.', 'err');
 }
 function meldung(t, cls) { const m = $('meldung'); m.textContent = t; m.className = 'meldung ' + (cls || ''); }
@@ -2640,6 +2856,7 @@ function aufgabeGeloest() {
 }
 function abschliessen() {
   lauf.fertig = true;
+  if (lauf.probe) { probeFertig(); return; }
   const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
@@ -2656,6 +2873,7 @@ function abschliessen() {
   w.focus({ preventScroll: true });
 }
 function weiter() {
+  if (lauf.probe) { probeWeiter(); return; }
   lauf.nr++;
   if (lauf.nr < RUNDE) { neueAufgabe(); window.scrollTo(0, 0); return; }
   zeigeRundenende();
@@ -2669,23 +2887,28 @@ function zeigeRundenende() {
   const naechste = STUFEN[STUFEN.indexOf(lauf.stufe) + 1];
   const idx = KAPITEL[lauf.kap].stationen.indexOf(lauf.station);
   const naechsteStation = KAPITEL[lauf.kap].stationen[idx + 1];
+  const imPlan = uebungsplan().some((x) => x.kap === lauf.kap && x.sid === lauf.station.id);
   // Hervorheben nur, wozu angeregt werden soll: nach leicht → mittel; nach mittel → schwer ODER weiter (gleichwertig); nach schwer → weiter.
+  // Im Übungsplan führt nur der grüne Plan-Knopf.
+  const hervor = !imPlan;
   let weiterLink = '';
   if (!geschafft || lauf.stufe !== 'leicht') {
     const kIdx = EINHEIT.kapitel.findIndex((k) => k.nr === lauf.kap);
     const nKap = EINHEIT.kapitel.slice(kIdx + 1).find((k) => k.aktiv);
-    const cls = `btn${geschafft ? ' primaer' : ''}`;
+    const cls = `btn${geschafft && hervor ? ' primaer' : ''}`;
     if (naechsteStation) weiterLink = `<a class="${cls}" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station ›</a>`;
-    else if (geschafft && nKap) weiterLink = `<a class="${cls}" href="#${nKap.id || nKap.nr}">Weiter mit ${nKap.nr} ${nKap.titel} ›</a>`;
+    else if (geschafft && nKap && !nKap.id) weiterLink = `<a class="${cls}" href="#${nKap.nr}">Weiter mit ${nKap.nr} ${nKap.titel} ›</a>`;
+    else if (geschafft) weiterLink = `<a class="${cls}" href="#abschluss">Zum Fit-Check ›</a>`;
   }
   app.innerHTML = kopfStation() + `<div class="karte" style="text-align:center;justify-items:center">
     <div style="font-size:56px;line-height:1">${geschafft ? '✓' : '…'}</div>
     <h2>${geschafft ? `Stufe „${lauf.stufe}“ geschafft!` : 'Noch nicht ganz geschafft'}</h2>
     <p class="muted">${geloest} von ${RUNDE} Aufgaben gelöst, davon ${anhieb} auf Anhieb. ${geschafft ? '' : `Für ein Häkchen brauchst du ${GESCHAFFT} gelöste Aufgaben.`}</p>
+    ${imPlan ? `<a class="btn gruen" href="#abschluss/plan">Weiter im Übungsplan ›</a>` : ''}
     <div class="knopfreihe" style="justify-content:center">
-      ${geschafft && naechste ? `<button class="btn primaer" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
+      ${geschafft && naechste ? `<button class="btn${hervor ? ' primaer' : ''}" type="button" id="rNaechste">Weiter mit „${naechste}“</button>` : ''}
       ${weiterLink}
-      <button class="btn${!geschafft ? ' primaer' : ''}" type="button" id="rNochmal">Noch eine Runde</button>
+      <button class="btn${!geschafft && !imPlan ? ' primaer' : ''}" type="button" id="rNochmal">Noch eine Runde</button>
       <a class="btn" href="#${lauf.kap}">Zur Übersicht</a>
     </div></div>`;
   if ($('rNaechste')) $('rNaechste').onclick = () => startStation(lauf.kap, lauf.station, naechste);
@@ -2712,7 +2935,7 @@ function zeichneSchritte() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.so].ok) { schrittGeloest(false); return; }
-      lauf.fehler++; b.classList.add('falsch'); b.disabled = true;
+      lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return;
       wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung();
     };
   });
@@ -2731,7 +2954,7 @@ function pruefeSchritt(v) {
   const ok = s.janein ? v === s.ans : gleich(v, s.ans);
   if (ok) { schrittGeloest(false); return; }
   if (!s.janein && v === null) { meldung('Gib eine Zahl ein.', ''); return; }
-  lauf.fehler++;
+  lauf.fehler++; if ($('sIn')) $('sIn').classList.add('falsch'); if (probeAus()) return;
   if ($('sIn')) $('sIn').classList.add('falsch');
   if (s.janein) { wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung(); return; }
   meldung('Das stimmt noch nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
@@ -2739,7 +2962,7 @@ function pruefeSchritt(v) {
 function schrittGeloest(mitLoesung) {
   const a = lauf.aufgabe;
   if (mitLoesung) meldung('Lösung für diesen Schritt eingesetzt.', ''); else meldung('', '');
-  lauf.schritt++; lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  lauf.schritt++; lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = lauf.probe ? 'Weiß ich nicht' : 'Tipp';
   if (lauf.schritt >= a.schritte.length) { zeichneSchritte(); abschliessen(); return; }
   zeichneSchritte();
 }
@@ -2829,7 +3052,15 @@ function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
   const m = h.match(/^(3\.\d)(?:\/(.+))?$/);
-  if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
+  const ab = h.match(/^abschluss(?:\/(.+))?$/);
+  if (ab) {
+    const r = ab[1];
+    if (r === 'check') startProbe();
+    else if (r === 'einschaetzung') zeigeEinschaetzung();
+    else if (r === 'plan') zeigePlan();
+    else if (r === 'ergebnis') zeigeAbschlussErgebnis();
+    else zeigeAbschluss();
+  } else if (!m || !KAPITEL[m[1]]) zeigeUebersicht();
   else {
     const kap = m[1], rest = m[2];
     if (!rest) zeigeKapitel(kap);
