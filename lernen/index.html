@@ -227,7 +227,7 @@ details.unterliste > .unter { margin-top:10px; }
 // Unterkapitel jeder Karte in ein Aufklapp-Feld packen („7 Unterkapitel“).
 document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
   var n = ul.querySelectorAll('li').length, d = document.createElement('details'), s = document.createElement('summary');
-  d.className = 'unterliste'; s.textContent = n + (n === 1 ? ' Teil' : ' Teile') + ' direkt öffnen';
+  d.className = 'unterliste'; s.textContent = n + (n === 1 ? ' Teil' : ' Teile');
   ul.parentNode.insertBefore(d, ul); d.appendChild(s); d.appendChild(ul);
 });
 </script>
