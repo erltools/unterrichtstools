@@ -234,6 +234,9 @@ table.kg td.luecke { color: var(--median); }
 .geo .duenn2 { stroke-width: 1.2; stroke-dasharray: 5 6; opacity: .7; }
 .geo .k-strahl { stroke: var(--fg); stroke-width: 2; opacity: .75; }
 .geo .k-neu { fill: none; stroke: var(--gelb); stroke-width: 3; }
+.geo .hoehe { stroke: var(--minmax); stroke-width: 3; }
+.geo .rw { fill: none; stroke: var(--fg); stroke-width: 2; }
+.geo .msenk { stroke: var(--median); stroke-width: 2.5; }
 .geo .griff { fill: var(--gelb); stroke: var(--bg); stroke-width: 3; }
 .konst svg { touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
 .konst-schritt { font-size: 20px; }
@@ -320,7 +323,8 @@ const bp = (P, w, r) => ({ x: P.x + r * Math.cos(w * RAD), y: P.y - r * Math.sin
 const n1 = (x) => Math.round(x * 10) / 10;
 const strecke = (P, Q, cls = 'linie') => `<line class="${cls}" x1="${n1(P.x)}" y1="${n1(P.y)}" x2="${n1(Q.x)}" y2="${n1(Q.y)}"/>`;
 const gerade = (P, w, cls = 'linie') => strecke(bp(P, w, -2000), bp(P, w, 2000), cls);
-const txt = (P, t, cls = '', size = 20) => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''} font-size="${size}">${t}</text>`;
+// <sub> ist in SVG nicht erlaubt (der Browser bricht sonst aus der Zeichnung aus), darum tspan
+const txt = (P, t, cls = '', size = 20) => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''} font-size="${size}">${String(t).replace(/<sub>(.*?)<\/sub>/g, `<tspan baseline-shift="sub" font-size="${Math.round(size * 0.7)}">$1</tspan>`)}</text>`;
 const punkt = (P) => `<circle class="punkt" cx="${n1(P.x)}" cy="${n1(P.y)}" r="4.5"/>`;
 // Winkelbogen von w1 nach w2 (gegen den Uhrzeigersinn). Rechter Winkel: Bogen mit Punkt.
 function keil(P, w1, w2, r, cls, extra = '') {
@@ -1534,7 +1538,30 @@ function labor(modus) {
     const w = { A: Math.round(roh.A), B: Math.round(roh.B) }; w.C = 180 - w.A - w.B; // gerundet, Summe bleibt 180°
     const farbe = { A: 'k-ges', B: 'k-hilf', C: 'k-stufen' };
     h += `<polygon class="flaeche" points="${['A', 'B', 'C'].map((k) => `${S[k].x},${S[k].y}`).join(' ')}"/>`;
-    ['A', 'B', 'C'].forEach((k) => { const [w1, w2] = innenWinkel(S[k], S[nb[k][0]], S[nb[k][1]]); h += keil(S[k], w1, w2, bogenR(roh[k]), modus === 'summe' ? farbe[k] : 'k-geg') + keilText(S[k], w1, w2, w[k] + '°', ''); });
+    const ohneKeil = modus === 'hoehen' || modus === 'umkreis';
+    let extraInfo = '';
+    if (ohneKeil) {
+      const I = (q) => q; const max = Math.max(roh.A, roh.B, roh.C);
+      const art = Math.abs(max - 90) < 0.5 ? 'rechtwinklig' : max > 90 ? 'stumpfwinklig' : 'spitzwinklig';
+      const SL = { A: S.A, B: S.B, C: S.C };
+      if (modus === 'hoehen') {
+        ['A', 'B', 'C'].forEach((k) => { h += hoeheSvg(SL, I, k, 'hoehe', hName(k)); });
+        // Schnittpunkt der Höhen (Höhenschnittpunkt H)
+        const d = (S.B.x - S.A.x) * (S.C.y - S.A.y) - (S.C.x - S.A.x) * (S.B.y - S.A.y);
+        if (Math.abs(d) > 1e-6) {
+          const a1 = S.C.x - S.B.x, b1 = S.C.y - S.B.y, c1 = a1 * S.A.x + b1 * S.A.y, a2 = S.A.x - S.C.x, b2 = S.A.y - S.C.y, c2 = a2 * S.B.x + b2 * S.B.y;
+          const det = a1 * b2 - a2 * b1; const Hp = { x: (c1 * b2 - c2 * b1) / det, y: (a1 * c2 - a2 * c1) / det };
+          if (Hp.x > -40 && Hp.x < LAB.W + 40 && Hp.y > -40 && Hp.y < LAB.H + 40) h += punkt(Hp);
+        }
+        extraInfo = `<div>Das Dreieck ist <b>${art}</b>. ${art === 'spitzwinklig' ? 'Alle drei Höhen liegen innen.' : art === 'rechtwinklig' ? 'Zwei Höhen sind gleichzeitig Seiten (die Katheten).' : 'Zwei Höhen liegen außerhalb, auf der Verlängerung der Seiten.'}</div>`;
+      } else {
+        const { U, r } = umkreis(SL);
+        h += msSvg(SL, I, 'A', 'B', U, LAB.cm) + msSvg(SL, I, 'B', 'C', U, LAB.cm) + msSvg(SL, I, 'C', 'A', U, LAB.cm);
+        h += `<circle class="k-kreis" cx="${n1(U.x)}" cy="${n1(U.y)}" r="${n1(r)}"/>` + punkt(U) + txt({ x: U.x + 16, y: U.y - 12 }, 'U', '', 19);
+        extraInfo = `<div>Das Dreieck ist <b>${art}</b>. ${art === 'spitzwinklig' ? 'U liegt innerhalb.' : art === 'rechtwinklig' ? 'U liegt in der Mitte der längsten Seite.' : 'U liegt außerhalb.'} Radius r = ${fmt(r1(r / LAB.cm))} cm</div>`;
+      }
+    }
+    if (!ohneKeil) ['A', 'B', 'C'].forEach((k) => { const [w1, w2] = innenWinkel(S[k], S[nb[k][0]], S[nb[k][1]]); h += keil(S[k], w1, w2, bogenR(roh[k]), modus === 'summe' ? farbe[k] : 'k-geg') + keilText(S[k], w1, w2, w[k] + '°', ''); });
     if (modus === 'summe' && labParallele) {
       const r = bRicht(S.A, S.B);
       h += gerade(S.C, r, 'duenn');
@@ -1559,7 +1586,7 @@ function labor(modus) {
     $('labSvg').innerHTML = h;
     $('labInfo').innerHTML = modus === 'summe'
       ? `<div><b class="c-ges">α = ${w.A}°</b> &nbsp; <b class="c-hilf">β = ${w.B}°</b> &nbsp; <b class="c-stufen">γ = ${w.C}°</b></div><div class="rechnung">α + β + γ = ${w.A}° + ${w.B}° + ${w.C}° = <b>180°</b></div>`
-      : `<div>α = ${w.A}°, β = ${w.B}°, γ = ${w.C}°</div>${seitenInfo}`;
+      : `<div>α = ${w.A}°, β = ${w.B}°, γ = ${w.C}°</div>${seitenInfo}${extraInfo}`;
   }
   wrap.innerHTML = `<svg id="labSvg" viewBox="0 0 ${LAB.W} ${LAB.H}" role="img" aria-label="Dreieck mit ziehbaren Ecken"></svg>`;
   const svg = $('labSvg');
@@ -1963,6 +1990,434 @@ function laborThales() {
   zeichne();
 }
 
+// ---------- Gemeinsame Helfer für 3.6 und 3.7 (Modell in cm, y nach oben) ----------
+const lerp = (P, Q, t) => ({ x: P.x + (Q.x - P.x) * t, y: P.y + (Q.y - P.y) * t });
+const projT = (P, Q, q) => { const dx = Q.x - P.x, dy = Q.y - P.y; return ((q.x - P.x) * dx + (q.y - P.y) * dy) / (dx * dx + dy * dy); };
+// Winkel zwischen zwei Richtungen (0 … 90°), z. B. zwischen Höhe und Seite
+const zwischenWinkel = (u, v) => { const c = Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1); return Math.acos(Math.min(1, c)) / RAD; };
+const SEITE_VON = { A: ['B', 'C'], B: ['C', 'A'], C: ['A', 'B'] };
+function cmPunkte(al, be, c, dreh = 0) { const m = dreieckModell(al, be, dreh); const P = {}; ['A', 'B', 'C'].forEach((k) => { P[k] = { x: m.P[k].x * c, y: m.P[k].y * c }; }); return P; }
+function winkelFuer(art) {
+  if (art === 'stumpf') { const ga = rnd(105, 130); const al = rnd(20, 180 - ga - 20); return [al, 180 - ga - al]; }
+  if (art === 'recht') { const al = rnd(30, 60); return [al, 90 - al]; } // rechter Winkel bei C
+  let al, be; do { al = rnd(45, 80); be = rnd(45, 80); } while (180 - al - be < 42 || 180 - al - be > 85); return [al, be];
+}
+const hName = (E) => `h<sub>${E.toLowerCase()}</sub>`;
+const mName = (P, Q) => `m<sub>${P}${Q}</sub>`;
+// Rechter-Winkel-Zeichen bei F (Bildschirm), Richtung u entlang der Seite, v zur Ecke
+function rwZeichen(F, U, V) {
+  const lu = abst(F, U) || 1, lv = abst(F, V) || 1; const s = 13;
+  const u = { x: (U.x - F.x) / lu * s, y: (U.y - F.y) / lu * s }, v = { x: (V.x - F.x) / lv * s, y: (V.y - F.y) / lv * s };
+  return `<path class="rw" d="M${n1(F.x + u.x)} ${n1(F.y + u.y)} L${n1(F.x + u.x + v.x)} ${n1(F.y + u.y + v.y)} L${n1(F.x + v.x)} ${n1(F.y + v.y)}"/>`;
+}
+// Namen außen an die Ecken schreiben
+function eckenText(P, T, namen) {
+  const ks = Object.keys(namen); const G = { x: ks.reduce((s, k) => s + P[k].x, 0) / ks.length, y: ks.reduce((s, k) => s + P[k].y, 0) / ks.length };
+  const g = T(G);
+  return ks.map((k) => { const S = T(P[k]); const d = abst(S, g) || 1; return txt({ x: S.x + (S.x - g.x) / d * 24, y: S.y + (S.y - g.y) / d * 24 }, namen[k], '', 21); }).join('');
+}
+const dreieckPoly = (P, T) => `<polygon class="flaeche" points="${['A', 'B', 'C'].map((k) => `${n1(T(P[k]).x)},${n1(T(P[k]).y)}`).join(' ')}"/>`;
+// Figur zeichnen: Modellpunkte → Bildschirm
+function figurSvg(fit, inhalt, o = {}) {
+  const W = GW, H = o.H || Math.round(GW * 0.66); const R = rahmen(fit, W, H, o.pad || 50);
+  let h = '';
+  if (o.raster) { const a = R.T({ x: 0, y: 0 }); const s = R.s; for (let x = a.x % s; x <= W; x += s) h += `<line class="gitter" x1="${n1(x)}" y1="0" x2="${n1(x)}" y2="${H}"/>`; for (let y = a.y % s; y <= H; y += s) h += `<line class="gitter" x1="0" y1="${n1(y)}" x2="${W}" y2="${n1(y)}"/>`; }
+  return svgHuelle(W, H, h + inhalt(R.T, R.s), { label: o.label || 'Zeichnung' });
+}
+// Höhe von Ecke V im Bild: gestrichelte Verlängerung, Linie, rechter Winkel, Name
+function hoeheSvg(P, T, V, cls = 'hoehe', name) {
+  const [p, q] = SEITE_VON[V]; const t = projT(P[p], P[q], P[V]); const F = lerp(P[p], P[q], t);
+  const Fs = T(F), Vs = T(P[V]); let h = '';
+  if (t < -1e-6) h += strecke(T(P[p]), Fs, 'duenn'); if (t > 1 + 1e-6) h += strecke(T(P[q]), Fs, 'duenn');
+  if (abst(F, P[V]) > 1e-6) { h += strecke(Vs, Fs, cls) + rwZeichen(Fs, T(t > 0.5 ? P[p] : P[q]), Vs); }
+  if (name) { const M = mitte(Vs, Fs); const d = abst(Vs, Fs) || 1; const nx = -(Fs.y - Vs.y) / d, ny = (Fs.x - Vs.x) / d; h += txt({ x: M.x + nx * 18, y: M.y + ny * 18 }, name, cls === 'hoehe' ? 't-hilf' : '', 19); }
+  return h;
+}
+
+// ---------- Ziehen und Tippen in Zeichnungen (Höhen, Mittelsenkrechte, Umkreis) ----------
+let zz = null;
+function initZiehen() {
+  const a = lauf.aufgabe; const z = a.z;
+  const W = GW, H = z.H || Math.round(GW * 0.72); const R = rahmen(z.fit, W, H, z.pad || 50);
+  const o = R.T({ x: 0, y: 0 });
+  zz = { W, H, T: R.T, K: R.s, I: (q) => ({ x: (q.x - o.x) / R.s, y: (o.y - q.y) / R.s }), st: {}, nr: 0, z, unten: false };
+  $('zGeo').innerHTML = `<svg id="zSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Zeichnung zum Ziehen"></svg>`;
+  const svg = $('zSvg');
+  const mp = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return zz.I(p.matrixTransform(svg.getScreenCTM().inverse())); };
+  svg.addEventListener('pointerdown', (e) => {
+    const s = z.schritte[zz.nr]; if (lauf.fertig || !s) return;
+    const q = mp(e);
+    if (s.tippen) { s.setze(zz.st, q, zz); zzZeichne(); if (s.pruefe(zz.st)) zzWeiter(); else { lauf.fehler++; meldung(s.falsch || 'Noch nicht. Tippe genauer.', 'err'); } return; }
+    zz.unten = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); s.setze(zz.st, q, zz); zzZeichne();
+  });
+  svg.addEventListener('pointermove', (e) => { if (!zz.unten) return; z.schritte[zz.nr].setze(zz.st, mp(e), zz); zzZeichne(); });
+  const los = () => { zz.unten = false; }; svg.addEventListener('pointerup', los); svg.addEventListener('pointercancel', los);
+  zzStart();
+}
+function zzStart() {
+  const s = zz.z.schritte[zz.nr];
+  lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = 'Tipp';
+  if (s.init) s.init(zz.st);
+  const mehr = zz.z.schritte.length > 1;
+  $('zInfo').innerHTML = `<div class="konst-schritt">${mehr ? `<b>Schritt ${zz.nr + 1}:</b> ` : ''}${s.text}<br><span class="muted klein">${s.tippen ? 'Tippe in die Zeichnung.' : 'Ziehe den gelben Punkt' + (s.regler ? ' oder nutze − und +.' : '.')}</span></div>`;
+  if (s.tippen) { $('zRegler').innerHTML = ''; $('pruefBtn').hidden = true; }
+  else {
+    $('zRegler').innerHTML = `<div class="regler">${s.regler ? '<button class="btn" type="button" id="zMinus" aria-label="kleiner">−</button>' : ''}<span id="zWert" class="kwert"></span>${s.regler ? '<button class="btn" type="button" id="zPlus" aria-label="größer">+</button>' : ''}</div>`;
+    if (s.regler) { $('zMinus').onclick = () => { s.regler(zz.st, -1); zzZeichne(); }; $('zPlus').onclick = () => { s.regler(zz.st, 1); zzZeichne(); }; }
+    $('pruefBtn').hidden = false;
+  }
+  zzZeichne();
+}
+function zzZeichne() {
+  const s = zz.z.schritte[zz.nr];
+  $('zSvg').innerHTML = (zz.z.raster ? rasterSvg() : '') + zz.z.zeichne(zz.st, zz.T, zz.K, s ? s.id : null);
+  if (s && !s.tippen && $('zWert')) $('zWert').innerHTML = s.anzeige ? s.anzeige(zz.st) : '';
+}
+function rasterSvg() { const a = zz.T({ x: 0, y: 0 }); const s = zz.K; let h = ''; for (let x = ((a.x % s) + s) % s; x <= zz.W; x += s) h += `<line class="gitter" x1="${n1(x)}" y1="0" x2="${n1(x)}" y2="${zz.H}"/>`; for (let y = ((a.y % s) + s) % s; y <= zz.H; y += s) h += `<line class="gitter" x1="0" y1="${n1(y)}" x2="${zz.W}" y2="${n1(y)}"/>`; return h; }
+function pruefeZiehen() {
+  if (lauf.fertig) return; const s = zz.z.schritte[zz.nr];
+  if (s.pruefe(zz.st)) { zzWeiter(); return; }
+  lauf.fehler++;
+  meldung((s.falsch && typeof s.falsch === 'function' ? s.falsch(zz.st) : null) || (lauf.fehler === 1 ? 'Das passt noch nicht. Schau genau auf die Anzeige.' : 'Noch nicht. Hol dir ruhig einen Tipp.'), 'err');
+}
+function zzWeiter() {
+  const s = zz.z.schritte[zz.nr]; if (s.fertig) s.fertig(zz.st);
+  if (!lauf.loesung) meldung('', '');
+  zz.nr++;
+  if (zz.nr >= zz.z.schritte.length) { zzZeichne(); $('zRegler').innerHTML = ''; $('zInfo').innerHTML = `<div class="konst-schritt"><b>Fertig.</b> ${zz.z.ende || ''}</div>`; if (lauf.loesung) abschliessen(); else aufgabeGeloest(); return; }
+  zzStart();
+}
+function zzAuto() { const s = zz.z.schritte[zz.nr]; s.loese(zz.st); meldung('Lösung für diesen Schritt eingesetzt.', ''); zzWeiter(); }
+
+// ---------- 3.6 Höhen ----------
+// Station 1: Höhen einzeichnen (Buch S. 82 Nr. 1, AH S. 34 Nr. 7). Der Fußpunkt wird auf der Seite verschoben, die Anzeige zeigt den Winkel.
+function hoehenSchritt(P, V) {
+  const [p, q] = SEITE_VON[V]; const tf = projT(P[p], P[q], P[V]); const L = abst(P[p], P[q]);
+  const winkel = (t) => { const F = lerp(P[p], P[q], t); return abst(F, P[V]) < 1e-9 ? 90 : zwischenWinkel({ x: P[V].x - F.x, y: P[V].y - F.y }, { x: P[q].x - P[p].x, y: P[q].y - P[p].y }); };
+  const fang = (st) => { if (Math.abs(winkel(st.t) - 90) < 1.3) st.t = tf; };
+  const aussen = tf < -0.01 || tf > 1.01, ecke = Math.abs(tf) < 0.01 || Math.abs(tf - 1) < 0.01;
+  return { id: V, text: `Zeichne die Höhe ${hName(V)}. Sie geht von ${V} aus und steht senkrecht auf der Seite ${p}${q}${aussen ? ' (oder ihrer Verlängerung)' : ''}.`,
+    init: (st) => { st.akt = V; st.t = Math.abs(tf - 0.2) > Math.abs(tf - 0.8) ? 0.2 : 0.8; },
+    setze: (st, z) => { st.t = Math.max(-1.2, Math.min(2.2, projT(P[p], P[q], z))); fang(st); },
+    regler: (st, d) => { st.t += d * 0.1 / L; fang(st); },
+    anzeige: (st) => `Winkel = ${Math.round(winkel(st.t))}°`,
+    pruefe: (st) => Math.abs(st.t - tf) < 1e-9, loese: (st) => { st.t = tf; },
+    fertig: (st) => { (st.done = st.done || []).push(V); st.akt = null; },
+    tipps: [`Die Höhe ${hName(V)} beginnt in ${V} und trifft senkrecht (90°) auf die Seite ${p}${q}.${aussen ? ' Hier liegt der Fußpunkt außerhalb: Verlängere die Seite.' : ecke ? ' Im rechtwinkligen Dreieck kann die Höhe auch eine Seite sein.' : ''}`, 'Schiebe den gelben Punkt, bis die Anzeige 90° zeigt.'],
+    zeichneAkt: (st, T) => { const F = lerp(P[p], P[q], st.t); const Fs = T(F); let h = ''; if (st.t < 0) h += strecke(T(P[p]), Fs, 'duenn'); if (st.t > 1) h += strecke(T(P[q]), Fs, 'duenn'); return h + strecke(T(P[V]), Fs, 'k-neu') + `<circle class="griff" cx="${n1(Fs.x)}" cy="${n1(Fs.y)}" r="11"/>`; } };
+}
+function neuHoeheZeichnen(stufe) {
+  const art = stufe === 'schwer' ? pick(['stumpf', 'stumpf', 'recht']) : 'spitz';
+  const [al, be] = winkelFuer(art); const P = cmPunkte(al, be, stufe === 'leicht' ? 7 : 6.5, stufe === 'leicht' ? 0 : rnd(-30, 30));
+  const ecken = stufe === 'leicht' ? ['C'] : stufe === 'mittel' ? shuffle(['A', 'B', 'C']) : art === 'recht' ? ['C', pick(['A', 'B'])] : shuffle(['A', 'B']);
+  const schritte = ecken.map((V) => hoehenSchritt(P, V));
+  const fit = [P.A, P.B, P.C]; ecken.forEach((V) => { const [p, q] = SEITE_VON[V]; fit.push(lerp(P[p], P[q], projT(P[p], P[q], P[V]))); });
+  return { typ: art + ecken.join(''), art: 'ziehen',
+    text: stufe === 'leicht' ? 'Zeichne die Höhe ein.' : stufe === 'mittel' ? 'Zeichne alle drei Höhen ein.' : art === 'recht' ? 'Das Dreieck ist rechtwinklig. Zeichne die Höhen ein.' : 'Das Dreieck ist stumpfwinklig. Zeichne die Höhen ein.',
+    z: { fit, schritte, ende: stufe === 'mittel' ? 'Die drei Höhen schneiden sich in einem Punkt.' : art === 'stumpf' ? 'Diese Höhen liegen außerhalb des Dreiecks.' : '',
+      zeichne: (st, T, K, id) => { let h = dreieckPoly(P, T); (st.done || []).forEach((V) => { h += hoeheSvg(P, T, V, 'hoehe', hName(V)); }); const s = schritte.find((x) => x.id === id); if (s && st.akt) h += s.zeichneAkt(st, T); return h + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }); } },
+    loesung: art === 'recht' ? 'Im rechtwinkligen Dreieck sind zwei Höhen gleichzeitig Seiten: Sie stehen senkrecht aufeinander.' : `Jede Höhe verbindet eine Ecke mit der gegenüberliegenden Seite und steht senkrecht auf ihr.${art === 'stumpf' ? ' Beim stumpfwinkligen Dreieck liegen zwei Höhen außerhalb, auf der Verlängerung der Seiten.' : ''}` };
+}
+// Station 2: Höhen benennen (Buch S. 81 Merke, AH S. 34 Nr. 7)
+const H_SATZ = [(h) => `Das ist die Höhe ${h}.`, (h) => `Die Höhe heißt ${h}.`, (h) => `Eingezeichnet ist ${h}.`];
+function neuHoeheBenennen(stufe) {
+  const art = stufe === 'leicht' ? 'spitz' : pick(['stumpf', 'stumpf', 'spitz']);
+  const [al, be] = winkelFuer(art); const P = cmPunkte(al, be, 6, stufe === 'leicht' ? 0 : rnd(-40, 40));
+  const satz = stufe === 'schwer' ? pick(NAMENSAETZE.slice(1)) : NAMENSAETZE[0]; const perm = stufe === 'schwer' ? pick(PERMS) : [0, 1, 2]; const N = namen(perm, satz);
+  const V = art === 'stumpf' && stufe !== 'leicht' ? pick(['A', 'B', 'A', 'B', 'C']) : pick(['A', 'B', 'C']);
+  const [p, q] = SEITE_VON[V]; const F = lerp(P[p], P[q], projT(P[p], P[q], P[V]));
+  const svg = figurSvg([P.A, P.B, P.C, F], (T) => dreieckPoly(P, T) + hoeheSvg(P, T, V, 'hoehe', '?') + eckenText(P, T, { A: N.e.A, B: N.e.B, C: N.e.C }), { H: 330 });
+  const f = pick(H_SATZ); const nm = (E) => `h<sub>${N.e[E].toLowerCase()}</sub>`;
+  return { typ: V + art, art: 'auswahl', text: pick(['Wie heißt die eingezeichnete Höhe?', 'Welche Höhe ist eingezeichnet?', 'Benenne die blaue Höhe.']), darst: `<div class="geo">${svg}</div>`,
+    optionen: optionen(f(nm(V)), ['A', 'B', 'C'].filter((x) => x !== V).map((x) => f(nm(x)))),
+    tipps: ['Die Höhe h<sub>a</sub> steht senkrecht auf der Seite a. Die Seite a liegt der Ecke A gegenüber.', `Die Höhe steht senkrecht auf der Seite ${N.e[p]}${N.e[q]}${art === 'stumpf' ? ' (oder ihrer Verlängerung)' : ''}. Wie heißt diese Seite?`],
+    loesung: `Die Höhe geht von ${N.e[V]} aus und steht senkrecht auf der Seite ${N.e[p]}${N.e[q]} = ${N.e[V].toLowerCase()}. Darum heißt sie ${nm(V)}.` };
+}
+// Station 3: Höhen messen (AH S. 32 Nr. 1 und 3, Buch S. 82 Nr. 4–6)
+function neuHoeheMessen(stufe) {
+  if (stufe === 'schwer') {
+    const gs = Math.random() < 0.5; let a, b, c;
+    for (;;) { c = rnd(8, 14) / 2; a = gs ? rnd(10, 16) / 2 : rnd(8, 16) / 2; b = gs ? a : rnd(8, 16) / 2; const t = dreieckVoll(a, b, c); if (gutesDreieck(t, 30)) break; }
+    const t = dreieckVoll(a, b, c); const F = Math.sqrt(Math.max(0, (a + b + c) * (-a + b + c) * (a - b + c) * (a + b - c))) / 4;
+    const k = pick(gs ? ['c', 'a'] : ['a', 'b', 'c']); const h = r1(2 * F / t[k]);
+    return { typ: 'heft' + k, art: 'felder', text: `Konstruiere im Heft das Dreieck mit a = ${cm(a)}, b = ${cm(b)} und c = ${cm(c)}${gs ? ' (gleichschenklig)' : ''}. Zeichne die Höhen ein und miss ${hName(k.toUpperCase())}.`,
+      felder: [{ label: `${hName(k.toUpperCase())} in cm`, ans: h, tol: 0.2 }],
+      tipps: ['Konstruiere nach SSS: erst c, dann Kreisbögen um A (Radius b) und um B (Radius a).', `${hName(k.toUpperCase())} steht senkrecht auf der Seite ${k}. Lege das Geodreieck mit der Mittellinie auf die Seite und schiebe es bis zur gegenüberliegenden Ecke.`],
+      loesung: `${hName(k.toUpperCase())} ≈ ${fmt(h)} cm (kleine Messfehler sind erlaubt)` };
+  }
+  // Im Koordinatensystem: Höhe senkrecht zu einer Gitterlinie, Länge durch Kästchenzählen
+  let A, B, C, V, frage;
+  if (stufe === 'leicht') { const y0 = rnd(1, 2), x1 = rnd(1, 2), x2 = x1 + rnd(5, 7); A = { x: x1, y: y0 }; B = { x: x2, y: y0 }; C = { x: rnd(x1 + 1, x2 - 1), y: y0 + rnd(3, 6) }; V = 'C'; }
+  else if (Math.random() < 0.5) { const y0 = rnd(1, 2), x1 = rnd(1, 2), x2 = x1 + rnd(3, 4); A = { x: x1, y: y0 }; B = { x: x2, y: y0 }; C = { x: x2 + rnd(2, 3), y: y0 + rnd(3, 5) }; V = 'C'; } // Höhe außerhalb
+  else { const x0 = rnd(6, 8), y1 = rnd(1, 2); B = { x: x0, y: y1 }; C = { x: x0, y: y1 + rnd(4, 6) }; A = { x: x0 - rnd(4, 6), y: rnd(y1, y1 + 3) }; V = 'A'; } // Seite a senkrecht
+  const P = { A, B, C }; const [p, q] = SEITE_VON[V]; const h = Math.round(abst(P[V], lerp(P[p], P[q], projT(P[p], P[q], P[V]))));
+  const fit = [{ x: 0, y: 0 }, { x: Math.max(A.x, B.x, C.x) + 1, y: Math.max(A.y, B.y, C.y) + 1 }];
+  const svg = figurSvg(fit, (T) => dreieckPoly(P, T) + ['A', 'B', 'C'].map((k) => punkt(T(P[k]))).join('') + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }), { raster: true, H: 360, pad: 20 });
+  return { typ: 'gitter' + V + stufe, art: 'felder', text: `Ein Kästchen ist 1 cm lang. ${pick(['Wie lang ist die Höhe', 'Bestimme die Länge der Höhe', 'Lies ab: Wie lang ist'])} ${hName(V)}?`, darst: `<div class="geo">${svg}</div>`,
+    felder: [{ label: `${hName(V)} in cm`, ans: h }],
+    tipps: [`${hName(V)} geht von ${V} aus und steht senkrecht auf der Seite ${p}${q}${stufe === 'mittel' && V === 'C' ? '. Die Seite musst du dafür verlängern' : ''}.`, `Die Seite ${p}${q} liegt auf einer Gitterlinie. Zähle die Kästchen von ${V} senkrecht bis zu dieser Linie.`],
+    loesung: `${hName(V)} = ${h} cm${stufe === 'mittel' && V === 'C' ? ' (die Höhe liegt außerhalb, auf der Verlängerung von AB)' : ''}` };
+}
+// Station 4: Höhen in Sachaufgaben (Buch S. 82 Nr. 7, S. 92 Nr. 35, AH S. 32 Nr. 2, AH S. 35 Nr. 11)
+function hoeheFall() {
+  const art = pick(['mast', 'kanal', 'turm', 'leuchtturm']);
+  if (art === 'mast') { const c = 5 * rnd(14, 19), al = rnd(60, 70), be = rnd(62, 72); return { art, zw: true, c, al, be, mst: 1000, text: `Ein Sendemast ist mit zwei Seilen gesichert. Die Seile sind unten ${c} m voneinander entfernt und bilden mit dem Boden Winkel von ${al}° und ${be}°. Wie hoch ist der Mast (bis zur Spitze)?`, was: 'die Strecke am Boden' }; }
+  if (art === 'kanal') { const c = 10 * rnd(5, 7), al = rnd(20, 30), be = rnd(28, 38); return { art, zw: true, c, al, be, mst: 500, text: `Am Ufer eines Kanals ist die Strecke AB = ${c} m abgemessen. Ein Punkt C am anderen Ufer wird von A unter ${al}° und von B unter ${be}° angepeilt. Wie breit ist der Kanal?`, was: 'die Strecke AB' }; }
+  if (art === 'turm') { const c = 10 * rnd(8, 12), al = rnd(55, 62), be = rnd(70, 76); return { art, zw: false, c, al, be, mst: 2000, text: `Von zwei Punkten, die ${c} m auseinanderliegen, sieht man die Spitze eines Turms unter ${al}° und unter ${be}°. Beide Punkte liegen auf derselben Seite des Turms. Wie hoch ist der Turm?`, was: 'die Strecke zwischen den Punkten' }; }
+  const c = 5 * rnd(4, 6), al = rnd(32, 38), be = rnd(48, 55); return { art, zw: false, c, al, be, mst: 1000, text: `Am Strand wird ein Leuchtturm von zwei Stellen A und B aus angepeilt. A und B liegen ${c} m auseinander, die Winkel sind ${al}° und ${be}°. Wie hoch ist der Turm?`, was: 'die Strecke AB' };
+}
+function neuHoeheSache(stufe) {
+  const f = hoeheFall(); const ct = (w) => 1 / Math.tan(w * RAD);
+  const h = f.zw ? f.c / (ct(f.al) + ct(f.be)) : f.c / (ct(f.al) - ct(f.be)); const z = f.c * 100 / f.mst; const zR = r1(h * 100 / f.mst);
+  const bild = f.zw ? dreieckSvg(dreieckModell(f.al, f.be), { H: 240, eckNamen: { A: 'A', B: 'B', C: 'C' }, winkel: { A: { t: f.al + '°' }, B: { t: f.be + '°' } }, seiten: { c: { t: f.c + ' m' } }, extra: (B, S) => { const F = { x: S.C.x, y: S.A.y }; return strecke(S.C, F, 'hoehe') + rwZeichen(F, S.B, S.C) + txt({ x: F.x + 16, y: (F.y + S.C.y) / 2 }, 'h', 't-hilf', 19); } })
+    : (() => { const P = { A: { x: 0, y: 0 }, B: { x: 1, y: 0 } }; const hh = 1 / (ct(f.al) - ct(f.be)); const C = { x: hh * ct(f.al), y: hh }; const F = { x: C.x, y: 0 };
+      return figurSvg([P.A, C, F], (T) => `<polygon class="flaeche" points="${[P.A, P.B, C].map((p) => `${n1(T(p).x)},${n1(T(p).y)}`).join(' ')}"/>` + strecke(T(P.B), T(F), 'duenn') + strecke(T(C), T(F), 'hoehe') + rwZeichen(T(F), T(P.B), T(C)) + winkelMarke(T(P.A), 0, bRicht(T(P.A), T(C)), { t: f.al + '°' }) + winkelMarke(T(P.B), 0, bRicht(T(P.B), T(C)), { t: f.be + '°', r: 30 }) + txt({ x: (T(P.A).x + T(P.B).x) / 2, y: T(P.A).y + 22 }, f.c + ' m', '', 18) + txt({ x: T(F).x + 16, y: (T(F).y + T(C).y) / 2 }, 'h', 't-hilf', 19), { H: 240, pad: 34 }); })();
+  const darst = `<div class="geo" style="max-width:420px">${bild}</div>`; const mt = `1 : ${f.mst}`;
+  if (stufe === 'leicht') return { typ: f.art, art: 'felder', text: `${f.text} Für eine Zeichnung im Maßstab ${mt} musst du umrechnen.`, darst,
+    felder: [{ label: `${gross(f.was)} in der Zeichnung (cm)`, ans: z }, { label: `In der Zeichnung ist h = ${fmt(zR)} cm. In Wirklichkeit (m):`, ans: r1(zR * f.mst / 100) }],
+    tipps: [mstRegel(f.mst), `${f.c} m = ${f.c * 100} cm, geteilt durch ${f.mst}. Zurück: ${fmt(zR)} · ${f.mst} cm.`],
+    loesung: `${f.c} m = ${f.c * 100} cm, ${f.c * 100} cm : ${f.mst} = ${fmt(z)} cm<br>${fmt(zR)} cm · ${f.mst} = ${fmt(zR * f.mst)} cm = ${fmt(r1(zR * f.mst / 100))} m` };
+  if (stufe === 'mittel') return { typ: f.art, art: 'schritte', text: f.text + ` Zeichne im Maßstab ${mt}.`, darst, schritte: [
+    { frage: `${gross(f.was)} in der Zeichnung in cm:`, ans: z, tipps: [mstRegel(f.mst), `${f.c} m = ${f.c * 100} cm, dann : ${f.mst}`], fertig: `${gross(f.was)}: ${f.c} m → <b>${fmt(z)} cm</b>` },
+    f.zw ? { frage: 'Die gesuchte Höhe h steht senkrecht auf der Seite AB. Welche Höhe des Dreiecks ABC ist das?', optionen: optionen('h<sub>c</sub>', ['h<sub>a</sub>', 'h<sub>b</sub>']), tipps: ['h<sub>c</sub> steht senkrecht auf der Seite c = AB.', 'Die Höhe geht von C aus.'], fertig: 'Gesucht ist die Höhe <b>h<sub>c</sub></b>.' }
+      : { frage: `Im Dreieck ABC ist der Winkel bei B (innen) so groß:`, ans: 180 - f.be, tipps: [`Der Winkel ${f.be}° liegt außen. Innen liegt sein Nebenwinkel.`, `180° − ${f.be}°`], fertig: `Winkel bei B: 180° − ${f.be}° = <b>${180 - f.be}°</b>. Konstruiere nach WSW.` },
+    { frage: `In der Zeichnung misst man h = ${fmt(zR)} cm. In Wirklichkeit sind das (m):`, ans: r1(zR * f.mst / 100), tipps: ['Rechne zurück: mal ' + f.mst + '.', `${fmt(zR)} cm · ${f.mst} = ${fmt(zR * f.mst)} cm`], fertig: `h ≈ <b>${fmt(r1(zR * f.mst / 100))} m</b>` }
+  ] };
+  const ans = f.mst >= 1000 ? Math.round(h) : r1(h);
+  return { typ: f.art, art: 'felder', text: f.text + ` Konstruiere im Heft im Maßstab ${mt}, miss die Höhe und rechne zurück.`, darst,
+    felder: [{ label: 'Höhe in m', ans, tol: 0.25 * f.mst / 100 }],
+    tipps: [`${mstRegel(f.mst)} ${f.c} m sind also ${fmt(z)} cm.`, f.zw ? 'Konstruiere nach WSW: Strecke, dann die beiden Winkel. Zeichne die Höhe von C auf AB und miss sie.' : `Der Winkel bei B im Dreieck ist 180° − ${f.be}° = ${180 - f.be}°. Konstruiere nach WSW und zeichne die Höhe auf der Verlängerung von AB.`],
+    loesung: `${f.c} m → ${fmt(z)} cm. Gemessen h ≈ ${fmt(zR)} cm → ${fmt(zR)} cm · ${f.mst} ≈ <b>${fmt(ans)} m</b> (kleine Messfehler sind erlaubt)` };
+}
+const STATIONEN_36 = [
+  { id: 's1', titel: 'Höhen einzeichnen', text: 'Die Höhe mit dem Geodreieck senkrecht auf die Seite setzen.', neu: neuHoeheZeichnen },
+  { id: 's2', titel: 'Höhen benennen', text: 'h<sub>a</sub>, h<sub>b</sub> oder h<sub>c</sub>?', neu: neuHoeheBenennen },
+  { id: 's3', titel: 'Höhen messen', text: 'Im Koordinatensystem ablesen, schwer im Heft konstruieren.', neu: neuHoeheMessen },
+  { id: 's4', titel: 'Sachaufgaben mit Höhen', text: 'Sendemast, Kanal und Türme im Maßstab.', neu: neuHoeheSache }
+];
+
+// ---------- 3.7 Mittelsenkrechte und Umkreis ----------
+function strecke37(stufe) { // Strecke AB im Modell
+  const L = stufe === 'leicht' ? rnd(5, 9) : rnd(25, 45) / 5; const w = stufe === 'leicht' ? 0 : pick([-1, 1]) * rnd(15, 55);
+  return { L, A: { x: 0, y: 0 }, B: { x: L * Math.cos(w * RAD), y: L * Math.sin(w * RAD) }, w };
+}
+const lang = (M, w, s, T) => strecke(T({ x: M.x - s * Math.cos(w * RAD), y: M.y - s * Math.sin(w * RAD) }), T({ x: M.x + s * Math.cos(w * RAD), y: M.y + s * Math.sin(w * RAD) }), 'msenk');
+// Station 1: Mittelsenkrechte zeichnen (Buch S. 83 Beispiele a und b, S. 84 Nr. 1)
+function neuMittelsenkrechte(stufe) {
+  const S = strecke37(stufe); const { A, B, L } = S; const M = lerp(A, B, 0.5); const nw = S.w + 90;
+  const fit = [A, B, { x: M.x + 2.6 * Math.cos(nw * RAD), y: M.y + 2.6 * Math.sin(nw * RAD) }, { x: M.x - 2.6 * Math.cos(nw * RAD), y: M.y - 2.6 * Math.sin(nw * RAD) }];
+  const basis = (T) => strecke(T(A), T(B), 'linie') + punkt(T(A)) + punkt(T(B)) + txt({ x: T(A).x - 18, y: T(A).y + 4 }, 'A', '', 21) + txt({ x: T(B).x + 18, y: T(B).y + 4 }, 'B', '', 21);
+  const fertigM = (st, T) => (st.mDa ? lang(M, nw, 3.2, T) + rwZeichen(T(M), T(B), T({ x: M.x + Math.cos(nw * RAD), y: M.y + Math.sin(nw * RAD) })) + txt(T({ x: M.x + 2.9 * Math.cos(nw * RAD) + 0.5, y: M.y + 2.9 * Math.sin(nw * RAD) }), 'm<tspan baseline-shift="sub" font-size="14">AB</tspan>', 't-ges', 19) : '');
+  if (stufe !== 'schwer') {
+    const schritte = [
+      { id: 'M', text: stufe === 'leicht' ? 'Markiere den Mittelpunkt M von AB.' : `AB ist ${cm(L)} lang. Markiere den Mittelpunkt M.`,
+        init: (st) => { st.t = 0.25; },
+        setze: (st, q) => { st.t = Math.max(0.02, Math.min(0.98, Math.round(projT(A, B, q) * L * 10) / (L * 10))); },
+        regler: (st, d) => { st.t = Math.max(0.02, Math.min(0.98, Math.round((st.t * L + d * 0.1) * 10) / (L * 10))); },
+        anzeige: (st) => stufe === 'leicht' ? `AM = ${fmt(r1(st.t * L))} cm, MB = ${fmt(r1(L - st.t * L))} cm` : `AM = ${fmt(r1(st.t * L))} cm`,
+        pruefe: (st) => Math.abs(st.t - 0.5) < 1e-9, loese: (st) => { st.t = 0.5; }, fertig: (st) => { st.MDa = true; },
+        tipps: ['M liegt genau in der Mitte: AM und MB sind gleich lang.', `AM = ${cm(L)} : 2 = ${cm(L / 2)}`] },
+      { id: 'S', text: 'Zeichne die Senkrechte zu AB durch M.',
+        init: (st) => { st.w = nw - 35; },
+        setze: (st, q) => { if (abst(q, M) < 0.2) return; let w = Math.atan2(q.y - M.y, q.x - M.x) / RAD; if (zwischenWinkel({ x: Math.cos(w * RAD), y: Math.sin(w * RAD) }, { x: B.x - A.x, y: B.y - A.y }) > 88.7) w = nw; st.w = w; },
+        regler: (st, d) => { st.w += d; if (Math.abs(((st.w - nw) % 180 + 180) % 180) < 0.5) st.w = nw; },
+        anzeige: (st) => `Winkel = ${Math.round(zwischenWinkel({ x: Math.cos(st.w * RAD), y: Math.sin(st.w * RAD) }, { x: B.x - A.x, y: B.y - A.y }))}°`,
+        pruefe: (st) => Math.abs(zwischenWinkel({ x: Math.cos(st.w * RAD), y: Math.sin(st.w * RAD) }, { x: B.x - A.x, y: B.y - A.y }) - 90) < 1e-6, loese: (st) => { st.w = nw; }, fertig: (st) => { st.mDa = true; },
+        tipps: ['Lege das Geodreieck mit der Mittellinie auf AB, der Nullpunkt liegt auf M.', 'Drehe, bis die Anzeige 90° zeigt.'] }
+    ];
+    return { typ: 'geo' + stufe, art: 'ziehen', text: 'Zeichne die Mittelsenkrechte der Strecke AB mit dem Geodreieck.',
+      z: { fit, schritte, ende: 'Das ist die Mittelsenkrechte m<sub>AB</sub>.', zeichne: (st, T, K, id) => {
+        let h = basis(T);
+        if (id === 'M') { const P = lerp(A, B, st.t); h += `<circle class="griff" cx="${n1(T(P).x)}" cy="${n1(T(P).y)}" r="11"/>`; }
+        if (st.MDa) h += punkt(T(M)) + txt({ x: T(M).x - 14, y: T(M).y + 22 }, 'M', '', 19);
+        if (id === 'S') { h += lang(M, st.w, 3.2, T).replace('msenk', 'k-neu'); const H = T({ x: M.x + 2.4 * Math.cos(st.w * RAD), y: M.y + 2.4 * Math.sin(st.w * RAD) }); h += `<circle class="griff" cx="${n1(H.x)}" cy="${n1(H.y)}" r="11"/>`; }
+        return h + fertigM(st, T); } },
+      loesung: 'Die Mittelsenkrechte geht durch den Mittelpunkt M von AB und steht senkrecht auf AB.' };
+  }
+  // schwer: mit Zirkel und Lineal (Buch S. 83 Beispiel b)
+  const d = (r) => Math.sqrt(Math.max(0, r * r - (L / 2) ** 2));
+  const Sp = (r) => ({ x: M.x + d(r) * Math.cos(nw * RAD), y: M.y + d(r) * Math.sin(nw * RAD) }), Tp = (r) => ({ x: M.x - d(r) * Math.cos(nw * RAD), y: M.y - d(r) * Math.sin(nw * RAD) });
+  const kreis = (Z, r, T, K, cls) => `<circle class="${cls}" cx="${n1(T(Z).x)}" cy="${n1(T(Z).y)}" r="${n1(r * K)}"/>`;
+  const schritte = [
+    { id: 'kA', text: 'Zeichne einen Kreisbogen um A. Der Radius muss größer sein als die halbe Strecke.', init: (st) => { st.r = 1; },
+      setze: (st, q) => { st.r = Math.max(0.3, Math.round(abst(q, A) * 10) / 10); }, regler: (st, dd) => { st.r = Math.max(0.3, r1(st.r + dd * 0.1)); },
+      anzeige: (st) => `r = ${fmt(st.r)} cm`, pruefe: (st) => st.r > L / 2 + 0.25 && st.r < L * 1.1, falsch: (st) => (st.r <= L / 2 + 0.25 ? 'Der Radius ist zu klein: Die Bögen müssen sich später schneiden. Nimm mehr als die halbe Strecke.' : 'Der Radius ist zu groß für das Blatt. Nimm etwas weniger.'),
+      loese: (st) => { st.r = r1(L * 0.7); }, fertig: (st) => { st.rA = st.r; }, tipps: [`AB ist ${cm(L)} lang. Der Radius muss mehr als ${cm(L / 2)} sein.`, `Zum Beispiel r = ${cm(r1(L * 0.7))}.`] },
+    { id: 'kB', text: 'Zeichne mit dem gleichen Radius einen Kreisbogen um B.', init: (st) => { st.r = 1; },
+      setze: (st, q) => { st.r = Math.max(0.3, Math.round(abst(q, B) * 10) / 10); }, regler: (st, dd) => { st.r = Math.max(0.3, r1(st.r + dd * 0.1)); },
+      anzeige: (st) => `r = ${fmt(st.r)} cm`, pruefe: (st) => Math.abs(st.r - st.rA) < 1e-9, loese: (st) => { st.r = st.rA; }, fertig: (st) => { st.rB = st.r; }, tipps: ['Die Zirkelöffnung bleibt gleich.', `r = ${cm(1)}`.replace(cm(1), 'wie beim ersten Bogen')] },
+    { id: 'S', tippen: true, text: 'Tippe auf einen Schnittpunkt der beiden Bögen.', setze: (st, q) => { st.q = q; }, pruefe: (st) => Math.min(abst(st.q, Sp(st.rA)), abst(st.q, Tp(st.rA))) < Math.max(0.45, 24 / zz.K), loese: (st) => { st.q = Sp(st.rA); }, falsch: 'Das ist kein Schnittpunkt. Tippe dorthin, wo sich die Bögen kreuzen.', tipps: ['Die beiden Bögen schneiden sich oberhalb und unterhalb von AB.', 'Tippe auf einen der beiden Kreuzungspunkte.'] }
+  ];
+  schritte[1].tipps = ['Die Zirkelöffnung bleibt gleich wie beim Bogen um A.', 'Stelle den gleichen Radius ein wie eben.'];
+  return { typ: 'zirkel', art: 'ziehen', text: 'Konstruiere die Mittelsenkrechte der Strecke AB mit Zirkel und Lineal.',
+    z: { fit, schritte, ende: 'Durch die beiden Schnittpunkte S und T geht die Mittelsenkrechte m<sub>AB</sub>.', zeichne: (st, T, K, id) => {
+      let h = basis(T);
+      if (st.rA) h += kreis(A, st.rA, T, K, 'k-kreis');
+      if (st.rB) h += kreis(B, st.rB, T, K, 'k-kreis');
+      if (id === 'kA' || id === 'kB') { const Z = id === 'kA' ? A : B; h += kreis(Z, st.r, T, K, 'k-neu'); const H = T({ x: Z.x + st.r * Math.cos((nw + 30) * RAD), y: Z.y + st.r * Math.sin((nw + 30) * RAD) }); h += strecke(T(Z), H, 'k-neu duenn2') + `<circle class="griff" cx="${n1(H.x)}" cy="${n1(H.y)}" r="11"/>`; }
+      if (!id) { const s1 = Sp(st.rA), t1 = Tp(st.rA); h += strecke(T(s1), T(t1), 'msenk') + punkt(T(s1)) + punkt(T(t1)) + txt({ x: T(s1).x + 16, y: T(s1).y - 10 }, 'S', '', 19) + txt({ x: T(t1).x + 16, y: T(t1).y + 14 }, 'T', '', 19); }
+      return h; } },
+    loesung: '1. Kreisbogen um A mit r größer als die halbe Strecke<br>2. Kreisbogen um B mit dem gleichen r<br>3. Die Gerade durch die beiden Schnittpunkte ist die Mittelsenkrechte.' };
+}
+// Station 2: Gleich weit entfernt (Buch S. 83 Merke, AH S. 33 Nr. 2)
+function neuGleichWeit(stufe) {
+  if (stufe === 'leicht') {
+    const L = rnd(5, 8), y = rnd(15, 40) / 10; const PA = r1(Math.hypot(L / 2, y)); const A = { x: 0, y: 0 }, B = { x: L, y: 0 }, P = { x: L / 2, y };
+    const svg = figurSvg([A, B, { x: L / 2, y: y + 1 }, { x: L / 2, y: -1 }], (T) => strecke(T(A), T(B)) + strecke(T({ x: L / 2, y: -1.2 }), T({ x: L / 2, y: y + 1.2 }), 'msenk') + strecke(T(P), T(A), 'duenn') + strecke(T(P), T(B), 'duenn') + punkt(T(A)) + punkt(T(B)) + punkt(T(P)) + txt({ x: T(A).x - 18, y: T(A).y }, 'A', '', 21) + txt({ x: T(B).x + 18, y: T(B).y }, 'B', '', 21) + txt({ x: T(P).x + 18, y: T(P).y - 10 }, 'P', '', 21) + txt(mitte(T(P), T(A)), fmt(PA) + ' cm', 't-klein', 17) + txt({ x: T({ x: L / 2, y: y + 1 }).x + 34, y: T({ x: L / 2, y: y + 1 }).y }, 'm<tspan baseline-shift="sub" font-size="14">AB</tspan>', 't-ges', 19), { H: 300 });
+    return { typ: 'pb', art: 'felder', text: 'P liegt auf der Mittelsenkrechten von AB. Wie weit ist P von B entfernt?', darst: `<div class="geo">${svg}</div>`, felder: [{ label: 'PB in cm', ans: PA }],
+      tipps: ['Jeder Punkt auf der Mittelsenkrechten ist von A und B gleich weit entfernt.', `PB = PA`], loesung: `PB = PA = ${cm(PA)}, weil P auf der Mittelsenkrechten liegt.` };
+  }
+  if (stufe === 'mittel') {
+    const ns = ['P', 'Q', 'R']; const r = rnd(0, 2);
+    const werte = ns.map((_, i) => { const a = rnd(25, 60) / 10; if (i === r) return [a, a]; const dd = pick([-1, 1]) * rnd(2, 8) / 10; return [a, r1(a + dd)]; });
+    const tab = `<div class="tabwrap"><table class="kg"><thead><tr><th>Punkt</th><th>Abstand zu A</th><th>Abstand zu B</th></tr></thead><tbody>${ns.map((n, i) => `<tr><th>${n}</th><td>${cm(werte[i][0])}</td><td>${cm(werte[i][1])}</td></tr>`).join('')}</tbody></table></div>`;
+    const f = pick([(n) => `${n} liegt auf m<sub>AB</sub>.`, (n) => `Der Punkt ${n}.`, (n) => `Nur ${n}.`]);
+    return { typ: 'tab', art: 'auswahl', text: pick(['Welcher Punkt liegt auf der Mittelsenkrechten von AB?', 'Einer der Punkte liegt auf m<sub>AB</sub>. Welcher?']), darst: tab,
+      optionen: ns.map((n, i) => ({ html: f(n), ok: i === r })), tipps: ['Auf der Mittelsenkrechten ist jeder Punkt von A und B gleich weit entfernt.', 'Suche die Zeile mit zwei gleichen Abständen.'], loesung: `${ns[r]} ist von A und B gleich weit entfernt (${cm(werte[r][0])}).` };
+  }
+  // schwer: im Koordinatensystem (AH S. 33 Nr. 2)
+  for (;;) {
+    const A = { x: rnd(0, 3), y: rnd(1, 4) }; const B = { x: A.x + pick([2, 4, 6]) * pick([1, 1, 0]), y: A.y + pick([-4, -2, 2, 4]) * pick([1, 0]) };
+    if (A.x === B.x && A.y === B.y) continue;
+    const M = mitte(A, B); const n = { x: -(B.y - A.y) / 2, y: (B.x - A.x) / 2 }; const g = Math.abs(n.x) > 0 && Math.abs(n.y) > 0 ? 1 / Math.min(Math.abs(n.x), Math.abs(n.y)) : 1 / Math.max(Math.abs(n.x), Math.abs(n.y));
+    const k = pick([1, 2, 3]) * pick([1, -1]); const P = { x: M.x + n.x * g * k, y: M.y + n.y * g * k };
+    if (!Number.isInteger(P.x) || !Number.isInteger(P.y) || P.x < 0 || P.y < 0 || P.x > 10 || P.y > 8) continue;
+    const falsch = shuffle([{ x: P.x + 1, y: P.y }, { x: P.x, y: P.y + 1 }, { x: P.x - 1, y: P.y }, { x: P.x + 1, y: P.y + 1 }]).filter((Q) => Math.abs(abst(Q, A) - abst(Q, B)) > 0.05 && Q.x >= 0 && Q.y >= 0).slice(0, 2);
+    if (falsch.length < 2) continue;
+    const k2 = (Q) => `(${fmt(Q.x)} | ${fmt(Q.y)})`;
+    return { typ: 'koord', art: 'auswahl', text: `Gegeben sind A${k2(A)} und B${k2(B)}. Welcher Punkt liegt auf der Mittelsenkrechten von AB? Zeichne ins Heft, wenn du willst.`,
+      optionen: optionen(`P${k2(P)}`, falsch.map((Q) => `P${k2(Q)}`)),
+      tipps: [`Der Mittelpunkt von AB ist M${k2(M)}. Die Mittelsenkrechte geht durch M und steht senkrecht auf AB.`, 'Ein Punkt auf der Mittelsenkrechten ist von A und B gleich weit entfernt. Zähle die Kästchen oder zeichne.'],
+      loesung: `P${k2(P)} liegt auf der Mittelsenkrechten: Sie geht durch M${k2(M)} und steht senkrecht auf AB.` };
+  }
+}
+// Umkreismittelpunkt
+function umkreis(P) {
+  const { A, B, C } = P; const d = 2 * (A.x * (B.y - C.y) + B.x * (C.y - A.y) + C.x * (A.y - B.y));
+  const s = (p) => p.x * p.x + p.y * p.y;
+  const U = { x: (s(A) * (B.y - C.y) + s(B) * (C.y - A.y) + s(C) * (A.y - B.y)) / d, y: (s(A) * (C.x - B.x) + s(B) * (A.x - C.x) + s(C) * (B.x - A.x)) / d };
+  return { U, r: abst(U, A) };
+}
+function msSvg(P, T, Q, R, U, e = 1) { const M = mitte(P[Q], P[R]); const w = Math.atan2(P[R].y - P[Q].y, P[R].x - P[Q].x) / RAD + 90; const s = Math.max(abst(M, U) + 1.5 * e, 2.5 * e); return lang(M, w, s, T) + rwZeichen(T(M), T(P[R]), T({ x: M.x + Math.cos(w * RAD), y: M.y + Math.sin(w * RAD) })); }
+// Station 3: Umkreis (Buch S. 83 Merke, S. 84 Nr. 2–4, AH S. 33 Nr. 2)
+function neuUmkreis(stufe) {
+  const [al, be] = winkelFuer(pick(['spitz', 'spitz', 'stumpf'])); const P = cmPunkte(al, be, 6, rnd(-20, 20)); const { U, r } = umkreis(P);
+  if (stufe === 'schwer') {
+    let a, b, c; for (;;) { a = rnd(8, 14) / 2; b = rnd(8, 14) / 2; c = rnd(10, 16) / 2; if (gutesDreieck(dreieckVoll(a, b, c), 30)) break; }
+    const F = Math.sqrt((a + b + c) * (-a + b + c) * (a - b + c) * (a + b - c)) / 4; const rr = r1(a * b * c / (4 * F));
+    return { typ: 'heft', art: 'felder', text: `Konstruiere im Heft das Dreieck mit a = ${cm(a)}, b = ${cm(b)} und c = ${cm(c)}. Konstruiere die Mittelsenkrechten und den Umkreis. Miss seinen Radius.`,
+      felder: [{ label: 'Radius r in cm', ans: rr, tol: 0.2 }], tipps: ['Konstruiere das Dreieck nach SSS. Dann zwei Mittelsenkrechten mit Zirkel und Lineal.', 'Der Schnittpunkt U der Mittelsenkrechten ist der Mittelpunkt des Umkreises. Der Radius ist UA.'],
+      loesung: `r = UA = UB = UC ≈ ${cm(rr)} (kleine Messfehler sind erlaubt)` };
+  }
+  const fit = [P.A, P.B, P.C, { x: U.x - r, y: U.y - r }, { x: U.x + r, y: U.y + r }];
+  const kreisU = (T, K) => `<circle class="k-kreis" cx="${n1(T(U).x)}" cy="${n1(T(U).y)}" r="${n1(r * K)}"/>` + punkt(T(U)) + txt({ x: T(U).x + 16, y: T(U).y - 12 }, 'U', '', 19);
+  const schritt = stufe === 'leicht'
+    ? { id: 'U', tippen: true, text: 'Die drei Mittelsenkrechten sind eingezeichnet. Tippe auf den Mittelpunkt des Umkreises.', setze: (st, q) => { st.q = q; }, pruefe: (st) => abst(st.q, U) < Math.max(0.45, 24 / zz.K), loese: (st) => { st.q = U; }, falsch: 'Das ist noch nicht der Mittelpunkt. Wo schneiden sich die Mittelsenkrechten?', fertig: (st) => { st.fertig = true; },
+      tipps: ['Der Mittelpunkt des Umkreises ist der Schnittpunkt der Mittelsenkrechten.', 'Tippe dorthin, wo sich die drei roten Linien treffen.'] }
+    : { id: 'U', text: 'Ziehe den Punkt U so, dass er von A, B und C gleich weit entfernt ist.', init: (st) => { st.U = { x: (P.A.x + P.B.x) / 2, y: Math.min(P.A.y, P.B.y) - 0.6 }; },
+      setze: (st, q) => { st.U = abst(q, U) < 0.25 ? U : { x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }; },
+      anzeige: (st) => `UA = ${fmt(r1(abst(st.U, P.A)))} cm, UB = ${fmt(r1(abst(st.U, P.B)))} cm, UC = ${fmt(r1(abst(st.U, P.C)))} cm`,
+      pruefe: (st) => st.U === U, loese: (st) => { st.U = U; }, fertig: (st) => { st.fertig = true; },
+      tipps: ['U liegt auf allen drei Mittelsenkrechten. Dann sind UA, UB und UC gleich lang.', 'Schiebe U, bis alle drei Abstände gleich sind.'] };
+  return { typ: 'u' + stufe + (al + be > 90 ? 's' : 't'), art: 'ziehen', text: stufe === 'leicht' ? 'Finde den Mittelpunkt des Umkreises.' : 'Finde den Mittelpunkt des Umkreises ohne Mittelsenkrechten. Die Anzeige hilft dir.',
+    z: { fit, H: Math.round(GW * 0.8), schritte: [schritt], ende: 'Der Umkreis geht durch alle drei Ecken.', zeichne: (st, T, K) => {
+      let h = dreieckPoly(P, T);
+      if (stufe === 'leicht' || st.fertig) h += msSvg(P, T, 'A', 'B', U) + msSvg(P, T, 'B', 'C', U) + msSvg(P, T, 'C', 'A', U);
+      if (st.fertig) h += kreisU(T, K);
+      else if (stufe === 'mittel') { const Us = T(st.U); ['A', 'B', 'C'].forEach((k) => { h += strecke(Us, T(P[k]), 'duenn'); }); h += `<circle class="griff" cx="${n1(Us.x)}" cy="${n1(Us.y)}" r="11"/>` + txt({ x: Us.x + 18, y: Us.y - 14 }, 'U', '', 19); }
+      return h + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }); } },
+    loesung: 'Die Mittelsenkrechten schneiden sich im Punkt U. U ist von A, B und C gleich weit entfernt. Darum ist U der Mittelpunkt des Umkreises.' };
+}
+// Station 4: Umkreis in Sachaufgaben (Buch S. 84 Nr. 5, S. 93 Nr. 42 und 43)
+const LAGE_SATZ = { innen: ['U liegt innerhalb des Dreiecks.', 'Der Mittelpunkt liegt im Inneren.'], seite: ['U liegt genau auf einer Seite.', 'Der Mittelpunkt liegt auf der längsten Seite.'], aussen: ['U liegt außerhalb des Dreiecks.', 'Der Mittelpunkt liegt draußen.'] };
+function neuUmkreisSache(stufe) {
+  if (stufe === 'leicht') { // Wo liegt der Umkreismittelpunkt? (Buch S. 93 Nr. 43)
+    const art = pick(['spitz', 'recht', 'stumpf']); const [al, be] = winkelFuer(art); const P = cmPunkte(al, be, 6, rnd(-20, 20)); const { U, r } = umkreis(P);
+    const svg = figurSvg([P.A, P.B, P.C, { x: U.x - r, y: U.y - r }, { x: U.x + r, y: U.y + r }], (T, K) => dreieckPoly(P, T) + msSvg(P, T, 'A', 'B', U) + msSvg(P, T, 'B', 'C', U) + msSvg(P, T, 'C', 'A', U) + `<circle class="k-kreis" cx="${n1(T(U).x)}" cy="${n1(T(U).y)}" r="${n1(r * K)}"/>` + punkt(T(U)) + txt({ x: T(U).x + 16, y: T(U).y - 12 }, 'U', '', 19) + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }), { H: 360 });
+    const lage = art === 'spitz' ? 'innen' : art === 'recht' ? 'seite' : 'aussen'; const i = rnd(0, 1);
+    return { typ: lage, art: 'auswahl', text: `Das Dreieck ist ${art === 'spitz' ? 'spitzwinklig' : art === 'recht' ? 'rechtwinklig' : 'stumpfwinklig'}. Wo liegt der Mittelpunkt U des Umkreises?`, darst: `<div class="geo">${svg}</div>`,
+      optionen: ['innen', 'seite', 'aussen'].map((x) => ({ html: LAGE_SATZ[x][i], ok: x === lage })), tipps: ['Schau, wo sich die roten Mittelsenkrechten schneiden.', 'Spitzwinklig: innen. Rechtwinklig: auf der längsten Seite. Stumpfwinklig: außen.'],
+      loesung: { innen: 'Beim spitzwinkligen Dreieck liegt U innerhalb.', seite: 'Beim rechtwinkligen Dreieck liegt U genau in der Mitte der längsten Seite (Thaleskreis!).', aussen: 'Beim stumpfwinkligen Dreieck liegt U außerhalb.' }[lage] };
+  }
+  if (stufe === 'mittel') { // Treffpunkt im Gitter (Buch S. 84 Nr. 5)
+    const kand = [[3, 4], [4, 3], [0, 5], [5, 0]].flatMap(([x, y]) => [[x, y], [-x, y], [x, -y], [-x, -y]]).filter((p, i, a) => a.findIndex((q) => q[0] === p[0] && q[1] === p[1]) === i);
+    let pts; do { pts = shuffle(kand).slice(0, 3).map(([x, y]) => ({ x: 6 + x, y: 6 + y })); } while (!gutesDreieck(dreieckVoll(abst(pts[1], pts[2]), abst(pts[0], pts[2]), abst(pts[0], pts[1])), 25));
+    const U = { x: 6, y: 6 }; const nm = shuffle(['Tim', 'Ben', 'Mia', 'Lea', 'Can', 'Nele']).slice(0, 3); const P = { A: pts[0], B: pts[1], C: pts[2] };
+    const fit = [{ x: 0, y: 0 }, { x: 12, y: 12 }];
+    return { typ: 'treff', art: 'ziehen', text: `${nm.join(', ').replace(/, (?=[^,]*$)/, ' und ')} wollen sich treffen. Der Treffpunkt soll von allen gleich weit entfernt sein. Ein Kästchen ist 100 m.`,
+      z: { fit, raster: true, pad: 16, H: Math.round(GW * 0.9), schritte: [{ id: 'T', tippen: true, text: 'Tippe auf den Treffpunkt (eine Gitterkreuzung).', setze: (st, q) => { st.q = { x: Math.round(q.x), y: Math.round(q.y) }; }, pruefe: (st) => st.q.x === U.x && st.q.y === U.y, loese: (st) => { st.q = U; }, fertig: (st) => { st.fertig = true; }, falsch: 'Dieser Punkt ist nicht von allen gleich weit entfernt. Denk an die Mittelsenkrechten.',
+        tipps: ['Der Treffpunkt ist der Mittelpunkt des Umkreises. Er liegt auf den Mittelsenkrechten der Verbindungsstrecken.', 'Zeichne in Gedanken zwei Mittelsenkrechten. Wo schneiden sie sich?'] }],
+        ende: 'Alle haben 500 m zu gehen.',
+        zeichne: (st, T, K) => { let h = ''; if (st.fertig) h += msSvg(P, T, 'A', 'B', U) + msSvg(P, T, 'B', 'C', U) + `<circle class="k-kreis" cx="${n1(T(U).x)}" cy="${n1(T(U).y)}" r="${n1(5 * K)}"/>` + punkt(T(U)); if (st.q && !st.fertig) h += `<circle class="k-neu" cx="${n1(T(st.q).x)}" cy="${n1(T(st.q).y)}" r="8"/>`; ['A', 'B', 'C'].forEach((k, i) => { h += `<circle class="punkt" cx="${n1(T(P[k]).x)}" cy="${n1(T(P[k]).y)}" r="6"/>` + txt({ x: T(P[k]).x, y: T(P[k]).y - 18 }, nm[i], '', 17); }); return h; } },
+      loesung: 'Der Treffpunkt ist der Schnittpunkt der Mittelsenkrechten, also der Mittelpunkt des Umkreises. Jeder geht 5 Kästchen = 500 m.' };
+  }
+  // schwer: Schutzhütte (Buch S. 93 Nr. 42)
+  let a, b, c; for (;;) { a = rnd(30, 70) / 10; b = rnd(30, 70) / 10; c = rnd(40, 70) / 10; if (gutesDreieck(dreieckVoll(a, b, c), 35)) break; }
+  const F = Math.sqrt((a + b + c) * (-a + b + c) * (a - b + c) * (a + b - c)) / 4; const rr = r1(a * b * c / (4 * F));
+  const orte = shuffle(['Kirchbach', 'Grünwald', 'Niederkirchen', 'Hochdorf', 'Lindental']).slice(0, 3);
+  return { typ: 'huette', art: 'felder', text: `Die Orte ${orte[0]}, ${orte[1]} und ${orte[2]} bauen eine Schutzhütte, die von allen drei Orten gleich weit entfernt ist. ${orte[0]} und ${orte[1]} liegen ${fmt(c)} km auseinander, ${orte[1]} und ${orte[2]} ${fmt(a)} km, ${orte[2]} und ${orte[0]} ${fmt(b)} km. Zeichne im Maßstab 1 : 100 000 ins Heft. Wie weit ist die Hütte von jedem Ort entfernt?`,
+    felder: [{ label: 'Entfernung in km', ans: rr, tol: 0.2 }], tipps: ['Im Maßstab 1 : 100 000 ist 1 cm in der Zeichnung 1 km. Konstruiere das Dreieck nach SSS.', 'Die Hütte liegt im Schnittpunkt der Mittelsenkrechten (Umkreismittelpunkt). Miss den Radius des Umkreises.'],
+    loesung: `Die Hütte liegt im Umkreismittelpunkt. Gemessen r ≈ ${cm(rr)} → etwa ${fmt(rr)} km (kleine Messfehler sind erlaubt)` };
+}
+const STATIONEN_37 = [
+  { id: 's1', titel: 'Mittelsenkrechte zeichnen', text: 'Mit dem Geodreieck, schwer mit Zirkel und Lineal.', neu: neuMittelsenkrechte },
+  { id: 's2', titel: 'Gleich weit entfernt', text: 'Punkte auf der Mittelsenkrechten.', neu: neuGleichWeit },
+  { id: 's3', titel: 'Umkreis finden', text: 'Den Mittelpunkt U des Umkreises bestimmen.', neu: neuUmkreis },
+  { id: 's4', titel: 'Umkreis in Sachaufgaben', text: 'Lage von U, Treffpunkt und Schutzhütte.', neu: neuUmkreisSache }
+];
+
+// ---------- Merkwissen 3.6 und 3.7 ----------
+function zeigeMerk36() {
+  document.title = '3.6 Merkwissen';
+  const P = cmPunkte(62, 54, 6); const Q = cmPunkte(25, 30, 6);
+  const fig = (P, ecken) => figurSvg([P.A, P.B, P.C, ...ecken.map((V) => { const [p, q] = SEITE_VON[V]; return lerp(P[p], P[q], projT(P[p], P[q], P[V])); })], (T) => dreieckPoly(P, T) + ecken.map((V) => hoeheSvg(P, T, V, 'hoehe', hName(V))).join('') + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }), { H: 280 });
+  app.innerHTML = kopfMerk('3.6', 'Merkwissen: Höhen') + `
+  <div class="merk">
+    <p>Jede <b>Höhe</b> verbindet einen Eckpunkt mit der gegenüberliegenden Seite und steht <b>senkrecht</b> auf dieser Seite.</p>
+    <p>Jedes Dreieck hat drei Höhen: h<sub>a</sub>, h<sub>b</sub> und h<sub>c</sub>. Die Höhe h<sub>a</sub> steht senkrecht auf der Seite a. Die Höhen schneiden sich in einem Punkt.</p>
+    <div class="merkfig">
+      ${miniGeo(fig(P, ['A', 'B', 'C']), 'spitzwinklig: alle Höhen liegen innen')}
+      ${miniGeo(fig(Q, ['A', 'B', 'C']), 'stumpfwinklig: h<sub>a</sub> und h<sub>b</sub> liegen außerhalb, auf der Verlängerung der Seiten')}
+    </div>
+    <p>So zeichnest du eine Höhe: Lege das Geodreieck mit der Mittellinie auf die Seite und schiebe es, bis die Kante durch die gegenüberliegende Ecke geht.</p>
+  </div>
+  <div class="karte labor">
+    <h3>Labor: Ziehe an den gelben Ecken</h3>
+    <p class="muted klein">Wo schneiden sich die Höhen? Was passiert bei einem stumpfen Winkel?</p>
+    <div class="geo" id="labor"></div>
+    <div class="laborinfo" id="labInfo"></div>
+  </div>
+  <a class="btn primaer" href="#3.6">Zu den Stationen</a>`;
+  labor('hoehen');
+}
+function zeigeMerk37() {
+  document.title = '3.7 Merkwissen';
+  const P = cmPunkte(58, 66, 6); const { U, r } = umkreis(P);
+  const A = { x: 0, y: 0 }, B = { x: 5, y: 1.5 }; const M = mitte(A, B); const w = Math.atan2(1.5, 5) / RAD + 90;
+  const f1 = figurSvg([A, B, { x: M.x + 2.2 * Math.cos(w * RAD), y: M.y + 2.2 * Math.sin(w * RAD) }, { x: M.x - 2.2 * Math.cos(w * RAD), y: M.y - 2.2 * Math.sin(w * RAD) }], (T) => strecke(T(A), T(B)) + lang(M, w, 2.2, T) + rwZeichen(T(M), T(B), T({ x: M.x + Math.cos(w * RAD), y: M.y + Math.sin(w * RAD) })) + punkt(T(A)) + punkt(T(B)) + punkt(T(M)) + txt({ x: T(A).x - 18, y: T(A).y }, 'A', '', 21) + txt({ x: T(B).x + 18, y: T(B).y }, 'B', '', 21) + txt({ x: T(M).x - 16, y: T(M).y + 20 }, 'M', '', 19), { H: 260 });
+  const f2 = figurSvg([P.A, P.B, P.C, { x: U.x - r, y: U.y - r }, { x: U.x + r, y: U.y + r }], (T, K) => dreieckPoly(P, T) + msSvg(P, T, 'A', 'B', U) + msSvg(P, T, 'B', 'C', U) + msSvg(P, T, 'C', 'A', U) + `<circle class="k-kreis" cx="${n1(T(U).x)}" cy="${n1(T(U).y)}" r="${n1(r * K)}"/>` + punkt(T(U)) + txt({ x: T(U).x + 16, y: T(U).y - 12 }, 'U', '', 19) + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }), { H: 300 });
+  app.innerHTML = kopfMerk('3.7', 'Merkwissen: Mittelsenkrechte und Umkreis') + `
+  <div class="merk">
+    <p>Die Symmetrieachse der Strecke AB heißt <b class="c-ges">Mittelsenkrechte</b> m<sub>AB</sub>. Sie geht durch den Mittelpunkt M von AB und steht senkrecht auf AB.</p>
+    <p>Jeder Punkt auf der Mittelsenkrechten ist von A und B <b>gleich weit</b> entfernt.</p>
+    <div class="merkfig">
+      ${miniGeo(f1, 'Mittelsenkrechte m<sub>AB</sub>: AM = MB')}
+      ${miniGeo(f2, 'Umkreis mit dem Mittelpunkt U')}
+    </div>
+    <p>Im Dreieck ABC schneiden sich die drei Mittelsenkrechten im Punkt <b>U</b>. U ist von A, B und C gleich weit entfernt. Die Ecken liegen auf einem Kreis um U, dem <b>Umkreis</b>.</p>
+    <h3>Mit Zirkel und Lineal</h3>
+    <div class="rechnung">1. Kreisbogen um A, Radius größer als die halbe Strecke<br>2. Kreisbogen um B mit dem gleichen Radius<br>3. Gerade durch die beiden Schnittpunkte S und T</div>
+  </div>
+  <div class="karte labor">
+    <h3>Labor: Ziehe an den gelben Ecken</h3>
+    <p class="muted klein">Wo liegt U bei einem spitzwinkligen, einem rechtwinkligen und einem stumpfwinkligen Dreieck?</p>
+    <div class="geo" id="labor"></div>
+    <div class="laborinfo" id="labInfo"></div>
+  </div>
+  <a class="btn primaer" href="#3.7">Zu den Stationen</a>`;
+  labor('umkreis');
+}
+
 // ---------- Kapitel ----------
 const EINHEIT = {
   titel: 'Dreiecke',
@@ -1973,8 +2428,8 @@ const EINHEIT = {
     { nr: '3.3', titel: 'Dreiecksformen', text: 'Dreiecke nach Seiten und Winkeln einordnen.', aktiv: true },
     { nr: '3.4', titel: 'Dreiecke konstruieren', text: 'Planfigur, Kongruenzsätze SSS, SWS, WSW, SsW und konstruieren.', aktiv: true },
     { nr: '3.5', titel: 'Satz des Thales', text: 'Rechte Winkel im Halbkreis erkennen, berechnen und konstruieren.', aktiv: true },
-    { nr: '3.6', titel: 'Höhen', text: '' },
-    { nr: '3.7', titel: 'Mittelsenkrechte und Umkreis', text: '' },
+    { nr: '3.6', titel: 'Höhen', text: 'Höhen einzeichnen, benennen, messen und in Sachaufgaben nutzen.', aktiv: true },
+    { nr: '3.7', titel: 'Mittelsenkrechte und Umkreis', text: 'Mittelsenkrechte konstruieren, Umkreis finden, Treffpunkte bestimmen.', aktiv: true },
     { nr: '✓', id: 'abschluss', titel: 'Fit-Check', text: '' }
   ]
 };
@@ -1983,7 +2438,9 @@ const KAPITEL = {
   '3.2': { titel: 'Winkelsumme im Dreieck', stationen: STATIONEN_32, merk: zeigeMerk32, merkText: 'Erst lesen, dann üben. Mit Labor: Ecken ziehen.' },
   '3.3': { titel: 'Dreiecksformen', stationen: STATIONEN_33, merk: zeigeMerk33, merkText: 'Erst lesen, dann üben. Mit Labor: Dreiecke selbst formen.' },
   '3.4': { titel: 'Dreiecke konstruieren', stationen: STATIONEN_34, merk: zeigeMerk34, merkText: 'Erst lesen, dann üben. Planfigur und die vier Kongruenzsätze.' },
-  '3.5': { titel: 'Satz des Thales', stationen: STATIONEN_35, merk: zeigeMerk35, merkText: 'Erst lesen, dann üben. Mit Labor: C auf dem Halbkreis ziehen.' }
+  '3.5': { titel: 'Satz des Thales', stationen: STATIONEN_35, merk: zeigeMerk35, merkText: 'Erst lesen, dann üben. Mit Labor: C auf dem Halbkreis ziehen.' },
+  '3.6': { titel: 'Höhen', stationen: STATIONEN_36, merk: zeigeMerk36, merkText: 'Erst lesen, dann üben. Mit Labor: Wo liegen die Höhen?' },
+  '3.7': { titel: 'Mittelsenkrechte und Umkreis', stationen: STATIONEN_37, merk: zeigeMerk37, merkText: 'Erst lesen, dann üben. Mit Labor: Wo liegt der Umkreismittelpunkt?' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
@@ -2073,11 +2530,13 @@ function zeigeAufgabe() {
     h += `<ol class="ordnen-liste" id="ordListe"></ol><div class="wahlen ordnen" id="ordWahl"></div>`;
   } else if (a.art === 'konst') {
     h += `<div id="kInfo"></div><div class="geo konst" id="kGeo"></div><div id="kRegler"></div>`;
+  } else if (a.art === 'ziehen') {
+    h += `<div id="zInfo"></div><div class="geo konst" id="zGeo"></div><div id="zRegler"></div>`;
   }
   h += `<div id="tipps" style="display:grid;gap:8px"></div><div class="meldung" id="meldung" aria-live="polite"></div><div id="loesungBox"></div>
     <div class="aktionen">
       <button class="btn" type="button" id="tippBtn">Tipp</button>
-      ${['felder', 'stuecke', 'konst'].includes(a.art) ? `<button class="btn primaer" type="button" id="pruefBtn">${a.art === 'konst' ? 'Fertig, prüfen' : 'Prüfen'}</button>` : ''}
+      ${['felder', 'stuecke', 'konst', 'ziehen'].includes(a.art) ? `<button class="btn primaer" type="button" id="pruefBtn">${a.art === 'konst' ? 'Fertig, prüfen' : 'Prüfen'}</button>` : ''}
       <button class="btn gruen" type="button" id="weiterBtn" hidden>Weiter ›</button>
     </div></div>`;
   app.innerHTML = h;
@@ -2097,6 +2556,7 @@ function zeigeAufgabe() {
   if (a.art === 'stuecke') { $('pruefBtn').onclick = pruefeStuecke; initStuecke(); }
   if (a.art === 'ordnen') initOrdnen();
   if (a.art === 'konst') { $('pruefBtn').onclick = pruefeKonst; initKonst(); }
+  if (a.art === 'ziehen') { $('pruefBtn').onclick = pruefeZiehen; initZiehen(); }
 }
 function initAuswahl() {
   app.querySelectorAll('[data-w]').forEach((b) => {
@@ -2127,6 +2587,11 @@ function tippGeben() {
     lauf.tippStufe++;
     if (lauf.tippStufe <= 2) zeigeTipp(konstTipps()[lauf.tippStufe - 1]);
     else { lauf.loesung = true; konstAuto(); return; }
+  } else if (a.art === 'ziehen') {
+    const s = zz.z.schritte[zz.nr];
+    lauf.tippStufe++;
+    if (lauf.tippStufe <= 2) zeigeTipp(s.tipps[lauf.tippStufe - 1]);
+    else { lauf.loesung = true; zzAuto(); return; }
   } else if (a.art === 'schritte') {
     const sch = a.schritte[lauf.schritt];
     lauf.tippStufe++;
