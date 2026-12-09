@@ -344,9 +344,9 @@ function zeichnen(z) {
 
 /* ---------------- Stimme ---------------- */
 // 1. Aufgenommene Stimmen: ton/<name>/01.mp3 … (einmal erzeugt mit der freien Sprachsoftware Piper,
-//    Stimmen „Thorsten“ und „Kerstin“, beide CC0). Klingen auf jedem Gerät gleich.
+//    Stimme „Thorsten“, CC0). Klingt auf jedem Gerät gleich.
 // 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
-const TONSTIMMEN = [['thorsten', 'Thorsten (Mann)'], ['kerstin', 'Kerstin (Frau)']];
+const TONSTIMMEN = [['thorsten', 'Thorsten']];
 const tonQuelle = (name, i) => {
   const n = String(i + 1).padStart(2, '0');
   return (window.TON_DATEN && TON_DATEN[name]) ? 'data:audio/mpeg;base64,' + TON_DATEN[name][i] : `ton/${name}/${n}.mp3`;
@@ -354,7 +354,7 @@ const tonQuelle = (name, i) => {
 const SPEICHER = 'klassenkit-erklaer';
 const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
   e = Object.assign({ stimme: 'ton:thorsten', an: true, tempo: 1 }, e);
-  if (e.v !== 2) { e.stimme = 'ton:thorsten'; e.v = 2; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
+  if (e.v !== 3) { e.stimme = 'ton:thorsten'; e.v = 3; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
   return e; })();
 const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
 const synth = window.speechSynthesis || null;

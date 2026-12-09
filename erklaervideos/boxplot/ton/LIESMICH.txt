@@ -1,7 +1,6 @@
-Aufgenommene Sprecherstimmen für das Erklärvideo (ein MP3 pro Satz, 01.mp3 = Satz 1 aus SCHRITTE).
-Erzeugt mit der freien Sprachsoftware Piper (https://github.com/rhasspy/piper), offline, Stimmen:
-- thorsten: Modell de-thorsten-low, Datensatz Thorsten-Voice (Lizenz CC0)
-- kerstin:  Modell de-kerstin-low, Datensatz dataset-voice-kerstin (Lizenz CC0)
-Einstellungen: --length-scale 1.08, danach ffmpeg: Stille am Anfang weg, loudnorm I=-16, mono 24 kHz, MP3 48 kbit/s.
+Aufgenommene Sprecherstimme für das Erklärvideo (ein MP3 pro Satz, 01.mp3 = Satz 1 aus SCHRITTE).
+Erzeugt offline mit der freien Sprachsoftware Piper (https://github.com/rhasspy/piper),
+Modell de_DE-thorsten-high, Datensatz Thorsten-Voice (Lizenz CC0).
+Einstellungen: --length-scale 1.12, danach ffmpeg: Stille am Anfang weg, loudnorm I=-16, mono 24 kHz, MP3 48 kbit/s.
 Gesprochen wird jeweils „sprich“ (falls vorhanden), sonst der Untertitel ohne HTML; „−“ wird als „minus“ gelesen.
 Wenn ein Satz geändert wird, muss die passende Datei neu erzeugt werden.
