@@ -1282,13 +1282,13 @@ const stufenHtml = (kap, sid) => { const st = stStand(kap, sid); return `<div cl
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap]; const naechster = KAPITEL[+kap + 1];
   document.title = K.titel;
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>Teil ${kap}: ${K.titel}</h1>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>Teil ${kap}: ${K.titel}</h1><button class="btn klein" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">Teilen</button></div>
     <a class="btn klein oben-link" href="#${kap}" data-spring="aufgaben">Direkt zu den Aufgaben ↓</a></header>
   <section class="karte"><span class="marke">Ausprobieren</span><div id="labor"></div></section>
   <section class="merk"><span class="marke">Kurz erklärt</span>${K.merk}</section>
   <section class="karte" id="aufgaben"><span class="marke">Aufgaben</span><p class="muted klein">Jede Runde hat drei Aufgaben. Leicht, mittel oder schwer, so wie du dich fühlst.</p>
     <div class="stationen">${K.stationen.map((s) => `<a class="station" href="#${kap}/${s.id}"><div><strong>${s.titel}</strong><span class="muted klein">${s.text}</span></div>${stufenHtml(kap, s.id)}</a>`).join('')}</div></section>
-  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${EINHEIT.titel}: ${K.titel}">Teilen</button>${naechster ? `<a class="btn" href="#${+kap + 1}">Weiter mit Teil ${+kap + 1} ›</a>` : ''}</div>`;
+  <div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a>${naechster ? `<a class="btn" href="#${+kap + 1}">Weiter mit Teil ${+kap + 1} ›</a>` : ''}</div>`;
   LABORE[kap]($('labor'));
   app.querySelector('[data-spring]').onclick = (e) => { e.preventDefault(); $('aufgaben').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }
