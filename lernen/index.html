@@ -11,7 +11,7 @@
 <style>
 /* Übersicht der Lerneinheiten: Fach → Klasse (zum Aufklappen) → Kapitel.
    Neue Einheit: unter dem passenden Fach ein details.klasse mit Kapitel-Karten (div.kapitel) ergänzen,
-   Klassen in aufsteigender Reihenfolge, Anzahl der Themen im <small> anpassen. */
+   Klassen in aufsteigender Reihenfolge, die Anzahl im <small> zählt das Skript selbst. */
 :root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --blau:#3b82f6; --unter:#13263d; --unter-rand:#3b6ea5; color-scheme:dark; }
 :root[data-thema="hell"] { --unter:#e3eefc; --unter-rand:#2563eb; }
 body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
@@ -74,7 +74,7 @@ details.unterliste > .unter { margin-top:10px; }
 </button>
 <main>
   <h1>Lerneinheiten</h1>
-  <p>Zum Üben mit Handy oder Tablet. Fach wählen, Klasse antippen, Thema auswählen.</p>
+  <p>Zum Üben mit Handy oder Tablet. Fach wählen, Klasse antippen, Einheit auswählen.</p>
 
   <div class="faecher" role="group" aria-label="Lerneinheiten nach Fach zeigen">
     <button type="button" data-fach="" aria-pressed="true">Alle</button>
@@ -88,7 +88,7 @@ details.unterliste > .unter { margin-top:10px; }
     <h2>Mathematik</h2>
 
     <details class="klasse" id="mathe-7">
-      <summary>Klasse 7 <small>1 Thema</small></summary>
+      <summary>Klasse 7 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="dreiecke/">
@@ -110,7 +110,7 @@ details.unterliste > .unter { margin-top:10px; }
     </details>
 
     <details class="klasse" id="mathe-8">
-      <summary>Klasse 8 <small>1 Thema</small></summary>
+      <summary>Klasse 8 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="quartile-boxplots/">
@@ -130,7 +130,7 @@ details.unterliste > .unter { margin-top:10px; }
     </details>
 
     <details class="klasse" id="mathe-10">
-      <summary>Klasse 10 <small>1 Thema</small></summary>
+      <summary>Klasse 10 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="scheitelpunktform/">
@@ -153,7 +153,7 @@ details.unterliste > .unter { margin-top:10px; }
     <h2>Informatik</h2>
 
     <details class="klasse" id="informatik-5">
-      <summary>Klasse 5 <small>1 Thema</small></summary>
+      <summary>Klasse 5 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="geheime-botschaften/">
@@ -172,7 +172,7 @@ details.unterliste > .unter { margin-top:10px; }
     </details>
 
     <details class="klasse" id="informatik-6">
-      <summary>Klasse 6 <small>1 Thema</small></summary>
+      <summary>Klasse 6 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="scratch/">
@@ -195,7 +195,7 @@ details.unterliste > .unter { margin-top:10px; }
     <h2>Technik</h2>
 
     <details class="klasse" id="technik-8">
-      <summary>Klasse 8 <small>1 Thema</small></summary>
+      <summary>Klasse 8 <small>1 Einheit</small></summary>
       <div class="grid">
       <div class="kapitel">
         <a href="stromkreis/">
@@ -223,6 +223,13 @@ details.unterliste > .unter { margin-top:10px; }
     </div>
   </section>
 </main>
+<script>
+// Anzahl der Einheiten je Klasse: „1 Einheit“, „2 Einheiten“ …
+document.querySelectorAll('details.klasse').forEach(function (d) {
+  var n = d.querySelectorAll('.kapitel').length, sm = d.querySelector('summary small');
+  if (sm && n) sm.textContent = n + (n === 1 ? ' Einheit' : ' Einheiten');
+});
+</script>
 <script>
 // Unterkapitel jeder Karte in ein Aufklapp-Feld packen („7 Unterkapitel“).
 document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
