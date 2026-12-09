@@ -1902,7 +1902,7 @@ function zeigeUebersicht() {
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><h1>${kap} ${K.titel}</h1></header>
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div></header>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {
@@ -1910,7 +1910,7 @@ function zeigeKapitel(kap) {
     h += `<a class="station" href="#${kap}/${s.id}"><div><strong>${i + 1}. ${s.titel}</strong><span class="muted klein">${s.text}</span></div>
       <div class="stufen">${STUFEN.map((x) => `<span class="stufe-punkt${st.stufen[x] ? ' fertig' : ''}">${st.stufen[x] ? '✓ ' : ''}${x}</span>`).join('')}</div></a>`;
   });
-  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a><button class="btn" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">Teilen</button></div>`;
+  h += `</div><div class="knopfreihe"><a class="btn primaer" href="#${kap}/ergebnis">Ergebnis anzeigen</a></div>`;
   app.innerHTML = h;
 }
 
