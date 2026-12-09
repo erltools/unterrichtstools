@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Erklärvideo: Wie entsteht ein Boxplot?</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../gemeinsam/thema.css">
+<script src="../../gemeinsam/thema.js"></script>
+<style>
+/* Erklärvideo „Wie entsteht ein Boxplot?“ (Mathe Kl. 8): animierte Erklärung im Browser, gesprochen von der
+   eingebauten Vorlesestimme des Geräts (Web Speech API). Satz für Satz: Animation + Untertitel + Stimme.
+   Kein Server, kein Tracking. Bevorzugt Stimmen, die auf dem Gerät laufen (localService).
+   Gespeichert wird nur lokal: gewählte Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --min: #4ade80; --max: #60a5fa; --quartil: #c084fc; --median: #f87171;
+  --min-bg: rgba(74,222,128,.16); --max-bg: rgba(96,165,250,.18); --quartil-bg: rgba(192,132,252,.2); --median-bg: rgba(248,113,113,.2);
+  --karte: #232a33; --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --min: #15803d; --max: #1d4ed8; --quartil: #7e22ce; --median: #dc2626;
+  --min-bg: rgba(21,128,61,.12); --max-bg: rgba(29,78,216,.12); --quartil-bg: rgba(126,34,206,.12); --median-bg: rgba(220,38,38,.12);
+  --karte: #ffffff;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-tap-highlight-color: transparent; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.app { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto;
+  padding: calc(66px + env(safe-area-inset-top,0px)) max(14px, env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px, env(safe-area-inset-left,0px)); }
+h1 { position: absolute; top: calc(14px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%); margin: 0; font-size: clamp(17px, 2.4vw, 22px);
+  color: var(--muted); white-space: nowrap; max-width: calc(100% - 260px); overflow: hidden; text-overflow: ellipsis; }
+
+.buehne { position: relative; flex: 1 1 auto; min-height: 0; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+#bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Untertitel */
+.untertitel { flex: 0 0 auto; box-sizing: border-box; min-height: 3.4em; margin: 12px 0 10px; padding: 10px 16px; border-radius: 14px;
+  background: var(--panel2); font-size: clamp(20px, 2.7vw, 30px); line-height: 1.35; text-align: center; display: flex; align-items: center; justify-content: center; }
+.untertitel b { font-weight: 700; }
+.c-min { color: var(--min); font-weight: 700; } .c-max { color: var(--max); font-weight: 700; }
+.c-quartil { color: var(--quartil); font-weight: 700; } .c-median { color: var(--median); font-weight: 700; }
+
+/* Steuerleiste */
+.leiste { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; }
+.knopf { min-height: 52px; min-width: 52px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel);
+  font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.knopf:active { background: var(--panel2); }
+.knopf:disabled { opacity: .35; cursor: default; }
+.knopf svg { width: 24px; height: 24px; }
+.knopf.haupt { min-width: 170px; background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.knopf.aus { color: var(--muted); text-decoration: line-through; }
+.fortschritt { flex: 1 1 100%; order: -1; display: flex; gap: 4px; margin-bottom: 2px; }
+.fortschritt button { flex: 1; height: 14px; padding: 0; border: 0; border-radius: 7px; background: var(--line); }
+.fortschritt button.fertig { background: var(--muted); }
+.fortschritt button.jetzt { background: var(--fg); }
+.zaehler { color: var(--muted); font-weight: 700; min-width: 64px; text-align: center; }
+.einst { display: inline-flex; gap: 10px; align-items: center; }
+select.knopf { appearance: none; -webkit-appearance: none; max-width: 230px; padding-right: 16px; }
+
+/* Startbildschirm über der Bühne */
+.start { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 9%; box-sizing: border-box; background: color-mix(in srgb, var(--panel) 80%, transparent); }
+.start .knopf.haupt { min-height: 80px; font-size: 26px; padding: 0 34px; border-radius: 20px; }
+.start .knopf.haupt svg { width: 32px; height: 32px; }
+.start p { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 17px; max-width: 34em; padding: 0 16px; }
+.start .innen { display: grid; justify-items: center; }
+.hinweis { color: var(--muted); font-size: 15px; text-align: center; margin: 8px 0 0; }
+
+/* SVG-Bühne */
+svg text { font-family: var(--font); fill: var(--fg); }
+.karte { transition: transform .9s cubic-bezier(.4,.1,.2,1), opacity .5s; transform-box: view-box; }
+.karte rect { fill: var(--karte); stroke: var(--line); stroke-width: 3; transition: fill .4s, stroke .4s; }
+.karte text { font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.karte.k-min rect { fill: var(--min-bg); stroke: var(--min); } .karte.k-min text { fill: var(--min); }
+.karte.k-max rect { fill: var(--max-bg); stroke: var(--max); } .karte.k-max text { fill: var(--max); }
+.karte.k-quartil rect { fill: var(--quartil-bg); stroke: var(--quartil); } .karte.k-quartil text { fill: var(--quartil); }
+.karte.k-median rect { fill: var(--median-bg); stroke: var(--median); } .karte.k-median text { fill: var(--median); }
+.blende { transition: opacity .6s; }
+.unsichtbar { opacity: 0; }
+.platz { fill: var(--muted) !important; font-weight: 700; text-anchor: middle; }
+.ueber { font-weight: 700; text-anchor: middle; fill: var(--muted) !important; }
+.titel { font-weight: 700; text-anchor: middle; }
+.rechnung { font-weight: 700; text-anchor: middle; white-space: pre; }
+.marke { font-weight: 700; text-anchor: middle; }
+.f-min { fill: var(--min) !important; } .f-max { fill: var(--max) !important; } .f-quartil { fill: var(--quartil) !important; } .f-median { fill: var(--median) !important; } .f-muted { fill: var(--muted) !important; }
+.s-min { stroke: var(--min); } .s-max { stroke: var(--max); } .s-quartil { stroke: var(--quartil); } .s-median { stroke: var(--median); } .s-fg { stroke: var(--fg); } .s-muted { stroke: var(--muted); }
+.zeichne { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .9s ease-out, opacity .4s; }
+.zeichne.da { stroke-dashoffset: 0; }
+.boxrahmen { fill: var(--quartil-bg); stroke: var(--fg); stroke-width: 4; }
+.hilfslinie { stroke-dasharray: 6 7; stroke-width: 2; }
+
+@media (max-width: 700px) {
+  .app { padding-top: calc(60px + env(safe-area-inset-top,0px)); }
+  h1 { display: none; }
+  .knopf { min-height: 48px; min-width: 48px; padding: 0 12px; font-size: 16px; }
+  .knopf.haupt { min-width: 130px; }
+  .knopf .lang { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .karte, .blende, .zeichne, .karte rect { transition: none !important; } }
+</style>
+
+<a class="zurueck" href="../../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+
+<div class="app">
+  <h1>Erklärvideo: Wie entsteht ein Boxplot?</h1>
+  <div class="buehne" id="buehne">
+    <svg id="bild" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+    <div class="start" id="start">
+      <div class="innen">
+        <button class="knopf haupt" id="startKnopf" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg> Abspielen</button>
+        <p id="startHinweis">Ton anmachen! Die Erklärung wird von der Vorlesestimme deines Geräts gesprochen. Ein Satz nach dem anderen.</p>
+      </div>
+    </div>
+  </div>
+  <div class="untertitel" id="untertitel" aria-live="polite"></div>
+  <div class="leiste">
+    <div class="fortschritt" id="fortschritt"></div>
+    <button class="knopf" id="vonVorn" type="button" title="Von vorn" aria-label="Von vorn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+    <button class="knopf" id="zurueckKnopf" type="button" aria-label="Satz zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="lang">Zurück</span></button>
+    <button class="knopf haupt" id="spielKnopf" type="button"></button>
+    <button class="knopf" id="weiterKnopf" type="button" aria-label="Nächster Satz"><span class="lang">Weiter</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span class="zaehler" id="zaehler"></span>
+    <span class="einst">
+      <button class="knopf" id="stimmeKnopf" type="button" title="Stimme an/aus"></button>
+      <button class="knopf" id="tempoKnopf" type="button" title="Sprechtempo"></button>
+      <select class="knopf" id="stimmeWahl" aria-label="Stimme auswählen" hidden></select>
+    </span>
+  </div>
+  <p class="hinweis" id="stimmHinweis" hidden></p>
+</div>
+
+<script>
+'use strict';
+/* ---------------- Daten des Beispiels ---------------- */
+const WERTE = [12, 5, 20, 8, 15, 10, 25, 7, 12, 18, 9];   // Urliste: Schulweg in Minuten
+const N = WERTE.length;
+// Rangliste (stabil sortiert): rang[i] = Platz (0-basiert) der Karte i
+const ORDNUNG = WERTE.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(p => p[1]);
+const RANG = []; ORDNUNG.forEach((karte, platz) => RANG[karte] = platz);
+const SORT = ORDNUNG.map(i => WERTE[i]);
+// Rechenregel wie im Schulbuch: n·z ganzzahlig → Mittelwert aus Platz r und r+1, sonst aufrunden
+function kennwert(z) { const r = N * z; if (Number.isInteger(r)) return { wert: (SORT[r - 1] + SORT[r]) / 2, plaetze: [r - 1, r] }; const c = Math.ceil(r); return { wert: SORT[c - 1], plaetze: [c - 1] }; }
+const K = { min: SORT[0], max: SORT[N - 1], qu: kennwert(1 / 4), med: kennwert(1 / 2), qo: kennwert(3 / 4) };
+
+/* ---------------- Drehbuch: ein Satz = ein Schritt ---------------- */
+// text: Untertitel (HTML), sprich: was die Stimme sagt (falls anders als der Text), setzt: was sich im Bild ändert
+const SCHRITTE = [
+  { text: 'Wie entsteht ein <b>Boxplot</b>? Das schauen wir uns jetzt Schritt für Schritt an.', setzt: { titel: true } },
+  { text: '11 Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', sprich: 'Elf Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', setzt: { titel: false, karten: 'urliste', ueber: 'Urliste: Schulweg in Minuten' } },
+  { text: 'Das ist die <b>Urliste</b>. Die Werte stehen noch durcheinander.', setzt: {} },
+  { text: 'Zuerst ordnest du die Werte der Größe nach. So entsteht die <b>Rangliste</b>.', setzt: { karten: 'rangliste', ueber: 'Rangliste: Schulweg in Minuten' } },
+  { text: 'Unter jeden Wert schreibst du seinen Platz. Es sind 11 Werte, also ist n = 11.', sprich: 'Unter jeden Wert schreibst du seinen Platz. Es sind elf Werte, also ist n gleich elf.', setzt: { plaetze: true } },
+  { text: 'Der kleinste Wert ist das <span class="c-min">Minimum</span>: 5 Minuten.', sprich: 'Der kleinste Wert ist das Minimum: fünf Minuten.', setzt: { min: true } },
+  { text: 'Der größte Wert ist das <span class="c-max">Maximum</span>: 25 Minuten.', sprich: 'Der größte Wert ist das Maximum: fünfundzwanzig Minuten.', setzt: { max: true } },
+  { text: 'Jetzt suchst du den <span class="c-median">Median</span>. Du rechnest 11 mal ein Halb. Das ergibt 5,5.', sprich: 'Jetzt suchst du den Median. Du rechnest elf mal ein Halb. Das ergibt fünf Komma fünf.', setzt: { rechnung: 'med1' } },
+  { text: '5,5 ist keine ganze Zahl. Also rundest du auf: Platz 6. Der <span class="c-median">Median</span> ist 12.', sprich: 'Fünf Komma fünf ist keine ganze Zahl. Also rundest du auf: Platz sechs. Der Median ist zwölf.', setzt: { rechnung: 'med2', med: true } },
+  { text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du 11 mal ein Viertel. Das ergibt 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
+  { text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
+  { text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du 11 mal drei Viertel. Das ergibt 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
+  { text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
+  { text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { rechnung: 'alle' } },
+  { text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
+  { text: 'Über dem Zahlenstrahl markierst du die fünf Kenngrößen mit kurzen Strichen.', setzt: { striche: true, hilfslinien: true } },
+  { text: 'Vom <span class="c-quartil">unteren</span> bis zum <span class="c-quartil">oberen Quartil</span> zeichnest du die <b>Box</b>. Der <span class="c-median">Median</span> ist ein Strich in der Box.', setzt: { box: true, hilfslinien: false } },
+  { text: 'Dann verbindest du die Box mit dem <span class="c-min">Minimum</span> und dem <span class="c-max">Maximum</span>. Das sind die <b>Antennen</b>.', setzt: { antennen: true } },
+  { text: 'Fertig ist der Boxplot!', setzt: {} },
+  { text: 'Die Breite der Box ist der <span class="c-quartil">Quartilsabstand</span>: 18 − 8 = 10 Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', sprich: 'Die Breite der Box ist der Quartilsabstand: achtzehn minus acht gleich zehn Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', setzt: { qa: true } },
+  { text: 'Die <b>Spannweite</b> ist <span class="c-max">Maximum</span> minus <span class="c-min">Minimum</span>: 25 − 5 = 20 Minuten.', sprich: 'Die Spannweite ist Maximum minus Minimum: fünfundzwanzig minus fünf gleich zwanzig Minuten.', setzt: { sw: true } },
+  { text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier es gleich selbst aus!', setzt: {} },
+];
+const LEER = { titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
+  achse: false, striche: false, hilfslinien: false, box: false, antennen: false, qa: false, sw: false };
+function zustandBei(i) { const z = Object.assign({}, LEER); for (let k = 0; k <= i; k++) Object.assign(z, SCHRITTE[k].setzt); return z; }
+
+/* ---------------- Bild (SVG), Quer- und Hochformat ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('bild');
+function el(name, attr, eltern, text) { const e = document.createElementNS(NS, name); for (const k in attr) e.setAttribute(k, attr[k]); if (text != null) e.textContent = text; (eltern || svg).appendChild(e); return e; }
+const fmt = v => String(v).replace('.', ',');
+
+let L = null, teile = null, format = '';
+function layout(hoch) {
+  if (!hoch) {
+    const W = 1000, H = 600, kb = 72, ab = 84, x0 = (W - (N * ab - (ab - kb))) / 2;
+    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [282, 324], rs: 30,
+      achseY: 525, ax0: 90, ax1: 910, boxY: 425, boxH: 64, qaY: 368, swY: 332, titelY: 280, urRows: [6, 5], urY: [100, 210] };
+  }
+  const W = 600, H = 780, kb = 49, ab = 53, x0 = (W - (N * ab - (ab - kb))) / 2;
+  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [272, 314], rs: 27,
+    achseY: 660, ax0: 36, ax1: 530, boxY: 555, boxH: 70, qaY: 488, swY: 446, titelY: 360, urRows: [4, 4, 3], urY: [80, 185, 290] };
+}
+const ax = v => L.ax0 + (L.ax1 - L.ax0) * v / 30;
+// Leicht verstreute Lage der Urliste (feste „Zufalls“-Versätze, damit es jedes Mal gleich aussieht)
+const WACKEL = [[-8, 6, -6], [10, -4, 5], [-4, 10, 4], [6, -8, -7], [-10, 4, 6], [4, 8, -4], [-6, -6, 7], [8, 6, -5], [-2, -10, 3], [10, 2, -6], [-8, 8, 5]];
+function urlisteLage(i) {
+  let r = 0, rest = i; while (rest >= L.urRows[r]) { rest -= L.urRows[r]; r++; }
+  const inReihe = L.urRows[r], breite = L.W - 2 * 60, abst = breite / inReihe;
+  const w = WACKEL[i];
+  return { x: 60 + abst * (rest + .5) - L.kb / 2 + w[0], y: L.urY[r] + w[1] + 20, dreh: w[2] };
+}
+const ranglisteLage = i => ({ x: L.x0 + RANG[i] * L.ab, y: L.kartenY, dreh: 0 });
+
+function aufbauen() {
+  const hoch = window.innerWidth < window.innerHeight * 0.9;
+  const neu = hoch ? 'hoch' : 'quer';
+  if (neu === format) return false;
+  format = neu; L = layout(hoch);
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  svg.textContent = '';
+  teile = {};
+  teile.titel = el('text', { x: L.W / 2, y: L.titelY, class: 'titel blende', 'font-size': hoch ? 46 : 58 }, null, 'Wie entsteht ein Boxplot?');
+  teile.ueber = el('text', { x: L.W / 2, y: L.ueberY, class: 'ueber blende', 'font-size': L.rs - 4 });
+  // Marken über den Karten (x_Min, q_u, x̃, q_o, x_Max)
+  teile.marken = {};
+  const marke = (key, cls, haupt, tief, platz) => {
+    const g = el('g', { class: 'blende unsichtbar' });
+    const x = L.x0 + platz * L.ab + L.kb / 2, y = L.markeY - 8, fs = L.rs - 2;
+    const t = el('text', { x, y, class: 'marke ' + cls, 'font-size': fs, 'font-style': 'italic' }, g, haupt);
+    if (tief) { const s = el('tspan', { dy: fs * .28, 'font-size': fs * .62, 'font-style': 'normal' }, t, tief); }
+    if (key === 'med') el('text', { x, y: y - fs * .62, class: 'marke ' + cls, 'font-size': fs * .9 }, g, '~');
+    teile.marken[key] = g;
+  };
+  marke('min', 'f-min', 'x', 'Min', 0);
+  marke('qu', 'f-quartil', 'q', 'u', K.qu.plaetze[0]);
+  marke('med', 'f-median', 'x', '', K.med.plaetze[0]);
+  marke('qo', 'f-quartil', 'q', 'o', K.qo.plaetze[0]);
+  marke('max', 'f-max', 'x', 'Max', N - 1);
+  // Platznummern
+  teile.plaetze = el('g', { class: 'blende unsichtbar' });
+  for (let p = 0; p < N; p++) el('text', { x: L.x0 + p * L.ab + L.kb / 2, y: L.platzY, class: 'platz', 'font-size': L.rs - 8 }, teile.plaetze, (p + 1) + '.');
+  // Hilfslinien von den Karten zum Zahlenstrahl
+  teile.hilfslinien = el('g', { class: 'blende unsichtbar' });
+  // Karten
+  teile.karten = WERTE.map((v, i) => {
+    const g = el('g', { class: 'karte' });
+    el('rect', { x: 0, y: 0, width: L.kb, height: L.kh, rx: 10 }, g);
+    el('text', { x: L.kb / 2, y: L.kh / 2 + 1, 'font-size': L.schrift }, g, v);
+    return g;
+  });
+  // Rechnung (zwei Zeilen)
+  teile.rechnung = [0, 1].map(z => el('text', { x: L.W / 2, y: L.rechnungY[z], class: 'rechnung blende', 'font-size': L.rs, 'xml:space': 'preserve' }));
+  // Zahlenstrahl
+  teile.achse = el('g', { class: 'blende unsichtbar' });
+  el('line', { x1: L.ax0 - 14, y1: L.achseY, x2: L.ax1 + 22, y2: L.achseY, class: 's-fg', 'stroke-width': 3 }, teile.achse);
+  el('path', { d: `M${L.ax1 + 22} ${L.achseY - 8} l14 8 -14 8z`, fill: 'currentColor', class: 'f-muted', style: 'fill:var(--fg)' }, teile.achse);
+  for (let v = 0; v <= 30; v++) {
+    const lang = v % 5 === 0;
+    el('line', { x1: ax(v), y1: L.achseY - (lang ? 10 : 6), x2: ax(v), y2: L.achseY + (lang ? 10 : 6), class: 's-fg', 'stroke-width': lang ? 3 : 2 }, teile.achse);
+    if (lang) el('text', { x: ax(v), y: L.achseY + 40, 'text-anchor': 'middle', 'font-size': L.rs - 4, 'font-weight': 700 }, teile.achse, v);
+  }
+  el('text', { x: L.ax1 + 36, y: L.achseY - 20, 'text-anchor': 'end', 'font-size': L.rs - 8, 'font-weight': 700, class: 'f-muted' }, teile.achse, 'min');
+  // Box (hinter den Strichen)
+  const y0 = L.boxY - L.boxH / 2, y1 = L.boxY + L.boxH / 2;
+  teile.box = el('g', { class: 'blende unsichtbar' });
+  el('rect', { x: ax(K.qu.wert), y: y0, width: ax(K.qo.wert) - ax(K.qu.wert), height: L.boxH, class: 'boxrahmen' }, teile.box);
+  // Antennen
+  teile.antennen = [
+    el('line', { x1: ax(K.qu.wert), y1: L.boxY, x2: ax(K.min), y2: L.boxY, class: 's-fg zeichne', 'stroke-width': 4, pathLength: 1 }),
+    el('line', { x1: ax(K.qo.wert), y1: L.boxY, x2: ax(K.max), y2: L.boxY, class: 's-fg zeichne', 'stroke-width': 4, pathLength: 1 }),
+  ];
+  // Striche für die fünf Kenngrößen
+  teile.striche = el('g', { class: 'blende unsichtbar' });
+  const strich = (v, cls) => el('line', { x1: ax(v), y1: y0, x2: ax(v), y2: y1, class: cls, 'stroke-width': 6, 'stroke-linecap': 'round' }, teile.striche);
+  strich(K.min, 's-min'); strich(K.qu.wert, 's-quartil'); strich(K.med.wert, 's-median'); strich(K.qo.wert, 's-quartil'); strich(K.max, 's-max');
+  // Hilfslinien: Karte (Rangliste) → Strich
+  [[0, K.min, 's-min'], [K.qu.plaetze[0], K.qu.wert, 's-quartil'], [K.med.plaetze[0], K.med.wert, 's-median'], [K.qo.plaetze[0], K.qo.wert, 's-quartil'], [N - 1, K.max, 's-max']]
+    .forEach(([p, v, cls]) => el('line', { x1: L.x0 + p * L.ab + L.kb / 2, y1: L.platzY + 12, x2: ax(v), y2: y0 - 6, class: 'hilfslinie ' + cls }, teile.hilfslinien));
+  // Quartilsabstand und Spannweite (Klammern)
+  const klammer = (a, b, y, cls, text) => {
+    const g = el('g', { class: 'blende unsichtbar' });
+    el('path', { d: `M${ax(a)} ${y + 10} v-10 H${ax(b)} v10`, fill: 'none', class: cls, 'stroke-width': 3 }, g);
+    el('text', { x: (ax(a) + ax(b)) / 2, y: y - 10, 'text-anchor': 'middle', 'font-size': L.rs - 6, 'font-weight': 700, class: cls.replace('s-', 'f-') }, g, text);
+    return g;
+  };
+  teile.qa = klammer(K.qu.wert, K.qo.wert, L.qaY, 's-quartil', `Quartilsabstand = ${fmt(K.qo.wert - K.qu.wert)}`);
+  teile.sw = klammer(K.min, K.max, L.swY, 's-fg', `Spannweite = ${fmt(K.max - K.min)}`);
+  return true;
+}
+
+// Rechnungen: Zeilen als [[text, klasse], ...]
+const RECHNUNGEN = {
+  med1: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']]],
+  med2: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['x̃ = 12', 'f-median']]],
+  qu1: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']]],
+  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
+  qo1: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']]],
+  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
+  alle: [[['Min 5', 'f-min'], ['   q', 'f-quartil'], ['u', 'f-quartil tief'], [' 8', 'f-quartil'], ['   Median 12', 'f-median'], ['   q', 'f-quartil'], ['o', 'f-quartil tief'], [' 18', 'f-quartil'], ['   Max 25', 'f-max']]],
+};
+function rechnungZeigen(key) {
+  const zeilen = key ? RECHNUNGEN[key] : [];
+  teile.rechnung.forEach((t, z) => {
+    t.textContent = '';
+    const teil = zeilen[z];
+    if (!teil) { t.classList.add('unsichtbar'); return; }
+    t.classList.remove('unsichtbar');
+    let tief = false;
+    teil.forEach(([s, cls]) => {
+      const istTief = cls.includes('tief');
+      const a = { class: cls.replace('tief', '').trim() };
+      if (istTief !== tief) { a.dy = (istTief ? 1 : -1) * L.rs * .28; tief = istTief; }
+      if (istTief) a['font-size'] = L.rs * .65;
+      el('tspan', a, t, s);
+    });
+    if (tief) el('tspan', { dy: -L.rs * .28 }, t, '');
+  });
+}
+
+function zeichnen(z) {
+  const sichtbar = (e, an) => e.classList.toggle('unsichtbar', !an);
+  sichtbar(teile.titel, z.titel);
+  teile.ueber.textContent = z.ueber; sichtbar(teile.ueber, !!z.ueber);
+  teile.karten.forEach((g, i) => {
+    const lage = z.karten === 'rangliste' ? ranglisteLage(i) : urlisteLage(i);
+    g.style.transform = `translate(${lage.x}px, ${lage.y}px) rotate(${lage.dreh}deg)`;
+    g.style.opacity = z.karten === 'aus' ? 0 : 1;
+    const p = RANG[i];
+    let k = '';
+    if (z.min && p === 0) k = 'k-min';
+    else if (z.max && p === N - 1) k = 'k-max';
+    else if (z.med && K.med.plaetze.includes(p)) k = 'k-median';
+    else if ((z.qu && K.qu.plaetze.includes(p)) || (z.qo && K.qo.plaetze.includes(p))) k = 'k-quartil';
+    g.setAttribute('class', 'karte ' + k);
+  });
+  // Karten drehen sich um die eigene Mitte
+  teile.karten.forEach(g => g.style.transformOrigin = `${L.kb / 2}px ${L.kh / 2}px`);
+  sichtbar(teile.plaetze, z.plaetze);
+  ['min', 'max', 'med', 'qu', 'qo'].forEach(k => sichtbar(teile.marken[k], z[k]));
+  rechnungZeigen(z.rechnung);
+  sichtbar(teile.achse, z.achse);
+  sichtbar(teile.striche, z.striche);
+  sichtbar(teile.hilfslinien, z.hilfslinien);
+  sichtbar(teile.box, z.box);
+  teile.antennen.forEach(a => a.classList.toggle('da', z.antennen));
+  sichtbar(teile.qa, z.qa);
+  sichtbar(teile.sw, z.sw);
+}
+
+/* ---------------- Vorlesestimme ---------------- */
+const SPEICHER = 'klassenkit-erklaer';
+const einst = (() => { try { return Object.assign({ stimme: '', an: true, tempo: 1 }, JSON.parse(localStorage.getItem(SPEICHER) || '{}')); } catch (e) { return { stimme: '', an: true, tempo: 1 }; } })();
+const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
+const synth = window.speechSynthesis || null;
+let stimmen = [], aktuelleAussage = null;
+
+function stimmenLaden() {
+  if (!synth) return;
+  const alle = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang));
+  // Bewertung: auf dem Gerät (kein Online-Dienst) > Deutschland > bessere Qualität
+  const punkte = v => (v.localService ? 100 : 0) + (/^de[-_]DE/i.test(v.lang) ? 20 : 0)
+    + (/premium|enhanced|erweitert|neural|natural|online \(natural\)/i.test(v.name) ? 10 : 0) + (/anna|helena|petra|markus|yannick|katja|conrad/i.test(v.name) ? 3 : 0)
+    - (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|organ|jester|superstar|ralph|kathy|junior|fred/i.test(v.name) ? 50 : 0);
+  stimmen = alle.sort((a, b) => punkte(b) - punkte(a));
+  const wahl = document.getElementById('stimmeWahl');
+  wahl.textContent = '';
+  stimmen.forEach(v => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'); wahl.appendChild(o); });
+  wahl.hidden = stimmen.length < 2;
+  if (!stimmen.some(v => v.voiceURI === einst.stimme)) einst.stimme = stimmen[0] ? stimmen[0].voiceURI : '';
+  wahl.value = einst.stimme;
+  hinweisZeigen();
+}
+function hinweisZeigen() {
+  const h = document.getElementById('stimmHinweis');
+  let t = '';
+  if (!synth) t = 'Dieser Browser hat keine Vorlesestimme. Die Erklärung läuft trotzdem, nur mit Untertiteln.';
+  else if (stimmenGeladen && !stimmen.length) t = 'Auf diesem Gerät ist keine deutsche Stimme installiert. Die Erklärung läuft mit Untertiteln.';
+  else { const v = gewaehlteStimme(); if (v && !v.localService) t = 'Hinweis: Die gewählte Stimme läuft online über einen fremden Dienst. Besser eine Stimme ohne „(online)“ wählen.'; }
+  h.textContent = t; h.hidden = !t;
+}
+let stimmenGeladen = false;
+const gewaehlteStimme = () => stimmen.find(v => v.voiceURI === einst.stimme) || stimmen[0] || null;
+if (synth) {
+  stimmenLaden();
+  if (synth.getVoices().length) stimmenGeladen = true;
+  synth.addEventListener ? synth.addEventListener('voiceschanged', () => { stimmenGeladen = true; stimmenLaden(); }) : (synth.onvoiceschanged = () => { stimmenGeladen = true; stimmenLaden(); });
+  setTimeout(() => { stimmenGeladen = true; stimmenLaden(); }, 1500);
+}
+const kannSprechen = () => !!(synth && einst.an && stimmen.length);
+
+/* ---------------- Abspieler ---------------- */
+let schritt = 0, spielt = false, token = 0, uhr = null, wache = null;
+const $ = id => document.getElementById(id);
+const nurText = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+
+function anhalten() {
+  token++;
+  clearTimeout(uhr); clearTimeout(wache);
+  if (synth) synth.cancel();
+}
+function zeigen(i) {
+  schritt = Math.max(0, Math.min(SCHRITTE.length - 1, i));
+  zeichnen(zustandBei(schritt));
+  $('untertitel').innerHTML = '<span>' + SCHRITTE[schritt].text + '</span>';
+  knoepfe();
+}
+function satzSprechen() {
+  const meins = ++token;
+  const s = SCHRITTE[schritt];
+  const text = s.sprich || nurText(s.text);
+  const weiter = () => { if (meins !== token) return; clearTimeout(wache); uhr = setTimeout(() => { if (meins === token) naechster(); }, 750); };
+  if (!kannSprechen()) { uhr = setTimeout(weiter, 1400 + text.length * 62 / einst.tempo); return; }
+  // Kleine Pause nach cancel(), sonst verschluckt Chrome den Satz manchmal
+  setTimeout(() => {
+    if (meins !== token) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const v = gewaehlteStimme(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
+    u.rate = einst.tempo; u.pitch = 1;
+    u.onend = weiter;
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') weiter(); };
+    aktuelleAussage = u; // Referenz halten (Chrome verliert sonst onend)
+    synth.speak(u);
+    // Wache: falls ein Browser onend nicht meldet, trotzdem weitergehen, sobald nicht mehr gesprochen wird
+    const pruefen = () => { if (meins !== token) return; if (synth.speaking || synth.pending) wache = setTimeout(pruefen, 800); else weiter(); };
+    wache = setTimeout(pruefen, 1500 + text.length * 90 / einst.tempo);
+  }, 60);
+}
+function naechster() {
+  if (schritt >= SCHRITTE.length - 1) { spielt = false; knoepfe(); return; }
+  zeigen(schritt + 1);
+  if (spielt) satzSprechen();
+}
+function abspielen() {
+  $('start').hidden = true;
+  if (schritt >= SCHRITTE.length - 1 && !spielt) zeigen(0);
+  spielt = true; knoepfe();
+  satzSprechen();  // Satz beginnt immer von vorn (Pause per cancel ist auf iPad zuverlässiger als pause())
+}
+function pause() { spielt = false; anhalten(); knoepfe(); }
+function springen(i) { $('start').hidden = true; anhalten(); zeigen(i); if (spielt) satzSprechen(); }
+
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1"/><rect x="14" y="4.5" width="4.5" height="15" rx="1"/></svg>';
+function knoepfe() {
+  const ende = schritt >= SCHRITTE.length - 1 && !spielt;
+  $('spielKnopf').innerHTML = spielt ? PAUSE + ' Pause' : PLAY + (ende ? ' Nochmal' : ' Abspielen');
+  $('zurueckKnopf').disabled = schritt === 0;
+  $('weiterKnopf').disabled = schritt >= SCHRITTE.length - 1;
+  $('zaehler').textContent = `${schritt + 1} / ${SCHRITTE.length}`;
+  [...$('fortschritt').children].forEach((b, i) => { b.className = i === schritt ? 'jetzt' : i < schritt ? 'fertig' : ''; });
+  const sk = $('stimmeKnopf');
+  sk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (einst.an ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>') + '</svg><span class="lang">' + (einst.an ? 'Stimme an' : 'Stimme aus') + '</span>';
+  sk.setAttribute('aria-label', einst.an ? 'Stimme ausschalten' : 'Stimme einschalten');
+  $('tempoKnopf').textContent = einst.tempo < 1 ? 'Langsam' : 'Normal';
+}
+
+SCHRITTE.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Satz ' + (i + 1)); b.onclick = () => springen(i); $('fortschritt').appendChild(b); });
+$('startKnopf').onclick = abspielen;
+$('spielKnopf').onclick = () => spielt ? pause() : abspielen();
+$('weiterKnopf').onclick = () => springen(schritt + 1);
+$('zurueckKnopf').onclick = () => springen(schritt - 1);
+$('vonVorn').onclick = () => springen(0);
+$('stimmeKnopf').onclick = () => { einst.an = !einst.an; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('tempoKnopf').onclick = () => { einst.tempo = einst.tempo < 1 ? 1 : 0.8; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('stimmeWahl').onchange = e => { einst.stimme = e.target.value; speichern(); hinweisZeigen(); if (spielt) { anhalten(); satzSprechen(); } };
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('select')) return;
+  if (e.key === ' ') { e.preventDefault(); spielt ? pause() : abspielen(); }
+  else if (e.key === 'ArrowRight') springen(schritt + 1);
+  else if (e.key === 'ArrowLeft') springen(schritt - 1);
+});
+// Formatwechsel (iPad drehen): Bild neu aufbauen, ohne Animation
+function formatPruefen() {
+  if (!aufbauen()) return;
+  svg.classList.add('ohne'); zeichnen(zustandBei(schritt));
+}
+const ohneAnim = document.createElement('style'); ohneAnim.textContent = '#bild.ohne *{transition:none!important}'; document.head.appendChild(ohneAnim);
+window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne'))); });
+// Seite verlassen/verstecken: Stimme stoppen
+document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
+window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
+
+aufbauen(); svg.classList.add('ohne'); zeigen(0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
+</script>
