@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="../../gemeinsam/thema.css">
 <script src="../../gemeinsam/thema.js"></script>
 <style>
-/* Erklärvideo „Wie entsteht ein Boxplot?“ (Mathe Kl. 8): animierte Erklärung im Browser, gesprochen von der
-   eingebauten Vorlesestimme des Geräts (Web Speech API). Satz für Satz: Animation + Untertitel + Stimme.
-   Kein Server, kein Tracking. Bevorzugt Stimmen, die auf dem Gerät laufen (localService).
+/* Erklärvideo „Wie entsteht ein Boxplot?“ (Mathe Kl. 8): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
+   Stimme: vorher aufgenommene MP3s (ton/…, mit Piper erzeugt, siehe ton/LIESMICH.txt), Ersatz: Vorlesestimme des Geräts.
+   Kein fremder Server, kein Tracking.
    Gespeichert wird nur lokal: gewählte Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
 :root {
   --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
@@ -114,7 +114,7 @@ svg text { font-family: var(--font); fill: var(--fg); }
     <div class="start" id="start">
       <div class="innen">
         <button class="knopf haupt" id="startKnopf" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg> Abspielen</button>
-        <p id="startHinweis">Ton anmachen! Die Erklärung wird von der Vorlesestimme deines Geräts gesprochen. Ein Satz nach dem anderen.</p>
+        <p id="startHinweis">Ton anmachen! Die Erklärung wird Satz für Satz vorgelesen.</p>
       </div>
     </div>
   </div>
@@ -129,7 +129,7 @@ svg text { font-family: var(--font); fill: var(--fg); }
     <span class="einst">
       <button class="knopf" id="stimmeKnopf" type="button" title="Stimme an/aus"></button>
       <button class="knopf" id="tempoKnopf" type="button" title="Sprechtempo"></button>
-      <select class="knopf" id="stimmeWahl" aria-label="Stimme auswählen" hidden></select>
+      <select class="knopf" id="stimmeWahl" aria-label="Stimme auswählen"></select>
     </span>
   </div>
   <p class="hinweis" id="stimmHinweis" hidden></p>
@@ -342,46 +342,60 @@ function zeichnen(z) {
   sichtbar(teile.sw, z.sw);
 }
 
-/* ---------------- Vorlesestimme ---------------- */
+/* ---------------- Stimme ---------------- */
+// 1. Aufgenommene Stimmen: ton/<name>/01.mp3 … (einmal erzeugt mit der freien Sprachsoftware Piper,
+//    Stimmen „Thorsten“ und „Kerstin“, beide CC0). Klingen auf jedem Gerät gleich.
+// 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
+const TONSTIMMEN = [['thorsten', 'Thorsten (Mann)'], ['kerstin', 'Kerstin (Frau)']];
+const tonQuelle = (name, i) => {
+  const n = String(i + 1).padStart(2, '0');
+  return (window.TON_DATEN && TON_DATEN[name]) ? 'data:audio/mpeg;base64,' + TON_DATEN[name][i] : `ton/${name}/${n}.mp3`;
+};
 const SPEICHER = 'klassenkit-erklaer';
-const einst = (() => { try { return Object.assign({ stimme: '', an: true, tempo: 1 }, JSON.parse(localStorage.getItem(SPEICHER) || '{}')); } catch (e) { return { stimme: '', an: true, tempo: 1 }; } })();
+const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
+  e = Object.assign({ stimme: 'ton:thorsten', an: true, tempo: 1 }, e);
+  if (e.v !== 2) { e.stimme = 'ton:thorsten'; e.v = 2; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
+  return e; })();
 const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
 const synth = window.speechSynthesis || null;
-let stimmen = [], aktuelleAussage = null;
+const audio = new Audio(); audio.preload = 'auto';
+let stimmen = [], aktuelleAussage = null, stimmenGeladen = false;
+const istTon = () => einst.stimme.startsWith('ton:');
 
 function stimmenLaden() {
-  if (!synth) return;
-  const alle = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang));
-  // Bewertung: auf dem Gerät (kein Online-Dienst) > Deutschland > bessere Qualität
-  const punkte = v => (v.localService ? 100 : 0) + (/^de[-_]DE/i.test(v.lang) ? 20 : 0)
-    + (/premium|enhanced|erweitert|neural|natural|online \(natural\)/i.test(v.name) ? 10 : 0) + (/anna|helena|petra|markus|yannick|katja|conrad/i.test(v.name) ? 3 : 0)
-    - (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|organ|jester|superstar|ralph|kathy|junior|fred/i.test(v.name) ? 50 : 0);
-  stimmen = alle.sort((a, b) => punkte(b) - punkte(a));
+  if (synth) {
+    const alle = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang));
+    // Bewertung: auf dem Gerät (kein Online-Dienst) > Deutschland > bessere Qualität
+    const punkte = v => (v.localService ? 100 : 0) + (/^de[-_]DE/i.test(v.lang) ? 20 : 0)
+      + (/premium|enhanced|erweitert|neural|natural/i.test(v.name) ? 10 : 0) + (/anna|helena|petra|markus|yannick|katja|conrad/i.test(v.name) ? 3 : 0)
+      - (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|organ|jester|superstar|ralph|kathy|junior|fred/i.test(v.name) ? 50 : 0);
+    stimmen = alle.sort((a, b) => punkte(b) - punkte(a));
+  }
   const wahl = document.getElementById('stimmeWahl');
   wahl.textContent = '';
-  stimmen.forEach(v => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'); wahl.appendChild(o); });
-  wahl.hidden = stimmen.length < 2;
-  if (!stimmen.some(v => v.voiceURI === einst.stimme)) einst.stimme = stimmen[0] ? stimmen[0].voiceURI : '';
+  const gruppe = (titel) => { const g = document.createElement('optgroup'); g.label = titel; wahl.appendChild(g); return g; };
+  const opt = (g, wert, text) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; g.appendChild(o); };
+  const g1 = gruppe('Aufgenommene Stimme');
+  TONSTIMMEN.forEach(([n, t]) => opt(g1, 'ton:' + n, t));
+  if (stimmen.length) { const g2 = gruppe('Vorlesestimme des Geräts'); stimmen.forEach(v => opt(g2, v.voiceURI, v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'))); }
+  wahl.hidden = false;
+  if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:thorsten';
   wahl.value = einst.stimme;
   hinweisZeigen();
 }
 function hinweisZeigen() {
   const h = document.getElementById('stimmHinweis');
   let t = '';
-  if (!synth) t = 'Dieser Browser hat keine Vorlesestimme. Die Erklärung läuft trotzdem, nur mit Untertiteln.';
-  else if (stimmenGeladen && !stimmen.length) t = 'Auf diesem Gerät ist keine deutsche Stimme installiert. Die Erklärung läuft mit Untertiteln.';
-  else { const v = gewaehlteStimme(); if (v && !v.localService) t = 'Hinweis: Die gewählte Stimme läuft online über einen fremden Dienst. Besser eine Stimme ohne „(online)“ wählen.'; }
+  if (!istTon()) { const v = gewaehlteStimme(); if (v && !v.localService) t = 'Hinweis: Diese Stimme läuft online über einen fremden Dienst. Besser eine aufgenommene Stimme wählen.'; }
   h.textContent = t; h.hidden = !t;
 }
-let stimmenGeladen = false;
 const gewaehlteStimme = () => stimmen.find(v => v.voiceURI === einst.stimme) || stimmen[0] || null;
 if (synth) {
-  stimmenLaden();
   if (synth.getVoices().length) stimmenGeladen = true;
   synth.addEventListener ? synth.addEventListener('voiceschanged', () => { stimmenGeladen = true; stimmenLaden(); }) : (synth.onvoiceschanged = () => { stimmenGeladen = true; stimmenLaden(); });
   setTimeout(() => { stimmenGeladen = true; stimmenLaden(); }, 1500);
 }
-const kannSprechen = () => !!(synth && einst.an && stimmen.length);
+stimmenLaden();
 
 /* ---------------- Abspieler ---------------- */
 let schritt = 0, spielt = false, token = 0, uhr = null, wache = null;
@@ -392,6 +406,7 @@ function anhalten() {
   token++;
   clearTimeout(uhr); clearTimeout(wache);
   if (synth) synth.cancel();
+  audio.onended = audio.onerror = null; audio.pause();
 }
 function zeigen(i) {
   schritt = Math.max(0, Math.min(SCHRITTE.length - 1, i));
@@ -403,13 +418,29 @@ function satzSprechen() {
   const meins = ++token;
   const s = SCHRITTE[schritt];
   const text = s.sprich || nurText(s.text);
-  const weiter = () => { if (meins !== token) return; clearTimeout(wache); uhr = setTimeout(() => { if (meins === token) naechster(); }, 750); };
-  if (!kannSprechen()) { uhr = setTimeout(weiter, 1400 + text.length * 62 / einst.tempo); return; }
+  const weiter = () => { if (meins !== token) return; clearTimeout(wache); uhr = setTimeout(() => { if (meins === token) naechster(); }, 700); };
+  const stumm = () => { uhr = setTimeout(weiter, 1400 + text.length * 62 / einst.tempo); };
+  if (!einst.an) return stumm();
+  if (istTon()) {
+    // Aufgenommene Stimme; klappt das nicht, spricht die Gerätestimme diesen Satz
+    const ersatz = () => { if (meins !== token) return; audio.onended = audio.onerror = null; geraetSprechen(text, meins, weiter, stumm); };
+    audio.onended = () => { if (meins === token) weiter(); };
+    audio.onerror = ersatz;
+    audio.src = tonQuelle(einst.stimme.slice(4), schritt);
+    audio.playbackRate = einst.tempo; audio.defaultPlaybackRate = einst.tempo;
+    const p = audio.play();
+    if (p && p.catch) p.catch(e => { if (meins === token && e && e.name !== 'AbortError') ersatz(); });
+    return;
+  }
+  geraetSprechen(text, meins, weiter, stumm);
+}
+function geraetSprechen(text, meins, weiter, stumm) {
+  if (!(synth && stimmen.length)) return stumm();
   // Kleine Pause nach cancel(), sonst verschluckt Chrome den Satz manchmal
   setTimeout(() => {
     if (meins !== token) return;
     const u = new SpeechSynthesisUtterance(text);
-    const v = gewaehlteStimme(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
+    const v = istTon() ? stimmen[0] : gewaehlteStimme(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
     u.rate = einst.tempo; u.pitch = 1;
     u.onend = weiter;
     u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') weiter(); };
@@ -473,7 +504,7 @@ const ohneAnim = document.createElement('style'); ohneAnim.textContent = '#bild.
 window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne'))); });
 // Seite verlassen/verstecken: Stimme stoppen
 document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
-window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
+window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
 
 aufbauen(); svg.classList.add('ohne'); zeigen(0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
 </script>
