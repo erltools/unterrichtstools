@@ -70,9 +70,11 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .kap .nr { font-size: 21px; font-weight: 700; color: var(--minmax); }
 .kap .titel { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
 .kap .kap-text { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kap .teilen-mini { margin: 0 10px 0 4px; min-height: 40px; padding: 0 10px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
-.kap .teilen-mini svg { width: 18px; height: 18px; }
-@media (max-width: 600px) { .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
+.teilen-mini { display: inline-flex; align-items: center; gap: 6px; }
+.teilen-mini svg { width: 18px; height: 18px; flex: none; }
+.kap .teilen-mini { margin: 0 10px 0 4px; min-height: 40px; padding: 0 10px; font-size: 15px; }
+@media (max-width: 600px) { .kapitelkopf .teilen-mini { padding: 0 12px; }
+  .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
 .kap.bald { opacity: .5; }
 .kapitel .kap:last-child { margin-top: 8px; }
 .kap.sonder { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); margin-left: 28px; }
@@ -2682,7 +2684,7 @@ const sichern = () => store.set(SPEICHER, stand);
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
 function zeigeUebersicht() {
   document.title = 'Dreiecke';
-  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein" type="button" data-qr="" data-titel="${EINHEIT.titel}">Ganzes Kapitel teilen</button></div>
+  let h = `<header style="display:grid;gap:8px"><span class="marke">${EINHEIT.klasse}</span><div class="kapitelkopf"><h1>${EINHEIT.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="" data-titel="${EINHEIT.titel}">${QR_ICON}Ganzes Kapitel teilen</button></div>
     <p class="muted klein">Tippe auf ein Unterkapitel. „Teilen“ zeigt einen QR-Code fürs Smartboard.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     const id = k.id || k.nr;

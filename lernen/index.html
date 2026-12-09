@@ -56,6 +56,14 @@ details.klasse > .grid { padding:0 16px 16px; }
 .unter span { color:var(--muted); border:2px dashed var(--line); }
 .dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
 .dots .sym { height:30px; width:auto; display:block; }
+/* Unterkapitel zum Aufklappen, damit die Karten kompakt bleiben */
+details.unterliste > summary { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 14px; border-radius:10px; cursor:pointer; list-style:none;
+  font-size:16px; font-weight:700; color:var(--muted); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
+details.unterliste > summary::-webkit-details-marker { display:none; }
+details.unterliste > summary::after { content:""; width:8px; height:8px; border-right:2.5px solid currentColor; border-bottom:2.5px solid currentColor; transform:rotate(45deg) translateY(-2px); transition:transform .15s; }
+details.unterliste[open] > summary::after { transform:rotate(-135deg) translate(-2px,0); }
+details.unterliste > summary:hover { border-color:var(--muted); color:var(--fg); }
+details.unterliste > .unter { margin-top:10px; }
 </style>
 </head>
 <body>
@@ -215,6 +223,14 @@ details.klasse > .grid { padding:0 16px 16px; }
     </div>
   </section>
 </main>
+<script>
+// Unterkapitel jeder Karte in ein Aufklapp-Feld packen („7 Unterkapitel“).
+document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
+  var n = ul.querySelectorAll('li').length, d = document.createElement('details'), s = document.createElement('summary');
+  d.className = 'unterliste'; s.textContent = n + (n === 1 ? ' Teil' : ' Teile') + ' direkt öffnen';
+  ul.parentNode.insertBefore(d, ul); d.appendChild(s); d.appendChild(ul);
+});
+</script>
 <script>
 // Merkt sich, welche Klassen aufgeklappt sind (nur auf diesem Gerät).
 (function () {
