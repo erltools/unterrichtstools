@@ -697,6 +697,10 @@ function neuStimmt(stufe) {
   else { const ab = stufe === 'leicht' ? pick([-20, -10, 10, 20]) : pick([-6, -5, -4, -3, 3, 4, 5, 6]); const v = winkelPaar(stufe === 'leicht' ? 'leicht' : 'schwer', 20, 140); const i = rnd(0, 2); v[i] += ab; w = v; }
   const n = pick(NAMEN); const s = w[0] + w[1] + w[2];
   const satz = pick([`${n} hat in einem Dreieck gemessen: α = ${w[0]}°, β = ${w[1]}° und γ = ${w[2]}°.`, `${n} sagt: „Mein Dreieck hat die Winkel ${w[0]}°, ${w[1]}° und ${w[2]}°.“`, `Im Heft von ${n} steht: α = ${w[0]}°; β = ${w[1]}°; γ = ${w[2]}°.`]);
+  if (stufe === 'mittel') return {
+    typ: 'stimmt-' + ok, art: 'schritte', text: satz,
+    schritte: [{ frage: 'Kann das stimmen?', janein: true, ans: s === 180, tipps: ['Rechne alle drei Winkel zusammen. Im Dreieck müssen es genau 180° sein.', `${w[0]}° + ${w[1]}° = ${w[0] + w[1]}°, dann noch + ${w[2]}°.`], fertig: s === 180 ? `Ja: ${w[0]}° + ${w[1]}° + ${w[2]}° = 180°.` : `Nein: ${w[0]}° + ${w[1]}° + ${w[2]}° = ${s}°, nicht 180°. ${n} hat sich vermessen.` }]
+  };
   return {
     typ: 'stimmt-' + ok, art: 'schritte', text: satz + ' Prüfe mit der Winkelsumme.',
     schritte: [
@@ -1231,10 +1235,10 @@ function neuKongruenz(stufe) {
     loesung: `${pick(SATZ_WARUM[satz])} Also <b>${satz}</b>.` };
 }
 // Station 3: Konstruktionsschritte ordnen (Beispiele Buch S. 76, Arbeit B3)
-function ordnenAufgabe(d, N, k, stil, zeige, text) {
+function ordnenAufgabe(d, N, k, stil, zeige, text, o = {}) {
   const teile = k.S.map((s) => ({ id: s.id, vor: s.vor, txt: gross(schrittText(s, N, d.t, stil, zeige)) }));
-  return { typ: d.satz + (k.S.some((s) => s.halb) ? 'T' : ''), art: 'ordnen', text, teile, reihe: shuffle(teile.map((x) => x.id)),
-    darst: `<div class="geo" style="max-width:420px">${planfigur(d.t, { N, marks: new Set(d.geg), H: 260 })}</div>`,
+  return { typ: d.satz + (k.S.some((s) => s.halb) ? 'T' : ''), art: 'ordnen', text: text + (o.vorgabe ? ' Der erste Schritt steht schon da.' : ''), teile, vorgabe: o.vorgabe || 0, reihe: shuffle(teile.map((x) => x.id)),
+    darst: o.ohneFigur ? '' : `<div class="geo" style="max-width:420px">${planfigur(d.t, { N, marks: new Set(d.geg), H: 260 })}</div>`,
     tipps: ['Zuerst kommt immer eine Seite. Was brauchst du, bevor du den nächsten Schritt machen kannst?', 'Der Punkt ' + N.e.C + ' entsteht erst, wenn beide Linien gezeichnet sind. Die Seiten zeichnest du zum Schluss.'],
     loesung: teile.map((x, i) => `${i + 1}. ${x.txt}`).join('<br>') };
 }
@@ -1242,7 +1246,7 @@ function neuOrdnen(stufe) {
   const satz = pick(stufe === 'leicht' ? ['SSS', 'WSW'] : stufe === 'mittel' ? ['SWS', 'SsW', 'SSS', 'WSW'] : SATZ_OPT);
   const d = neuesDreieck(satz, stufe); const N = namen(stufe === 'schwer' ? pick(PERMS) : [0, 1, 2]);
   const text = `Gegeben: ${datenText(d, N)}. ${pick(['Bringe die Konstruktionsschritte in die richtige Reihenfolge. Tippe sie nacheinander an.', 'Tippe die Schritte der Konstruktion in der richtigen Reihenfolge an.', 'In welcher Reihenfolge konstruierst du? Tippe die Schritte nacheinander an.'])}`;
-  return ordnenAufgabe(d, N, konstSchritte(satz, d.t), pick([0, 1]), null, text);
+  return ordnenAufgabe(d, N, konstSchritte(satz, d.t), pick([0, 1]), null, text, { vorgabe: stufe === 'leicht' ? 1 : 0, ohneFigur: stufe === 'schwer' });
 }
 // Station 4: Konstruieren. leicht: geführt; mittel: nächsten Schritt selbst wählen; schwer: im Heft konstruieren und messen
 function konstAufgabe(d, N, o) {
@@ -1440,7 +1444,7 @@ function thalesDreieck(stufe, zweit) {
 function neuThalesOrdnen(stufe) {
   const zweit = pick(stufe === 'leicht' ? ['a', 'b'] : ['a', 'b', 'al']); const d = thalesDreieck(stufe, zweit);
   const perm = stufe === 'schwer' ? pick([[0, 2, 1], [2, 1, 0]]) : [0, 1, 2]; const N = namen(perm);
-  const a = ordnenAufgabe(d, N, konstSchritte(null, d.t, zweit), pick([0, 1]), null, `Gegeben: ${datenText({ t: d.t, geg: shuffle(d.geg) }, N)}. ${pick(['Bringe die Schritte der Thales-Konstruktion in die richtige Reihenfolge.', 'Tippe die Konstruktionsschritte nacheinander an.', 'In welcher Reihenfolge konstruierst du mit dem Thaleskreis?'])}`);
+  const a = ordnenAufgabe(d, N, konstSchritte(null, d.t, zweit), pick([0, 1]), null, `Gegeben: ${datenText({ t: d.t, geg: shuffle(d.geg) }, N)}. ${pick(['Bringe die Schritte der Thales-Konstruktion in die richtige Reihenfolge.', 'Tippe die Konstruktionsschritte nacheinander an.', 'In welcher Reihenfolge konstruierst du mit dem Thaleskreis?'])}`, { vorgabe: stufe === 'leicht' ? 1 : 0, ohneFigur: stufe === 'schwer' });
   a.typ = zweit + perm.join(''); a.tipps = [`Der rechte Winkel liegt bei ${N.e.C}. Also liegt ${N.e.C} auf dem Thaleskreis über ${N.e.A}${N.e.B}.`, 'Für den Thaleskreis brauchst du zuerst die Strecke und ihren Mittelpunkt M.'];
   return a;
 }
@@ -1661,7 +1665,7 @@ function pruefeStuecke() {
 
 // ---------- Schritte ordnen ----------
 function initOrdnen() {
-  const a = lauf.aufgabe; lauf.ordnung = [];
+  const a = lauf.aufgabe; lauf.ordnung = a.teile.slice(0, a.vorgabe || 0).map((t) => t.id);
   const txt = (id) => a.teile.find((t) => t.id === id).txt;
   const zeichne = () => {
     $('ordListe').innerHTML = lauf.ordnung.map((id) => `<li>${txt(id)}</li>`).join('');
@@ -1680,6 +1684,7 @@ function initOrdnen() {
 }
 function ordnenLoesung() {
   const a = lauf.aufgabe; const schon = lauf.ordnung.length;
+  lauf.fertig = true;
   // Die restlichen Schritte in einer gültigen Reihenfolge anhängen
   const ord = lauf.ordnung.slice();
   while (ord.length < a.teile.length) { const t = a.teile.find((x) => !ord.includes(x.id) && x.vor.every((v) => ord.includes(v))); ord.push(t.id); }
