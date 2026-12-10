@@ -2593,7 +2593,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     [828, "Burj Khalifa", "So hoch wie das Burj Khalifa, das höchste Haus der Welt!"], [2962, "Zugspitze", "So hoch wie die Zugspitze!"],
     [4806, "Mont Blanc", "So hoch wie der Mont Blanc!"], [8849, "Mount Everest", "So hoch wie der Mount Everest!"],
     [11000, "Flugzeuge", "So hoch, wie Flugzeuge fliegen!", true], [35000, "Wetterballon", "So hoch, wie Wetterballons steigen!", true],
-    [1440, "Ziel: 1.440 m", "1.440 m! Ganz oben angekommen!"]
+    [1440, "Ziel", "1.440 m! Ganz oben angekommen!", true]
   ];
   const turmM = (n) => TURM_M[Math.max(0, Math.min(TURM_M.length - 1, n))];
   const fmtM = (m) => (m >= 10000 ? Math.round(m / 1000).toLocaleString("de-DE") + " km" : Math.round(m).toLocaleString("de-DE") + " m");
@@ -3128,7 +3128,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       $("aqCredit").hidden = world !== "space";
       $("aqMsg").textContent = WORDS[world].msg; cv.setAttribute("aria-label", WORDS[world].label);
       tank.style.background = world === "turm" ? "#7db9ea" : world === "space" ? "#04061a" : world === "safari" ? "#c99a3f" : world === "dino" ? "#6f8c42" : "#0a3550";
-      tLog = -1; markH = -1; resize(); if (world === "turm") {} else if (world === "space") rebuildSpace(); else if (isLand()) rebuildSafari(); else rebuildFish();
+      tLog = -1; markH = -1; aqHud(); resize(); if (world === "turm") {} else if (world === "space") rebuildSpace(); else if (isLand()) rebuildSafari(); else rebuildFish();
       aqHud(); lastT = 0; raf = requestAnimationFrame(frame);
     }
   }
@@ -3196,6 +3196,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       : wd.next + (turm ? ": noch " : " in ") + mm + ":" + String(ss).padStart(2, "0") + (shown === "yellow" ? " (Pause)" : "");
     $("aqBar").style.transform = "scaleX(" + (aq.n >= MAX_FISH ? 1 : Math.min(1, done / total)).toFixed(3) + ")";
     $("aqMsg").hidden = mode === "mic";
+    $("aqNext").hidden = $("aqBar").parentNode.hidden = turm;   // beim Turm ohne Zeitanzeige (Sergej)
   }
 
   onLevel = (l) => { if (tankOn) $("aqLvl").style.transform = "scaleX(" + (l / 100).toFixed(3) + ")"; };
