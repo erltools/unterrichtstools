@@ -2968,7 +2968,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       }
     }
     // Baustelle oben: das nächste Stockwerk wächst mit dem Fortschritt, Kran hebt Steine
-    const yTop = yAt(A), p = aq.n >= MAX_FISH ? 0 : Math.min(1, aq.progress / (cfg.fish * 60000)), settled = Math.abs(target - tLog) < .002;
+    const yTop = yAt(A), p = aq.n >= MAX_FISH ? 0 : Math.min(1, aq.progress / stepMs()), settled = Math.abs(target - tLog) < .002;
     if (aq.n < MAX_FISH) {
       if (settled && p > 0) { g.globalAlpha = .55; g.drawImage(floorImgs[(done + 1) % 3], 0, (1 - p) * fh * DPR, floorImgs[0].width, p * fh * DPR, tx, yTop - p * fh, tw, p * fh); g.globalAlpha = 1; }
       g.strokeStyle = "#b45309"; g.lineWidth = Math.max(1.5, tw * .01);
@@ -3009,6 +3009,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.beginPath(); g.moveTo(gaugeImg.bx + 11, gy); g.lineTo(gaugeImg.bx + 20, gy - 6); g.lineTo(gaugeImg.bx + 20, gy + 6); g.closePath(); g.fill();
   }
 
+  // Zeit bis zur nächsten Ankunft; der Turm braucht 80 %, damit er bei 2 Minuten nach 40 Minuten Grün im Weltall ist
+  const stepMs = () => cfg.fish * 60000 * (world === "turm" ? .8 : 1);
   const isLand = () => world === "safari" || world === "dino";
   const resize = () => (world === "turm" ? resizeTurm() : world === "space" ? resizeSpace() : isLand() ? resizeSafari() : resizeAqua());
   function frame(now) {
@@ -3099,7 +3101,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     $("aqCount").textContent = world === "turm" ? fmtM(turmM(aq.n)) + " hoch" : aq.n === 1 ? wd.one : aq.n + wd.many;
     $("aqLvl").dataset.s = shown || "";
     $("aqMY").style.left = cfg.yellow + "%"; $("aqMR").style.left = cfg.red + "%";
-    const total = cfg.fish * 60000;
+    const total = stepMs();
     const left = Math.max(0, total - aq.progress);
     const m = Math.floor(left / 60000), sec = Math.ceil((left % 60000) / 1000);
     const mm = sec === 60 ? m + 1 : m, ss = sec === 60 ? 0 : sec;
@@ -3121,7 +3123,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if (mode === "mic") {
       if (shown === "green" && aq.n < MAX_FISH) {
         aq.progress += dt;
-        if (aq.progress >= cfg.fish * 60000) { aq.progress = 0; addFish(); }
+        if (aq.progress >= stepMs()) { aq.progress = 0; addFish(); }
       } else if (shown === "red" && now - redSince >= RED_REPEAT) { redSince = now; removeFish(); }
       if ((saveIn += dt) > 5000) { saveIn = 0; aqSave(); }
     }
