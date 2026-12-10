@@ -85,7 +85,11 @@ svg text { font-family: var(--font); fill: var(--fg); }
 .platz { fill: var(--muted) !important; font-weight: 700; text-anchor: middle; }
 .ueber { font-weight: 700; text-anchor: middle; fill: var(--muted) !important; }
 .titel { font-weight: 700; text-anchor: middle; }
-.rechnung { font-weight: 700; text-anchor: middle; white-space: pre; }
+.rechnung { font-weight: 700; text-anchor: start; white-space: pre; }
+.rechnung line { stroke-linecap: round; }
+.rechnung text:not(.f-min):not(.f-max):not(.f-quartil):not(.f-median) { fill: var(--fg); }
+.bruch { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: .72em; line-height: 1.05; text-align: center; margin: 0 .12em; }
+.bruch > span:first-child { border-bottom: .1em solid currentColor; padding: 0 .12em; }
 .marke { font-weight: 700; text-anchor: middle; }
 .f-min { fill: var(--min) !important; } .f-max { fill: var(--max) !important; } .f-quartil { fill: var(--quartil) !important; } .f-median { fill: var(--median) !important; } .f-muted { fill: var(--muted) !important; }
 .s-min { stroke: var(--min); } .s-max { stroke: var(--max); } .s-quartil { stroke: var(--quartil); } .s-median { stroke: var(--median); } .s-fg { stroke: var(--fg); } .s-muted { stroke: var(--muted); }
@@ -159,15 +163,15 @@ const SCHRITTE = [
   { ton: '05', text: 'Unter jeden Wert schreibst du seinen Platz. Es sind 11 Werte, also ist n = 11.', sprich: 'Unter jeden Wert schreibst du seinen Platz. Es sind elf Werte, also ist n gleich elf.', setzt: { plaetze: true } },
   { ton: '06', text: 'Der kleinste Wert ist das <span class="c-min">Minimum</span>: 5 Minuten.', sprich: 'Der kleinste Wert ist das Minimum: fünf Minuten.', setzt: { min: true } },
   { ton: '07', text: 'Der größte Wert ist das <span class="c-max">Maximum</span>: 25 Minuten.', sprich: 'Der größte Wert ist das Maximum: fünfundzwanzig Minuten.', setzt: { max: true } },
-  { ton: '08', text: 'Jetzt suchst du den <span class="c-median">Median</span>. Du rechnest 11 mal ein Halb. Das ergibt 5,5.', sprich: 'Jetzt suchst du den Median. Du rechnest elf mal ein Halb. Das ergibt fünf Komma fünf.', setzt: { rechnung: 'med1' } },
+  { ton: '08', text: 'Jetzt suchst du den <span class="c-median">Median</span>. Du rechnest: 11 · {1/2} = 5,5.', sprich: 'Jetzt suchst du den Median. Du rechnest elf mal ein Halb. Das ergibt fünf Komma fünf.', setzt: { rechnung: 'med1' } },
   { ton: '09', text: '5,5 ist keine ganze Zahl. Also rundest du auf: Platz 6. Der <span class="c-median">Median</span> ist 12.', sprich: 'Fünf Komma fünf ist keine ganze Zahl. Also rundest du auf: Platz sechs. Der Median ist zwölf.', setzt: { rechnung: 'med2', med: true } },
   // Einschub: Was wäre bei 10 Werten? (gerade Anzahl → n · 1/2 ganzzahlig → Mittelwert aus zwei Plätzen)
-  { ton: 'z1', text: 'Was wäre, wenn es nur 10 Werte wären? Dann rechnest du 10 mal ein Halb. Das ergibt 5.', sprich: 'Was wäre, wenn es nur zehn Werte wären? Dann rechnest du zehn mal ein Halb. Das ergibt fünf.', setzt: { zehn: 1, rechnung: 'zehn1', ueber: 'Beispiel: nur 10 Werte' } },
+  { ton: 'z1', text: 'Was wäre, wenn es nur 10 Werte wären? Dann rechnest du: 10 · {1/2} = 5.', sprich: 'Was wäre, wenn es nur zehn Werte wären? Dann rechnest du zehn mal ein Halb. Das ergibt fünf.', setzt: { zehn: 1, rechnung: 'zehn1', ueber: 'Beispiel: nur 10 Werte' } },
   { ton: 'z2', text: '5 ist eine ganze Zahl. Hier nimmst du den Mittelwert aus Platz 5 und dem darauffolgenden Platz 6: (10 + 12) : 2 = 11. Der <span class="c-median">Median</span> ist also 11 Minuten.', sprich: 'Fünf ist eine ganze Zahl. Hier nimmst du den Mittelwert aus Platz fünf und dem darauffolgenden Platz sechs: zehn plus zwölf, geteilt durch zwei, ist elf. Der Median ist also elf Minuten.', setzt: { zehn: 2, rechnung: 'zehn2' } },
   { ton: 'z3', text: 'Jetzt geht es weiter mit unseren 11 Werten.', sprich: 'Jetzt geht es weiter mit unseren elf Werten.', setzt: { zehn: 0, rechnung: null, ueber: 'Rangliste: Schulweg in Minuten' } },
-  { ton: '10', text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du 11 mal ein Viertel. Das ergibt 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
+  { ton: '10', text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du: 11 · {1/4} = 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
   { ton: '11', text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
-  { ton: '12', text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du 11 mal drei Viertel. Das ergibt 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
+  { ton: '12', text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du: 11 · {3/4} = 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
   { ton: '13', text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
   { ton: '14', text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { rechnung: 'alle' } },
   { ton: '15', text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
@@ -193,11 +197,11 @@ let L = null, teile = null, format = '';
 function layout(hoch) {
   if (!hoch) {
     const W = 1000, H = 600, kb = 72, ab = 84, x0 = (W - (N * ab - (ab - kb))) / 2;
-    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [282, 324], rs: 30,
+    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [292, 360], rs: 30,
       achseY: 525, ax0: 90, ax1: 910, boxY: 425, boxH: 64, qaY: 368, swY: 332, titelY: 280, urRows: [6, 5], urY: [100, 210] };
   }
   const W = 600, H = 780, kb = 49, ab = 53, x0 = (W - (N * ab - (ab - kb))) / 2;
-  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [272, 314], rs: 27,
+  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [282, 340], rs: 27,
     achseY: 660, ax0: 36, ax1: 530, boxY: 555, boxH: 70, qaY: 488, swY: 446, titelY: 360, urRows: [4, 4, 3], urY: [80, 185, 290] };
 }
 const ax = v => L.ax0 + (L.ax1 - L.ax0) * v / 30;
@@ -256,7 +260,7 @@ function aufbauen() {
     return g;
   });
   // Rechnung (zwei Zeilen)
-  teile.rechnung = [0, 1].map(z => el('text', { x: L.W / 2, y: L.rechnungY[z], class: 'rechnung blende', 'font-size': L.rs, 'xml:space': 'preserve' }));
+  teile.rechnung = [0, 1].map(z => el('g', { class: 'rechnung blende' }));
   // Zahlenstrahl
   teile.achse = el('g', { class: 'blende unsichtbar' });
   el('line', { x1: L.ax0 - 14, y1: L.achseY, x2: L.ax1 + 22, y2: L.achseY, class: 's-fg', 'stroke-width': 3 }, teile.achse);
@@ -297,34 +301,51 @@ function aufbauen() {
 
 // Rechnungen: Zeilen als [[text, klasse], ...]
 const RECHNUNGEN = {
-  med1: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']]],
-  med2: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
-  qu1: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']]],
-  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
-  qo1: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']]],
-  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
-  zehn1: [[['Nur 10 Werte:  ', 'f-median'], ['10 · 1/2 = 5', '']]],
-  zehn2: [[['10 · 1/2 = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
+  med1: [[['Median:  ', 'f-median'], ['n · {1/2} = 11 · {1/2} = 5,5', '']]],
+  med2: [[['Median:  ', 'f-median'], ['n · {1/2} = 11 · {1/2} = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
+  qu1: [[['unteres Quartil:  ', 'f-quartil'], ['11 · {1/4} = 2,75', '']]],
+  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['11 · {1/4} = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
+  qo1: [[['oberes Quartil:  ', 'f-quartil'], ['11 · {3/4} = 8,25', '']]],
+  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
+  zehn1: [[['Nur 10 Werte:  ', 'f-median'], ['10 · {1/2} = 5', '']]],
+  zehn2: [[['10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
   alle: [[['Min 5', 'f-min'], ['   q', 'f-quartil'], ['u', 'f-quartil tief'], [' 8', 'f-quartil'], ['   Median 12', 'f-median'], ['   q', 'f-quartil'], ['o', 'f-quartil tief'], [' 18', 'f-quartil'], ['   Max 25', 'f-max']]],
 };
+// Brüche schreibt man als {1/2}: sie werden als echter Bruch (Zähler über Nennerstrich) gezeichnet
+let letzteRechnung = null;
 function rechnungZeigen(key) {
+  letzteRechnung = key;
   const zeilen = key ? RECHNUNGEN[key] : [];
-  teile.rechnung.forEach((t, z) => {
-    t.textContent = '';
+  const fs = L.rs;
+  teile.rechnung.forEach((g, z) => {
+    g.textContent = '';
     const teil = zeilen[z];
-    if (!teil) { t.classList.add('unsichtbar'); return; }
-    t.classList.remove('unsichtbar');
-    let tief = false;
+    if (!teil) { g.classList.add('unsichtbar'); return; }
+    g.classList.remove('unsichtbar');
+    let x = 0;
+    // Leerzeichen als geschützte Leerzeichen, sonst misst der Browser sie am Rand nicht mit
+    const text = (s, cls, attr) => el('text', Object.assign({ x, y: 0, class: cls, 'font-size': fs }, attr || {}), g, s.replace(/ /g, '\u00a0'));
     teil.forEach(([s, cls]) => {
-      const istTief = cls.includes('tief');
-      const a = { class: cls.replace('tief', '').trim() };
-      if (istTief !== tief) { a.dy = (istTief ? 1 : -1) * L.rs * .28; tief = istTief; }
-      if (istTief) a['font-size'] = L.rs * .65;
-      el('tspan', a, t, s);
+      const tief = cls.includes('tief'); cls = cls.replace('tief', '').trim();
+      if (tief) { const t = text(s, cls, { y: fs * .28, 'font-size': fs * .65 }); x += t.getComputedTextLength(); return; }
+      s.split(/(\{\d+\/\d+\})/).forEach(stueck => {
+        const b = stueck.match(/^\{(\d+)\/(\d+)\}$/);
+        if (!b) { if (stueck) { const t = text(stueck, cls); x += t.getComputedTextLength(); } return; }
+        x += fs * .08;
+        const bs = fs * .8, mitte = -fs * .33;
+        const o = text(b[1], cls, { 'font-size': bs, y: mitte - fs * .1, 'text-anchor': 'middle' });
+        const u = text(b[2], cls, { 'font-size': bs, y: mitte + bs * .8, 'text-anchor': 'middle' });
+        const w = Math.max(o.getComputedTextLength(), u.getComputedTextLength()) + fs * .2;
+        o.setAttribute('x', x + w / 2); u.setAttribute('x', x + w / 2);
+        el('line', { x1: x + fs * .04, x2: x + w - fs * .04, y1: mitte, y2: mitte, class: (cls.replace('f-', 's-') || 's-fg'), 'stroke-width': Math.max(2, fs * .08) }, g);
+        x += w + fs * .12;
+      });
     });
-    if (tief) el('tspan', { dy: -L.rs * .28 }, t, '');
+    g.setAttribute('transform', `translate(${(L.W - x) / 2} ${L.rechnungY[z]})`);
   });
 }
+// Nach dem Laden der Schrift Breiten neu messen
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (teile) rechnungZeigen(letzteRechnung); });
 
 function zeichnen(z) {
   const sichtbar = (e, an) => e.classList.toggle('unsichtbar', !an);
@@ -434,7 +455,7 @@ function anhalten() {
 function zeigen(i) {
   schritt = Math.max(0, Math.min(SCHRITTE.length - 1, i));
   zeichnen(zustandBei(schritt));
-  $('untertitel').innerHTML = '<span>' + SCHRITTE[schritt].text + '</span>';
+  $('untertitel').innerHTML = '<span>' + SCHRITTE[schritt].text.replace(/\{(\d+)\/(\d+)\}/g, '<span class="bruch"><span>$1</span><span>$2</span></span>') + '</span>';
   knoepfe();
 }
 function satzSprechen() {
