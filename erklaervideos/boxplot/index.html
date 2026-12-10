@@ -146,35 +146,40 @@ const RANG = []; ORDNUNG.forEach((karte, platz) => RANG[karte] = platz);
 const SORT = ORDNUNG.map(i => WERTE[i]);
 // Rechenregel wie im Schulbuch: n·z ganzzahlig → Mittelwert aus Platz r und r+1, sonst aufrunden
 function kennwert(z) { const r = N * z; if (Number.isInteger(r)) return { wert: (SORT[r - 1] + SORT[r]) / 2, plaetze: [r - 1, r] }; const c = Math.ceil(r); return { wert: SORT[c - 1], plaetze: [c - 1] }; }
+const ZEHN_WEG = 6; // Platz (0-basiert) der Karte, die im Einschub wegfällt: die zweite 12
 const K = { min: SORT[0], max: SORT[N - 1], qu: kennwert(1 / 4), med: kennwert(1 / 2), qo: kennwert(3 / 4) };
 
 /* ---------------- Drehbuch: ein Satz = ein Schritt ---------------- */
 // text: Untertitel (HTML), sprich: was die Stimme sagt (falls anders als der Text), setzt: was sich im Bild ändert
 const SCHRITTE = [
-  { text: 'Wie entsteht ein <b>Boxplot</b>? Das schauen wir uns jetzt Schritt für Schritt an.', setzt: { titel: true } },
-  { text: '11 Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', sprich: 'Elf Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', setzt: { titel: false, karten: 'urliste', ueber: 'Urliste: Schulweg in Minuten' } },
-  { text: 'Das ist die <b>Urliste</b>. Die Werte stehen noch durcheinander.', setzt: {} },
-  { text: 'Zuerst ordnest du die Werte der Größe nach. So entsteht die <b>Rangliste</b>.', setzt: { karten: 'rangliste', ueber: 'Rangliste: Schulweg in Minuten' } },
-  { text: 'Unter jeden Wert schreibst du seinen Platz. Es sind 11 Werte, also ist n = 11.', sprich: 'Unter jeden Wert schreibst du seinen Platz. Es sind elf Werte, also ist n gleich elf.', setzt: { plaetze: true } },
-  { text: 'Der kleinste Wert ist das <span class="c-min">Minimum</span>: 5 Minuten.', sprich: 'Der kleinste Wert ist das Minimum: fünf Minuten.', setzt: { min: true } },
-  { text: 'Der größte Wert ist das <span class="c-max">Maximum</span>: 25 Minuten.', sprich: 'Der größte Wert ist das Maximum: fünfundzwanzig Minuten.', setzt: { max: true } },
-  { text: 'Jetzt suchst du den <span class="c-median">Median</span>. Du rechnest 11 mal ein Halb. Das ergibt 5,5.', sprich: 'Jetzt suchst du den Median. Du rechnest elf mal ein Halb. Das ergibt fünf Komma fünf.', setzt: { rechnung: 'med1' } },
-  { text: '5,5 ist keine ganze Zahl. Also rundest du auf: Platz 6. Der <span class="c-median">Median</span> ist 12.', sprich: 'Fünf Komma fünf ist keine ganze Zahl. Also rundest du auf: Platz sechs. Der Median ist zwölf.', setzt: { rechnung: 'med2', med: true } },
-  { text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du 11 mal ein Viertel. Das ergibt 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
-  { text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
-  { text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du 11 mal drei Viertel. Das ergibt 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
-  { text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
-  { text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { rechnung: 'alle' } },
-  { text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
-  { text: 'Über dem Zahlenstrahl markierst du die fünf Kenngrößen mit kurzen Strichen.', setzt: { striche: true, hilfslinien: true } },
-  { text: 'Vom <span class="c-quartil">unteren</span> bis zum <span class="c-quartil">oberen Quartil</span> zeichnest du die <b>Box</b>. Der <span class="c-median">Median</span> ist ein Strich in der Box.', setzt: { box: true, hilfslinien: false } },
-  { text: 'Dann verbindest du die Box mit dem <span class="c-min">Minimum</span> und dem <span class="c-max">Maximum</span>. Das sind die <b>Antennen</b>.', setzt: { antennen: true } },
-  { text: 'Fertig ist der Boxplot!', setzt: {} },
-  { text: 'Die Breite der Box ist der <span class="c-quartil">Quartilsabstand</span>: 18 − 8 = 10 Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', sprich: 'Die Breite der Box ist der Quartilsabstand: achtzehn minus acht gleich zehn Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', setzt: { qa: true } },
-  { text: 'Die <b>Spannweite</b> ist <span class="c-max">Maximum</span> minus <span class="c-min">Minimum</span>: 25 − 5 = 20 Minuten.', sprich: 'Die Spannweite ist Maximum minus Minimum: fünfundzwanzig minus fünf gleich zwanzig Minuten.', setzt: { sw: true } },
-  { text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier es doch einfach selbst aus!', setzt: {} },
+  { ton: '01', text: 'Wie entsteht ein <b>Boxplot</b>? Das schauen wir uns jetzt Schritt für Schritt an.', setzt: { titel: true } },
+  { ton: '02', text: '11 Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', sprich: 'Elf Kinder haben aufgeschrieben, wie viele Minuten ihr Schulweg dauert.', setzt: { titel: false, karten: 'urliste', ueber: 'Urliste: Schulweg in Minuten' } },
+  { ton: '03', text: 'Das ist die <b>Urliste</b>. Die Werte stehen noch durcheinander.', setzt: {} },
+  { ton: '04', text: 'Zuerst ordnest du die Werte der Größe nach. So entsteht die <b>Rangliste</b>.', setzt: { karten: 'rangliste', ueber: 'Rangliste: Schulweg in Minuten' } },
+  { ton: '05', text: 'Unter jeden Wert schreibst du seinen Platz. Es sind 11 Werte, also ist n = 11.', sprich: 'Unter jeden Wert schreibst du seinen Platz. Es sind elf Werte, also ist n gleich elf.', setzt: { plaetze: true } },
+  { ton: '06', text: 'Der kleinste Wert ist das <span class="c-min">Minimum</span>: 5 Minuten.', sprich: 'Der kleinste Wert ist das Minimum: fünf Minuten.', setzt: { min: true } },
+  { ton: '07', text: 'Der größte Wert ist das <span class="c-max">Maximum</span>: 25 Minuten.', sprich: 'Der größte Wert ist das Maximum: fünfundzwanzig Minuten.', setzt: { max: true } },
+  { ton: '08', text: 'Jetzt suchst du den <span class="c-median">Median</span>. Du rechnest 11 mal ein Halb. Das ergibt 5,5.', sprich: 'Jetzt suchst du den Median. Du rechnest elf mal ein Halb. Das ergibt fünf Komma fünf.', setzt: { rechnung: 'med1' } },
+  { ton: '09', text: '5,5 ist keine ganze Zahl. Also rundest du auf: Platz 6. Der <span class="c-median">Median</span> ist 12.', sprich: 'Fünf Komma fünf ist keine ganze Zahl. Also rundest du auf: Platz sechs. Der Median ist zwölf.', setzt: { rechnung: 'med2', med: true } },
+  // Einschub: Was wäre bei 10 Werten? (gerade Anzahl → n · 1/2 ganzzahlig → Mittelwert aus zwei Plätzen)
+  { ton: 'z1', text: 'Was wäre, wenn es nur 10 Werte wären? Dann rechnest du 10 mal ein Halb. Das ergibt 5.', sprich: 'Was wäre, wenn es nur zehn Werte wären? Dann rechnest du zehn mal ein Halb. Das ergibt fünf.', setzt: { zehn: 1, rechnung: 'zehn1', ueber: 'Beispiel: nur 10 Werte' } },
+  { ton: 'z2', text: '5 ist eine ganze Zahl. Dann nimmst du den Mittelwert aus Platz 5 und Platz 6: (10 + 12) : 2 = 11. Der <span class="c-median">Median</span> ist 11.', sprich: 'Fünf ist eine ganze Zahl. Dann nimmst du den Mittelwert aus Platz fünf und Platz sechs: zehn plus zwölf, geteilt durch zwei, ist elf. Der Median ist elf.', setzt: { zehn: 2, rechnung: 'zehn2' } },
+  { ton: 'z3', text: 'Jetzt geht es weiter mit unseren 11 Werten.', sprich: 'Jetzt geht es weiter mit unseren elf Werten.', setzt: { zehn: 0, rechnung: null, ueber: 'Rangliste: Schulweg in Minuten' } },
+  { ton: '10', text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du 11 mal ein Viertel. Das ergibt 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
+  { ton: '11', text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
+  { ton: '12', text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du 11 mal drei Viertel. Das ergibt 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
+  { ton: '13', text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
+  { ton: '14', text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { rechnung: 'alle' } },
+  { ton: '15', text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
+  { ton: '16', text: 'Über dem Zahlenstrahl markierst du die fünf Kenngrößen mit kurzen Strichen.', setzt: { striche: true, hilfslinien: true } },
+  { ton: '17', text: 'Vom <span class="c-quartil">unteren</span> bis zum <span class="c-quartil">oberen Quartil</span> zeichnest du die <b>Box</b>. Der <span class="c-median">Median</span> ist ein Strich in der Box.', setzt: { box: true, hilfslinien: false } },
+  { ton: '18', text: 'Dann verbindest du die Box mit dem <span class="c-min">Minimum</span> und dem <span class="c-max">Maximum</span>. Das sind die <b>Antennen</b>.', setzt: { antennen: true } },
+  { ton: '19', text: 'Fertig ist der Boxplot!', setzt: {} },
+  { ton: '20', text: 'Die Breite der Box ist der <span class="c-quartil">Quartilsabstand</span>: 18 − 8 = 10 Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', sprich: 'Die Breite der Box ist der Quartilsabstand: achtzehn minus acht gleich zehn Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', setzt: { qa: true } },
+  { ton: '21', text: 'Die <b>Spannweite</b> ist <span class="c-max">Maximum</span> minus <span class="c-min">Minimum</span>: 25 − 5 = 20 Minuten.', sprich: 'Die Spannweite ist Maximum minus Minimum: fünfundzwanzig minus fünf gleich zwanzig Minuten.', setzt: { sw: true } },
+  { ton: '22', text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier es doch einfach selbst aus!', setzt: {} },
 ];
-const LEER = { titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
+const LEER = { zehn: 0, titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
   achse: false, striche: false, hilfslinien: false, box: false, antennen: false, qa: false, sw: false };
 function zustandBei(i) { const z = Object.assign({}, LEER); for (let k = 0; k <= i; k++) Object.assign(z, SCHRITTE[k].setzt); return z; }
 
@@ -233,7 +238,14 @@ function aufbauen() {
   marke('max', 'f-max', 'x', 'Max', N - 1);
   // Platznummern
   teile.plaetze = el('g', { class: 'blende unsichtbar' });
-  for (let p = 0; p < N; p++) el('text', { x: L.x0 + p * L.ab + L.kb / 2, y: L.platzY, class: 'platz', 'font-size': L.rs - 8 }, teile.plaetze, (p + 1) + '.');
+  for (let p = 0; p < N; p++) teile.letzterPlatz = el('text', { x: L.x0 + p * L.ab + L.kb / 2, y: L.platzY, class: 'platz blende', 'font-size': L.rs - 8 }, teile.plaetze, (p + 1) + '.');
+  // Median-Marke für den Einschub „nur 10 Werte“: zwischen Platz 5 und 6
+  {
+    const g = el('g', { class: 'blende unsichtbar' }), x = L.x0 + 4.5 * L.ab + L.kb / 2, y = L.markeY - 8, fs = L.rs - 2;
+    el('text', { x, y, class: 'marke f-median', 'font-size': fs, 'font-style': 'italic' }, g, 'x');
+    el('text', { x, y: y - fs * .62, class: 'marke f-median', 'font-size': fs * .9 }, g, '~');
+    teile.zehnMarke = g;
+  }
   // Hilfslinien von den Karten zum Zahlenstrahl
   teile.hilfslinien = el('g', { class: 'blende unsichtbar' });
   // Karten
@@ -286,11 +298,13 @@ function aufbauen() {
 // Rechnungen: Zeilen als [[text, klasse], ...]
 const RECHNUNGEN = {
   med1: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']]],
-  med2: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['x̃ = 12', 'f-median']]],
+  med2: [[['Median:  ', 'f-median'], ['n · 1/2 = 11 · 1/2 = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
   qu1: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']]],
   qu2: [[['unteres Quartil:  ', 'f-quartil'], ['11 · 1/4 = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
   qo1: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']]],
   qo2: [[['oberes Quartil:  ', 'f-quartil'], ['11 · 3/4 = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
+  zehn1: [[['Nur 10 Werte:  ', 'f-median'], ['10 · 1/2 = 5', '']]],
+  zehn2: [[['10 · 1/2 = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
   alle: [[['Min 5', 'f-min'], ['   q', 'f-quartil'], ['u', 'f-quartil tief'], [' 8', 'f-quartil'], ['   Median 12', 'f-median'], ['   q', 'f-quartil'], ['o', 'f-quartil tief'], [' 18', 'f-quartil'], ['   Max 25', 'f-max']]],
 };
 function rechnungZeigen(key) {
@@ -318,10 +332,15 @@ function zeichnen(z) {
   teile.ueber.textContent = z.ueber; sichtbar(teile.ueber, !!z.ueber);
   teile.karten.forEach((g, i) => {
     const lage = z.karten === 'rangliste' ? ranglisteLage(i) : urlisteLage(i);
-    g.style.transform = `translate(${lage.x}px, ${lage.y}px) rotate(${lage.dreh}deg)`;
-    g.style.opacity = z.karten === 'aus' ? 0 : 1;
     const p = RANG[i];
+    // Einschub „nur 10 Werte“: die zweite 12 (Platz 7) fliegt nach oben weg, die Karten danach rücken auf
+    const weg = z.zehn && p === ZEHN_WEG;
+    if (z.zehn && p > ZEHN_WEG) lage.x -= L.ab;
+    if (weg) lage.y -= L.kh;
+    g.style.transform = `translate(${lage.x}px, ${lage.y}px) rotate(${lage.dreh}deg)`;
+    g.style.opacity = (z.karten === 'aus' || weg) ? 0 : 1;
     let k = '';
+    if (z.zehn) { g.setAttribute('class', 'karte ' + (z.zehn === 2 && (p === 4 || p === 5) ? 'k-median' : '')); return; }
     if (z.min && p === 0) k = 'k-min';
     else if (z.max && p === N - 1) k = 'k-max';
     else if (z.med && K.med.plaetze.includes(p)) k = 'k-median';
@@ -331,7 +350,9 @@ function zeichnen(z) {
   // Karten drehen sich um die eigene Mitte
   teile.karten.forEach(g => g.style.transformOrigin = `${L.kb / 2}px ${L.kh / 2}px`);
   sichtbar(teile.plaetze, z.plaetze);
-  ['min', 'max', 'med', 'qu', 'qo'].forEach(k => sichtbar(teile.marken[k], z[k]));
+  teile.letzterPlatz.classList.toggle('unsichtbar', !!z.zehn);
+  ['min', 'max', 'med', 'qu', 'qo'].forEach(k => sichtbar(teile.marken[k], z[k] && !z.zehn));
+  sichtbar(teile.zehnMarke, z.zehn === 2);
   rechnungZeigen(z.rechnung);
   sichtbar(teile.achse, z.achse);
   sichtbar(teile.striche, z.striche);
@@ -348,8 +369,9 @@ function zeichnen(z) {
 // 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
 const TONSTIMMEN = [['lehrer', 'Lehrerstimme']];
 const tonQuelle = (name, i) => {
-  const n = String(i + 1).padStart(2, '0');
-  return (window.TON_DATEN && TON_DATEN[name]) ? 'data:audio/mpeg;base64,' + TON_DATEN[name][i] : `ton/${name}/${n}.mp3`;
+  const n = SCHRITTE[i].ton;
+  if (window.TON_DATEN && TON_DATEN[name]) return TON_DATEN[name][n] ? 'data:audio/mpeg;base64,' + TON_DATEN[name][n] : 'fehlt:' + n;
+  return `ton/${name}/${n}.mp3`;
 };
 const SPEICHER = 'klassenkit-erklaer';
 const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
