@@ -564,9 +564,9 @@ window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame
 document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
 window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
 
-// Einstieg: #boxplot startet beim Boxplot-Teil (Link aus 3.2), sonst von vorn (Link aus 3.1)
+// Einstieg: #kenngroessen startet bei Schritt 2 ohne Titelsatz (Link aus 3.1), #boxplot beim Boxplot-Teil (Link aus 3.2), sonst von vorn
 const BOXPLOT_START = SCHRITTE.findIndex(s => s.ton === '15');
 const abBoxplot = location.hash === '#boxplot';
 if (abBoxplot) $('zurueckLink').href = '../#3.2';
-aufbauen(); svg.classList.add('ohne'); zeigen(abBoxplot ? BOXPLOT_START : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
+aufbauen(); svg.classList.add('ohne'); zeigen(abBoxplot ? BOXPLOT_START : location.hash === '#kenngroessen' ? 1 : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
 </script>
