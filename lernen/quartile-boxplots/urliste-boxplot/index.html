@@ -420,7 +420,7 @@ const Q = '<span class="var">q</span>';
 const SCHRITTE = [
   'Urliste', 'Rangliste', 'n, Minimum, Maximum, Spannweite', 'n, Minimum, Maximum, Spannweite',
   'Median', 'Median', 'Quartile', 'Quartile',
-  'Boxplot: Skala zeichnen', 'Boxplot: Kenngrößen markieren', 'Boxplot: Box und Antennen'
+  'Boxplot: Zahlengerade zeichnen', 'Boxplot: Kenngrößen markieren', 'Boxplot: Box und Antennen'
 ];
 const ein = () => S.einheit ? ' ' + esc(S.einheit) : '';
 const mitE = v => fmt(v) + ein();
@@ -509,8 +509,8 @@ function auswertungZeigen() {
       <div class="links"><div><p class="listetitel">Rangliste${einheitTitel}</p><div class="karten${dicht}">${kartenHtml(k, s)}</div></div></div></div>`;
   } else {
     const texte = {
-      9: 'Zeichne eine Skala, die vom Minimum bis zum Maximum reicht.',
-      10: 'Markiere die fünf Kenngrößen auf der Skala.',
+      9: 'Zeichne eine Zahlengerade, die vom Minimum bis zum Maximum reicht.',
+      10: 'Markiere die fünf Kenngrößen auf der Zahlengerade.',
       11: 'Zeichne die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
     };
     h = `<div class="inhalt">${info('Boxplot – Schritt ' + (s - 8) + ' von 3', texte[s])}
@@ -521,21 +521,35 @@ function auswertungZeigen() {
 }
 
 // ---------- Boxplot (SVG, in echter Pixelbreite gezeichnet) ----------
-function skala(min, max) {
+// Rasterweite der Daten: größter „schöner“ Schritt (…, 1, 2, 5, 10, 20, 50, …), in dem alle Werte liegen.
+// Beispiel: nur 5er-Werte (120, 125, 145 …) → 5; nur 10er-Werte → 10.
+function raster(werte) {
+  const teilt = (v, g) => Math.abs(v / g - Math.round(v / g)) < 1e-6;
+  for (let e = 4; e >= -1; e--) for (const m of [5, 2, 1]) {
+    const g = m * Math.pow(10, e);
+    if (werte.every(v => teilt(v, g))) return g;
+  }
+  return 0.1;
+}
+function skala(min, max, werte) {
+  const g = werte && werte.length ? raster(werte) : 0;
+  const vielfaches = (v, w) => Math.abs(v / w - Math.round(v / w)) < 1e-6;
   const spann = Math.max(max - min, Math.abs(max) * 0.01, 1e-9);
   let major = 0;
   for (let e = Math.floor(Math.log10(spann)) - 2; !major; e++) {
     for (const m of [1, 2, 5]) {
       const st = m * Math.pow(10, e);
+      if (g && (st < g - 1e-9 || !vielfaches(st, g))) continue; // Beschriftung passt zum Raster der Daten
       if (Math.ceil(max / st - 1e-9) - Math.floor(min / st + 1e-9) <= 10) { major = st; break; }
     }
   }
   let lo = Math.floor(min / major + 1e-9) * major, hi = Math.ceil(max / major - 1e-9) * major;
   if (min - lo < major * 0.15) lo -= major; // Platz, damit Antenne und Beschriftung nicht am Rand kleben
   if (hi - max < major * 0.15) hi += major;
-  const m1 = Math.round(major / Math.pow(10, Math.floor(Math.log10(major) + 1e-9)));
-  const minor = m1 === 5 ? major / 5 : m1 === 2 ? major / 4 : major / 5;
-  return { lo: rund(lo), hi: rund(hi), major, minor };
+  // Feine Striche: so fein wie möglich, aber nie feiner als das Raster der Daten (5er-Werte → 5er-Striche)
+  let minor = major;
+  for (const t of [5, 4, 2]) { const c = major / t; if (!g || (c >= g - 1e-9 && vielfaches(c, g))) { minor = c; break; } }
+  return { lo: rund(lo), hi: rund(hi), major, minor: rund(minor) };
 }
 function symSvg(key, x, y, gr, farbe) {
   // Formelzeichen im SVG nachbauen (Index als kleiner, tiefer gesetzter Text)
@@ -552,7 +566,7 @@ function boxplotZeichnen(k, s) {
   const farbe = n => cs.getPropertyValue('--' + n).trim();
   const fg = farbe('fg'), muted = farbe('muted');
   const f = W < 520 ? 15 : W < 820 ? 18 : 22;
-  const sk = skala(k.min, k.max);
+  const sk = skala(k.min, k.max, k.a);
   const padL = Math.round(f * 1.6), padR = Math.round(f * 3);
   const X = v => padL + (v - sk.lo) / (sk.hi - sk.lo) * (W - padL - padR);
   const breiteZahl = t => t.length * f * 0.56;
