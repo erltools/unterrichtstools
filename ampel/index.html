@@ -3026,7 +3026,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." },
     dino: { one: "1 Urzeittier", many: " Urzeittiere", next: "Nächstes Urzeittier", full: "Dino-Welt voll", fullPop: "Die Dino-Welt ist voll. Super!", newPop: "Ein neues Urzeittier!", gone: "Zu laut! Ein Dino läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Dinos und andere Urzeittiere. Manche sind häufig, manche ganz selten.", label: "Dino-Welt. Ist die Klasse leise, kommen neue Dinos dazu." },
-    turm: { next: "Nächstes Stockwerk", full: "Turm fertig", fullPop: "Der Turm reicht bis ins Weltall. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Der Bau macht Pause.",
+    turm: { next: "Nächstes Stockwerk", full: "Turm fertig", fullPop: "Der Turm reicht bis ins Weltall. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Oben wird ein Stück abgebaut.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, wächst der Turm Stock für Stock, vom Boden bis ins Weltall.", label: "Turm. Ist die Klasse leise, wächst der Turm immer höher." }
   };
   const wsheet = $("worldSheet");
@@ -3080,7 +3080,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : news);
   }
   function removeFish() {
-    if (world === "turm") { pop(WORDS.turm.gone, true); return; }   // der Turm stürzt nie ein, es geht nur nicht weiter
+    if (world === "turm") { if (aq.n > 0) { aq.n--; aqSave(); } pop(WORDS.turm.gone, true); return; }   // bei Rot wird die oberste Stufe wieder abgebaut, nichts stürzt ein
     if (aq.n <= 0) return;
     aq.n--;
     if (aq.draws) for (const k in aq.draws) if (Array.isArray(aq.draws[k])) aq.draws[k].length = Math.min(aq.draws[k].length, aq.n);   // der Nächste wird neu ausgelost
