@@ -2583,7 +2583,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 
   // ===== Turm =====
   // Ist es ruhig, wächst der Turm Stock für Stock. Rot lässt nichts einstürzen, es geht nur nicht weiter.
-  // Die Stufen werden nach oben größer, damit der Turm nach 25 Stufen im Weltall (100 km) ankommt.
+  // Höchster Punkt 40 km (Sergej): Bei Grün wächst der Turm gleichmäßig, nach 40 Minuten ist er ganz oben am Rand des Weltalls.
+  const TURM_TOP = 40000;
   const TURM_M = [0, 3, 6, 10, 15, 26, 40, 56, 90, 157, 250, 368, 550, 828, 1300, 2000, 2962, 4000, 4806, 6500, 8849, 12000, 25000, 40000, 70000, 100000];
   const MARKS = [
     [5.5, "Giraffe", "Höher als eine Giraffe!"],
@@ -2591,8 +2592,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     [157, "Kölner Dom", "So hoch wie der Kölner Dom!"], [368, "Berliner Fernsehturm", "So hoch wie der Berliner Fernsehturm!"],
     [828, "Burj Khalifa", "So hoch wie das Burj Khalifa, das höchste Haus der Welt!"], [2962, "Zugspitze", "So hoch wie die Zugspitze!"],
     [4806, "Mont Blanc", "So hoch wie der Mont Blanc!"], [8849, "Mount Everest", "So hoch wie der Mount Everest!"],
-    [11000, "Flugzeuge", "So hoch, wie Flugzeuge fliegen!", true], [35000, "Wetterballon", "So hoch, wie Wetterballons steigen!"],
-    [100000, "Weltall", "Der Turm reicht bis ins Weltall!"]
+    [11000, "Flugzeuge", "So hoch, wie Flugzeuge fliegen!", true], [35000, "Wetterballon", "So hoch, wie Wetterballons steigen!", true],
+    [40000, "Ziel: 40 km", "40 km! Ganz oben, fast im Weltall!"]
   ];
   const turmM = (n) => TURM_M[Math.max(0, Math.min(TURM_M.length - 1, n))];
   const fmtM = (m) => (m >= 10000 ? Math.round(m / 1000).toLocaleString("de-DE") + " km" : Math.round(m).toLocaleString("de-DE") + " m");
@@ -2662,7 +2663,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     for (const [m, name0, , hide] of MARKS) {
       if (hide) continue;   // steht schon als Mount Everest fast an derselben Stelle
       const name = W < 600 && name0 === "Berliner Fernsehturm" ? "Fernsehturm" : name0;
-      const y = bot - gLog(m) * (bot - top);
+      const y = bot - gLog(m) / gLog(TURM_TOP) * (bot - top);
       right = Math.max(right, bx + 28 + x.measureText(name).width);
       x.fillStyle = "rgba(255,255,255,.8)"; x.fillRect(bx, y - 1, 10, 2);
       const tw2 = x.measureText(name).width;
@@ -2909,7 +2910,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       const p = ((t + q * 23) / 40) % 1, x = W * (q ? .78 : .62) + Math.sin(t * .3 + q) * W * .03, y = H * 1.05 - p * (H * 1.1 + h);
       g.globalAlpha = a * Math.min(1, (1 - p) * 6); g.drawImage(img, x, y, w, h); g.globalAlpha = 1;
     }
-    a = band(A, 40000, 1e9);   // Satelliten ziehen ihre Bahn
+    a = band(A, 28000, 1e9);   // Satelliten ziehen ihre Bahn
     for (let q = 0; q < 2; q++) if (a > 0) {
       const img = fly.sat[q], w = img.width / DPR, h = img.height / DPR, p = ((t + q * 17) / (30 + q * 12)) % 1;
       const x = q ? W * 1.1 - p * W * 1.3 : -W * .1 + p * W * 1.3, y = H * (q ? .12 : .4) + p * H * (q ? .1 : -.12);
@@ -2926,7 +2927,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.setTransform(1, 0, 0, 1, 0, 0);
     const sg = g.createLinearGradient(0, 0, 0, H * DPR); sg.addColorStop(0, c1); sg.addColorStop(1, c2);
     g.fillStyle = sg; g.fillRect(0, 0, W * DPR, H * DPR);
-    const st = Math.max(0, Math.min(1, (tLog - .84) / .1));   // Sterne ab etwa 16 km
+    const st = Math.max(0, Math.min(1, (tLog - .8) / .1));   // Sterne ab etwa 10 km, bei 30 km ganz
     if (st > 0) {
       g.globalAlpha = st; g.drawImage(starsImg, 0, 0);
       for (let q = 0; q < 8; q++) { g.globalAlpha = st * (.4 + .6 * Math.max(0, Math.sin(t * (1 + q * .3) + q))); g.fillStyle = "#fff"; g.fillRect(((q * 977) % 1000) / 1000 * W * DPR, ((q * 571) % 1000) / 1000 * H * .7 * DPR, 3, 3); }
@@ -2934,7 +2935,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     // Erde von oben: gebogener Horizont ab etwa 15 km, darüber ein Wolkenmeer
-    const ec = Math.max(0, Math.min(1, (tLog - .83) / .17));
+    const ec = Math.max(0, Math.min(1, (tLog - .8) / .12));
     if (ec > 0) {
       const R = W * (4 - 3 * ec), ey = H * (1.02 - .12 * ec) + R;
       const eg = g.createRadialGradient(W / 2, ey, R * .96, W / 2, ey, R * 1.03); eg.addColorStop(0, "#1e5bb8"); eg.addColorStop(.97, "#7cc0f0"); eg.addColorStop(1, "rgba(160,215,255,0)");
@@ -2948,7 +2949,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     // was so herumfliegt, je nach Höhe
     if (A < 400) { g.strokeStyle = "#1f2937"; g.lineWidth = 2; g.lineCap = "round"; for (let q = 0; q < 3; q++) { const bx = ((t * 30 + q * 140) % (W + 60)) - 30, by = H * (.12 + q * .05) + Math.sin(t + q) * 6, f = Math.sin(t * 7 + q) * 6; g.beginPath(); g.moveTo(bx - 9, by - f); g.quadraticCurveTo(bx - 4, by - 3, bx, by); g.quadraticCurveTo(bx + 4, by - 3, bx + 9, by - f); g.stroke(); } }
     drawFlyers(A, t);
-    if (A > 80000) { const mx = Math.min(W - B * .07, (tx + tw + W) / 2), my = H * .55; g.fillStyle = "#e5e7eb"; g.beginPath(); g.arc(mx, my, B * .05, 0, 6.3); g.fill(); g.fillStyle = "rgba(148,163,184,.6)"; g.beginPath(); g.arc(mx - B * .01, my - B * .01, B * .012, 0, 6.3); g.arc(mx + B * .015, my + B * .015, B * .008, 0, 6.3); g.fill(); }
+    if (A > 30000) { const mx = Math.min(W - B * .07, (tx + tw + W) / 2), my = H * .55; g.fillStyle = "#e5e7eb"; g.beginPath(); g.arc(mx, my, B * .05, 0, 6.3); g.fill(); g.fillStyle = "rgba(148,163,184,.6)"; g.beginPath(); g.arc(mx - B * .01, my - B * .01, B * .012, 0, 6.3); g.arc(mx + B * .015, my + B * .015, B * .008, 0, 6.3); g.fill(); }
     // Boden mit Häusern
     if (yAt(0) - groundImg.gy < H) g.drawImage(groundImg.c, 0, yAt(0) - groundImg.gy, W, groundImg.c.height / DPR);
     // Stockwerke (nur die sichtbaren)
@@ -3004,24 +3005,24 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(lbl, bxx + 9, byy + 1);
     // Höhenleiter mit Bauwerken und Bergen
     g.drawImage(gaugeImg.c, 0, 0, gaugeImg.c.width / DPR, H);
-    const gy = gaugeImg.bot - tLog * (gaugeImg.bot - gaugeImg.top);
+    const gy = gaugeImg.bot - Math.min(1, tLog / gLog(TURM_TOP)) * (gaugeImg.bot - gaugeImg.top);
     g.fillStyle = "#facc15"; g.beginPath(); g.roundRect(gaugeImg.bx, gy, 10, gaugeImg.bot - gy, 5); g.fill();
     g.beginPath(); g.moveTo(gaugeImg.bx + 11, gy); g.lineTo(gaugeImg.bx + 20, gy - 6); g.lineTo(gaugeImg.bx + 20, gy + 6); g.closePath(); g.fill();
   }
 
-  // Zeit bis zur nächsten Ankunft; der Turm braucht 80 %, damit er bei 2 Minuten nach 40 Minuten Grün im Weltall ist
-  const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ins Weltall
+  // Zeit bis zur nächsten Ankunft; der Turm hat eine feste Zeit
+  const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ganz oben (40 km)
   const stepMs = () => (world === "turm" ? TURM_MIN : cfg.fish) * MIN_MS;
   // Turmhöhe wächst bei Grün gleichmäßig: in 40 Minuten (25 × 1:36) genau 100 km, also immer gleich viele Meter pro Sekunde
-  const turmH = () => Math.min(1, (aq.n * stepMs() + aq.progress) / (MAX_FISH * stepMs())) * TURM_M[MAX_FISH];
+  const turmH = () => Math.min(1, (aq.n * stepMs() + aq.progress) / (MAX_FISH * stepMs())) * TURM_TOP;
   let markH = -1;   // für die Hinweise „So hoch wie …!“
   fishRowHook = () => {   // beim Turm ist die Zeit fest, der Regler wird grau
     const t = world === "turm";
     $("fishIn").disabled = t; $("fishIn").style.opacity = $("fishIn").labels[0].style.opacity = t ? ".45" : "";
-    $("fishLbl").textContent = t ? "Turm: bis ins Weltall" : "Welten: etwas Neues nach";
+    $("fishLbl").textContent = t ? "Turm: bis ganz oben (40 km)" : "Welten: etwas Neues nach";
     $("fishVal").textContent = t ? "40 Minuten (fest)" : cfg.fish + (cfg.fish === 1 ? " Minute" : " Minuten");
     $("fishTxt").textContent = t
-      ? "Beim Turm ist die Zeit fest: Bei Grün wächst der Turm gleichmäßig und erreicht nach 40 Minuten Grün das Weltall. Bei Gelb hält der Bau an. Bei Rot wird oben ein Stück abgebaut, bei anhaltendem Rot alle 10 Sekunden ein weiteres."
+      ? "Beim Turm ist die Zeit fest: Bei Grün wächst der Turm gleichmäßig und ist nach 40 Minuten Grün ganz oben, 40 km hoch. Bei Gelb hält der Bau an. Bei Rot wird oben ein Stück abgebaut, bei anhaltendem Rot alle 10 Sekunden ein weiteres."
       : "So lange muss die Ampel auf Grün stehen, bis etwas Neues in die Welt kommt. Bei Gelb hält die Zeit an. Bei Rot verschwindet das zuletzt Gekommene wieder, bei anhaltendem Rot alle 10 Sekunden ein weiteres.";
   };
   fishRowHook();
@@ -3042,8 +3043,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." },
     dino: { one: "1 Urzeittier", many: " Urzeittiere", next: "Nächstes Urzeittier", full: "Dino-Welt voll", fullPop: "Die Dino-Welt ist voll. Super!", newPop: "Ein neues Urzeittier!", gone: "Zu laut! Ein Dino läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Dinos und andere Urzeittiere. Manche sind häufig, manche ganz selten.", label: "Dino-Welt. Ist die Klasse leise, kommen neue Dinos dazu." },
-    turm: { next: "Bis ins Weltall", full: "Turm fertig", fullPop: "Der Turm reicht bis ins Weltall. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Oben wird ein Stück abgebaut.",
-      msg: "Tippe auf „Start“. Ist die Klasse leise, wächst der Turm Stock für Stock, vom Boden bis ins Weltall.", label: "Turm. Ist die Klasse leise, wächst der Turm immer höher." }
+    turm: { next: "Bis ganz oben", full: "Turm fertig: 40 km", fullPop: "40 km hoch, fast im Weltall. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Oben wird ein Stück abgebaut.",
+      msg: "Tippe auf „Start“. Ist die Klasse leise, wächst der Turm Stock für Stock, vom Boden bis 40 km hoch, fast ins Weltall.", label: "Turm. Ist die Klasse leise, wächst der Turm immer höher." }
   };
   const wsheet = $("worldSheet");
   function chooseWorld(w) {
