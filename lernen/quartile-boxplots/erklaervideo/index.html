@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../../../gemeinsam/thema.css">
 <script src="../../../gemeinsam/thema.js"></script>
 <style>
-/* Erklärvideo „Wie entsteht ein Boxplot?“ (Lerneinheit Quartile und Boxplots, Kl. 8; verlinkt aus 3.1 von vorn und aus 3.2 mit #boxplot ab dem Boxplot-Teil): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
+/* Erklärvideo „Wie entsteht ein Boxplot?“ (Lerneinheit Quartile und Boxplots, Kl. 8; verlinkt aus 3.1 (#kenngroessen, ab Schritt 2) und 3.2 (#boxplot, von vorn)): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
    Stimme: vorher aufgenommene MP3s (ton/…, vom Lehrer eingesprochen, siehe ton/LIESMICH.txt), Ersatz: Vorlesestimme des Geräts.
    Kein fremder Server, kein Tracking.
    Gespeichert wird nur lokal: gewählte Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
@@ -571,9 +571,7 @@ window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame
 document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
 window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
 
-// Einstieg: #kenngroessen startet bei Schritt 2 ohne Titelsatz (Link aus 3.1), #boxplot beim Boxplot-Teil (Link aus 3.2), sonst von vorn
-const BOXPLOT_START = SCHRITTE.findIndex(s => s.ton === '15');
-const abBoxplot = location.hash === '#boxplot';
-if (abBoxplot) $('zurueckLink').href = '../#3.2';
-aufbauen(); svg.classList.add('ohne'); zeigen(abBoxplot ? BOXPLOT_START : location.hash === '#kenngroessen' ? 1 : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
+// Einstieg: #kenngroessen startet bei Schritt 2 ohne Titelsatz (Link aus 3.1), #boxplot von vorn mit Zurück nach 3.2 (Link aus 3.2)
+if (location.hash === '#boxplot') $('zurueckLink').href = '../#3.2';
+aufbauen(); svg.classList.add('ohne'); zeigen(location.hash === '#kenngroessen' ? 1 : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
 </script>
