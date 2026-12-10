@@ -172,7 +172,7 @@ const SCHRITTE = [
   { text: 'Fertig ist der Boxplot!', setzt: {} },
   { text: 'Die Breite der Box ist der <span class="c-quartil">Quartilsabstand</span>: 18 − 8 = 10 Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', sprich: 'Die Breite der Box ist der Quartilsabstand: achtzehn minus acht gleich zehn Minuten. In der Box liegt ungefähr die Hälfte aller Werte.', setzt: { qa: true } },
   { text: 'Die <b>Spannweite</b> ist <span class="c-max">Maximum</span> minus <span class="c-min">Minimum</span>: 25 − 5 = 20 Minuten.', sprich: 'Die Spannweite ist Maximum minus Minimum: fünfundzwanzig minus fünf gleich zwanzig Minuten.', setzt: { sw: true } },
-  { text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier es gleich selbst aus!', setzt: {} },
+  { text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier es doch einfach selbst aus!', setzt: {} },
 ];
 const LEER = { titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
   achse: false, striche: false, hilfslinien: false, box: false, antennen: false, qa: false, sw: false };
@@ -344,17 +344,17 @@ function zeichnen(z) {
 
 /* ---------------- Stimme ---------------- */
 // 1. Aufgenommene Stimmen: ton/<name>/01.mp3 … (einmal erzeugt mit der freien Sprachsoftware Piper,
-//    Stimme „Thorsten“, CC0). Klingt auf jedem Gerät gleich.
+//    Stimme „Thorsten“, CC0) bzw. vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
 // 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
-const TONSTIMMEN = [['thorsten', 'Thorsten']];
+const TONSTIMMEN = [['lehrer', 'Lehrerstimme'], ['thorsten', 'Computerstimme (Thorsten)']];
 const tonQuelle = (name, i) => {
   const n = String(i + 1).padStart(2, '0');
   return (window.TON_DATEN && TON_DATEN[name]) ? 'data:audio/mpeg;base64,' + TON_DATEN[name][i] : `ton/${name}/${n}.mp3`;
 };
 const SPEICHER = 'klassenkit-erklaer';
 const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
-  e = Object.assign({ stimme: 'ton:thorsten', an: true, tempo: 1 }, e);
-  if (e.v !== 3) { e.stimme = 'ton:thorsten'; e.v = 3; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
+  e = Object.assign({ stimme: 'ton:lehrer', an: true, tempo: 1 }, e);
+  if (e.v !== 4) { e.stimme = 'ton:lehrer'; e.v = 4; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
   return e; })();
 const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
 const synth = window.speechSynthesis || null;
@@ -379,7 +379,7 @@ function stimmenLaden() {
   TONSTIMMEN.forEach(([n, t]) => opt(g1, 'ton:' + n, t));
   if (stimmen.length) { const g2 = gruppe('Vorlesestimme des Geräts'); stimmen.forEach(v => opt(g2, v.voiceURI, v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'))); }
   wahl.hidden = false;
-  if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:thorsten';
+  if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:lehrer';
   wahl.value = einst.stimme;
   hinweisZeigen();
 }
