@@ -463,6 +463,7 @@ if (synth) {
 stimmenLaden();
 
 /* ---------------- Abspieler ---------------- */
+const HALT = location.hash === '#kenngroessen' ? SCHRITTE.findIndex(s => s.ton === '14') : -1;
 let schritt = 0, spielt = false, token = 0, uhr = null, wache = null;
 const $ = id => document.getElementById(id);
 const nurText = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
@@ -517,6 +518,7 @@ function geraetSprechen(text, meins, weiter, stumm) {
   }, 60);
 }
 function naechster() {
+  if (schritt === HALT) { spielt = false; knoepfe(); return; }  // aus 3.1: nach den Kenngrößen anhalten, mit „Abspielen“ geht es weiter
   if (schritt >= SCHRITTE.length - 1) { spielt = false; knoepfe(); return; }
   zeigen(schritt + 1);
   if (spielt) satzSprechen();
@@ -571,7 +573,7 @@ window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame
 document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
 window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
 
-// Einstieg: #kenngroessen startet bei Schritt 2 ohne Titelsatz (Link aus 3.1), #boxplot von vorn mit Zurück nach 3.2 (Link aus 3.2)
+// Einstieg: #kenngroessen startet bei Schritt 2 ohne Titelsatz und hält nach „alle fünf Kenngrößen“ an (Link aus 3.1), #boxplot von vorn mit Zurück nach 3.2 (Link aus 3.2)
 if (location.hash === '#boxplot') $('zurueckLink').href = '../#3.2';
 aufbauen(); svg.classList.add('ohne'); zeigen(location.hash === '#kenngroessen' ? 1 : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
 </script>
