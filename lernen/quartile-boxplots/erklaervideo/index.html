@@ -174,7 +174,9 @@ const SCHRITTE = [
   { ton: '11', text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
   { ton: '12', text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du: 11 · {3/4} = 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { rechnung: 'qo1' } },
   { ton: '13', text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
-  { ton: '14', text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { rechnung: 'alle' } },
+  // Regel-Folie: ganze Zahl bei den Quartilen → Mittelwert (Beispiel mit 12 Werten, nur als Rechnung)
+  { ton: 'r1', text: 'Kommt eine ganze Zahl heraus, nimmst du den Mittelwert aus diesem und dem nächsten Platz.', setzt: { regel: true, rechnung: 'regel', ueber: 'Beispiel mit 12 Werten' } },
+  { ton: '14', text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { regel: false, rechnung: 'alle', ueber: 'Rangliste: Schulweg in Minuten' } },
   { ton: '15', text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
   { ton: '16', text: 'Über dem Zahlenstrahl markierst du die fünf Kenngrößen mit kurzen Strichen.', setzt: { striche: true, hilfslinien: true } },
   { ton: '17', text: 'Vom <span class="c-quartil">unteren</span> bis zum <span class="c-quartil">oberen Quartil</span> zeichnest du die <b>Box</b>. Der <span class="c-median">Median</span> ist ein Strich in der Box.', setzt: { box: true, hilfslinien: false } },
@@ -184,7 +186,7 @@ const SCHRITTE = [
   { ton: '21', text: 'Die <b>Spannweite</b> ist <span class="c-max">Maximum</span> minus <span class="c-min">Minimum</span>: 25 − 5 = 20 Minuten.', sprich: 'Die Spannweite ist Maximum minus Minimum: fünfundzwanzig minus fünf gleich zwanzig Minuten.', setzt: { sw: true } },
   { ton: '22', text: 'Jetzt weißt du, wie ein Boxplot entsteht. Probier’s doch einfach selber aus!', setzt: {} },
 ];
-const LEER = { zehn: 0, titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
+const LEER = { regel: false, zehn: 0, titel: false, karten: 'aus', ueber: '', plaetze: false, min: false, max: false, med: false, qu: false, qo: false, rechnung: null,
   achse: false, striche: false, hilfslinien: false, box: false, antennen: false, qa: false, sw: false };
 function zustandBei(i) { const z = Object.assign({}, LEER); for (let k = 0; k <= i; k++) Object.assign(z, SCHRITTE[k].setzt); return z; }
 
@@ -313,6 +315,7 @@ const RECHNUNGEN = {
   qo2: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
   zehn1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5', '']]],
   zehn2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
+  regel: [[['Ganze Zahl  →  Mittelwert aus zwei Plätzen', '']], [['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [':  12 · {1/4} = 3  →  Platz 3 und 4', 'f-quartil']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [':  12 · {3/4} = 9  →  Platz 9 und 10', 'f-quartil']]],
   alle: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12     ', 'f-median'], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
   // im Hochformat auf zwei Zeilen
   alleHoch: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12', 'f-median']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
@@ -372,7 +375,7 @@ function zeichnen(z) {
     if (z.zehn && p > ZEHN_WEG) lage.x -= L.ab;
     if (weg) lage.y -= L.kh;
     g.style.transform = `translate(${lage.x}px, ${lage.y}px) rotate(${lage.dreh}deg)`;
-    g.style.opacity = (z.karten === 'aus' || weg) ? 0 : 1;
+    g.style.opacity = (z.karten === 'aus' || weg) ? 0 : z.regel ? 0 : 1;
     let k = '';
     if (z.zehn) { g.setAttribute('class', 'karte ' + (z.zehn === 2 && (p === 4 || p === 5) ? 'k-median' : '')); return; }
     if (z.min && p === 0) k = 'k-min';
@@ -383,9 +386,9 @@ function zeichnen(z) {
   });
   // Karten drehen sich um die eigene Mitte
   teile.karten.forEach(g => g.style.transformOrigin = `${L.kb / 2}px ${L.kh / 2}px`);
-  sichtbar(teile.plaetze, z.plaetze);
+  sichtbar(teile.plaetze, z.plaetze && !z.regel);
   teile.letzterPlatz.classList.toggle('unsichtbar', !!z.zehn);
-  ['min', 'max', 'med', 'qu', 'qo'].forEach(k => sichtbar(teile.marken[k], z[k] && !z.zehn));
+  ['min', 'max', 'med', 'qu', 'qo'].forEach(k => sichtbar(teile.marken[k], z[k] && !z.zehn && !z.regel));
   sichtbar(teile.zehnMarke, z.zehn === 2);
   rechnungZeigen(z.rechnung);
   sichtbar(teile.achse, z.achse);
