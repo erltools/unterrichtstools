@@ -89,6 +89,7 @@ svg text { font-family: var(--font); fill: var(--fg); }
 .rechnung line { stroke-linecap: round; }
 .kursiv { font-style: italic; }
 .rechnung text:not(.f-min):not(.f-max):not(.f-quartil):not(.f-median) { fill: var(--fg); }
+.sprung { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; border-bottom: 2px solid currentColor; padding: 0; cursor: pointer; }
 .bruch { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: .72em; line-height: 1.05; text-align: center; margin: 0 .12em; }
 .bruch > span:first-child { border-bottom: .1em solid currentColor; padding: 0 .12em; }
 .marke { font-weight: 700; text-anchor: middle; }
@@ -173,10 +174,10 @@ const SCHRITTE = [
   { ton: '10', text: 'Für das <span class="c-quartil">untere Quartil</span> rechnest du: 11 · {1/4} = 2,75.', sprich: 'Für das untere Quartil rechnest du elf mal ein Viertel. Das ergibt zwei Komma sieben fünf.', setzt: { rechnung: 'qu1' } },
   { ton: '11', text: 'Aufgerundet ist das Platz 3. Das <span class="c-quartil">untere Quartil</span> ist 8.', sprich: 'Aufgerundet ist das Platz drei. Das untere Quartil ist acht.', setzt: { rechnung: 'qu2', qu: true } },
   // Was, wenn n · 1/4 ganzzahlig ist? (Beispiel 12 Werte; gleiche Aufnahme r1 wie beim oberen Quartil)
-  { ton: 'r1', text: 'Kommt eine ganze Zahl heraus, nimmst du den Mittelwert aus diesem und dem nächsten Platz.', setzt: { regel: true, rechnung: 'regelU', ueber: 'Beispiel mit 12 Werten' } },
+  { ton: 'r1', text: 'Kommt eine ganze Zahl heraus, nimmst du wie beim <span class="c-median">Median</span> den Mittelwert aus diesem und dem nächsten Platz. Schau dir dazu am besten <button class="sprung" type="button" data-ton="z2">Schritt 11</button> nochmal an.', sprich: 'Kommt eine ganze Zahl heraus, nimmst du wie beim Median den Mittelwert aus diesem und dem nächsten Platz. Schau dir dazu am besten Schritt elf nochmal an.', setzt: { regel: true, rechnung: 'regelU', ueber: 'Beispiel mit 12 Werten' } },
   { ton: '12', text: 'Für das <span class="c-quartil">obere Quartil</span> rechnest du: 11 · {3/4} = 8,25.', sprich: 'Für das obere Quartil rechnest du elf mal drei Viertel. Das ergibt acht Komma zwei fünf.', setzt: { regel: false, rechnung: 'qo1', ueber: 'Rangliste: Schulweg in Minuten' } },
   { ton: '13', text: 'Aufgerundet ist das Platz 9. Das <span class="c-quartil">obere Quartil</span> ist 18.', sprich: 'Aufgerundet ist das Platz neun. Das obere Quartil ist achtzehn.', setzt: { rechnung: 'qo2', qo: true } },
-  { ton: 'r1', text: 'Kommt eine ganze Zahl heraus, nimmst du den Mittelwert aus diesem und dem nächsten Platz.', setzt: { regel: true, rechnung: 'regelO', ueber: 'Beispiel mit 12 Werten' } },
+  { ton: 'r1', text: 'Kommt eine ganze Zahl heraus, nimmst du wie beim <span class="c-median">Median</span> den Mittelwert aus diesem und dem nächsten Platz. Schau dir dazu am besten <button class="sprung" type="button" data-ton="z2">Schritt 11</button> nochmal an.', sprich: 'Kommt eine ganze Zahl heraus, nimmst du wie beim Median den Mittelwert aus diesem und dem nächsten Platz. Schau dir dazu am besten Schritt elf nochmal an.', setzt: { regel: true, rechnung: 'regelO', ueber: 'Beispiel mit 12 Werten' } },
   { ton: '14', text: 'Damit hast du alle fünf Kenngrößen: <span class="c-min">Minimum</span>, <span class="c-quartil">unteres Quartil</span>, <span class="c-median">Median</span>, <span class="c-quartil">oberes Quartil</span> und <span class="c-max">Maximum</span>.', setzt: { regel: false, rechnung: 'alle', ueber: 'Rangliste: Schulweg in Minuten' } },
   { ton: '15', text: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von 0 bis 30 Minuten.', sprich: 'Für den Boxplot zeichnest du einen Zahlenstrahl, hier von null bis dreißig Minuten.', setzt: { rechnung: null, achse: true } },
   { ton: '16', text: 'Über dem Zahlenstrahl markierst du die fünf Kenngrößen mit kurzen Strichen.', setzt: { striche: true, hilfslinien: true } },
@@ -549,6 +550,8 @@ function knoepfe() {
 
 SCHRITTE.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Satz ' + (i + 1)); b.onclick = () => springen(i); $('fortschritt').appendChild(b); });
 $('startKnopf').onclick = abspielen;
+// Sprung-Knopf im Untertitel (z. B. „Schritt 11“): springt zum Schritt mit dieser Tonnummer
+$('untertitel').addEventListener('click', e => { const k = e.target.closest('.sprung'); if (k) springen(SCHRITTE.findIndex(s => s.ton === k.dataset.ton)); });
 $('spielKnopf').onclick = () => spielt ? pause() : abspielen();
 $('weiterKnopf').onclick = () => springen(schritt + 1);
 $('zurueckKnopf').onclick = () => springen(schritt - 1);
