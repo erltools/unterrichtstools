@@ -200,11 +200,11 @@ let L = null, teile = null, format = '';
 function layout(hoch) {
   if (!hoch) {
     const W = 1000, H = 600, kb = 72, ab = 84, x0 = (W - (N * ab - (ab - kb))) / 2;
-    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [290, 350, 410], rs: 30,
+    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [290, 350, 420, 480], rs: 30,
       achseY: 525, ax0: 90, ax1: 910, boxY: 425, boxH: 64, qaY: 368, swY: 332, titelY: 280, urRows: [6, 5], urY: [100, 210] };
   }
   const W = 600, H = 780, kb = 49, ab = 53, x0 = (W - (N * ab - (ab - kb))) / 2;
-  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [280, 336, 392], rs: 27,
+  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [280, 330, 395, 445], rs: 27,
     achseY: 660, ax0: 36, ax1: 530, boxY: 555, boxH: 70, qaY: 488, swY: 446, titelY: 360, urRows: [4, 4, 3], urY: [80, 185, 290] };
 }
 const ax = v => L.ax0 + (L.ax1 - L.ax0) * v / 30;
@@ -263,7 +263,7 @@ function aufbauen() {
     return g;
   });
   // Rechnung (zwei Zeilen)
-  teile.rechnung = [0, 1, 2].map(z => el('g', { class: 'rechnung blende' }));
+  teile.rechnung = [0, 1, 2, 3].map(z => el('g', { class: 'rechnung blende' }));
   // Zahlenstrahl
   teile.achse = el('g', { class: 'blende unsichtbar' });
   el('line', { x1: L.ax0 - 14, y1: L.achseY, x2: L.ax1 + 22, y2: L.achseY, class: 's-fg', 'stroke-width': 3 }, teile.achse);
@@ -315,7 +315,8 @@ const RECHNUNGEN = {
   qo2: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
   zehn1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5', '']]],
   zehn2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
-  regel: [[['Ganze Zahl  →  Mittelwert aus zwei Plätzen', '']], [['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [':  12 · {1/4} = 3  →  Platz 3 und 4', 'f-quartil']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [':  12 · {3/4} = 9  →  Platz 9 und 10', 'f-quartil']]],
+  regel: [[['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [':  12 · {1/4} = 3', 'f-quartil']], [['3 ist eine ganze Zahl  →  Mittelwert aus Platz 3 und 4', '']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [':  12 · {3/4} = 9', 'f-quartil']], [['9 ist eine ganze Zahl  →  Mittelwert aus Platz 9 und 10', '']]],
+  regelHoch: [[['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [':  12 · {1/4} = 3', 'f-quartil']], [['→  Mittelwert aus Platz 3 und 4', '']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [':  12 · {3/4} = 9', 'f-quartil']], [['→  Mittelwert aus Platz 9 und 10', '']]],
   alle: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12     ', 'f-median'], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
   // im Hochformat auf zwei Zeilen
   alleHoch: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12', 'f-median']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
