@@ -281,6 +281,9 @@ function aufbauen() {
     el('line', { x1: ax(K.qu.wert), y1: L.boxY, x2: ax(K.min), y2: L.boxY, class: 's-fg zeichne', 'stroke-width': 4, pathLength: 1 }),
     el('line', { x1: ax(K.qo.wert), y1: L.boxY, x2: ax(K.max), y2: L.boxY, class: 's-fg zeichne', 'stroke-width': 4, pathLength: 1 }),
   ];
+  // Beschriftung „Antenne“ unter beiden Antennen
+  teile.antennenText = el('g', { class: 'blende unsichtbar' });
+  [[K.min, K.qu.wert], [K.qo.wert, K.max]].forEach(([a, b]) => el('text', { x: (ax(a) + ax(b)) / 2, y: y1 + L.rs * .95, 'text-anchor': 'middle', 'font-size': L.rs - 8, 'font-weight': 700 }, teile.antennenText, 'Antenne'));
   // Striche für die fünf Kenngrößen
   teile.striche = el('g', { class: 'blende unsichtbar' });
   const strich = (v, cls) => el('line', { x1: ax(v), y1: y0, x2: ax(v), y2: y1, class: cls, 'stroke-width': 6, 'stroke-linecap': 'round' }, teile.striche);
@@ -390,6 +393,7 @@ function zeichnen(z) {
   sichtbar(teile.hilfslinien, z.hilfslinien);
   sichtbar(teile.box, z.box);
   teile.antennen.forEach(a => a.classList.toggle('da', z.antennen));
+  sichtbar(teile.antennenText, z.antennen);
   sichtbar(teile.qa, z.qa);
   sichtbar(teile.sw, z.sw);
 }
