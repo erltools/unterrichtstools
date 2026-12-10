@@ -420,7 +420,7 @@ const Q = '<span class="var">q</span>';
 const SCHRITTE = [
   'Urliste', 'Rangliste', 'n, Minimum, Maximum, Spannweite', 'n, Minimum, Maximum, Spannweite',
   'Median', 'Median', 'Quartile', 'Quartile',
-  'Boxplot: Skala zeichnen', 'Boxplot: Kenngrößen markieren', 'Boxplot: Box und Antennen'
+  'Boxplot: Zahlengerade zeichnen', 'Boxplot: Kenngrößen markieren', 'Boxplot: Box und Antennen'
 ];
 const ein = () => S.einheit ? ' ' + esc(S.einheit) : '';
 const mitE = v => fmt(v) + ein();
@@ -509,8 +509,8 @@ function auswertungZeigen() {
       <div class="links"><div><p class="listetitel">Rangliste${einheitTitel}</p><div class="karten${dicht}">${kartenHtml(k, s)}</div></div></div></div>`;
   } else {
     const texte = {
-      9: 'Zeichne eine Skala, die vom Minimum bis zum Maximum reicht.',
-      10: 'Markiere die fünf Kenngrößen auf der Skala.',
+      9: 'Zeichne eine Zahlengerade, die vom Minimum bis zum Maximum reicht.',
+      10: 'Markiere die fünf Kenngrößen auf der Zahlengerade.',
       11: 'Zeichne die Box von ' + QU + ' bis ' + QO + ', den Medianstrich und die Antennen bis ' + XMIN + ' und ' + XMAX + '.'
     };
     h = `<div class="inhalt">${info('Boxplot – Schritt ' + (s - 8) + ' von 3', texte[s])}

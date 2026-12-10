@@ -927,7 +927,7 @@ function neuAblesen(stufe) {
     art: 'felder', text: 'Lies die fünf Kenngrößen am Boxplot ab.', darst: bpStatic(s, kw),
     felder: KEYS.map((k) => ({ label: KW_NAME[k], ans: kw[k] })),
     tipps: [`Die Antennen enden beim Minimum und beim Maximum. Die Box geht von ${QU} bis ${QO}. Der Strich in der Box ist der Median ${MED}.`,
-      `Ein Strich auf der Skala steht hier für ${fmt(s.step)}. Die Zahlen stehen an jedem ${s.labelJede === 1 ? '' : s.labelJede + '. '}Strich.` + (s.snap < s.step ? ' Liegt ein Wert genau zwischen zwei Strichen, nimm die Mitte.' : '')],
+      `Ein Strich auf der Zahlengerade steht hier für ${fmt(s.step)}. Die Zahlen stehen an jedem ${s.labelJede === 1 ? '' : s.labelJede + '. '}Strich.` + (s.snap < s.step ? ' Liegt ein Wert genau zwischen zwei Strichen, nimm die Mitte.' : '')],
     loesung: kwLoesung(kw), loesungBild: bpStatic(s, kw, { marker: true })
   };
 }
@@ -942,15 +942,15 @@ function neuGefuehrt(stufe) {
   const gerade = (sk) => `<svg viewBox="0 ${BP.AX - 24} ${BP.W} ${BP.H - BP.AX + 24}" role="img" aria-label="Zahlengerade ${skalaText(sk)}">${bpInhalt(sk, {})}</svg>`;
   const markerTipp2 = `Ein Strich steht für ${fmt(s.step)}.` + (s.snap < s.step ? ' Manche Werte liegen genau zwischen zwei Strichen.' : '') + ' Die richtige Stelle ist jetzt gelb markiert.';
   const schritte = [{
-    typ: 'skala', frage: `Zuerst brauchst du eine Skala (Zahlengerade). Welche passt zu den Werten ${rl ? 'in der Rangliste' : 'in der Tabelle'}?`, bilder: true,
+    typ: 'skala', frage: `Zuerst brauchst du eine Zahlengerade. Welche passt zu den Werten ${rl ? 'in der Rangliste' : 'in der Tabelle'}?`, bilder: true,
     optionen: shuffle([{ html: gerade(s), ok: true }, { html: gerade(kurz) }, { html: gerade(grob) }]).map((o, i) => ({ html: `<b>${'ABC'[i]}</b>${o.html}`, ok: o.ok })),
     tipps: ['Alle Werte vom Minimum bis zum Maximum müssen auf die Zahlengerade passen.', `Das Minimum ist ${fmt(kw.min)}, das Maximum ${fmt(kw.max)}. Die Zahlengerade soll aber auch nicht viel zu lang sein, sonst klebt der Boxplot ganz klein zusammen.`],
-    fertig: `Skala von ${fmt(s.lo)} bis ${fmt(s.hi)} gewählt`
+    fertig: `Zahlengerade von ${fmt(s.lo)} bis ${fmt(s.hi)} gewählt`
   }];
   KEYS.forEach((k) => schritte.push({
-    typ: 'marker', key: k, ans: kw[k], frage: `${rl ? 'Berechne und setze' : 'Setze'} ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Skala oder ziehe, dann „Prüfen“.`,
+    typ: 'marker', key: k, ans: kw[k], frage: `${rl ? 'Berechne und setze' : 'Setze'} ${akk(KW_NAME[k].replace(/^(\S+)/, (w) => ({ Minimum: 'das Minimum', unteres: 'das untere', Median: 'den Median', oberes: 'das obere', Maximum: 'das Maximum' }[w])))}. Tippe auf die Zahlengerade oder ziehe, dann „Prüfen“.`,
     tipps: rl ? ((t) => [t[0], t[1] + ' Die richtige Stelle ist jetzt gelb markiert.'])(rechenTipps(rl.kg, k))
-      : [`In der Tabelle steht ${KW_KURZ[k]} = ${fmt(kw[k])}. Suche ${fmt(kw[k])} auf der Skala.`, markerTipp2],
+      : [`In der Tabelle steht ${KW_KURZ[k]} = ${fmt(kw[k])}. Suche ${fmt(kw[k])} auf der Zahlengerade.`, markerTipp2],
     fertig: `${KW_KURZ[k]} = ${fmt(kw[k])} gesetzt`
   }));
   schritte.push({
@@ -979,7 +979,7 @@ function neuFrei(stufe) {
   } else if (variante === 'rang') {
     const d = schwereRangliste(); kw = d.kw; s = d.s; darst = ranglisteHtml(d.kg.a);
     text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
-    tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg) + '<br>Ein Strich auf der Skala steht für 5. Mit ‹ und › verschiebst du um 1.';
+    tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg) + '<br>Ein Strich auf der Zahlengerade steht für 5. Mit ‹ und › verschiebst du um 1.';
   } else if (variante) {
     // Wie im Buch: eine Kenngröße fehlt, dafür ist die Spannweite oder der Quartilabstand gegeben.
     s = SKALA_40; kw = zufallsKw(s);
@@ -990,11 +990,11 @@ function neuFrei(stufe) {
     tipp2 = spann ? `Spannweite = Maximum − Minimum. Also: Maximum = Minimum + Spannweite = ${fmt(kw.min)} + ${fmt(kw.max - kw.min)}.` : `${Q} = ${QO} − ${QU}. Also: ${QO} = ${QU} + ${Q} = ${fmt(kw.qu)} + ${fmt(kw.qo - kw.qu)}.`;
   } else {
     s = neueSkala(stufe); kw = zufallsKw(s); darst = kwTabelle(kw); text = 'Zeichne den Boxplot zur Tabelle.';
-    tipp2 = `Ein Strich auf der Skala steht für ${fmt(s.step)}. Die roten Marker stehen noch falsch.`;
+    tipp2 = `Ein Strich auf der Zahlengerade steht für ${fmt(s.step)}. Die roten Marker stehen noch falsch.`;
   }
   return {
     art: 'zeichnen', gefuehrt: false, skala: s, ans: kw, darst, text,
-    tipps: ['Wähle unten eine Kenngröße und tippe auf die passende Stelle der Skala. Mit ‹ und › verschiebst du sie fein. Box und Antennen zeichnet die App, wenn alles stimmt.', tipp2],
+    tipps: ['Wähle unten eine Kenngröße und tippe auf die passende Stelle der Zahlengerade. Mit ‹ und › verschiebst du sie fein. Box und Antennen zeichnet die App, wenn alles stimmt.', tipp2],
     loesung: kwLoesung(kw)
   };
 }
@@ -1179,14 +1179,14 @@ function neuHeft(stufe) {
     tipps: [`Die Box geht von ${QU} bis ${QO}, ihre Länge ist ${QO} − ${QU}. Die linke Antenne geht vom Minimum bis ${QU}, die rechte von ${QO} bis zum Maximum.`,
       kg ? tippZuRangplaetzen(kg) : `Rechne ${fmt(kw.qo)} − ${fmt(kw.qu)}, dann ${fmt(kw.qu)} − ${fmt(kw.min)} und ${fmt(kw.max)} − ${fmt(kw.qo)}.`],
     loesung: `${kwLoesung(kw)}<br>Box: ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}, linke Antenne: ${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}, rechte Antenne: ${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`,
-    nachher: `<div class="loesung"><b>Vergleiche mit deiner Zeichnung im Heft:</b>${bpStatic(s, kw, { marker: true })}<span class="muted klein">Deine Skala darf anders aussehen. Wichtig ist, dass die Abstände stimmen.</span></div>`
+    nachher: `<div class="loesung"><b>Vergleiche mit deiner Zeichnung im Heft:</b>${bpStatic(s, kw, { marker: true })}<span class="muted klein">Deine Zahlengerade darf anders aussehen. Wichtig ist, dass die Abstände stimmen.</span></div>`
   };
 }
 
 const STATIONEN_32 = [
   { id: 's1', titel: 'Begriffe', text: 'Box, Antennen und Kenngrößen erkennen und verstehen.', neu: neuBegriffe },
   { id: 's2', titel: 'Boxplot ablesen', text: 'Die fünf Kenngrößen aus einem Boxplot ablesen.', neu: neuAblesen },
-  { id: 's3', titel: 'Geführt zeichnen', text: 'Skala wählen, Kenngrößen setzen, Box und Antennen.', neu: neuGefuehrt },
+  { id: 's3', titel: 'Geführt zeichnen', text: 'Zahlengerade wählen, Kenngrößen setzen, Box und Antennen.', neu: neuGefuehrt },
   { id: 's4', titel: 'Frei zeichnen', text: 'Den ganzen Boxplot ohne Anleitung zeichnen.', neu: neuFrei },
   { id: 's5', titel: 'Fehler finden und zuordnen', text: 'Die falsche Stelle finden oder den passenden Boxplot wählen.', neu: neuFehler },
   { id: 's6', titel: 'Aussagen prüfen', text: 'Informationen aus einem Boxplot entnehmen: Stimmt die Aussage?', neu: neuAussagen },
@@ -1408,7 +1408,7 @@ function neuVgTabelle(stufe) {
   return {
     art: 'felder', text: `${d.c.satz(schwer ? 'Drei' : 'Zwei')} Lies an den Boxplots ab und berechne.`, darst: mehrBpStatic(d), felder,
     tipps: [`Der Strich in der Box ist der Median. Die Box geht von ${QU} bis ${QO}, ihre Länge ist der Quartilabstand ${Q} = ${QO} − ${QU}.` + (schwer ? ' Die Spannweite reicht von Antennenende zu Antennenende.' : ''),
-      `Ein Strich auf der Skala steht für ${fmt(d.s.step)}.<br>` + d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
+      `Ein Strich auf der Zahlengerade steht für ${fmt(d.s.step)}.<br>` + d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
     loesung: d.gruppen.map((g) => schwer ? `${qText(g)}, ${spText(g).replace(/^[^:]+: /, '')}` : `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}`).join('<br>')
   };
 }
@@ -1583,13 +1583,13 @@ function neuTextBp(stufe) {
     const d = schwereRangliste(); kw = d.kw; s = d.s;
     satzteile = [`Der kleinste Wert ist ${fmt(kw.min)}, die Spannweite beträgt ${fmt(vgSp(kw))}.`, `Mindestens 25 % ${G.gen} ${c.weniger(fmt(kw.qu))}.`,
       `Mindestens 50 % ${c.mehr(fmt(kw.med))}, und mindestens 50 % ${c.weniger(fmt(kw.med))}.`, `Der Quartilabstand beträgt ${fmt(vgQ(kw))}.`];
-    tipp2 = `${XMAX} = ${fmt(kw.min)} + ${fmt(vgSp(kw))} = ${fmt(kw.max)}. Bis zum unteren Quartil liegen mindestens 25 %: ${QU} = ${fmt(kw.qu)}. ${MED} = ${fmt(kw.med)}. ${QO} = ${QU} + ${Q} = ${fmt(kw.qu)} + ${fmt(vgQ(kw))} = ${fmt(kw.qo)}.<br>Ein Strich auf der Skala steht für 5. Mit ‹ und › verschiebst du um 1.`;
+    tipp2 = `${XMAX} = ${fmt(kw.min)} + ${fmt(vgSp(kw))} = ${fmt(kw.max)}. Bis zum unteren Quartil liegen mindestens 25 %: ${QU} = ${fmt(kw.qu)}. ${MED} = ${fmt(kw.med)}. ${QO} = ${QU} + ${Q} = ${fmt(kw.qu)} + ${fmt(vgQ(kw))} = ${fmt(kw.qo)}.<br>Ein Strich auf der Zahlengerade steht für 5. Mit ‹ und › verschiebst du um 1.`;
   }
   return {
     art: 'zeichnen', gefuehrt: false, skala: s, ans: kw,
     darst: `<div class="artikel"><span class="marke">Aus der Schülerzeitung</span><p>${satzteile.join(' ')}</p></div>`,
     text: stufe === 'leicht' ? `Zeichne den Boxplot zum Zeitungsartikel. (${c.achse})` : `Finde im Artikel die fünf Kenngrößen${stufe === 'schwer' ? ' (manche musst du berechnen)' : ''} und zeichne den Boxplot. (${c.achse})`,
-    tipps: [`Gesucht: Minimum, ${QU}, ${MED}, ${QO}, Maximum. „Gut 50 % liegen zwischen …“ beschreibt die Box. „Mindestens 50 % … oder mehr“ beginnt beim Median. Wähle unten eine Kenngröße und tippe auf die Skala.`, tipp2],
+    tipps: [`Gesucht: Minimum, ${QU}, ${MED}, ${QO}, Maximum. „Gut 50 % liegen zwischen …“ beschreibt die Box. „Mindestens 50 % … oder mehr“ beginnt beim Median. Wähle unten eine Kenngröße und tippe auf die Zahlengerade.`, tipp2],
     loesung: kwLoesung(kw)
   };
 }
@@ -1631,7 +1631,7 @@ function zeigeMerk33() {
     <h3>Vergleichen</h3>
     <ul>
       <li>Zum Vergleichen zweier Datenreihen nutzt man die Kenngrößen <b class="c-minmax">${XMIN}</b>, <b class="c-quartil">${QU}</b>, <b class="c-median">${MED}</b>, <b class="c-quartil">${QO}</b>, <b class="c-minmax">${XMAX}</b>, den <b>Quartilabstand</b> ${Q} und die <b>Spannweite</b>.</li>
-      <li>Am besten stehen die Kenngrößen in einer Tabelle, oder die Boxplots stehen <b>untereinander auf derselben Skala</b>. Ein Boxplot hilft, ist aber nicht nötig.</li>
+      <li>Am besten stehen die Kenngrößen in einer Tabelle, oder die Boxplots stehen <b>untereinander auf derselben Zahlengerade</b>. Ein Boxplot hilft, ist aber nicht nötig.</li>
       <li><b>Wo liegen die Werte?</b> Vergleiche den Median und die Quartile. Sind alle Kenngrößen einer Gruppe größer, sind die Werte dort insgesamt eher größer.</li>
       <li><b>Wie stark streuen die Werte?</b> Vergleiche den Quartilabstand (Länge der Box) und die Spannweite. Ist der Quartilabstand klein, liegen die mittleren 50 % eng beieinander: Die Werte ähneln sich.</li>
       <li>Vorsicht: Eine längere Box heißt <b>nicht</b>, dass dort mehr Werte liegen. Wie viele Personen mitgemacht haben und wie groß das arithmetische Mittel ist, zeigt ein Boxplot nicht.</li>
@@ -1807,10 +1807,10 @@ function zeichneZSchritte() {
 function pruefeMarkerSchritt() {
   if (lauf.fertig) return;
   const s = lauf.aufgabe.schritte[lauf.schritt];
-  if (lauf.kw[s.key] === undefined) { meldung('Tippe zuerst auf die Skala.', ''); return; }
+  if (lauf.kw[s.key] === undefined) { meldung('Tippe zuerst auf die Zahlengerade.', ''); return; }
   if (gleich(lauf.kw[s.key], s.ans)) { zSchrittGeloest(false); return; }
   lauf.fehler++; lauf.falsch.add(s.key); bpZeichne(); if (probeAus()) return;
-  meldung('Noch nicht. Schau genau auf die Skala.', 'err');
+  meldung('Noch nicht. Schau genau auf die Zahlengerade.', 'err');
 }
 function zSchrittGeloest(mitLoesung) {
   const a = lauf.aufgabe; const s = a.schritte[lauf.schritt];
@@ -1858,8 +1858,8 @@ function zeigeMerk32() {
     </ul>
     <h3>So zeichnest du einen Boxplot</h3>
     <ol>
-      <li><b>Skala:</b> Zeichne eine Zahlengerade mit gleich großen Schritten. Alle Werte vom Minimum bis zum Maximum müssen draufpassen.</li>
-      <li><b>Kenngrößen:</b> Markiere die fünf Kenngrößen über der Skala mit kurzen Strichen.</li>
+      <li><b>Zahlengerade:</b> Zeichne sie mit gleich großen Schritten. Alle Werte vom Minimum bis zum Maximum müssen draufpassen.</li>
+      <li><b>Kenngrößen:</b> Markiere die fünf Kenngrößen über der Zahlengerade mit kurzen Strichen.</li>
       <li><b>Box und Antennen:</b> Zeichne die Box von ${QU} bis ${QO} mit dem Median-Strich. Verbinde dann die Box mit dem Minimum und dem Maximum.</li>
     </ol>
   </div>
