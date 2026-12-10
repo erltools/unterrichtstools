@@ -3012,12 +3012,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   // Zeit bis zur nächsten Ankunft; der Turm braucht 80 %, damit er bei 2 Minuten nach 40 Minuten Grün im Weltall ist
   const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ins Weltall
   const stepMs = () => (world === "turm" ? TURM_MIN : cfg.fish) * MIN_MS;
-  // Turmhöhe wächst gleichmäßig mit der Grün-Zeit: zwischen den Stufen weich (logarithmisch) übergeblendet, nach 25 Stufen 100 km
-  const turmH = () => {
-    if (aq.n >= MAX_FISH) return turmM(MAX_FISH);
-    const f = Math.min(1, aq.progress / stepMs()), a = Math.log10(1 + turmM(aq.n)), b = Math.log10(1 + turmM(aq.n + 1));
-    return Math.pow(10, a + (b - a) * f) - 1;
-  };
+  // Turmhöhe wächst bei Grün gleichmäßig: in 40 Minuten (25 × 1:36) genau 100 km, also immer gleich viele Meter pro Sekunde
+  const turmH = () => Math.min(1, (aq.n * stepMs() + aq.progress) / (MAX_FISH * stepMs())) * TURM_M[MAX_FISH];
   let markH = -1;   // für die Hinweise „So hoch wie …!“
   fishRowHook = () => {   // beim Turm ist die Zeit fest, der Regler wird grau
     const t = world === "turm";
@@ -3100,7 +3096,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     if (aq.n >= MAX_FISH || news) pop(aq.n >= MAX_FISH ? WORDS[world].fullPop : news);
   }
   function removeFish() {
-    if (world === "turm") { if (aq.n > 0) { aq.n--; aqSave(); } pop(WORDS.turm.gone, true); return; }   // bei Rot wird die oberste Stufe wieder abgebaut, nichts stürzt ein
+    if (world === "turm") {   // bei Rot wird oben ein Stück abgebaut (so viel, wie in 1:36 Grün entsteht = 4 km), nichts stürzt ein
+      const st = stepMs(), tot = Math.max(0, Math.min(aq.n, MAX_FISH - 1) * st + aq.progress - st);
+      aq.n = Math.floor(tot / st); aq.progress = tot - aq.n * st; aqSave(); pop(WORDS.turm.gone, true); return;
+    }
     if (aq.n <= 0) return;
     aq.n--;
     if (aq.draws) for (const k in aq.draws) if (Array.isArray(aq.draws[k])) aq.draws[k].length = Math.min(aq.draws[k].length, aq.n);   // der Nächste wird neu ausgelost
@@ -3138,7 +3137,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   onLevel = (l) => { if (tankOn) $("aqLvl").style.transform = "scaleX(" + (l / 100).toFixed(3) + ")"; };
   let redSince = 0, lastTick = performance.now(), saveIn = 0;
   onShow = (s) => {
-    if (s === "red" && mode === "mic") { removeFish(); aq.progress = 0; redSince = performance.now(); }
+    if (s === "red" && mode === "mic") { if (world !== "turm") aq.progress = 0; removeFish(); redSince = performance.now(); }
     if (tankOn) aqHud();
   };
   setInterval(() => {
