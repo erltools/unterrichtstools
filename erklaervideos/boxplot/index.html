@@ -87,6 +87,7 @@ svg text { font-family: var(--font); fill: var(--fg); }
 .titel { font-weight: 700; text-anchor: middle; }
 .rechnung { font-weight: 700; text-anchor: start; white-space: pre; }
 .rechnung line { stroke-linecap: round; }
+.kursiv { font-style: italic; }
 .rechnung text:not(.f-min):not(.f-max):not(.f-quartil):not(.f-median) { fill: var(--fg); }
 .bruch { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: .72em; line-height: 1.05; text-align: center; margin: 0 .12em; }
 .bruch > span:first-child { border-bottom: .1em solid currentColor; padding: 0 .12em; }
@@ -304,18 +305,20 @@ const RECHNUNGEN = {
   med1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']]],
   med2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
   qu1: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']]],
-  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
+  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
   qo1: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']]],
-  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
+  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
   zehn1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5', '']]],
   zehn2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
-  alle: [[['Min 5', 'f-min'], ['   q', 'f-quartil'], ['u', 'f-quartil tief'], [' 8', 'f-quartil'], ['   Median 12', 'f-median'], ['   q', 'f-quartil'], ['o', 'f-quartil tief'], [' 18', 'f-quartil'], ['   Max 25', 'f-max']]],
+  alle: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12     ', 'f-median'], ['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
+  // im Hochformat auf zwei Zeilen
+  alleHoch: [[['x', 'f-min kursiv'], ['Min', 'f-min tief'], [' = 5     ', 'f-min'], ['q', 'f-quartil kursiv'], ['u', 'f-quartil tief'], [' = 8     ', 'f-quartil'], ['Median = 12', 'f-median']], [['q', 'f-quartil kursiv'], ['o', 'f-quartil tief'], [' = 18     ', 'f-quartil'], ['x', 'f-max kursiv'], ['Max', 'f-max tief'], [' = 25', 'f-max']]],
 };
 // Brüche schreibt man als {1/2}: sie werden als echter Bruch (Zähler über Nennerstrich) gezeichnet
 let letzteRechnung = null;
 function rechnungZeigen(key) {
   letzteRechnung = key;
-  const zeilen = key ? RECHNUNGEN[key] : [];
+  const zeilen = key ? (RECHNUNGEN[key + (L.W < 700 ? 'Hoch' : '')] || RECHNUNGEN[key]) : [];
   const fs = L.rs;
   const breiten = [];
   teile.rechnung.forEach((g, z) => {
