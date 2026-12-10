@@ -249,10 +249,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     <input type="range" id="holdIn" min="1" max="10" step="1">
     <p>So lange bleibt Gelb oder Rot mindestens stehen, damit die Ampel nicht flackert.</p>
   </div>
-  <div class="row">
-    <label for="fishIn">Welten: etwas Neues nach <span id="fishVal"></span></label>
+  <div class="row" id="fishRow">
+    <label for="fishIn"><span id="fishLbl">Welten: etwas Neues nach</span> <span id="fishVal"></span></label>
     <input type="range" id="fishIn" min="1" max="15" step="1">
-    <p>So lange muss die Ampel auf Grün stehen, bis ein neuer Fisch kommt. Bei Gelb hält die Zeit an. Bei Rot schwimmt der zuletzt gekommene Fisch weg, bei anhaltendem Rot alle 10 Sekunden ein weiterer.</p>
+    <p id="fishTxt">So lange muss die Ampel auf Grün stehen, bis etwas Neues in die Welt kommt. Bei Gelb hält die Zeit an. Bei Rot verschwindet das zuletzt Gekommene wieder, bei anhaltendem Rot alle 10 Sekunden ein weiteres.</p>
   </div>
   <div class="bar">
     <button class="btn" id="resetBtn">Standardwerte</button>
@@ -296,7 +296,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     word.textContent = s ? LABELS[s] : "Bereit";
     if (onShow) onShow(s);
   }
-  let onShow = null, onLevel = null;
+  let onShow = null, onLevel = null, fishRowHook = null;
 
   function renderCfg() {
     $("yellowIn").value = cfg.yellow; $("redIn").value = cfg.red; $("holdIn").value = cfg.hold;
@@ -304,6 +304,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     $("holdVal").textContent = cfg.hold + " s";
     $("fishIn").value = cfg.fish; $("fishVal").textContent = cfg.fish + (cfg.fish === 1 ? " Minute" : " Minuten");
     $("markY").style.left = cfg.yellow + "%"; $("markR").style.left = cfg.red + "%";
+    if (fishRowHook) fishRowHook();
   }
   $("yellowIn").addEventListener("input", (e) => {
     cfg.yellow = +e.target.value;
@@ -3010,7 +3011,18 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
 
   // Zeit bis zur nächsten Ankunft; der Turm braucht 80 %, damit er bei 2 Minuten nach 40 Minuten Grün im Weltall ist
-  const stepMs = () => cfg.fish * 60000 * (world === "turm" ? .8 : 1);
+  const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ins Weltall
+  const stepMs = () => (world === "turm" ? TURM_MIN : cfg.fish) * MIN_MS;
+  fishRowHook = () => {   // beim Turm ist die Zeit fest, der Regler wird grau
+    const t = world === "turm";
+    $("fishIn").disabled = t; $("fishIn").style.opacity = $("fishIn").labels[0].style.opacity = t ? ".45" : "";
+    $("fishLbl").textContent = t ? "Turm: neues Stück nach" : "Welten: etwas Neues nach";
+    $("fishVal").textContent = t ? "1:36 Minuten (fest)" : cfg.fish + (cfg.fish === 1 ? " Minute" : " Minuten");
+    $("fishTxt").textContent = t
+      ? "Beim Turm ist die Zeit fest: Bleibt die Ampel durchgehend auf Grün, erreicht der Turm nach 40 Minuten das Weltall. Bei Gelb hält der Bau an. Bei Rot wird oben ein Stück abgebaut, bei anhaltendem Rot alle 10 Sekunden ein weiteres."
+      : "So lange muss die Ampel auf Grün stehen, bis etwas Neues in die Welt kommt. Bei Gelb hält die Zeit an. Bei Rot verschwindet das zuletzt Gekommene wieder, bei anhaltendem Rot alle 10 Sekunden ein weiteres.";
+  };
+  fishRowHook();
   const isLand = () => world === "safari" || world === "dino";
   const resize = () => (world === "turm" ? resizeTurm() : world === "space" ? resizeSpace() : isLand() ? resizeSafari() : resizeAqua());
   function frame(now) {
@@ -3033,7 +3045,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   };
   const wsheet = $("worldSheet");
   function chooseWorld(w) {
-    world = w; aq.world = w; aqSave();
+    world = w; aq.world = w; aqSave(); fishRowHook();
     wsheet.hidden = true;
     setTank(true);
   }
