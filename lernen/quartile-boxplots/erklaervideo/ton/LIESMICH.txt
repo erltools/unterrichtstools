@@ -1,0 +1,5 @@
+Sprecherstimme für das Erklärvideo (ein MP3 pro Satz, 01.mp3 = Satz 1 aus SCHRITTE).
+ton/lehrer: vom Lehrer selbst eingesprochen (eine Aufnahme, an den Pausen geschnitten). Filter: Hochpass 80 Hz,
+Rauschminderung (afftdn), Stille am Anfang/Ende weg, loudnorm I=-16, mono 44,1 kHz, MP3 64 kbit/s.
+Wenn ein Satz geändert wird, muss die passende Datei neu eingesprochen werden.
+Fällt eine Datei aus, liest die Vorlesestimme des Geräts den Satz vor.
