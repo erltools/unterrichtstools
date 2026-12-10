@@ -343,10 +343,10 @@ function zeichnen(z) {
 }
 
 /* ---------------- Stimme ---------------- */
-// 1. Aufgenommene Stimmen: ton/<name>/01.mp3 … (einmal erzeugt mit der freien Sprachsoftware Piper,
-//    Stimme „Thorsten“, CC0) bzw. vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
+// 1. Aufgenommene Stimme: ton/<name>/01.mp3 …,
+//    vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
 // 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
-const TONSTIMMEN = [['lehrer', 'Lehrerstimme'], ['thorsten', 'Computerstimme (Thorsten)']];
+const TONSTIMMEN = [['lehrer', 'Lehrerstimme']];
 const tonQuelle = (name, i) => {
   const n = String(i + 1).padStart(2, '0');
   return (window.TON_DATEN && TON_DATEN[name]) ? 'data:audio/mpeg;base64,' + TON_DATEN[name][i] : `ton/${name}/${n}.mp3`;
@@ -378,7 +378,8 @@ function stimmenLaden() {
   const g1 = gruppe('Aufgenommene Stimme');
   TONSTIMMEN.forEach(([n, t]) => opt(g1, 'ton:' + n, t));
   if (stimmen.length) { const g2 = gruppe('Vorlesestimme des Geräts'); stimmen.forEach(v => opt(g2, v.voiceURI, v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'))); }
-  wahl.hidden = false;
+  // Auswahl nur zeigen, wenn es mehr als eine aufgenommene Stimme gibt; die Gerätestimme springt nur als Ersatz ein
+  wahl.hidden = TONSTIMMEN.length < 2;
   if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:lehrer';
   wahl.value = einst.stimme;
   hinweisZeigen();
