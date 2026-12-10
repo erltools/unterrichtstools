@@ -2583,8 +2583,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
 
   // ===== Turm =====
   // Ist es ruhig, wächst der Turm Stock für Stock. Rot lässt nichts einstürzen, es geht nur nicht weiter.
-  // Höchster Punkt 40 km (Sergej): Bei Grün wächst der Turm gleichmäßig, nach 40 Minuten ist er ganz oben am Rand des Weltalls.
-  const TURM_TOP = 40000;
+  // Bei Grün wächst der Turm gleichmäßig 3 m pro Sekunde (Sergej), nach 40 Minuten ist er ganz oben: 7.200 m.
+  const TURM_TOP = 7200;
   const TURM_M = [0, 3, 6, 10, 15, 26, 40, 56, 90, 157, 250, 368, 550, 828, 1300, 2000, 2962, 4000, 4806, 6500, 8849, 12000, 25000, 40000, 70000, 100000];
   const MARKS = [
     [5.5, "Giraffe", "Höher als eine Giraffe!"],
@@ -2593,14 +2593,19 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     [828, "Burj Khalifa", "So hoch wie das Burj Khalifa, das höchste Haus der Welt!"], [2962, "Zugspitze", "So hoch wie die Zugspitze!"],
     [4806, "Mont Blanc", "So hoch wie der Mont Blanc!"], [8849, "Mount Everest", "So hoch wie der Mount Everest!"],
     [11000, "Flugzeuge", "So hoch, wie Flugzeuge fliegen!", true], [35000, "Wetterballon", "So hoch, wie Wetterballons steigen!", true],
-    [40000, "Ziel: 40 km", "40 km! Ganz oben, fast im Weltall!"]
+    [7200, "Ziel: 7.200 m", "7.200 m! Ganz oben angekommen!"]
   ];
   const turmM = (n) => TURM_M[Math.max(0, Math.min(TURM_M.length - 1, n))];
   const fmtM = (m) => (m >= 10000 ? Math.round(m / 1000).toLocaleString("de-DE") + " km" : Math.round(m).toLocaleString("de-DE") + " m");
   let tw = 0, fh = 0, tx = 0, floorImgs = [], groundImg = null, starsImg = null, gaugeImg = null, cloudImg = null, tLog = -1, hudL = 0, hudB = 0, tTop = 0;
   const LOOKS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"], HAIR = ["#2b1d10", "#6b3f1d", "#e5c07b", "#111827", "#a0522d", "#9ca3af"],
     SHIRT = ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6"];
-  const ACTS = ["wave", "pillow", "kite", "cat", "water", "bubbles", "binocs", "laundry", "music", "plane", "read", "wave", "kite"];
+  // Was die Leute an den Fenstern machen, hängt von der Höhe des Stockwerks ab
+  const ACTS_LOW = ["wave", "pillow", "kite", "cat", "water", "bubbles", "binocs", "laundry", "music", "plane", "read", "wave", "kite"],   // Stadt bis 300 m
+    ACTS_MID = ["wave", "binocs", "photo", "para", "read", "binocs", "photo", "wave", "music"],   // über den Dächern und Wolken
+    ACTS_COLD = ["breath", "cocoa", "binocs", "photo", "wave", "breath", "cocoa"],   // Berghöhe: kalt, Mütze und Schal
+    ACTS_THIN = ["mask", "cocoa", "wave", "mask", "binocs", "breath"];   // ab 5.500 m dünne Luft: Sauerstoffmaske
+  const actsAt = (alt) => (alt < 300 ? ACTS_LOW : alt < 2500 ? ACTS_MID : alt < 5500 ? ACTS_COLD : ACTS_THIN);
   const hash = (k) => { let h = (k + 1) * 2654435761 >>> 0; h ^= h >>> 15; return (h * 2246822519 >>> 0) % 10007; };
   const gLog = (m) => Math.log10(1 + m) / 5;     // 0 … 1 für 0 … 100 km
 
@@ -2661,7 +2666,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     x.fillStyle = "rgba(15,23,42,.45)"; x.beginPath(); x.roundRect(bx - 4, top - 6, 18, bot - top + 12, 9); x.fill();
     let right = bx + 20;
     for (const [m, name0, , hide] of MARKS) {
-      if (hide) continue;   // steht schon als Mount Everest fast an derselben Stelle
+      if (hide || m > TURM_TOP) continue;   // steht schon als Mount Everest fast an derselben Stelle
       const name = W < 600 && name0 === "Berliner Fernsehturm" ? "Fernsehturm" : name0;
       const y = bot - gLog(m) / gLog(TURM_TOP) * (bot - top);
       right = Math.max(right, bx + 28 + x.measureText(name).width);
@@ -2703,7 +2708,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     g.fillStyle = LOOKS[k % LOOKS.length]; g.beginPath(); g.arc(cx, hy, r, 0, 6.3); g.fill();
     g.fillStyle = HAIR[(k >> 2) % HAIR.length]; g.beginPath(); g.arc(cx, hy - r * .15, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); g.fill();
     g.fillStyle = "#111"; g.fillRect(cx - r * .45, hy, r * .18, r * .2); g.fillRect(cx + r * .27, hy, r * .18, r * .2);
-    if (alt > 20000) { g.strokeStyle = "rgba(226,240,255,.9)"; g.lineWidth = Math.max(1, ww * .03); g.fillStyle = "rgba(186,230,253,.25)"; g.beginPath(); g.arc(cx, hy, r * 1.5, 0, 6.3); g.fill(); g.stroke(); }
+    if (alt >= 2500) {   // kalt: Mütze mit Bommel und Schal
+      const hc = SHIRT[(k + 3) % SHIRT.length];
+      g.fillStyle = hc; g.beginPath(); g.arc(cx, hy - r * .1, r * 1.08, Math.PI, 0); g.fill();
+      g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(cx - r * 1.1, hy - r * .2, r * 2.2, r * .3);
+      g.beginPath(); g.arc(cx, hy - r * 1.22, r * .3, 0, 6.3); g.fill();
+      g.fillStyle = SHIRT[(k + 5) % SHIRT.length]; g.fillRect(cx - r * 1.2, hy + r * .85, r * 2.4, r * .4); g.fillRect(cx + r * .3, hy + r * 1.1, r * .4, r * .9);
+    }
     return hy;
   }
   function drawWindowAct(act, wx, wy, ww, wh, k, t, side, alt) {
@@ -2776,6 +2787,43 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       g.font = "700 " + Math.round(ww * .3) + "px sans-serif"; g.fillStyle = "#1e293b";
       for (let q = 0; q < 3; q++) { const p = (t * .4 + q / 3) % 1; g.globalAlpha = 1 - p; g.fillText(q % 2 ? "♪" : "♫", cx + side * (ww * .5 + p * ww), hy - p * fh * .8); }
       g.globalAlpha = 1;
+    } else if (act === "photo") {   // Foto machen, ab und zu blitzt es
+      const r = ww * .16;
+      g.fillStyle = "#1f2937"; g.beginPath(); g.roundRect(cx - r * 1.1, hy - r * .55, r * 2.2, r * 1.2, r * .25); g.fill();
+      g.fillStyle = "#64748b"; g.beginPath(); g.arc(cx + side * r * .2, hy + r * .05, r * .4, 0, 6.3); g.fill();
+      if ((t + ph) % 3.5 < .15) { g.globalAlpha = .8; g.fillStyle = "#fff"; g.beginPath(); g.arc(cx + side * r * .2, hy - r * .1, ww * .5, 0, 6.3); g.fill(); g.globalAlpha = 1; }
+    } else if (act === "para") {   // Fallschirmspringer: springt, Schirm geht auf, schwebt davon
+      const p = ((t + ph) / 14) % 1;
+      if (p > .05) {
+        const q = p - .05, fall = q < .12 ? Math.pow(q / .12, 2) * fh * .8 : fh * .8 + (q - .12) * fh * 3.2;
+        const x = cx + side * (ww * .5 + q * tw * .9), y = sill + fall, u = ww * .18;
+        g.globalAlpha = Math.min(1, (1 - p) * 8);
+        if (q >= .12) {
+          g.fillStyle = ["#ef4444", "#f97316", "#8b5cf6", "#0ea5e9"][k % 4]; g.beginPath(); g.arc(x, y - u * 4, u * 2.4, Math.PI, 0); g.closePath(); g.fill();
+          g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x - u * .4, y - u * 6.4, u * .8, u * 2.4);
+          g.strokeStyle = "rgba(30,41,59,.6)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x - u * 2.4, y - u * 4); g.lineTo(x, y - u); g.lineTo(x + u * 2.4, y - u * 4); g.stroke();
+        }
+        g.fillStyle = shirt; g.fillRect(x - u * .45, y - u, u * .9, u * 1.4);
+        g.fillStyle = skin; g.beginPath(); g.arc(x, y - u * 1.4, u * .5, 0, 6.3); g.fill();
+        g.globalAlpha = 1;
+      }
+    } else if (act === "breath") {   // Atemwölkchen in der Kälte
+      for (let q = 0; q < 3; q++) {
+        const p = (t * .5 + q / 3 + ph) % 1, bx = cx + side * (ww * .2 + p * ww * .7), by = hy + ww * .06 - p * ww * .3;
+        g.globalAlpha = (1 - p) * .8; g.fillStyle = "#fff"; g.beginPath(); g.arc(bx, by, ww * (.05 + p * .1), 0, 6.3); g.fill();
+      }
+      g.globalAlpha = 1;
+    } else if (act === "cocoa") {   // heißer Kakao mit Dampf
+      const mx = cx + side * ww * .18, my = sill - ww * .2;
+      g.fillStyle = "#dc2626"; g.beginPath(); g.roundRect(mx - ww * .1, my, ww * .2, ww * .2, ww * .03); g.fill();
+      g.strokeStyle = "#dc2626"; g.lineWidth = Math.max(1, ww * .03); g.beginPath(); g.arc(mx + side * ww * .1, my + ww * .1, ww * .05, -1.6, 1.6, side < 0); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = Math.max(1, ww * .025);
+      for (let q = 0; q < 2; q++) { const o = Math.sin(t * 2 + q * 2) * ww * .03; g.beginPath(); g.moveTo(mx - ww * .04 + q * ww * .08, my - ww * .02); g.bezierCurveTo(mx - ww * .08 + q * ww * .08 + o, my - ww * .12, mx + q * ww * .08 - o, my - ww * .18, mx - ww * .04 + q * ww * .08 + o, my - ww * .3); g.stroke(); }
+    } else if (act === "mask") {   // dünne Luft: Sauerstoffmaske
+      const r = ww * .16;
+      g.fillStyle = "#facc15"; g.beginPath(); g.ellipse(cx, hy + r * .55, r * .55, r * .4, 0, 0, 6.3); g.fill();
+      g.strokeStyle = "#94a3b8"; g.lineWidth = Math.max(1, ww * .03); g.beginPath(); g.moveTo(cx, hy + r * .9); g.quadraticCurveTo(cx + side * ww * .2, sill - ww * .1, cx + side * ww * .3, sill); g.stroke();
+      g.strokeStyle = "#16a34a"; g.lineWidth = Math.max(2, ww * .08); g.beginPath(); g.moveTo(cx + side * ww * .3, sill - ww * .02); g.lineTo(cx + side * ww * .3, sill - ww * .3); g.stroke();
     } else if (act === "plane") {
       const p = ((t + ph) * .12) % 1;
       if (p < .7) {
@@ -2895,7 +2943,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
     }
     a = band(A, 1500, 7000);   // Sportflugzeuge weiter oben
     for (let q = 0; q < 2; q++) flyAcross(fly.prop, a, t, 14 + q * 5, q * 9, H * (.14 + q * .4), q ? .7 : .9, !!q);
-    a = band(A, 6000, 16000);   // Verkehrsflugzeuge mit Kondensstreifen
+    a = band(A, 5000, 16000);   // Verkehrsflugzeuge mit Kondensstreifen
     for (let q = 0; q < 2; q++) {
       const y = H * (.12 + q * .38);
       if ((f = flyAcross(fly.jet, a, t, 16 + q * 7, q * 6, y, q ? .65 : 1, !!q))) {
@@ -2904,7 +2952,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
         g.globalAlpha = a; g.strokeStyle = cg; g.lineWidth = Math.max(2, f.h * .12); g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - f.dir * len, ey); g.stroke(); g.globalAlpha = 1;
       }
     }
-    a = band(A, 14000, 50000);   // Wetterballons steigen langsam auf
+    a = band(A, 3000, 50000);   // Wetterballons steigen langsam auf
     for (let q = 0; q < 2; q++) if (a > 0) {
       const img = fly.wballoon[q] || fly.wballoon, w = img.width / DPR * (q ? .7 : 1), h = img.height / DPR * (q ? .7 : 1);
       const p = ((t + q * 23) / 40) % 1, x = W * (q ? .78 : .62) + Math.sin(t * .3 + q) * W * .03, y = H * 1.05 - p * (H * 1.1 + h);
@@ -2964,10 +3012,22 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       if (yTop > H || yTop + fh < 0) continue;
       for (let w = 0; w < 3; w++) {
         if (k === 0 && w === 1) continue;
+        const alt = 3 * k, wx = tx + tw * [.2, .5, .8][w] - ww / 2;
+        if (alt >= 2500) {   // Eiszapfen unter der Fensterbank
+          g.fillStyle = "rgba(224,242,254,.95)"; g.beginPath();
+          for (let q = 0; q < 4; q++) { const ix = wx + ww * (.05 + q * .28), il = ww * (.14 + ((k + q * 7 + w) % 4) * .05), iy = yTop + fh * .2 + wh + fh * .05; g.moveTo(ix, iy); g.lineTo(ix + ww * .12, iy); g.lineTo(ix + ww * .06, iy + il); }
+          g.fill();
+        }
         const h = hash(k * 3 + w); if (h % 10 > 5) continue;
-        const act = ACTS[h % ACTS.length], side = w === 0 ? -1 : w === 2 ? 1 : (k % 2 ? 1 : -1);
-        drawWindowAct(act, tx + tw * [.2, .5, .8][w] - ww / 2, yTop + fh * .2, ww, wh, h, t, side, 3 * k);
+        const acts = actsAt(alt), act = acts[h % acts.length], side = w === 0 ? -1 : w === 2 ? 1 : (k % 2 ? 1 : -1);
+        drawWindowAct(act, wx, yTop + fh * .2, ww, wh, h, t, side, alt);
       }
+    }
+    const sn = band(A, 2500, 1e9);   // ab 2.500 m schneit es leicht
+    if (sn > 0) {
+      g.globalAlpha = sn * .85; g.fillStyle = "#fff";
+      for (let q = 0; q < 28; q++) { const sx = ((q * 0.379 % 1) * W + Math.sin(t * .7 + q) * 14 + t * 6) % W, sy = ((q * 0.613 % 1) * H + t * (22 + q % 5 * 6)) % H; g.beginPath(); g.arc(sx, sy, 1.4 + q % 3 * .7, 0, 6.3); g.fill(); }
+      g.globalAlpha = 1;
     }
     // Baustelle oben: das nächste Stockwerk wächst mit dem Fortschritt, Kran hebt Steine
     const yTop = yAt(A), p = (A / 3) % 1;   // der Turm wächst gleichmäßig, das oberste Stockwerk entsteht gerade
@@ -3011,7 +3071,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   }
 
   // Zeit bis zur nächsten Ankunft; der Turm hat eine feste Zeit
-  const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ganz oben (40 km)
+  const MIN_MS = 60000, TURM_MIN = 1.6;   // Turm fest: 25 Stufen × 1:36 = 40 Minuten Grün bis ganz oben (7.200 m)
   const stepMs = () => (world === "turm" ? TURM_MIN : cfg.fish) * MIN_MS;
   // Turmhöhe wächst bei Grün gleichmäßig: in 40 Minuten (25 × 1:36) genau 100 km, also immer gleich viele Meter pro Sekunde
   const turmH = () => Math.min(1, (aq.n * stepMs() + aq.progress) / (MAX_FISH * stepMs())) * TURM_TOP;
@@ -3019,10 +3079,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
   fishRowHook = () => {   // beim Turm ist die Zeit fest, der Regler wird grau
     const t = world === "turm";
     $("fishIn").disabled = t; $("fishIn").style.opacity = $("fishIn").labels[0].style.opacity = t ? ".45" : "";
-    $("fishLbl").textContent = t ? "Turm: bis ganz oben (40 km)" : "Welten: etwas Neues nach";
+    $("fishLbl").textContent = t ? "Turm: bis ganz oben (7.200 m)" : "Welten: etwas Neues nach";
     $("fishVal").textContent = t ? "40 Minuten (fest)" : cfg.fish + (cfg.fish === 1 ? " Minute" : " Minuten");
     $("fishTxt").textContent = t
-      ? "Beim Turm ist die Zeit fest: Bei Grün wächst der Turm gleichmäßig und ist nach 40 Minuten Grün ganz oben, 40 km hoch. Bei Gelb hält der Bau an. Bei Rot wird oben ein Stück abgebaut, bei anhaltendem Rot alle 10 Sekunden ein weiteres."
+      ? "Beim Turm ist die Zeit fest: Bei Grün wächst der Turm gleichmäßig und ist nach 40 Minuten Grün ganz oben, 7.200 m hoch (3 m pro Sekunde). Bei Gelb hält der Bau an. Bei Rot wird oben ein Stück abgebaut, bei anhaltendem Rot alle 10 Sekunden ein weiteres."
       : "So lange muss die Ampel auf Grün stehen, bis etwas Neues in die Welt kommt. Bei Gelb hält die Zeit an. Bei Rot verschwindet das zuletzt Gekommene wieder, bei anhaltendem Rot alle 10 Sekunden ein weiteres.";
   };
   fishRowHook();
@@ -3043,8 +3103,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); }
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Affen, Vögel, Löwen, Giraffen und Elefanten in die Savanne.", label: "Safari. Ist die Klasse leise, kommen neue Tiere in die Savanne." },
     dino: { one: "1 Urzeittier", many: " Urzeittiere", next: "Nächstes Urzeittier", full: "Dino-Welt voll", fullPop: "Die Dino-Welt ist voll. Super!", newPop: "Ein neues Urzeittier!", gone: "Zu laut! Ein Dino läuft weg.",
       msg: "Tippe auf „Start“. Ist die Klasse leise, kommen nach und nach Dinos und andere Urzeittiere. Manche sind häufig, manche ganz selten.", label: "Dino-Welt. Ist die Klasse leise, kommen neue Dinos dazu." },
-    turm: { next: "Bis ganz oben", full: "Turm fertig: 40 km", fullPop: "40 km hoch, fast im Weltall. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Oben wird ein Stück abgebaut.",
-      msg: "Tippe auf „Start“. Ist die Klasse leise, wächst der Turm Stock für Stock, vom Boden bis 40 km hoch, fast ins Weltall.", label: "Turm. Ist die Klasse leise, wächst der Turm immer höher." }
+    turm: { next: "Bis ganz oben", full: "Turm fertig: 7.200 m", fullPop: "7.200 m hoch, höher als der Mont Blanc. Super!", newPop: "Ein neues Stockwerk!", gone: "Zu laut! Oben wird ein Stück abgebaut.",
+      msg: "Tippe auf „Start“. Ist die Klasse leise, wächst der Turm Stock für Stock, vom Boden bis 7.200 m hoch, höher als der Mont Blanc.", label: "Turm. Ist die Klasse leise, wächst der Turm immer höher." }
   };
   const wsheet = $("worldSheet");
   function chooseWorld(w) {
