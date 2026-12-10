@@ -197,11 +197,11 @@ let L = null, teile = null, format = '';
 function layout(hoch) {
   if (!hoch) {
     const W = 1000, H = 600, kb = 72, ab = 84, x0 = (W - (N * ab - (ab - kb))) / 2;
-    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [292, 360], rs: 30,
+    return { W, H, kb, kh: 66, ab, x0, kartenY: 108, schrift: 32, ueberY: 40, platzY: 202, markeY: 100, rechnungY: [290, 350, 410], rs: 30,
       achseY: 525, ax0: 90, ax1: 910, boxY: 425, boxH: 64, qaY: 368, swY: 332, titelY: 280, urRows: [6, 5], urY: [100, 210] };
   }
   const W = 600, H = 780, kb = 49, ab = 53, x0 = (W - (N * ab - (ab - kb))) / 2;
-  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [282, 340], rs: 27,
+  return { W, H, kb, kh: 62, ab, x0, kartenY: 110, schrift: 28, ueberY: 38, platzY: 200, markeY: 102, rechnungY: [280, 336, 392], rs: 27,
     achseY: 660, ax0: 36, ax1: 530, boxY: 555, boxH: 70, qaY: 488, swY: 446, titelY: 360, urRows: [4, 4, 3], urY: [80, 185, 290] };
 }
 const ax = v => L.ax0 + (L.ax1 - L.ax0) * v / 30;
@@ -260,7 +260,7 @@ function aufbauen() {
     return g;
   });
   // Rechnung (zwei Zeilen)
-  teile.rechnung = [0, 1].map(z => el('g', { class: 'rechnung blende' }));
+  teile.rechnung = [0, 1, 2].map(z => el('g', { class: 'rechnung blende' }));
   // Zahlenstrahl
   teile.achse = el('g', { class: 'blende unsichtbar' });
   el('line', { x1: L.ax0 - 14, y1: L.achseY, x2: L.ax1 + 22, y2: L.achseY, class: 's-fg', 'stroke-width': 3 }, teile.achse);
@@ -301,14 +301,15 @@ function aufbauen() {
 
 // Rechnungen: Zeilen als [[text, klasse], ...]
 const RECHNUNGEN = {
-  med1: [[['Median:  ', 'f-median'], ['n · {1/2} = 11 · {1/2} = 5,5', '']]],
-  med2: [[['Median:  ', 'f-median'], ['n · {1/2} = 11 · {1/2} = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
-  qu1: [[['unteres Quartil:  ', 'f-quartil'], ['11 · {1/4} = 2,75', '']]],
-  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['11 · {1/4} = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
-  qo1: [[['oberes Quartil:  ', 'f-quartil'], ['11 · {3/4} = 8,25', '']]],
-  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
-  zehn1: [[['Nur 10 Werte:  ', 'f-median'], ['10 · {1/2} = 5', '']]],
-  zehn2: [[['10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
+  // Zeilen, die mit „=“ beginnen, werden unter die Rechnung der ersten Zeile eingerückt
+  med1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']]],
+  med2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
+  qu1: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']]],
+  qu2: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']], [['2,75 → aufrunden → Platz 3  →  ', ''], ['q', 'f-quartil'], ['u', 'f-quartil tief'], [' = 8', 'f-quartil']]],
+  qo1: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']]],
+  qo2: [[['oberes Quartil:  ', 'f-quartil'], ['n · {3/4}', '']], [['= 11 · {3/4} = 8,25', '']], [['8,25 → aufrunden → Platz 9  →  ', ''], ['q', 'f-quartil'], ['o', 'f-quartil tief'], [' = 18', 'f-quartil']]],
+  zehn1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5', '']]],
+  zehn2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 10 · {1/2} = 5  →  ', ''], ['Platz 5 und 6', 'f-median']], [['Median = (10 + 12) : 2 = 11', 'f-median']]],
   alle: [[['Min 5', 'f-min'], ['   q', 'f-quartil'], ['u', 'f-quartil tief'], [' 8', 'f-quartil'], ['   Median 12', 'f-median'], ['   q', 'f-quartil'], ['o', 'f-quartil tief'], [' 18', 'f-quartil'], ['   Max 25', 'f-max']]],
 };
 // Brüche schreibt man als {1/2}: sie werden als echter Bruch (Zähler über Nennerstrich) gezeichnet
@@ -317,6 +318,7 @@ function rechnungZeigen(key) {
   letzteRechnung = key;
   const zeilen = key ? RECHNUNGEN[key] : [];
   const fs = L.rs;
+  const breiten = [], einzug = [];
   teile.rechnung.forEach((g, z) => {
     g.textContent = '';
     const teil = zeilen[z];
@@ -325,7 +327,8 @@ function rechnungZeigen(key) {
     let x = 0;
     // Leerzeichen als geschützte Leerzeichen, sonst misst der Browser sie am Rand nicht mit
     const text = (s, cls, attr) => el('text', Object.assign({ x, y: 0, class: cls, 'font-size': fs }, attr || {}), g, s.replace(/ /g, '\u00a0'));
-    teil.forEach(([s, cls]) => {
+    teil.forEach(([s, cls], j) => {
+      if (j === 1 && z === 0) einzug[0] = x;
       const tief = cls.includes('tief'); cls = cls.replace('tief', '').trim();
       if (tief) { const t = text(s, cls, { y: fs * .28, 'font-size': fs * .65 }); x += t.getComputedTextLength(); return; }
       s.split(/(\{\d+\/\d+\})/).forEach(stueck => {
@@ -341,7 +344,17 @@ function rechnungZeigen(key) {
         x += w + fs * .12;
       });
     });
-    g.setAttribute('transform', `translate(${(L.W - x) / 2} ${L.rechnungY[z]})`);
+    breiten[z] = x;
+  });
+  // Block: „=“-Zeilen unter die Rechnung der ersten Zeile, alles zusammen mittig
+  const start = z => (zeilen[z] && zeilen[z][0][0].startsWith('=') && einzug[0]) ? einzug[0] : 0;
+  const breite = Math.max(...teile.rechnung.map((g, z) => zeilen[z] ? start(z) + breiten[z] : 0));
+  const links = (L.W - breite) / 2;
+  teile.rechnung.forEach((g, z) => {
+    if (!zeilen[z]) return;
+    // Zeilen ohne „=“ außer der ersten stehen für sich mittig
+    const x = (z > 0 && !start(z)) ? (L.W - breiten[z]) / 2 : links + start(z);
+    g.setAttribute('transform', `translate(${x} ${L.rechnungY[z]})`);
   });
 }
 // Nach dem Laden der Schrift Breiten neu messen
