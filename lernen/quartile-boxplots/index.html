@@ -78,6 +78,9 @@ button.btn:disabled { opacity: .35; cursor: default; }
 @media (max-width: 600px) { .kapitelkopf .teilen-mini { padding: 0 12px; }
   .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
 .kap.bald { opacity: .5; }
+.kap.sonder { margin-left: 28px; }
+.kap .sonder-marke { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
+@media (max-width: 600px) { .kap.sonder { margin-left: 0; } }
 .kap.bald .nr { color: var(--muted); }
 .kapitel .kap:last-child { margin-top: 8px; }
 
@@ -1900,7 +1903,7 @@ function zeigeUebersicht() {
     <p class="muted klein">Tippe auf ein Unterkapitel. „Teilen“ zeigt einen QR-Code fürs Smartboard.</p></header><div class="kapitel">`;
   EINHEIT.kapitel.forEach((k) => {
     const id = k.id || k.nr;
-    if (k.link) { h += kapZeile({ nr: k.nr, titel: k.titel, text: k.text.replace('Sonderkapitel: ', ''), href: k.link, cls: 'sonder' }); return; } // Sonderkapitel mit eigener Seite, sieht aus wie die anderen, nur mit Stern
+    if (k.link) { h += kapZeile({ nr: k.nr, titel: k.titel, text: k.text.replace('Sonderkapitel: ', ''), href: k.link, cls: 'sonder', marke: 'Sonderkapitel' }); return; } // Sonderkapitel mit eigener Seite: eingerückt, Stern, sonst wie die anderen
     h += kapZeile({ nr: k.nr, titel: k.titel, text: k.aktiv ? k.text : 'Kommt bald.', bald: !k.aktiv, href: `#${id}`, qr: id, qrTitel: `${k.nr === '✓' ? '' : k.nr + ' '}${k.titel}` });
   });
   h += '</div>';
