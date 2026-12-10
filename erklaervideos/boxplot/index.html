@@ -301,7 +301,6 @@ function aufbauen() {
 
 // Rechnungen: Zeilen als [[text, klasse], ...]
 const RECHNUNGEN = {
-  // Zeilen, die mit „=“ beginnen, werden unter die Rechnung der ersten Zeile eingerückt
   med1: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']]],
   med2: [[['Median:  ', 'f-median'], ['n · {1/2}', '']], [['= 11 · {1/2} = 5,5', '']], [['5,5 → aufrunden → Platz 6  →  ', ''], ['Median = 12', 'f-median']]],
   qu1: [[['unteres Quartil:  ', 'f-quartil'], ['n · {1/4}', '']], [['= 11 · {1/4} = 2,75', '']]],
@@ -318,7 +317,7 @@ function rechnungZeigen(key) {
   letzteRechnung = key;
   const zeilen = key ? RECHNUNGEN[key] : [];
   const fs = L.rs;
-  const breiten = [], einzug = [];
+  const breiten = [];
   teile.rechnung.forEach((g, z) => {
     g.textContent = '';
     const teil = zeilen[z];
@@ -328,7 +327,6 @@ function rechnungZeigen(key) {
     // Leerzeichen als geschützte Leerzeichen, sonst misst der Browser sie am Rand nicht mit
     const text = (s, cls, attr) => el('text', Object.assign({ x, y: 0, class: cls, 'font-size': fs }, attr || {}), g, s.replace(/ /g, '\u00a0'));
     teil.forEach(([s, cls], j) => {
-      if (j === 1 && z === 0) einzug[0] = x;
       const tief = cls.includes('tief'); cls = cls.replace('tief', '').trim();
       if (tief) { const t = text(s, cls, { y: fs * .28, 'font-size': fs * .65 }); x += t.getComputedTextLength(); return; }
       s.split(/(\{\d+\/\d+\})/).forEach(stueck => {
@@ -346,14 +344,10 @@ function rechnungZeigen(key) {
     });
     breiten[z] = x;
   });
-  // Block: „=“-Zeilen unter die Rechnung der ersten Zeile, alles zusammen mittig
-  const start = z => (zeilen[z] && zeilen[z][0][0].startsWith('=') && einzug[0]) ? einzug[0] : 0;
-  const breite = Math.max(...teile.rechnung.map((g, z) => zeilen[z] ? start(z) + breiten[z] : 0));
-  const links = (L.W - breite) / 2;
+  // Jede Zeile für sich mittig
   teile.rechnung.forEach((g, z) => {
     if (!zeilen[z]) return;
-    // Zeilen ohne „=“ außer der ersten stehen für sich mittig
-    const x = (z > 0 && !start(z)) ? (L.W - breiten[z]) / 2 : links + start(z);
+    const x = (L.W - breiten[z]) / 2;
     g.setAttribute('transform', `translate(${x} ${L.rechnungY[z]})`);
   });
 }
