@@ -4,12 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Erklärvideo: Wie entsteht ein Boxplot?</title>
-<link rel="stylesheet" href="../../schrift/schrift.css">
-<link rel="stylesheet" href="../../gemeinsam/zurueck.css">
-<link rel="stylesheet" href="../../gemeinsam/thema.css">
-<script src="../../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../../../schrift/schrift.css">
+<link rel="stylesheet" href="../../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../../gemeinsam/thema.css">
+<script src="../../../gemeinsam/thema.js"></script>
 <style>
-/* Erklärvideo „Wie entsteht ein Boxplot?“ (Mathe Kl. 8): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
+/* Erklärvideo „Wie entsteht ein Boxplot?“ (Lerneinheit Quartile und Boxplots, Kl. 8; verlinkt aus 3.1 von vorn und aus 3.2 mit #boxplot ab dem Boxplot-Teil): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
    Stimme: vorher aufgenommene MP3s (ton/…, vom Lehrer eingesprochen, siehe ton/LIESMICH.txt), Ersatz: Vorlesestimme des Geräts.
    Kein fremder Server, kein Tracking.
    Gespeichert wird nur lokal: gewählte Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
@@ -109,7 +109,7 @@ svg text { font-family: var(--font); fill: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .karte, .blende, .zeichne, .karte rect { transition: none !important; } }
 </style>
 
-<a class="zurueck" href="../../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<a class="zurueck" id="zurueckLink" href="../#3.1" aria-label="Zurück zur Lerneinheit">‹ Lerneinheit</a>
 <button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
 
 <div class="app">
@@ -564,5 +564,9 @@ window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame
 document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
 window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
 
-aufbauen(); svg.classList.add('ohne'); zeigen(0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
+// Einstieg: #boxplot startet beim Boxplot-Teil (Link aus 3.2), sonst von vorn (Link aus 3.1)
+const BOXPLOT_START = SCHRITTE.findIndex(s => s.ton === '15');
+const abBoxplot = location.hash === '#boxplot';
+if (abBoxplot) $('zurueckLink').href = '../#3.2';
+aufbauen(); svg.classList.add('ohne'); zeigen(abBoxplot ? BOXPLOT_START : 0); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne')));
 </script>

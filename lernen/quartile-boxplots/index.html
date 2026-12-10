@@ -205,6 +205,8 @@ input.zahl.falsch { border-color: var(--err); }
 .e-liste { display: grid; gap: 6px; }
 .btn.gross { font-size: 20px; padding: 16px 18px; white-space: normal; text-align: center; }
 .station.plan { grid-template-columns: auto 1fr; }
+.station.video { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); }
+.station.video strong { color: var(--quartil); }
 .station.plan.fertig strong { color: var(--muted); }
 .p-mark.offen { border: 2px solid var(--line); }
 .p-zeile { display: flex; gap: 10px; align-items: center; font-size: 18px; }
@@ -1909,11 +1911,17 @@ function zeigeUebersicht() {
   app.innerHTML = h;
 }
 
+// Erklärvideo (erklaervideo/): in 3.1 von vorn (Kenngrößen berechnen), in 3.2 ab dem Boxplot-Teil
+const ERKLAERVIDEO = {
+  '3.1': { href: 'erklaervideo/', text: 'Wie berechnest du Minimum, Maximum, Median und Quartile? Mit Ton, ca. 2½ Minuten.' },
+  '3.2': { href: 'erklaervideo/#boxplot', text: 'Wie zeichnest du aus den Kenngrößen einen Boxplot? Mit Ton, knapp 1 Minute.' },
+};
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
   let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">${QR_ICON}Teilen</button></div></header>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
+  ${ERKLAERVIDEO[kap] ? `<a class="station video" href="${ERKLAERVIDEO[kap].href}"><div><strong><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:.85em;height:.85em;vertical-align:-.05em;margin-right:.3em"><path d="M6 4l14 8-14 8z"/></svg>Erklärvideo</strong><span class="muted klein">${ERKLAERVIDEO[kap].text}</span></div><span style="font-size:28px">›</span></a>` : ''}
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {
     const st = stStand(kap, s.id);
