@@ -852,11 +852,31 @@ function neuDiagonalen(stufe) {
   else { const v = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4); [am, cm, bm, dm] = v; if (am === bm || cm === dm) { [am, cm, bm, dm] = [2, 5, 3, 7]; } w = pick([90, schief()]); }
   const teile = shuffle([`AM = ${am} cm`, `CM = ${cm} cm`, `BM = ${bm} cm`, `DM = ${dm} cm`]);
   return {
-    typ, art: 'auswahl', text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Wie heißt das Viereck genau?`,
+    typ, art: 'auswahl', darst: diagSkizze({ am, bm, cm, dm, w }), text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Wie heißt das Viereck genau?`,
     optionen: alleNamen(typ, ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']),
     tipps: ['Rechne die Diagonalen aus: AC = AM + CM und BD = BM + DM. Halbieren heißt: AM = CM <b>und</b> BM = DM.', 'Drachen: Nur eine Diagonale wird halbiert, und sie stehen senkrecht. Symmetrisches Trapez: AM = BM und CM = DM, die Diagonalen sind gleich lang, halbieren sich aber nicht.'],
     loesung: `AC = ${am + cm} cm, BD = ${bm + dm} cm. ${am === cm && bm === dm ? 'Beide Diagonalen werden halbiert.' : am === cm || bm === dm ? 'Nur eine Diagonale wird halbiert.' : 'Keine Diagonale wird halbiert.'} ${w === 90 ? 'Sie stehen senkrecht.' : 'Sie stehen nicht senkrecht.'} Also ${mitArtikel(typ)}.${genau(typ)}${typ === 'viereck' && w === 90 ? ' Senkrechte Diagonalen allein reichen nicht für einen Drachen: Eine Diagonale muss halbiert werden.' : ''}`
   };
+}
+// Kleine Hilfsskizze für schwer: nur die Diagonalen mit Beschriftung, bewusst NICHT maßstabsgetreu (alle Teilstücke gleich lang gezeichnet)
+function diagSkizze(d) {
+  const W = 340, H = 240, M = { x: W / 2, y: H / 2 }, r = 88, w = d.w;
+  const A = bp(M, 180, r), C = bp(M, 0, r), B = bp(M, 180 + w, r * 0.95), D = bp(M, w, r * 0.95);
+  let h = strecke(A, C, 'diag') + strecke(B, D, 'diag');
+  h += winkelMarke(M, 0, w, { t: w === 90 ? '' : w + '°', r: 26 });
+  [A, B, C, D].forEach((P) => { h += punkt(P); });
+  h += txt(bp(A, 180, 16), 'A', '', 18) + txt(bp(C, 0, 16), 'C', '', 18) + txt(bp(B, 180 + w, 16), 'B', '', 18) + txt(bp(D, w, 16), 'D', '', 18);
+  // M in den Winkel gegenüber dem markierten Winkel, Längen jeweils auf die freiere Seite des Teilstücks
+  const Mt = bp(M, w / 2 + 180, 22);
+  h += punkt(M) + txt(Mt, 'M', 't-hilf', 16);
+  const besetzt = [bp(M, w / 2, 52), Mt, A, B, C, D, M];
+  [[0, d.cm], [w, d.dm], [180, d.am], [180 + w, d.bm]].forEach(([ri, wert]) => {
+    const P = bp(M, ri, r * 0.6), kand = [bp(P, ri + 90, 17), bp(P, ri - 90, 17)];
+    const frei = (K) => Math.min(...besetzt.map((Q) => Math.hypot(K.x - Q.x, K.y - Q.y)));
+    const K = frei(kand[0]) >= frei(kand[1]) ? kand[0] : kand[1];
+    besetzt.push(K); h += txt(K, wert + ' cm', 'halo', 16);
+  });
+  return `<div class="geo skizze" style="max-width:${W}px">${svgHuelle(W, H, h, { label: 'Hilfsskizze der Diagonalen' })}</div><p class="klein muted" style="margin-top:4px">Skizze, nicht maßstabsgetreu: Verlass dich auf die Zahlen. Verbinde A, B, C und D in Gedanken.</p>`;
 }
 function winkelDiag(P) { const u = vek(P[0], P[2]), v = vek(P[1], P[3]); return Math.acos(Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))) / RAD; }
 
