@@ -602,7 +602,10 @@ const TIPP_FAM = {
   vi: 'Prüfe, ob es überhaupt parallele Seiten oder gleich lange Nachbarseiten gibt.'
 };
 const NAH = { quadrat: ['rechteck', 'raute'], rechteck: ['quadrat', 'parallelogramm'], raute: ['quadrat', 'drachen', 'parallelogramm'], parallelogramm: ['raute', 'rechteck', 'trapez'], drachen: ['raute', 'symtrapez'], symtrapez: ['trapez', 'parallelogramm'], trapez: ['symtrapez', 'parallelogramm'], viereck: ['trapez', 'drachen'] };
-const namenOptionen = (richtig, falsche) => optionen(NAME[richtig], falsche.map((f) => NAME[f]));
+// Wer einen Oberbegriff wählt (z. B. Parallelogramm statt Raute), bekommt eine Erklärung dazu.
+const oberHinweis = (f, k) => (istOber(f, k) ? `<b>${NAME[f]} stimmt zwar auch:</b> ${mitArtikel(k).replace(/^e/, 'E')} ist immer auch ${mitArtikel(f)}. Gefragt ist aber der <b>genaueste</b> Name, und der ist <b>${NAME[k]}</b>. Denn ${mitArtikel(k)} hat noch mehr besondere Eigenschaften.` : '');
+const namenOptionen = (richtig, falsche) => shuffle([{ html: NAME[richtig], ok: true }, ...falsche.map((f) => ({ html: NAME[f], ok: false, hinweis: oberHinweis(f, richtig) }))]);
+const alleNamen = (typ, keys = Object.keys(NAME)) => namenOptionen(typ, keys.filter((k) => k !== typ));
 
 // ---------- 4.1 Vierecksformen ----------
 // Station 1: Vierecke benennen (Buch S. 91 Nr. 2, Alles klar A; AH S. 37 Nr. 1; Klassenarbeit A Nr. 1)
@@ -626,7 +629,7 @@ function neuBenennen(stufe) {
     return {
       typ, art: 'auswahl', text: pick(BEN_SATZ) + ' <span class="muted klein">Diesmal ohne Markierungen: Zähle selbst auf dem Gitter.</span>',
       darst: `<div class="geo">${vierSvg(P, { gitter: true })}</div>`,
-      optionen: namenOptionen(typ, [...NAH[typ].slice(0, 2), ...andere]),
+      optionen: namenOptionen(typ, [...NAH[typ], ...andere].slice(0, 4)),
       tipps: ['Gehe jede Seite ab: Wie viele Kästchen nach rechts/links und nach oben/unten? Gleiche Schritte bedeuten parallel und gleich lang.', TIPP_FAM[familie(typ)]],
       loesung: BEGR[typ] + genau(typ)
     };
@@ -646,7 +649,7 @@ function neuBenennen(stufe) {
   return {
     typ, art: 'auswahl', text: 'Das Bild ist nicht genau. Verlass dich nur auf die Maße. Wie heißt das Viereck genau?',
     darst: `<div class="geo">${vierSvg(P, { masse, H: Math.round(GW * (GW < 500 ? 0.95 : 0.7)) })}</div><p class="klein muted" style="margin-top:6px">Parallel: <b>${parInfo}</b></p>`,
-    optionen: shuffle(Object.keys(NAME).map((k) => ({ html: NAME[k], ok: k === typ }))),
+    optionen: alleNamen(typ),
     tipps: ['Prüfe die Winkel: Sind alle 90°? Sind gegenüberliegende Winkel gleich groß? Dann prüfe die Seitenlängen ganz genau.', TIPP_FAM[familie(typ)]],
     loesung: `Seiten: ${masse.seiten.join(', ')}; Winkel: ${masse.winkel.join(', ')}. ${BEGR[typ]}${typ === 'drachen' && W.some((w) => w > 180) ? ' Auch wenn eine Ecke nach innen zeigt, ist es ein Drachen.' : ''}${genau(typ)}`
   };
@@ -808,7 +811,7 @@ function neuDiagonalen(stufe) {
     return {
       typ, art: 'auswahl', text: 'Hier siehst du nur die beiden Diagonalen eines Vierecks. Verbindest du die Endpunkte, entsteht ein Viereck. Wie heißt es genau?',
       darst: `<div class="geo">${vierSvg(P, { gitter: true, nurDiag: true })}</div>`,
-      optionen: shuffle(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck'].map((k) => ({ html: NAME[k], ok: k === typ }))),
+      optionen: alleNamen(typ, ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']),
       tipps: ['Prüfe drei Dinge: Sind die Diagonalen gleich lang? Halbieren sie sich? Stehen sie senkrecht?', diagText(typ)],
       loesung: `${diagText(typ)} Das passt zu ${mitArtikel(typ)}.${genau(typ)}`
     };
@@ -828,7 +831,7 @@ function neuDiagonalen(stufe) {
   const teile = shuffle([`AM = ${am} cm`, `CM = ${cm} cm`, `BM = ${bm} cm`, `DM = ${dm} cm`]);
   return {
     typ, art: 'auswahl', text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Wie heißt das Viereck genau?`,
-    optionen: shuffle(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck'].map((k) => ({ html: NAME[k], ok: k === typ }))),
+    optionen: alleNamen(typ, ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']),
     tipps: ['Rechne die Diagonalen aus: AC = AM + CM und BD = BM + DM. Halbieren heißt: AM = CM <b>und</b> BM = DM.', 'Drachen: Nur eine Diagonale wird halbiert, und sie stehen senkrecht. Symmetrisches Trapez: AM = BM und CM = DM, die Diagonalen sind gleich lang, halbieren sich aber nicht.'],
     loesung: `AC = ${am + cm} cm, BD = ${bm + dm} cm. ${am === cm && bm === dm ? 'Beide Diagonalen werden halbiert.' : am === cm || bm === dm ? 'Nur eine Diagonale wird halbiert.' : 'Keine Diagonale wird halbiert.'} ${w === 90 ? 'Sie stehen senkrecht.' : 'Sie stehen nicht senkrecht.'} Also ${mitArtikel(typ)}.${genau(typ)}${typ === 'viereck' && w === 90 ? ' Senkrechte Diagonalen allein reichen nicht für einen Drachen: Eine Diagonale muss halbiert werden.' : ''}`
   };
@@ -1398,7 +1401,7 @@ function initAuswahl() {
     b.onclick = () => {
       if (lauf.fertig || b.disabled) return;
       if (lauf.aufgabe.optionen[+b.dataset.w].ok) { b.classList.add('richtig'); app.querySelectorAll('[data-w]').forEach((x) => { x.disabled = true; }); aufgabeGeloest(); }
-      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return; wahlFalsch(); zeigeLoesung(); }
+      else { lauf.fehler++; b.classList.add('falsch'); b.disabled = true; const hw = lauf.aufgabe.optionen[+b.dataset.w].hinweis; if (hw) zeigeTipp(hw); if (probeAus()) return; wahlFalsch(); zeigeLoesung(); }
     };
   });
 }
