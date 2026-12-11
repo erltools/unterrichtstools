@@ -256,6 +256,8 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .wahlen.ordnen .btn { justify-content: flex-start; text-align: left; min-height: 52px; }
 .btn.wahl span { white-space: normal; }
 /* Vierecke */
+.geo .geg-seite { stroke: var(--median); stroke-width: 5; stroke-linecap: round; }
+ol.beschreibung { margin: 6px 0 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: 18px; }
 .haus svg { max-height: 62vh; }
 .geo .haus-kante { stroke: var(--line); stroke-width: 3; }
 .geo .haus-kante.an { stroke: var(--muted); stroke-width: 4; }
@@ -971,7 +973,8 @@ const STATIONEN_41 = [
 ];
 
 // ---------- Merkwissen 4.1 ----------
-const kopfMerk = (kap, titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${KAPITEL[kap].titel}</a><h1>${titel}</h1></header>`;
+const kapNr = (kap) => (KAPITEL[kap] && KAPITEL[kap].nr) || kap;
+const kopfMerk = (kap, titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kapNr(kap)} ${KAPITEL[kap].titel}</a><h1>${titel}</h1></header>`;
 const STECK = {
   rechteck: ['vier rechte Winkel', 'gegenüberliegende Seiten sind gleich lang und parallel', 'Diagonalen sind gleich lang und halbieren sich', 'zwei Symmetrieachsen'],
   quadrat: ['besonderes Rechteck mit vier gleich langen Seiten', 'Diagonalen stehen senkrecht zueinander', 'vier Symmetrieachsen'],
@@ -1794,6 +1797,347 @@ function zeigeMerk43() {
   laborWinkel();
 }
 
+
+// ---------- ★ Sonderkapitel: Vierecke konstruieren ----------
+// Buch S. 95–96, AH S. 39; Klassenarbeit A Nr. 5 (Raute zeichnen)
+const SEITE = ['a', 'b', 'c', 'd'];
+const cm1 = (x) => Math.round(x * 10) / 10;
+const cmT = (x) => fmt(cm1(x)) + ' cm';
+const dirV = (w) => ({ x: Math.cos(w * RAD), y: Math.sin(w * RAD) });
+const plusV = (P, w, L) => ({ x: P.x + L * Math.cos(w * RAD), y: P.y + L * Math.sin(w * RAD) });
+function spiegeln(P, A, C) { const u = einheit(vek(A, C)), v = vek(A, P), t = v.x * u.x + v.y * u.y; const F = { x: A.x + t * u.x, y: A.y + t * u.y }; return { x: 2 * F.x - P.x, y: 2 * F.y - P.y }; }
+const halbe = (lo, hi) => rnd(lo * 2, hi * 2) / 2;
+// Ein Fall: Viereck mit gegebenen Stücken (geg: Liste von [Name, Wert]) und Konstruktionsschritten
+function konstFall(typ, stufe) {
+  for (;;) {
+    let P, geg, schritte;
+    if (typ === 'viereck') {
+      const a = halbe(5, 7), be = 5 * rnd(19, 23), b = halbe(3, 5), ga = 5 * rnd(14, 19), c = halbe(4.5, 7.5);
+      const B = { x: a, y: 0 }, C = plusV(B, 180 - be, b), D = plusV(C, 360 - be - ga, c);
+      P = [{ x: 0, y: 0 }, B, C, D]; geg = [['a', a], ['β', be], ['b', b], ['γ', ga], ['c', c]];
+      schritte = [
+        { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Seite a = AB = ${fmt(c)} cm.` },
+        { id: 'be', vor: ['a'], txt: `Trage in B den Winkel β = ${be}° an.`, falsch: `Trage in A den Winkel β = ${be}° an.` },
+        { id: 'b', vor: ['be'], txt: `Trage auf dem freien Schenkel b = ${fmt(b)} cm ab. Der Endpunkt ist C.`, falsch: `Trage von A aus b = ${fmt(b)} cm ab. Der Endpunkt ist C.` },
+        { id: 'ga', vor: ['b'], txt: `Trage in C den Winkel γ = ${ga}° an.`, falsch: `Trage in B den Winkel γ = ${ga}° an.` },
+        { id: 'c', vor: ['ga'], txt: `Trage auf dem freien Schenkel c = ${fmt(c)} cm ab. Der Endpunkt ist D.`, falsch: `Trage auf dem freien Schenkel c = ${fmt(b)} cm ab. Der Endpunkt ist D.` },
+        { id: 'd', vor: ['c'], txt: 'Verbinde D mit A. Das ist die Seite d.', falsch: 'Verbinde D mit B. Das ist die Seite d.' }
+      ];
+    } else if (typ === 'parallelogramm' || typ === 'raute') {
+      const a = halbe(4.5, 7), d = typ === 'raute' ? a : halbe(3, 4.5), al = 5 * rnd(10, 15);
+      const D = plusV({ x: 0, y: 0 }, al, d), B = { x: a, y: 0 };
+      P = [{ x: 0, y: 0 }, B, { x: B.x + D.x, y: D.y }, D];
+      if (typ === 'raute') {
+        geg = [['a', a], ['α', al]];
+        schritte = [
+          { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Diagonale AC = ${fmt(a)} cm.` },
+          { id: 'al', vor: ['a'], txt: `Trage in A den Winkel α = ${al}° an.`, falsch: `Trage in B den Winkel α = ${al}° an.` },
+          { id: 'd', vor: ['al'], txt: `Trage auf dem freien Schenkel d = a = ${fmt(a)} cm ab. Der Endpunkt ist D.`, falsch: `Trage auf dem freien Schenkel d = ${fmt(a / 2)} cm ab. Der Endpunkt ist D.` },
+          { id: 'kr', vor: ['d'], txt: `Zeichne Kreisbögen um B und um D mit dem Radius a = ${fmt(a)} cm.`, falsch: `Zeichne Kreisbögen um A und um C mit dem Radius a = ${fmt(a)} cm.` },
+          { id: 'C', vor: ['kr'], txt: 'Der Schnittpunkt der Kreisbögen ist C. Verbinde C mit B und mit D.', falsch: 'Der Schnittpunkt der Kreisbögen ist C. Verbinde C mit A.' }
+        ];
+      } else {
+        geg = [['a', a], ['d', d], ['α', al]];
+        schritte = [
+          { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Seite a = AB = ${fmt(d)} cm.` },
+          { id: 'al', vor: ['a'], txt: `Trage in A den Winkel α = ${al}° an.`, falsch: `Trage in B den Winkel α = ${al}° an.` },
+          { id: 'd', vor: ['al'], txt: `Trage auf dem freien Schenkel d = ${fmt(d)} cm ab. Der Endpunkt ist D.`, falsch: `Trage auf dem freien Schenkel d = ${fmt(a)} cm ab. Der Endpunkt ist D.` },
+          { id: 'p1', vor: ['d'], txt: 'Zeichne durch D die Parallele zu AB.', falsch: 'Zeichne durch D die Senkrechte zu AB.' },
+          { id: 'p2', vor: ['d'], txt: 'Zeichne durch B die Parallele zu AD.', falsch: 'Zeichne durch B die Parallele zu AB.' },
+          { id: 'C', vor: ['p1', 'p2'], txt: 'Der Schnittpunkt der beiden Parallelen ist C.', falsch: 'Der Schnittpunkt der Parallelen mit AB ist C.' }
+        ];
+      }
+    } else if (typ === 'rechteck') {
+      const a = halbe(5, 7.5), b = halbe(2.5, 4.5); if (a === b) continue;
+      P = [{ x: 0, y: 0 }, { x: a, y: 0 }, { x: a, y: b }, { x: 0, y: b }]; geg = [['a', a], ['b', b]];
+      schritte = [
+        { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Seite a = AB = ${fmt(b)} cm.` },
+        { id: 's1', vor: ['a'], txt: 'Zeichne in B die Senkrechte zu AB.', falsch: 'Zeichne in B die Parallele zu AB.' },
+        { id: 'b', vor: ['s1'], txt: `Trage darauf b = ${fmt(b)} cm ab. Der Endpunkt ist C.`, falsch: `Trage darauf b = ${fmt(a)} cm ab. Der Endpunkt ist C.` },
+        { id: 's2', vor: ['a'], txt: 'Zeichne in A die Senkrechte zu AB.', falsch: 'Zeichne in C die Senkrechte zu AB.' },
+        { id: 'd', vor: ['s2'], txt: `Trage darauf d = b = ${fmt(b)} cm ab. Der Endpunkt ist D.`, falsch: `Trage darauf d = a = ${fmt(a)} cm ab. Der Endpunkt ist D.` },
+        { id: 'c', vor: ['b', 'd'], txt: 'Verbinde C und D. Das ist die Seite c.', falsch: 'Verbinde A und C. Das ist die Seite c.' }
+      ];
+    } else if (typ === 'symtrapez') {
+      const a = halbe(6, 8), d = halbe(3, 4.5), al = 5 * rnd(12, 15), c = a - 2 * d * Math.cos(al * RAD);
+      if (c < 2.5) continue;
+      P = [{ x: 0, y: 0 }, { x: a, y: 0 }, plusV({ x: a, y: 0 }, 180 - al, d), plusV({ x: 0, y: 0 }, al, d)]; geg = [['a', a], ['d', d], ['α', al]];
+      schritte = [
+        { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Seite a = AB = ${fmt(d)} cm.` },
+        { id: 'al', vor: ['a'], txt: `Trage in A den Winkel α = ${al}° an.`, falsch: `Trage in D den Winkel α = ${al}° an.` },
+        { id: 'd', vor: ['al'], txt: `Trage auf dem freien Schenkel d = ${fmt(d)} cm ab. Der Endpunkt ist D.`, falsch: `Trage auf dem freien Schenkel d = ${fmt(a)} cm ab. Der Endpunkt ist D.` },
+        { id: 'be', vor: ['a'], txt: `Trage in B den Winkel β = α = ${al}° an.`, falsch: `Trage in B den Winkel β = ${180 - al}° an.` },
+        { id: 'b', vor: ['be'], txt: `Trage auf dem freien Schenkel b = d = ${fmt(d)} cm ab. Der Endpunkt ist C.`, falsch: `Trage auf dem freien Schenkel b = a = ${fmt(a)} cm ab. Der Endpunkt ist C.` },
+        { id: 'c', vor: ['d', 'b'], txt: 'Verbinde C und D. Das ist die Seite c.', falsch: 'Verbinde B und D. Das ist die Seite c.' }
+      ];
+    } else { // Drachen mit Symmetrieachse AC (Buch S. 96 Nr. 3)
+      const a = halbe(5, 7), b = halbe(3, 4.5), be = 5 * rnd(20, 25); if (a <= b) continue;
+      const A = { x: 0, y: 0 }, B = { x: a, y: 0 }, C = plusV(B, 180 - be, b), D = spiegeln(B, A, C);
+      P = [A, B, C, D]; geg = [['a', a], ['b', b], ['β', be]];
+      schritte = [
+        { id: 'a', vor: [], txt: `Zeichne die Seite a = AB = ${fmt(a)} cm.`, falsch: `Zeichne die Seite a = AB = ${fmt(b)} cm.` },
+        { id: 'be', vor: ['a'], txt: `Trage in B den Winkel β = ${be}° an.`, falsch: `Trage in A den Winkel β = ${be}° an.` },
+        { id: 'b', vor: ['be'], txt: `Trage auf dem freien Schenkel b = ${fmt(b)} cm ab. Der Endpunkt ist C.`, falsch: `Trage auf dem freien Schenkel b = ${fmt(a)} cm ab. Der Endpunkt ist C.` },
+        { id: 'k1', vor: ['a'], txt: `Zeichne einen Kreisbogen um A mit dem Radius a = ${fmt(a)} cm.`, falsch: `Zeichne einen Kreisbogen um A mit dem Radius b = ${fmt(b)} cm.` },
+        { id: 'k2', vor: ['b'], txt: `Zeichne einen Kreisbogen um C mit dem Radius b = ${fmt(b)} cm.`, falsch: `Zeichne einen Kreisbogen um C mit dem Radius a = ${fmt(a)} cm.` },
+        { id: 'D', vor: ['k1', 'k2'], txt: 'Der Schnittpunkt der Kreisbögen ist D. Verbinde D mit A und mit C.', falsch: 'Der Schnittpunkt der Kreisbögen ist D. Verbinde D mit B.' }
+      ];
+    }
+    const wk = winkel4(P);
+    if (wk.some((x) => x < 35 || x > 150)) continue;
+    if (seiten4(P).some((l) => l < 2.2 || l > 9)) continue;
+    return { typ, P, geg, schritte };
+  }
+}
+const gegText = (f) => f.geg.map(([k, v]) => `${k} = ${GR.includes(k) ? v + '°' : fmt(v) + ' cm'}`).join('; ');
+const vName = (typ) => (typ === 'viereck' ? 'Viereck' : NAME[typ]);
+// Planfigur: Skizze (nicht maßstabsgetreu), gegebene Stücke rot
+function planfigur4(typ, gegeben, o = {}) {
+  const P = STANDARD[typ === 'viereck' ? 'viereck' : typ];
+  const keys = new Set(gegeben);
+  return vierSvg(P, {
+    W: o.W || 400, H: o.H || 250, pad: 44,
+    winkel: GR.map((g) => (keys.has(g) ? { t: g, c: 'ges' } : null)),
+    zusatz: (F, Q) => {
+      const Z = { x: Q.reduce((s, q) => s + q.x, 0) / 4, y: Q.reduce((s, q) => s + q.y, 0) / 4 };
+      let h = '';
+      SEITE.forEach((s, i) => {
+        const U = Q[i], V = Q[(i + 1) % 4], M = { x: (U.x + V.x) / 2, y: (U.y + V.y) / 2 };
+        const d = einheit(vek(U, V)); let nn = { x: d.y, y: -d.x }; if ((M.x - Z.x) * nn.x + (M.y - Z.y) * nn.y < 0) nn = { x: -nn.x, y: -nn.y };
+        if (keys.has(s)) h += strecke(U, V, 'geg-seite');
+        h += txt({ x: M.x + nn.x * 18, y: M.y + nn.y * 18 }, s, keys.has(s) ? 't-ges halo' : 'halo', 19);
+      });
+      return h;
+    }
+  });
+}
+const planBox = (f, o = {}) => `<div class="geo" style="max-width:${o.max || 400}px">${planfigur4(f.typ, f.geg.map((g) => g[0]), o)}</div>`;
+const beschreibung = (f) => `<ol class="beschreibung">${f.schritte.map((s) => `<li>${s.txt}</li>`).join('')}</ol>`;
+function zeichnungBox(f, o = {}) {
+  const L = seiten4(f.P), W = winkel4(f.P);
+  return `<div class="geo"${o.max ? ` style="max-width:${o.max}px"` : ''}>${vierSvg(f.P, { masse: { seiten: L.map(cmT), winkel: W.map((x) => Math.round(x) + '°') }, diag: o.diag, H: Math.round(GW * 0.62) })}</div>`;
+}
+
+// Station 1: Planfigur und Angaben (AH S. 39 Nr. 2 und 3, Buch S. 95)
+const MINDEST = {
+  quadrat: { n: 1, ok: 'a = 4 cm', falsch: ['α = 90°', 'α = 90° und β = 90°'] },
+  rechteck: { n: 2, ok: 'a = 5 cm und b = 3 cm', falsch: ['a = 5 cm und c = 5 cm', 'a = 5 cm und α = 90°'] },
+  raute: { n: 2, ok: 'a = 4 cm und α = 60°', falsch: ['a = 4 cm und b = 4 cm', 'α = 60° und γ = 60°'] },
+  parallelogramm: { n: 3, ok: 'a = 5 cm, d = 3 cm und α = 70°', falsch: ['a = 5 cm, c = 5 cm und α = 70°', 'a = 5 cm, α = 70° und γ = 70°'] },
+  symtrapez: { n: 3, ok: 'a = 7 cm, d = 4 cm und α = 65°', falsch: ['a = 7 cm, α = 65° und β = 65°', 'b = 4 cm, d = 4 cm und α = 65°'] },
+  drachen: { n: 3, ok: 'a = 6 cm, b = 4 cm und β = 110°', falsch: ['a = 6 cm, d = 6 cm und β = 110°', 'a = 6 cm, b = 4 cm und c = 4 cm'] }
+};
+function folgerungen(f) {
+  const g = Object.fromEntries(f.geg), cmS = (x) => fmt(x) + ' cm';
+  const wahr = [], falsch = [];
+  if (f.typ === 'raute') { wahr.push(`b = ${cmS(g.a)}`, `c = ${cmS(g.a)}`, `d = ${cmS(g.a)}`, `γ = ${g['α']}°`, `β = ${180 - g['α']}°`, `δ = ${180 - g['α']}°`); falsch.push(`β = ${g['α']}°`, `γ = ${180 - g['α']}°`, `c = ${cmS(2 * g.a)}`, `δ = ${g['α']}°`); }
+  else if (f.typ === 'parallelogramm') { wahr.push(`c = ${cmS(g.a)}`, `b = ${cmS(g.d)}`, `γ = ${g['α']}°`, `β = ${180 - g['α']}°`, `δ = ${180 - g['α']}°`); falsch.push(`b = ${cmS(g.a)}`, `c = ${cmS(g.d)}`, `β = ${g['α']}°`, `γ = ${180 - g['α']}°`); }
+  else if (f.typ === 'rechteck') { wahr.push(`c = ${cmS(g.a)}`, `d = ${cmS(g.b)}`, 'α = 90°', 'γ = 90°'); falsch.push(`c = ${cmS(g.b)}`, `d = ${cmS(g.a)}`, 'α = 45°', `b = ${cmS(g.a)}`); }
+  else if (f.typ === 'symtrapez') { wahr.push(`b = ${cmS(g.d)}`, `β = ${g['α']}°`, `γ = ${180 - g['α']}°`, `δ = ${180 - g['α']}°`); falsch.push(`c = ${cmS(g.a)}`, `γ = ${g['α']}°`, `b = ${cmS(g.a)}`, `δ = ${g['α']}°`); }
+  else { wahr.push(`d = ${cmS(g.a)}`, `c = ${cmS(g.b)}`, `δ = ${g['β']}°`); falsch.push(`c = ${cmS(g.a)}`, `d = ${cmS(g.b)}`, `γ = ${g['β']}°`, `α = ${g['β']}°`); }
+  return { wahr, falsch };
+}
+function neuPlanAngaben(stufe) {
+  if (stufe === 'leicht') {
+    const f = konstFall(pick(['viereck', 'parallelogramm', 'symtrapez', 'drachen', 'rechteck']), stufe);
+    const tausch = { a: 'c', b: 'd', c: 'a', d: 'b', 'α': 'γ', 'β': 'α', 'γ': 'δ', 'δ': 'β' };
+    const falsche = new Set();
+    while (falsche.size < 2) { const i = rnd(0, f.geg.length - 1); const g = f.geg.map((x) => x.slice()); const neu = tausch[g[i][0]]; if (g.some((x) => x[0] === neu)) continue; g[i][0] = neu; falsche.add(gegText({ geg: g })); }
+    return {
+      typ: f.typ + gegText(f), art: 'auswahl', text: `Das ist die Planfigur ${GEN[f.typ] || 'eines Vierecks'}. Die gegebenen Stücke sind <b class="c-ges">rot</b>. Welches Kärtchen passt dazu?`,
+      darst: planBox(f), optionen: optionen(gegText(f), [...falsche]),
+      tipps: ['Schau genau, welche Seiten und welche Winkel rot sind. Achte auf die Buchstaben.', `Rot sind: ${f.geg.map((g) => g[0]).join(', ')}.`],
+      loesung: `Rot sind ${f.geg.map((g) => g[0]).join(', ')}. Also: ${gegText(f)}.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const f = konstFall(pick(['raute', 'parallelogramm', 'rechteck', 'symtrapez', 'drachen']), stufe);
+    const { wahr, falsch } = folgerungen(f);
+    const w = shuffle(wahr).slice(0, 3), fl = shuffle(falsch).slice(0, 3);
+    return {
+      typ: f.typ + gegText(f), art: 'mehrfach', text: `Von ${mitArtikel(f.typ).replace(/^ein /, 'einem ').replace(/^eine /, 'einer ').replace('einem symmetrisches', 'einem symmetrischen')} ABCD kennst du: <b>${gegText(f)}</b>. Welche Angaben kannst du zusätzlich in die Planfigur eintragen? Tippe alle an.`,
+      darst: planBox(f, { max: 360 }),
+      optionen: shuffle([...w.map((x) => ({ html: x, ok: true })), ...fl.map((x) => ({ html: x, ok: false }))]),
+      tipps: ['Nutze die Eigenschaften: Welche Seiten sind gleich lang? Welche Winkel sind gleich groß? Welche ergeben zusammen 180°?', `Steckbrief ${NAME[f.typ]}: ${STECK[f.typ].join(', ')}.`],
+      loesung: `Richtig: ${w.join('; ')}.`
+    };
+  }
+  const typ = pick(Object.keys(MINDEST)), m = MINDEST[typ];
+  return {
+    typ, art: 'schritte', text: `Wie viele Angaben braucht man mindestens, damit es nur ein solches Viereck gibt? <b>${NAME[typ]}</b>`,
+    darst: `<div class="geo" style="max-width:200px">${miniSvg(typ, { marken: true })}</div>`,
+    schritte: [
+      { frage: 'Anzahl der Angaben:', ans: m.n, tipps: ['Überlege, welche Seiten und Winkel durch die Eigenschaften schon feststehen.', typ === 'quadrat' ? 'Beim Quadrat sind alle Seiten gleich und alle Winkel 90°.' : typ === 'rechteck' || typ === 'raute' ? 'Zwei Angaben, die nicht aus den Eigenschaften folgen.' : 'Drei Angaben, die nicht aus den Eigenschaften folgen.'], fertig: `Man braucht <b>${m.n}</b> ${m.n === 1 ? 'Angabe' : 'Angaben'}.` },
+      { frage: 'Welche Angaben reichen dafür?', optionen: optionen(m.ok, m.falsch), tipps: ['Eine Angabe, die aus einer anderen folgt, zählt nicht als neue Angabe.', `Zum Beispiel: ${m.ok}.`], fertig: `Es reicht: <b>${m.ok}</b>.` }
+    ]
+  };
+}
+
+// Station 2: Konstruktionsbeschreibung (Buch S. 95 Beispiele, S. 96 Nr. 3, 4 und 7; AH S. 39 Nr. 2c)
+function neuBeschreibung(stufe) {
+  const f = konstFall(pick(stufe === 'leicht' ? ['parallelogramm', 'rechteck', 'symtrapez', 'viereck'] : ['parallelogramm', 'rechteck', 'symtrapez', 'viereck', 'drachen', 'raute']), stufe);
+  const teile = f.schritte.map((s) => ({ id: s.id, vor: s.vor, txt: s.txt }));
+  if (stufe !== 'schwer') return {
+    typ: f.typ + gegText(f), art: 'ordnen',
+    text: `${gr(mitArtikel(f.typ))} ABCD mit ${gegText(f)} soll gezeichnet werden. Tippe die Schritte der Beschreibung in der richtigen Reihenfolge an.${stufe === 'leicht' ? ' Der erste Schritt steht schon da.' : ''}`,
+    darst: planBox(f, { max: 360 }), teile, vorgabe: stufe === 'leicht' ? 1 : 0, reihe: shuffle(teile.map((x) => x.id)),
+    tipps: ['Du fängst immer mit einer Seite an. Einen Winkel kannst du erst antragen, wenn die Seite da ist. Einen Punkt erst, wenn die Linien da sind.', `Die Reihenfolge beginnt so: 1. ${teile[0].txt} 2. ${teile[1].txt}`],
+    loesung: teile.map((x, i) => `${i + 1}. ${x.txt}`).join('<br>')
+  };
+  // schwer: einen Fehler finden (Buch S. 96 Nr. 7)
+  const fi = rnd(1, f.schritte.length - 1);
+  const liste = f.schritte.map((s, i) => (i === fi ? s.falsch : s.txt));
+  return {
+    typ: f.typ + fi, art: 'auswahl', liste: true,
+    text: `${gr(mitArtikel(f.typ))} ABCD mit ${gegText(f)} soll gezeichnet werden. In der Beschreibung ist <b>ein</b> Schritt falsch. Welcher?`,
+    darst: planBox(f, { max: 320 }),
+    optionen: liste.map((t, i) => ({ html: `${i + 1}. ${t}`, ok: i === fi })),
+    tipps: ['Prüfe jeden Schritt mit der Planfigur: Stimmt die Ecke? Stimmt die Länge? Stimmt der Radius?', `Schau dir Schritt ${fi + 1} genau an.`],
+    loesung: `Schritt ${fi + 1} ist falsch. Richtig ist: ${f.schritte[fi].txt}`
+  };
+}
+
+// Station 3: Im Heft zeichnen und messen (Buch S. 95 Nr. 1 und 2, S. 96 Nr. 6, 8 und 9; AH S. 39 Nr. 1)
+const TOL_CM = 0.2, TOL_W = 2;
+function neuZeichnenMessen(stufe) {
+  if (stufe === 'leicht') {
+    const f = konstFall(pick(['parallelogramm', 'rechteck', 'symtrapez']), stufe);
+    const e = abst(f.P[0], f.P[2]);
+    return {
+      typ: f.typ + gegText(f), art: 'felder',
+      text: `Zeichne ${mitArtikel(f.typ)} ABCD mit ${gegText(f)} in dein Heft. Die Planfigur und die Beschreibung helfen dir. Miss dann die Diagonale e = AC.`,
+      darst: planBox(f, { max: 340 }) + beschreibung(f),
+      felder: [{ label: 'e in cm', ans: cm1(e), tol: TOL_CM }],
+      tipps: ['Zeichne genau mit Geodreieck und spitzem Bleistift. Arbeite die Beschreibung Schritt für Schritt ab.', 'Verbinde A mit C und lege das Lineal genau an. Ein kleiner Messfehler bis 2 mm ist okay.'],
+      aufloesung: zeichnungBox(f, { diag: true }),
+      loesung: `e = AC ≈ ${cmT(e)}. Bis 2 mm Abweichung zählt als richtig.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const f = konstFall('viereck', stufe);
+    const d = abst(f.P[3], f.P[0]), al = winkel4(f.P)[0];
+    return {
+      typ: gegText(f), art: 'felder',
+      text: `Zeichne das Viereck ABCD mit ${gegText(f)} in dein Heft. Miss dann die Seite d und den Winkel α.`,
+      darst: planBox(f, { max: 340 }),
+      felder: [{ label: 'd in cm', ans: cm1(d), tol: TOL_CM }, { label: 'α in Grad', ans: Math.round(al), tol: TOL_W }],
+      tipps: ['Beginne mit a. Dann β an B, b, γ an C und c. Zum Schluss D mit A verbinden.', 'Den Winkel α misst du an A zwischen AB und AD. Bis 2 mm und 2° Abweichung zählt als richtig.'],
+      aufloesung: zeichnungBox(f),
+      loesung: `d ≈ ${cmT(d)}, α ≈ ${Math.round(al)}°. Bis 2 mm und 2° Abweichung zählt als richtig.`
+    };
+  }
+  // schwer: erst nachdenken, dann zeichnen (Buch S. 96 Nr. 3, 8 und 9)
+  const art = pick(['par', 'raute', 'drachen']);
+  if (art === 'par') {
+    const a = halbe(5, 7), b = halbe(3, 5), be = 5 * rnd(22, 28), al = 180 - be;
+    const D = plusV({ x: 0, y: 0 }, al, b), P = [{ x: 0, y: 0 }, { x: a, y: 0 }, { x: a + D.x, y: D.y }, D];
+    const e = abst(P[0], P[2]);
+    return {
+      typ: 'par' + a + b + be, art: 'felder',
+      text: `Zeichne das Parallelogramm ABCD mit a = ${fmt(a)} cm, b = ${fmt(b)} cm und β = ${be}°. Berechne zuerst den Winkel α, den du für die Zeichnung brauchst. Miss dann die Diagonale e = AC.`,
+      darst: `<div class="geo" style="max-width:200px">${miniSvg('parallelogramm', { marken: true })}</div>`,
+      felder: [{ label: 'α in Grad', ans: al }, { label: 'e in cm', ans: cm1(e), tol: TOL_CM }],
+      tipps: ['Im Parallelogramm ergeben benachbarte Winkel zusammen 180°. Mit α kannst du in A anfangen.', `α = 180° − ${be}° = ${al}°. Dann: a, α in A, d = b, Parallelen.`],
+      aufloesung: `<div class="geo">${vierSvg(P, { masse: { seiten: seiten4(P).map(cmT), winkel: winkel4(P).map((x) => Math.round(x) + '°') }, diag: true, H: Math.round(GW * 0.62) })}</div>`,
+      loesung: `α = 180° − ${be}° = ${al}° (benachbarte Winkel). e = AC ≈ ${cmT(e)}.`
+    };
+  }
+  if (art === 'raute') {
+    // Raute aus Seite und Diagonale (Buch S. 96 Nr. 9): erst das Teildreieck ABC
+    let a, e; do { a = halbe(4, 6); e = halbe(5, 9); } while (e >= 2 * a - 1 || e <= a * 0.9);
+    const h = Math.sqrt(a * a - e * e / 4), al = 2 * Math.atan(h / (e / 2)) / RAD;
+    const P = [{ x: 0, y: 0 }, { x: e / 2, y: -h }, { x: e, y: 0 }, { x: e / 2, y: h }];
+    return {
+      typ: 'raute' + a + e, art: 'felder',
+      text: `Zeichne die Raute ABCD mit a = ${fmt(a)} cm und der Diagonale e = AC = ${fmt(e)} cm. Konstruiere zuerst das Teildreieck ABC. Miss dann den Winkel α und die Diagonale f = BD.`,
+      darst: `<div class="geo" style="max-width:200px">${miniSvg('raute', { marken: true, diag: true })}</div>`,
+      felder: [{ label: 'α in Grad', ans: Math.round(al), tol: TOL_W }, { label: 'f in cm', ans: cm1(2 * h), tol: TOL_CM }],
+      tipps: ['Zeichne zuerst e = AC. Dann Kreisbögen um A und um C mit dem Radius a: Das gibt B (und auf der anderen Seite D).', 'Beide Kreisbögen schneiden sich zweimal: unten ist B, oben ist D.'],
+      aufloesung: `<div class="geo">${vierSvg(P, { masse: { seiten: seiten4(P).map(cmT), winkel: winkel4(P).map((x) => Math.round(x) + '°') }, diag: true, H: Math.round(GW * 0.62) })}</div>`,
+      loesung: `α ≈ ${Math.round(al)}°, f = BD ≈ ${cmT(2 * h)}.`
+    };
+  }
+  const f = konstFall('drachen', stufe);
+  const fd = abst(f.P[1], f.P[3]), ga = winkel4(f.P)[2];
+  return {
+    typ: 'dr' + gegText(f), art: 'felder',
+    text: `Zeichne den Drachen ABCD mit der Symmetrieachse AC, ${gegText(f)}. Miss dann die Diagonale f = BD und den Winkel γ.`,
+    darst: `<div class="geo" style="max-width:200px">${miniSvg('drachen', { marken: true })}</div>`,
+    felder: [{ label: 'f in cm', ans: cm1(fd), tol: TOL_CM }, { label: 'γ in Grad', ans: Math.round(ga), tol: TOL_W }],
+    tipps: ['Wegen der Symmetrieachse AC gilt: AD = AB = a und CD = CB = b. Erst a, dann β in B und b. D findest du mit zwei Kreisbögen.', 'Kreisbogen um A mit Radius a, Kreisbogen um C mit Radius b. Der Schnittpunkt ist D.'],
+    aufloesung: zeichnungBox(f, { diag: true }),
+    loesung: `f = BD ≈ ${cmT(fd)}, γ ≈ ${Math.round(ga)}°.`
+  };
+}
+
+const STATIONEN_KONST = [
+  { id: 's1', titel: 'Planfigur und Angaben', text: 'Welche Stücke sind gegeben, welche folgen daraus?', neu: neuPlanAngaben },
+  { id: 's2', titel: 'Konstruktionsbeschreibung', text: 'Schritte ordnen und Fehler finden.', neu: neuBeschreibung },
+  { id: 's3', titel: 'Zeichnen und messen', text: 'Im Heft zeichnen, dann messen und eintippen.', neu: neuZeichnenMessen }
+];
+
+// Schritte ordnen (wie bei den Dreiecken)
+function initOrdnen() {
+  const a = lauf.aufgabe; lauf.ordnung = a.teile.slice(0, a.vorgabe || 0).map((t) => t.id);
+  const txtO = (id) => a.teile.find((t) => t.id === id).txt;
+  const zeichne = () => {
+    $('ordListe').innerHTML = lauf.ordnung.map((id) => `<li>${txtO(id)}</li>`).join('');
+    const rest = a.reihe.filter((id) => !lauf.ordnung.includes(id));
+    $('ordWahl').innerHTML = rest.map((id) => `<button class="btn wahl" type="button" data-o="${id}"><span>${txtO(id)}</span></button>`).join('');
+    $('ordWahl').querySelectorAll('[data-o]').forEach((b) => {
+      b.onclick = () => {
+        if (lauf.fertig) return;
+        const t = a.teile.find((x) => x.id === b.dataset.o);
+        if (t.vor.every((v) => lauf.ordnung.includes(v))) { lauf.ordnung.push(t.id); zeichne(); if (lauf.ordnung.length === a.teile.length) aufgabeGeloest(); return; }
+        lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch(); zeigeLoesung();
+      };
+    });
+  };
+  lauf.ordZeichne = zeichne; zeichne();
+}
+function ordnenLoesung() {
+  const a = lauf.aufgabe; const schon = lauf.ordnung.length;
+  lauf.fertig = true;
+  const ord = lauf.ordnung.slice();
+  while (ord.length < a.teile.length) { const t = a.teile.find((x) => !ord.includes(x.id) && x.vor.every((v) => ord.includes(v))); ord.push(t.id); }
+  $('ordListe').innerHTML = ord.map((id, i) => `<li${i >= schon ? ' class="nachgetragen"' : ''}>${a.teile.find((t) => t.id === id).txt}</li>`).join('');
+  $('ordWahl').innerHTML = '';
+}
+
+function zeigeMerkKonst() {
+  document.title = 'Vierecke konstruieren: Merkwissen';
+  const f = { typ: 'viereck', geg: [['a', 6], ['β', 110], ['b', 4], ['γ', 80], ['c', 8]] };
+  const B = { x: 6, y: 0 }, C = plusV(B, 70, 4), D = plusV(C, 170, 8);
+  f.P = [{ x: 0, y: 0 }, B, C, D];
+  f.schritte = [
+    'Zeichne die Seite a = AB = 6 cm.', 'Trage in B den Winkel β = 110° an.', 'Trage auf dem freien Schenkel b = 4 cm ab. Der Endpunkt ist C.',
+    'Trage in C den Winkel γ = 80° an.', 'Trage auf dem freien Schenkel c = 8 cm ab. Der Endpunkt ist D.', 'Verbinde D mit A. Das ist die Seite d.'
+  ].map((txt) => ({ txt }));
+  app.innerHTML = kopfMerk('konstruieren', 'Merkwissen: Vierecke konstruieren') + `
+  <div class="merk">
+    <p>Zum Zeichnen eines Vierecks gehören drei Dinge: die <b>Planfigur</b>, die <b>Zeichnung</b> und die <b>Beschreibung</b> der Zeichnung.</p>
+    <h3>Beispiel: Viereck ABCD mit a = 6 cm, β = 110°, b = 4 cm, γ = 80°, c = 8 cm</h3>
+    <p><b>1. Planfigur:</b> eine Skizze. Die gegebenen Stücke markierst du <b class="c-ges">rot</b>.</p>
+    ${planBox(f, { max: 360 })}
+    <p><b>2. Beschreibung:</b> So gehst du vor.</p>
+    ${beschreibung(f)}
+    <p><b>3. Zeichnung:</b> genau mit Geodreieck und spitzem Bleistift. Für Kreisbögen nimmst du den Zirkel.</p>
+    ${zeichnungBox(f, { max: 560 })}
+  </div>
+  <div class="merk">
+    <h3>Besondere Vierecke brauchen weniger Angaben</h3>
+    <p>Die Eigenschaften verraten dir den Rest. Beispiel Raute mit a = 4 cm und α = 60°: Alle Seiten sind 4 cm lang, γ = 60°, β = δ = 120°.</p>
+    <ul>
+      <li><b>Quadrat:</b> 1 Angabe (a)</li>
+      <li><b>Rechteck</b> und <b>Raute:</b> 2 Angaben (z. B. a und b bzw. a und α)</li>
+      <li><b>Parallelogramm, symmetrisches Trapez, Drachen:</b> 3 Angaben (z. B. a, d und α)</li>
+      <li><b>Allgemeines Viereck:</b> 5 Angaben</li>
+    </ul>
+    <p><b>Tipp:</b> Fehlt dir ein Winkel für den Anfang, berechne ihn zuerst. Beim Parallelogramm ergeben benachbarte Winkel zusammen 180°.</p>
+  </div>
+  <a class="btn primaer" href="#konstruieren">Zu den Stationen</a>`;
+}
+
 const KOENNEN = [];
 const FIT = [];
 const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
@@ -1914,7 +2258,7 @@ function zeigeEinschaetzung() {
       ${w && w !== 'gut' ? `<div class="hilfe"><span class="marke">Nachlesen</span>
         ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${m}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
         <span class="marke">Üben</span>
-        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kap} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
+        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kapNr(kap)} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
     </div>`;
   });
   h += `</div><div class="knopfreihe"><a class="btn primaer" href="#abschluss/plan">Zum Übungsplan</a><a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a></div>`;
@@ -1997,7 +2341,7 @@ const EINHEIT = {
   kapitel: [
     { nr: '4.1', titel: 'Vierecksformen', text: 'Besondere Vierecke erkennen, Eigenschaften, Diagonalen, Eckpunkte im Koordinatensystem.', aktiv: true },
     { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: true },
-    { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: false, sonder: true },
+    { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: true, sonder: true },
     { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: false, sonder: true },
     { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: true },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: false }
@@ -2006,7 +2350,8 @@ const EINHEIT = {
 const KAPITEL = {
   '4.1': { titel: 'Vierecksformen', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Steckbriefe und Labor: Vierecke selbst formen.' },
   '4.2': { titel: 'Eigenschaften der Vierecke', stationen: STATIONEN_42, merk: zeigeMerk42, merkText: 'Erst lesen, dann üben. Mit dem Haus der Vierecke zum Antippen.' },
-  '4.3': { titel: 'Winkelsumme im Viereck', stationen: STATIONEN_43, merk: zeigeMerk43, merkText: 'Erst lesen, dann üben. Labor: Ecken ziehen, die Summe bleibt 360°.' }
+  '4.3': { titel: 'Winkelsumme im Viereck', stationen: STATIONEN_43, merk: zeigeMerk43, merkText: 'Erst lesen, dann üben. Labor: Ecken ziehen, die Summe bleibt 360°.' },
+  'konstruieren': { nr: '★', titel: 'Vierecke konstruieren', stationen: STATIONEN_KONST, merk: zeigeMerkKonst, merkText: 'Planfigur, Beschreibung und Zeichnung an einem Beispiel.' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
@@ -2034,8 +2379,8 @@ function zeigeUebersicht() {
 }
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
-  document.title = `${kap} ${K.titel}`;
-  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">${QR_ICON}Teilen</button></div></header>
+  document.title = `${kapNr(kap)} ${K.titel}`;
+  let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kapNr(kap)} ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${kapNr(kap)} ${K.titel}">${QR_ICON}Teilen</button></div></header>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {
@@ -2071,7 +2416,7 @@ function kopfStation() {
     const cls = e ? (e.loesung ? 'nein' : (e.anhieb ? 'ok' : 'halb')) : (j === lauf.nr ? 'jetzt' : '');
     return `<i class="${cls}"></i>`;
   }).join('');
-  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${lauf.kap} ${KAPITEL[lauf.kap].titel}</a>
+  return `<header style="display:grid;gap:10px"><a class="marke" href="#${lauf.kap}" style="text-decoration:none">‹ ${kapNr(lauf.kap)} ${KAPITEL[lauf.kap].titel}</a>
     <h2>Station ${i}: ${s.titel}</h2>
     <div class="kopfzeile"><div class="stufenwahl">${STUFEN.map((x) => `<button class="btn klein" type="button" data-stufe="${x}" aria-pressed="${x === lauf.stufe}">${x}</button>`).join('')}</div>
     <span class="platz"></span><div class="fortschritt" aria-label="Aufgabe ${lauf.nr + 1} von ${RUNDE}">${punkte}</div></div></header>`;
@@ -2085,7 +2430,7 @@ function zeigeAufgabe() {
   } else if (a.art === 'schritte') {
     h += '<div class="schritte" id="schritte"></div>';
   } else if (a.art === 'auswahl') {
-    h += `<div class="wahlen" id="wahlen">${a.optionen.map((o, i) => o.html.includes('class="mini"') ? `<button type="button" class="btn wahl mitbild" data-w="${i}">${o.html}</button>` : `<button type="button" class="btn wahl" data-w="${i}"><span>${o.html}</span></button>`).join('')}</div>`;
+    h += `<div class="wahlen${a.liste ? ' liste ordnen' : ''}" id="wahlen">${a.optionen.map((o, i) => o.html.includes('class="mini"') ? `<button type="button" class="btn wahl mitbild" data-w="${i}">${o.html}</button>` : `<button type="button" class="btn wahl" data-w="${i}"><span>${o.html}</span></button>`).join('')}</div>`;
   } else if (a.art === 'mehrfach') {
     h += `<div class="wahlen${a.optionen.some((o) => o.bild) ? '' : ' liste'}" id="wahlen">${a.optionen.map((o, i) => `<button type="button" class="btn wahl${o.bild ? ' mitbild' : ''}" data-m="${i}" aria-pressed="false">${o.bild ? o.html : `<span>${o.html}</span>`}</button>`).join('')}</div>`;
   } else if (a.art === 'geoTippen') {
@@ -2249,8 +2594,8 @@ function zeigeRundenende() {
   const hervor = !imPlan;
   let weiterLink = '';
   if (!geschafft || lauf.stufe !== 'leicht') {
-    const kIdx = EINHEIT.kapitel.findIndex((k) => k.nr === lauf.kap);
-    const nKap = EINHEIT.kapitel.slice(kIdx + 1).find((k) => k.aktiv);
+    const kIdx = EINHEIT.kapitel.findIndex((k) => (k.id || k.nr) === lauf.kap);
+    const nKap = EINHEIT.kapitel.slice(kIdx + 1).find((k) => k.aktiv && !k.sonder);
     const cls = `btn${geschafft && hervor ? ' primaer' : ''}`;
     if (naechsteStation) weiterLink = `<a class="${cls}" href="#${lauf.kap}/${naechsteStation.id}">Nächste Station ›</a>`;
     else if (geschafft && nKap && !nKap.id) weiterLink = `<a class="${cls}" href="#${nKap.nr}">Weiter mit ${nKap.nr} ${nKap.titel} ›</a>`;
@@ -2337,7 +2682,7 @@ function geraetecode() {
 }
 function zeigeErgebnis(kap) {
   const K = KAPITEL[kap];
-  document.title = `Ergebnis ${kap} ${K.titel}`;
+  document.title = `Ergebnis ${kapNr(kap)} ${K.titel}`;
   let sumA = 0, sumG = 0, sumT = 0, stufenFertig = 0;
   const zeilen = K.stationen.map((s, i) => {
     const st = stStand(kap, s.id);
@@ -2348,9 +2693,9 @@ function zeigeErgebnis(kap) {
   }).join('');
   const jetzt = new Date();
   const zeit = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }) + ', ' + jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kap} ${K.titel}</a></header>
+  app.innerHTML = `<header style="display:grid;gap:8px"><a class="marke" href="#${kap}" style="text-decoration:none">‹ ${kapNr(kap)} ${K.titel}</a></header>
   <section class="ergebnis" id="ergebnis">
-    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis ${kap} ${K.titel}</h2><div class="zeit">${zeit}</div></div>
+    <div><span class="marke">${EINHEIT.klasse}</span><h2>Ergebnis ${kapNr(kap)} ${K.titel}</h2><div class="zeit">${zeit}</div></div>
     <div class="pruefcode"><span>Prüfcode</span><b>${geraetecode()}</b></div>
     <div class="summe">
       <div><b>${stufenFertig}/${K.stationen.length * 3}</b>Stufen</div>
@@ -2407,7 +2752,7 @@ app.addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); 
 function route() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   $('qrOverlay').hidden = true;
-  const m = h.match(/^(4\.\d)(?:\/(.+))?$/);
+  const m = h.match(/^(4\.\d|konstruieren|vielecke)(?:\/(.+))?$/);
   const ab = h.match(/^abschluss(?:\/(.+))?$/);
   if (ab && FIT.length) {
     const r = ab[1];
