@@ -445,9 +445,11 @@ function muster(typ, k) {
   if (typ === 'trapez') { const a = rnd(3, k + 1); const b = rnd(1, a - 1); const c = rnd(0, a - b); const h = rnd(2, Math.max(2, k - 1)); return [v(0, 0), v(a, 0), v(c + b, h), v(c, h)]; }
   return [v(0, 0), v(rnd(3, k + 1), rnd(-1, 1)), v(rnd(3, k + 2), rnd(2, k)), v(rnd(-1, 1), rnd(2, k))];
 }
+// Trapeze und Drachen nur um 90° gedreht (schräg sind sie auf dem Gitter kaum auseinanderzuhalten)
+const B_VIERTEL = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 function ganzViereck(typ, schraeg) {
   for (let n = 0; n < 300; n++) {
-    const [p, q] = pick(schraeg ? B_SCHRAEG : B_GERADE);
+    const [p, q] = pick(!schraeg ? B_GERADE : ['symtrapez', 'trapez', 'drachen'].includes(typ) ? B_VIERTEL : B_SCHRAEG);
     const k = Math.abs(p) + Math.abs(q) > 1 ? (Math.abs(p) + Math.abs(q) > 3 ? 2 : 3) : 6;
     let P = muster(typ, k).map((m) => ({ x: m.x * p - m.y * q, y: m.x * q + m.y * p }));
     P = gegenUhr(P);
