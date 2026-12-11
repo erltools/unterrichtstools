@@ -2169,6 +2169,23 @@ function vielSvg(n, o = {}) {
   return `<div class="geo" style="max-width:${o.max || W}px">${svgHuelle(W, H, h, { label: 'Regelmäßiges Vieleck' })}</div>`;
 }
 
+// Neutraler Ausschnitt eines regelmäßigen Vielecks (verrät keine Eckenzahl): M, zwei Nachbardreiecke, Kreisbogen
+function ausschnittSvg(o = {}) {
+  const W = 300, H = 230, M = { x: W / 2, y: H - 34 }, r = 160, st = 34;
+  const P = [-1, 0, 1].map((k) => bp(M, 90 + k * st, r));
+  const wm = (Q, U, V, m) => { let a = bRicht(Q, U), b = bRicht(Q, V); if (norm(b - a) > 180) [a, b] = [b, a]; return winkelMarke(Q, a, b, m); };
+  const B1 = bp(M, 90 + 1.8 * st, r), B2 = bp(M, 90 - 1.8 * st, r);
+  let h = `<path class="vkreis" d="M${n1(B1.x)} ${n1(B1.y)} A${r} ${r} 0 0 1 ${n1(B2.x)} ${n1(B2.y)}"/>`;
+  h += `<polygon class="k-hilf" points="${[M, P[0], P[1]].map((p) => `${n1(p.x)},${n1(p.y)}`).join(' ')}"/>`;
+  h += strecke(M, P[2], 'diag') + strecke(P[1], P[2]);
+  if (o.delta) h += wm(M, P[0], P[1], { t: 'δ', c: 'ges', r: 36 });
+  if (o.basis) h += wm(P[0], P[1], M, { t: '', c: 'wahl', r: 28 }) + wm(P[1], M, P[0], { t: '', c: 'wahl', r: 28 });
+  if (o.innen) h += wm(P[1], P[2], P[0], { t: 'ε', c: 'hilf', r: 34 });
+  [P[0], P[1], P[2]].forEach((p) => { h += punkt(p); });
+  h += punkt(M) + txt({ x: M.x, y: M.y + 20 }, 'M', 't-hilf halo', 16);
+  return `<div class="geo" style="max-width:${W}px">${svgHuelle(W, H, h, { label: 'Ausschnitt eines regelmäßigen Vielecks' })}</div><p class="klein muted" style="margin-top:4px">Ausschnitt: Die Skizze zeigt nur zwei der Dreiecke um M.</p>`;
+}
+
 // Station 1: Mittelpunktswinkel berechnen (Buch S. 97 Nr. 3)
 function neuMittelpunkt(stufe) {
   if (stufe === 'leicht') {
@@ -2193,9 +2210,9 @@ function neuMittelpunkt(stufe) {
   const ns = shuffle([5, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36]).slice(0, 3);
   return {
     typ: 'mw3' + ns.join('-'), art: 'felder', text: `Berechne den Mittelpunktswinkel δ der regelmäßigen Vielecke: a) ${ns[0]} Ecken, b) ${ns[1]} Ecken, c) ${ns[2]} Ecken.`,
-    darst: vielSvg(6, { dreieck: true, delta: true, alleRadien: true, max: 200, W: 240, H: 220 }),
+    darst: ausschnittSvg({ delta: true }),
     felder: ns.map((n, i) => ({ label: `${'abc'[i]}) δ in Grad`, ans: 360 / n })),
-    tipps: ['Die Skizze zeigt ein Sechseck. Bei jedem regelmäßigen Vieleck teilen die Mittelpunktswinkel die 360° gleichmäßig auf.', ns.map((n, i) => `${'abc'[i]}) 360° : ${n}`).join('<br>')],
+    tipps: ['Bei jedem regelmäßigen Vieleck teilen die Mittelpunktswinkel die 360° gleichmäßig auf: so viele Teile wie Ecken.', ns.map((n, i) => `${'abc'[i]}) 360° : ${n}`).join('<br>')],
     loesung: ns.map((n, i) => `${'abc'[i]}) δ = 360° : ${n} = ${360 / n}°`).join('<br>')
   };
 }
@@ -2225,7 +2242,7 @@ function neuEckenzahl(stufe) {
   const n = 360 / d;
   return {
     typ: 'gibt' + d, art: 'schritte', text: `Gibt es ein regelmäßiges Vieleck mit dem Mittelpunktswinkel δ = ${d}°?`,
-    darst: vielSvg(8, { teil: 2, dreieck: true, delta: true, max: 200, W: 240, H: 220 }),
+    darst: ausschnittSvg({ delta: true }),
     schritte: [
       { frage: 'Gibt es dieses Vieleck?', janein: true, ans: geht, tipps: ['Die Mittelpunktswinkel müssen zusammen genau 360° ergeben. Geht 360 : δ ohne Rest auf?', `360 : ${d} = ${fmt(Math.floor(n * 100) / 100)}${geht ? '' : ' …'}`], fertig: geht ? `Ja: 360° : ${d}° = ${n}, das geht ohne Rest auf.` : `Nein: 360° : ${d}° = ${fmt(Math.round(n * 100) / 100)} ist keine ganze Zahl.` },
       geht
@@ -2251,14 +2268,14 @@ function neuVielWinkel(stufe) {
   };
   if (stufe === 'mittel') return {
     typ: 'vw' + n, art: 'felder', text: `Regelmäßiges ${eckName(n)}: Berechne den Mittelpunktswinkel δ, einen Basiswinkel im Dreieck und den Innenwinkel ε an einer Ecke.`,
-    darst: n <= 12 ? darst : vielSvg(12, { dreieck: true, delta: 'δ', basis: true, innen: 'ε', max: 240 }) + '<p class="klein muted">Skizze mit 12 Ecken, dein Vieleck hat mehr.</p>',
+    darst: n <= 12 ? darst : ausschnittSvg({ delta: true, basis: true, innen: true }),
     felder: [{ label: 'δ in Grad', ans: d }, { label: 'Basiswinkel in Grad', ans: b }, { label: 'ε in Grad', ans: e }],
     tipps: [tippB, `δ = 360° : ${n}, Basiswinkel = (180° − δ) : 2, ε = 2 ⋅ Basiswinkel`],
     loesung: `δ = 360° : ${n} = ${fmt(d)}°<br>Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°<br>ε = 2 ⋅ ${fmt(b)}° = ${fmt(e)}°`
   };
   return {
     typ: 'vw' + n, art: 'felder', text: `Wie groß ist ein Innenwinkel ε eines regelmäßigen ${eckName(n)}s?`,
-    darst: vielSvg(8, { dreieck: true, innen: 'ε', max: 200, W: 240, H: 220 }) + '<p class="klein muted">Skizze mit 8 Ecken.</p>',
+    darst: ausschnittSvg({ innen: true }),
     felder: [{ label: 'ε in Grad', ans: e }],
     tipps: ['Zerlege das Vieleck in Dreiecke mit der Spitze in M. Berechne zuerst den Mittelpunktswinkel, dann die Basiswinkel.', `δ = 360° : ${n} = ${fmt(d)}°, Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°, ε = 2 ⋅ Basiswinkel`],
     loesung: `δ = 360° : ${n} = ${fmt(d)}°; Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°; ε = 2 ⋅ ${fmt(b)}° = ${fmt(e)}°`
