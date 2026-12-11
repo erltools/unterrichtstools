@@ -586,6 +586,12 @@ const BEGR = {
   trapez: 'Nur zwei Seiten sind parallel, die beiden anderen sind verschieden lang: ein allgemeines Trapez.',
   viereck: 'Keine Seiten sind parallel und es gibt keine gleich langen Nachbarseiten: ein allgemeines Viereck.'
 };
+// Oberbegriffe (Haus der Vierecke, AH S. 38 Nr. 4): stimmen auch, sind aber nicht der genaueste Name
+const AUCH = { quadrat: 'ein Rechteck, eine Raute, ein Parallelogramm, ein Drachen und ein Trapez', rechteck: 'ein Parallelogramm und ein Trapez', raute: 'ein Parallelogramm, ein Drachen und ein Trapez', parallelogramm: 'ein Trapez', symtrapez: 'ein Trapez' };
+// „allgemeines Trapez“ heißt: ohne Symmetrieachse. Quadrat, Rechteck und Raute sind darum keine allgemeinen Trapeze.
+const OBER_VON = { quadrat: ['rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez'], rechteck: ['parallelogramm', 'symtrapez'], raute: ['parallelogramm', 'drachen'], parallelogramm: ['trapez'], symtrapez: ['trapez'] };
+const istOber = (o, k) => (OBER_VON[k] || []).includes(o);
+const genau = (k) => (AUCH[k] ? ` ${mitArtikel(k).replace(/^e/, 'E')} ist zwar auch ${AUCH[k]}, der genaueste Name ist aber ${NAME[k]}.` : '');
 const familie = (k) => (['quadrat', 'rechteck', 'raute', 'parallelogramm'].includes(k) ? 'pa' : k === 'drachen' ? 'dr' : k === 'viereck' ? 'vi' : 'tr');
 const TIPP_FAM = {
   pa: 'Beide Paare gegenüberliegender Seiten sind parallel. Entscheide jetzt: Gibt es rechte Winkel? Sind alle vier Seiten gleich lang?',
@@ -598,7 +604,7 @@ const namenOptionen = (richtig, falsche) => optionen(NAME[richtig], falsche.map(
 
 // ---------- 4.1 Vierecksformen ----------
 // Station 1: Vierecke benennen (Buch S. 91 Nr. 2, Alles klar A; AH S. 37 Nr. 1; Klassenarbeit A Nr. 1)
-const BEN_SATZ = ['Wie heißt dieses Viereck? Wähle den genauesten Namen.', 'Benenne das besondere Viereck.', 'Welches Viereck ist das? Nimm den genauesten Namen.'];
+const BEN_SATZ = ['Wie heißt dieses Viereck? Wähle den genauesten Namen.', 'Benenne das besondere Viereck mit dem genauesten Namen.', 'Welches Viereck ist das? Nimm den genauesten Namen.'];
 function neuBenennen(stufe) {
   if (stufe === 'leicht') {
     const typ = pick(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'trapez']);
@@ -606,9 +612,9 @@ function neuBenennen(stufe) {
     return {
       typ, art: 'auswahl', text: pick(BEN_SATZ) + ' <span class="muted klein">Gleich lange Seiten haben gleich viele Striche, rechte Winkel sind markiert.</span>',
       darst: `<div class="geo">${vierSvg(P, { gitter: true, marken: true })}</div>`,
-      optionen: namenOptionen(typ, shuffle(NAH[typ]).slice(0, 2)),
+      optionen: namenOptionen(typ, shuffle(Object.keys(NAME).filter((k) => k !== typ && !istOber(k, typ))).sort((x, y) => (NAH[typ].includes(y) - NAH[typ].includes(x)) || ((x === 'viereck') - (y === 'viereck'))).slice(0, 2)),
       tipps: ['Zähle die Kästchen: Welche Seiten sind parallel? Welche Seiten haben gleich viele Striche?', TIPP_FAM[familie(typ)]],
-      loesung: BEGR[typ]
+      loesung: BEGR[typ] + genau(typ)
     };
   }
   if (stufe === 'mittel') {
@@ -620,7 +626,7 @@ function neuBenennen(stufe) {
       darst: `<div class="geo">${vierSvg(P, { gitter: true })}</div>`,
       optionen: namenOptionen(typ, [...NAH[typ].slice(0, 2), ...andere]),
       tipps: ['Gehe jede Seite ab: Wie viele Kästchen nach rechts/links und nach oben/unten? Gleiche Schritte bedeuten parallel und gleich lang.', TIPP_FAM[familie(typ)]],
-      loesung: BEGR[typ]
+      loesung: BEGR[typ] + genau(typ)
     };
   }
   // schwer: ohne Gitter, schräg gedreht, oft „fast“ ein anderes Viereck. Nur die Maße verraten es.
@@ -640,7 +646,7 @@ function neuBenennen(stufe) {
     darst: `<div class="geo">${vierSvg(P, { masse, H: Math.round(GW * (GW < 500 ? 0.95 : 0.7)) })}</div><p class="klein muted" style="margin-top:6px">Parallel: <b>${parInfo}</b></p>`,
     optionen: shuffle(Object.keys(NAME).map((k) => ({ html: NAME[k], ok: k === typ }))),
     tipps: ['Prüfe die Winkel: Sind alle 90°? Sind gegenüberliegende Winkel gleich groß? Dann prüfe die Seitenlängen ganz genau.', TIPP_FAM[familie(typ)]],
-    loesung: `Seiten: ${masse.seiten.join(', ')}; Winkel: ${masse.winkel.join(', ')}. ${BEGR[typ]}${typ === 'drachen' && W.some((w) => w > 180) ? ' Auch wenn eine Ecke nach innen zeigt, ist es ein Drachen.' : ''}`
+    loesung: `Seiten: ${masse.seiten.join(', ')}; Winkel: ${masse.winkel.join(', ')}. ${BEGR[typ]}${typ === 'drachen' && W.some((w) => w > 180) ? ' Auch wenn eine Ecke nach innen zeigt, ist es ein Drachen.' : ''}${genau(typ)}`
   };
 }
 
@@ -736,7 +742,7 @@ function neuGemeint(stufe) {
   if (stufe === 'leicht') {
     const k = pick(Object.keys(BESCHR));
     const andere = shuffle(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'trapez'].filter((x) => x !== k));
-    const falsche = [...NAH[k].filter((x) => x !== 'viereck').slice(0, 2), ...andere.filter((x) => !NAH[k].includes(x))].slice(0, 3);
+    const falsche = [...NAH[k].filter((x) => x !== 'viereck' && !istOber(x, k)).slice(0, 2), ...andere.filter((x) => !NAH[k].includes(x) && !istOber(x, k))].slice(0, 3);
     return {
       typ: k, art: 'auswahl', text: `Welches Viereck ist gemeint? <span class="karte-zitat">${pick(BESCHR[k])}</span>`,
       optionen: shuffle([{ html: bildKnopf(k), ok: true }, ...falsche.map((f) => ({ html: bildKnopf(f), ok: false }))]), bilder: true,
@@ -798,11 +804,11 @@ function neuDiagonalen(stufe) {
     const typ = pick(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']);
     let P; do { P = ganzViereck(typ, Math.random() < 0.5); } while (typ === 'viereck' && (Math.abs(winkelDiag(P) - 90) < 0.5 || fastGleich(abst(P[0], P[2]), abst(P[1], P[3]))));
     return {
-      typ, art: 'auswahl', text: 'Hier siehst du nur die beiden Diagonalen eines Vierecks. Verbindest du die Endpunkte, entsteht ein Viereck. Welches?',
+      typ, art: 'auswahl', text: 'Hier siehst du nur die beiden Diagonalen eines Vierecks. Verbindest du die Endpunkte, entsteht ein Viereck. Wie heißt es genau?',
       darst: `<div class="geo">${vierSvg(P, { gitter: true, nurDiag: true })}</div>`,
       optionen: shuffle(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck'].map((k) => ({ html: NAME[k], ok: k === typ }))),
       tipps: ['Prüfe drei Dinge: Sind die Diagonalen gleich lang? Halbieren sie sich? Stehen sie senkrecht?', diagText(typ)],
-      loesung: `${diagText(typ)} Das passt zu ${mitArtikel(typ)}.`
+      loesung: `${diagText(typ)} Das passt zu ${mitArtikel(typ)}.${genau(typ)}`
     };
   }
   // schwer: nur Text mit Teilstücken und Schnittwinkel, kein Bild
@@ -819,10 +825,10 @@ function neuDiagonalen(stufe) {
   else { const v = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4); [am, cm, bm, dm] = v; if (am === bm || cm === dm) { [am, cm, bm, dm] = [2, 5, 3, 7]; } w = pick([90, schief()]); }
   const teile = shuffle([`AM = ${am} cm`, `CM = ${cm} cm`, `BM = ${bm} cm`, `DM = ${dm} cm`]);
   return {
-    typ, art: 'auswahl', text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Welches Viereck ist es?`,
+    typ, art: 'auswahl', text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Wie heißt das Viereck genau?`,
     optionen: shuffle(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck'].map((k) => ({ html: NAME[k], ok: k === typ }))),
     tipps: ['Rechne die Diagonalen aus: AC = AM + CM und BD = BM + DM. Halbieren heißt: AM = CM <b>und</b> BM = DM.', 'Drachen: Nur eine Diagonale wird halbiert, und sie stehen senkrecht. Symmetrisches Trapez: AM = BM und CM = DM, die Diagonalen sind gleich lang, halbieren sich aber nicht.'],
-    loesung: `AC = ${am + cm} cm, BD = ${bm + dm} cm. ${am === cm && bm === dm ? 'Beide Diagonalen werden halbiert.' : am === cm || bm === dm ? 'Nur eine Diagonale wird halbiert.' : 'Keine Diagonale wird halbiert.'} ${w === 90 ? 'Sie stehen senkrecht.' : 'Sie stehen nicht senkrecht.'} Also ${mitArtikel(typ)}.${typ === 'viereck' && w === 90 ? ' Senkrechte Diagonalen allein reichen nicht für einen Drachen: Eine Diagonale muss halbiert werden.' : ''}`
+    loesung: `AC = ${am + cm} cm, BD = ${bm + dm} cm. ${am === cm && bm === dm ? 'Beide Diagonalen werden halbiert.' : am === cm || bm === dm ? 'Nur eine Diagonale wird halbiert.' : 'Keine Diagonale wird halbiert.'} ${w === 90 ? 'Sie stehen senkrecht.' : 'Sie stehen nicht senkrecht.'} Also ${mitArtikel(typ)}.${genau(typ)}${typ === 'viereck' && w === 90 ? ' Senkrechte Diagonalen allein reichen nicht für einen Drachen: Eine Diagonale muss halbiert werden.' : ''}`
   };
 }
 function winkelDiag(P) { const u = vek(P[0], P[2]), v = vek(P[1], P[3]); return Math.acos(Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))) / RAD; }
@@ -945,7 +951,7 @@ function zeigeMerk41() {
   <div class="steck">${['rechteck', 'parallelogramm', 'drachen', 'quadrat', 'raute', 'symtrapez'].map((k) => `<div class="steckbrief"><h3>${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</h3><div class="geo">${vierSvg(STANDARD[k], { W: 300, H: 180, pad: 34, marken: true, diag: true })}</div><ul>${STECK[k].map((x) => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
   <div class="merk">
     <p><b>Tipp:</b> Ein Trapez ohne Symmetrieachse heißt <b>allgemeines Trapez</b> (nur zwei Seiten sind parallel). Ein Viereck ohne besondere Eigenschaften heißt <b>allgemeines Viereck</b>.</p>
-    <p><b>Benennen:</b> Nimm immer den <b>genauesten</b> Namen. Ein Quadrat ist zwar auch ein Rechteck, heißt aber Quadrat.</p>
+    <p><b>Benennen:</b> Nimm immer den <b>genauesten</b> Namen. Eine Raute ist zwar auch ein Parallelogramm, heißt aber Raute. Ein Quadrat ist zwar auch ein Rechteck, heißt aber Quadrat. Wie die Vierecke zusammenhängen, lernst du in 4.2.</p>
   </div>
   <div class="karte labor">
     <div class="kopfzeile"><h3 class="platz">Labor: Ziehe an den gelben Ecken</h3><button class="btn klein" type="button" id="labDiag" aria-pressed="false">Diagonalen</button><button class="btn klein" type="button" id="labNeu">Neu</button></div>
