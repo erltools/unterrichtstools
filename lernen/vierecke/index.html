@@ -280,6 +280,8 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .steckbrief ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 17px; }
 .steckbrief .geo svg { max-height: 190px; }
 .wahlen.liste { flex-direction: column; }
+.steck-loes { margin-top: 8px; }
+.steck-loes ul { margin: 4px 0 0; padding-left: 22px; display: grid; gap: 2px; }
 .beispiel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: center; }
 .beispiel ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .beispiel .geo svg { max-height: 300px; }
@@ -539,7 +541,7 @@ function vierSvg(P, o = {}) {
   if (o.diag && !o.nurDiag) h += strecke(Q[0], Q[2], 'diag') + strecke(Q[1], Q[3], 'diag');
   if (o.mPunkt) { const M = F.T(diagSchnitt(P)); h += punkt(M) + txt({ x: M.x + 14, y: M.y - 14 }, 'M', 't-hilf', 18); }
   if (o.marken) {
-    wk.forEach((w, i) => { if (Math.abs(w - 90) < 0.5) h += rwSvg(Q[i], Q[(i + 1) % 4], Q[(i + 3) % 4]); });
+    wk.forEach((w, i) => { if (!o.masse && Math.abs(w - 90) < 0.5) h += rwSvg(Q[i], Q[(i + 1) % 4], Q[(i + 3) % 4]); });
     const L = seiten4(P), gruppen = [];
     L.forEach((l, i) => { const g = gruppen.find((x) => fastGleich(x.l, l)); if (g) g.i.push(i); else gruppen.push({ l, i: [i] }); });
     gruppen.filter((g) => g.i.length > 1).forEach((g, n) => g.i.forEach((i) => { h += strichSvg(Q[i], Q[(i + 1) % 4], n + 1); }));
@@ -594,6 +596,8 @@ const AUCH = { quadrat: 'ein Rechteck, eine Raute, ein Parallelogramm, ein Drach
 const OBER_VON = { quadrat: ['rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez'], rechteck: ['parallelogramm', 'symtrapez'], raute: ['parallelogramm', 'drachen'], parallelogramm: ['trapez'], symtrapez: ['trapez'] };
 const istOber = (o, k) => (OBER_VON[k] || []).includes(o);
 const genau = (k) => (AUCH[k] ? ` ${mitArtikel(k).replace(/^e/, 'E')} ist zwar auch ${AUCH[k]}, der genaueste Name ist aber ${NAME[k]}.` : '');
+const steckListe = (k) => `<div class="steck-loes"><b>Steckbrief ${NAME[k]}</b><ul>${STECK[k].map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
+const legende = '<p class="klein muted" style="margin-top:6px">Gleich viele Striche = gleich lange Seiten · kleines Eck = rechter Winkel · gestrichelt = Diagonalen</p>';
 const familie = (k) => (['quadrat', 'rechteck', 'raute', 'parallelogramm'].includes(k) ? 'pa' : k === 'drachen' ? 'dr' : k === 'viereck' ? 'vi' : 'tr');
 const TIPP_FAM = {
   pa: 'Beide Paare gegenüberliegender Seiten sind parallel. Entscheide jetzt: Gibt es rechte Winkel? Sind alle vier Seiten gleich lang?',
@@ -617,9 +621,10 @@ function neuBenennen(stufe) {
     return {
       typ, art: 'auswahl', text: pick(BEN_SATZ) + ' <span class="muted klein">Gleich lange Seiten haben gleich viele Striche, rechte Winkel sind markiert.</span>',
       darst: `<div class="geo">${vierSvg(P, { gitter: true, marken: true })}</div>`,
+      aufloesung: `<div class="geo">${vierSvg(P, { gitter: true, marken: true, diag: true })}</div>` + legende,
       optionen: namenOptionen(typ, shuffle(Object.keys(NAME).filter((k) => k !== typ && !istOber(k, typ))).sort((x, y) => (NAH[typ].includes(y) - NAH[typ].includes(x)) || ((x === 'viereck') - (y === 'viereck'))).slice(0, 2)),
       tipps: ['Zähle die Kästchen: Welche Seiten sind parallel? Welche Seiten haben gleich viele Striche?', TIPP_FAM[familie(typ)]],
-      loesung: BEGR[typ] + genau(typ)
+      loesung: BEGR[typ] + genau(typ) + steckListe(typ)
     };
   }
   if (stufe === 'mittel') {
@@ -629,9 +634,10 @@ function neuBenennen(stufe) {
     return {
       typ, art: 'auswahl', text: pick(BEN_SATZ) + ' <span class="muted klein">Diesmal ohne Markierungen: Zähle selbst auf dem Gitter.</span>',
       darst: `<div class="geo">${vierSvg(P, { gitter: true })}</div>`,
+      aufloesung: `<div class="geo">${vierSvg(P, { gitter: true, marken: true, diag: true })}</div>` + legende,
       optionen: namenOptionen(typ, [...NAH[typ], ...andere].slice(0, 4)),
       tipps: ['Gehe jede Seite ab: Wie viele Kästchen nach rechts/links und nach oben/unten? Gleiche Schritte bedeuten parallel und gleich lang.', TIPP_FAM[familie(typ)]],
-      loesung: BEGR[typ] + genau(typ)
+      loesung: BEGR[typ] + genau(typ) + steckListe(typ)
     };
   }
   // schwer: ohne Gitter, schräg gedreht, oft „fast“ ein anderes Viereck. Nur die Maße verraten es.
@@ -649,9 +655,10 @@ function neuBenennen(stufe) {
   return {
     typ, art: 'auswahl', text: 'Das Bild ist nicht genau. Verlass dich nur auf die Maße. Wie heißt das Viereck genau?',
     darst: `<div class="geo">${vierSvg(P, { masse, H: Math.round(GW * (GW < 500 ? 0.95 : 0.7)) })}</div><p class="klein muted" style="margin-top:6px">Parallel: <b>${parInfo}</b></p>`,
+    aufloesung: `<div class="geo">${vierSvg(P, { masse, marken: true, H: Math.round(GW * (GW < 500 ? 0.95 : 0.7)) })}</div><p class="klein muted" style="margin-top:6px">Parallel: <b>${parInfo}</b> · Gleich viele Striche = gleich lange Seiten · kleines Eck = rechter Winkel</p>`,
     optionen: alleNamen(typ),
     tipps: ['Prüfe die Winkel: Sind alle 90°? Sind gegenüberliegende Winkel gleich groß? Dann prüfe die Seitenlängen ganz genau.', TIPP_FAM[familie(typ)]],
-    loesung: `Seiten: ${masse.seiten.join(', ')}; Winkel: ${masse.winkel.join(', ')}. ${BEGR[typ]}${typ === 'drachen' && W.some((w) => w > 180) ? ' Auch wenn eine Ecke nach innen zeigt, ist es ein Drachen.' : ''}${genau(typ)}`
+    loesung: `Seiten: ${masse.seiten.join(', ')}; Winkel: ${masse.winkel.join(', ')}. ${BEGR[typ]}${typ === 'drachen' && W.some((w) => w > 180) ? ' Auch wenn eine Ecke nach innen zeigt, ist es ein Drachen.' : ''}${genau(typ)}${steckListe(typ)}`
   };
 }
 
@@ -802,6 +809,7 @@ function neuDiagonalen(stufe) {
     return {
       typ, art: 'schritte', text: `Das ist ${mitArtikel(typ)}. Untersuche seine Diagonalen AC und BD. Sie schneiden sich in M.`,
       darst: `<div class="geo">${vierSvg(P, { gitter: true, diag: true, mPunkt: true })}</div>`,
+      aufloesung: `<div class="geo">${vierSvg(P, { gitter: true, diag: true, mPunkt: true, marken: true })}</div>` + legende + steckListe(typ),
       schritte: [0, 1, 2].map((i) => ({ frage: pick(DIAG_FRAGE[i]), janein: true, ans: !!d[i], tipps: DIAG_TIPP[i], fertig: `${DIAG_FRAGE[i][0]} <b>${d[i] ? 'Ja' : 'Nein'}</b>` }))
     };
   }
@@ -811,9 +819,10 @@ function neuDiagonalen(stufe) {
     return {
       typ, art: 'auswahl', text: 'Hier siehst du nur die beiden Diagonalen eines Vierecks. Verbindest du die Endpunkte, entsteht ein Viereck. Wie heißt es genau?',
       darst: `<div class="geo">${vierSvg(P, { gitter: true, nurDiag: true })}</div>`,
+      aufloesung: `<div class="geo">${vierSvg(P, { gitter: true, diag: true, mPunkt: true, marken: true })}</div>` + legende,
       optionen: alleNamen(typ, ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']),
       tipps: ['Prüfe drei Dinge: Sind die Diagonalen gleich lang? Halbieren sie sich? Stehen sie senkrecht?', diagText(typ)],
-      loesung: `${diagText(typ)} Das passt zu ${mitArtikel(typ)}.${genau(typ)}`
+      loesung: `${diagText(typ)} Das passt zu ${mitArtikel(typ)}.${genau(typ)}${steckListe(typ)}`
     };
   }
   // schwer: nur Text mit Teilstücken und Schnittwinkel, kein Bild
@@ -846,6 +855,11 @@ function ksBild(P, o = {}) {
   const extra = [{ x: Math.min(...xs) - 1, y: Math.min(...ys) - 1 }, { x: Math.max(...xs) + 1, y: Math.max(...ys) + 1 }];
   return `<div class="geo">${vierSvg(P, { ks: true, nurPunkte: true, welche: [0, 1, 2], seiten: [[0, 1], [1, 2]], extra, pad: 18, H: Math.round(GW * 0.75), ...o })}</div>`;
 }
+function ksVoll(P) {
+  const xs = P.map((p) => p.x).concat(0), ys = P.map((p) => p.y).concat(0);
+  const extra = [{ x: Math.min(...xs) - 1, y: Math.min(...ys) - 1 }, { x: Math.max(...xs) + 1, y: Math.max(...ys) + 1 }];
+  return `<div class="geo">${vierSvg(P, { ks: true, punkte: true, marken: true, diag: true, extra, pad: 18, H: Math.round(GW * 0.75) })}</div>` + legende;
+}
 const kFeld = (n, P, mitX = true) => [{ label: `x-Wert von ${n}`, ans: P.x, minus: true }, { label: `y-Wert von ${n}`, ans: P.y, minus: true }];
 function neuEckpunkt(stufe) {
   const v = (x, y) => ({ x, y });
@@ -856,6 +870,7 @@ function neuEckpunkt(stufe) {
       typ, art: 'felder', text: `${pktText('A', P[0])}, ${pktText('B', P[1])} und ${pktText('C', P[2])} sind Eckpunkte ${typ === 'quadrat' ? 'eines Quadrats' : 'eines Rechtecks'} ABCD. Welche Koordinaten hat D?`,
       darst: ksBild(P, { koord: true }),
       felder: kFeld('D', P[3]),
+      aufloesung: ksVoll(P),
       tipps: ['D liegt genau über (oder unter) A und genau auf der gleichen Höhe wie C.', `D hat den x-Wert von A (${fmtK(P[0].x)}) und den y-Wert von C (${fmtK(P[2].y)}).`],
       loesung: `D liegt senkrecht über A und waagerecht neben C: ${pktText('D', P[3])}.`
     };
@@ -877,6 +892,7 @@ function neuEckpunkt(stufe) {
       typ, art: 'felder', text: `A, B und C sind Eckpunkte ${GEN[typ]} ABCD.${zusatz} Lies die Koordinaten selbst ab. Welche Koordinaten hat D?`,
       darst: ksBild(P, achse !== null ? { achse: [v(achse, -20), v(achse, 20)] } : {}),
       felder: kFeld('D', P[3]),
+      aufloesung: ksVoll(P),
       tipps: [typ === 'symtrapez' || typ === 'drachen' ? 'D ist das Spiegelbild eines anderen Eckpunkts an der Symmetrieachse.' : 'Gegenüberliegende Seiten sind parallel und gleich lang: AD ist genauso lang und genauso gerichtet wie BC.', tipp2],
       loesung: los
     };
@@ -889,6 +905,7 @@ function neuEckpunkt(stufe) {
     return {
       typ, art: 'felder', text: `${pktText('A', P[0])}, ${pktText('B', P[1])} und ${pktText('C', P[2])} sind Eckpunkte ${GEN[typ]} ABCD. Gib den vierten Eckpunkt D und den Schnittpunkt Z der Diagonalen an. Zeichne im Heft, wenn du magst.`,
       felder: [...kFeld('D', P[3]), ...kFeld('Z', Z)],
+      aufloesung: ksVoll(P),
       tipps: ['D: Gehe von A aus denselben Weg wie von B nach C. Z: Die Diagonalen halbieren sich, Z ist also die Mitte von AC.', `Von B nach C: ${schrittText(d)}. Z: x = (${fmtK(P[0].x)} + ${fmtK(P[2].x)}) : 2.`],
       loesung: `Von B nach C: ${schrittText(d)}, also ${pktText('D', P[3])}. Z ist die Mitte von AC: ${pktText('Z', Z)}.`
     };
@@ -900,6 +917,7 @@ function neuEckpunkt(stufe) {
   return {
     typ, art: 'felder', text: `${pktText('A', P[0])} und ${pktText('B', P[1])} sind Eckpunkte ${typ === 'rechteck' ? 'eines Rechtecks' : 'eines Parallelogramms'} ABCD. Die Diagonalen schneiden sich in ${pktText('Z', Z)}. Gib die fehlenden Eckpunkte C und D an.`,
     felder: [...kFeld('C', P[2]), ...kFeld('D', P[3])],
+      aufloesung: ksVoll(P),
     tipps: ['Die Diagonalen halbieren sich: Z ist die Mitte von AC und von BD. C liegt also von Z aus genauso weit weg wie A, nur in die andere Richtung.', `Von A nach Z: ${schrittText(vek(P[0], Z))}. Noch einmal denselben Weg von Z aus führt zu C.`],
     loesung: `Von A nach Z: ${schrittText(vek(P[0], Z))}, noch einmal von Z aus: ${pktText('C', P[2])}. Von B nach Z: ${schrittText(vek(P[1], Z))}, noch einmal: ${pktText('D', P[3])}.`
   };
@@ -927,7 +945,9 @@ const STECK = {
   parallelogramm: ['gegenüberliegende Seiten sind gleich lang und parallel', 'gegenüberliegende Winkel sind gleich groß', 'Diagonalen halbieren sich', 'keine Symmetrieachse'],
   raute: ['besonderes Parallelogramm mit vier gleich langen Seiten', 'Diagonalen stehen senkrecht zueinander', 'zwei Symmetrieachsen (die Diagonalen)'],
   drachen: ['zwei Paar gleich lange Nachbarseiten', 'ein Paar gleich große Winkel', 'Diagonalen stehen senkrecht zueinander', 'eine Symmetrieachse'],
-  symtrapez: ['zwei parallele Seiten', 'die beiden anderen Seiten sind gleich lang', 'Basiswinkel sind gleich groß', 'Diagonalen sind gleich lang', 'eine Symmetrieachse']
+  symtrapez: ['zwei parallele Seiten', 'die beiden anderen Seiten sind gleich lang', 'Basiswinkel sind gleich groß', 'Diagonalen sind gleich lang', 'eine Symmetrieachse'],
+  trapez: ['nur zwei Seiten sind parallel', 'die beiden anderen Seiten sind verschieden lang', 'keine Symmetrieachse'],
+  viereck: ['keine parallelen Seiten', 'keine gleich langen Nachbarseiten', 'keine Symmetrieachse']
 };
 function zeigeMerk41() {
   document.title = '4.1 Merkwissen';
@@ -1480,6 +1500,8 @@ function aufgabeGeloest() {
 }
 function abschliessen() {
   lauf.fertig = true;
+  // Auflösung: Figur mit allen besonderen Eigenschaften (Striche, rechte Winkel, Diagonalen)
+  if (lauf.aufgabe.aufloesung) { if (!$('darst')) app.querySelector('.aufgabentext').insertAdjacentHTML('afterend', '<div id="darst"></div>'); $('darst').innerHTML = lauf.aufgabe.aufloesung; }
   if (lauf.probe) { probeFertig(); return; }
   const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
