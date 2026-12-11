@@ -256,6 +256,7 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .wahlen.ordnen .btn { justify-content: flex-start; text-align: left; min-height: 52px; }
 .btn.wahl span { white-space: normal; }
 /* Vierecke */
+.geo .vkreis { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 5; }
 .geo .geg-seite { stroke: var(--median); stroke-width: 5; stroke-linecap: round; }
 ol.beschreibung { margin: 6px 0 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: 18px; }
 .haus svg { max-height: 62vh; }
@@ -2138,6 +2139,202 @@ function zeigeMerkKonst() {
   <a class="btn primaer" href="#konstruieren">Zu den Stationen</a>`;
 }
 
+
+// ---------- ★ Sonderkapitel: Regelmäßige Vielecke ----------
+// Buch S. 97 Nr. 1–5
+const ECKNAME = { 3: 'Dreieck', 4: 'Viereck', 5: 'Fünfeck', 6: 'Sechseck', 8: 'Achteck', 9: 'Neuneck', 10: 'Zehneck', 12: 'Zwölfeck', 15: 'Fünfzehneck', 18: 'Achtzehneck', 20: 'Zwanzigeck', 24: 'Vierundzwanzigeck', 30: 'Dreißigeck', 36: 'Sechsunddreißigeck' };
+const eckName = (n) => ECKNAME[n] || `${n}-Eck`;
+const TEILER = [3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36];
+// Regelmäßiges n-Eck im Kreis. o: { teil: Anzahl gezeichneter Seiten, dreieck, delta, basis, innen, kreis }
+function vielSvg(n, o = {}) {
+  const W = o.W || 360, H = o.H || 320, r = Math.min(W, H) / 2 - 34, M = { x: W / 2, y: H / 2 + 4 };
+  const start = -90 - 180 / n; // eine Seite unten waagerecht
+  const P = Array.from({ length: n }, (_, i) => bp(M, -(start + i * 360 / n), r));
+  const wm = (Q, U, V, m) => { let a = bRicht(Q, U), b = bRicht(Q, V); if (norm(b - a) > 180) [a, b] = [b, a]; return winkelMarke(Q, a, b, m); };
+  let h = '';
+  if (o.kreis !== false) h += `<circle class="vkreis" cx="${n1(M.x)}" cy="${n1(M.y)}" r="${n1(r)}"/>`;
+  const k = o.teil || n;
+  if (k === n) h += `<polygon class="flaeche" points="${P.map((p) => `${n1(p.x)},${n1(p.y)}`).join(' ')}"/>`;
+  else for (let i = 0; i < k; i++) h += strecke(P[i], P[(i + 1) % n]);
+  if (o.dreieck) {
+    h += `<polygon class="k-hilf" points="${[M, P[0], P[1]].map((p) => `${n1(p.x)},${n1(p.y)}`).join(' ')}"/>`;
+    if (o.alleRadien) P.forEach((p) => { h += strecke(M, p, 'diag'); });
+    if (o.delta) h += wm(M, P[0], P[1], { t: o.delta === true ? 'δ' : o.delta, c: 'ges', r: n > 8 ? 40 : 30 });
+    if (o.basis) { h += wm(P[0], P[1], M, { t: o.basis === true ? '' : o.basis, c: 'wahl', r: 28 }) + wm(P[1], M, P[0], { t: '', c: 'wahl', r: 28 }); }
+  }
+  if (o.innen) h += wm(P[1], P[2 % n], P[0], { t: o.innen === true ? 'ε' : o.innen, c: 'hilf', r: 24 });
+  if (o.radius) h += txt({ x: (M.x + P[0].x) / 2 - 12, y: (M.y + P[0].y) / 2 - 4 }, o.radius, 'halo', 17);
+  h += punkt(M) + txt({ x: M.x, y: M.y + 20 }, 'M', 't-hilf halo', 16);
+  for (let i = 0; i <= Math.min(k, n - 1); i++) h += punkt(P[i]);
+  return `<div class="geo" style="max-width:${o.max || W}px">${svgHuelle(W, H, h, { label: 'Regelmäßiges Vieleck' })}</div>`;
+}
+
+// Station 1: Mittelpunktswinkel berechnen (Buch S. 97 Nr. 3)
+function neuMittelpunkt(stufe) {
+  if (stufe === 'leicht') {
+    const n = pick([4, 5, 6, 8, 9, 10, 12]), d = 360 / n;
+    return {
+      typ: 'mw' + n, art: 'schritte', text: `Berechne den Mittelpunktswinkel <b class="c-ges">δ</b> eines regelmäßigen ${eckName(n)}s.`,
+      darst: vielSvg(n, { dreieck: true, delta: true, alleRadien: true, max: 300 }),
+      schritte: [{ frage: `δ = 360° : ${n} =`, ans: d, tipps: ['Alle Mittelpunktswinkel zusammen ergeben einen Vollwinkel, also 360°. Es gibt so viele Mittelpunktswinkel wie Ecken.', `360 : ${n} = ?`], fertig: `δ = 360° : ${n} = <b>${d}°</b>` }]
+    };
+  }
+  if (stufe === 'mittel') {
+    const n = pick([5, 8, 9, 10, 12, 15, 18, 20, 24]), d = 360 / n;
+    return {
+      typ: 'mw' + n, art: 'felder', text: `Wie groß ist der Mittelpunktswinkel δ eines regelmäßigen ${eckName(n)}s?`,
+      darst: n <= 12 ? vielSvg(n, { dreieck: true, delta: true, max: 260 }) : '',
+      felder: [{ label: 'δ in Grad', ans: d }],
+      tipps: ['Ein regelmäßiges Vieleck mit n Ecken hat n gleich große Mittelpunktswinkel. Zusammen sind sie 360°.', `δ = 360° : ${n}`],
+      loesung: `δ = 360° : ${n} = ${d}°`
+    };
+  }
+  // schwer: drei Vielecke auf einmal, auch große Eckenzahl
+  const ns = shuffle([5, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36]).slice(0, 3);
+  return {
+    typ: 'mw3' + ns.join('-'), art: 'felder', text: `Berechne den Mittelpunktswinkel δ der regelmäßigen Vielecke: a) ${ns[0]} Ecken, b) ${ns[1]} Ecken, c) ${ns[2]} Ecken.`,
+    darst: vielSvg(6, { dreieck: true, delta: true, alleRadien: true, max: 200, W: 240, H: 220 }),
+    felder: ns.map((n, i) => ({ label: `${'abc'[i]}) δ in Grad`, ans: 360 / n })),
+    tipps: ['Die Skizze zeigt ein Sechseck. Bei jedem regelmäßigen Vieleck teilen die Mittelpunktswinkel die 360° gleichmäßig auf.', ns.map((n, i) => `${'abc'[i]}) 360° : ${n}`).join('<br>')],
+    loesung: ns.map((n, i) => `${'abc'[i]}) δ = 360° : ${n} = ${360 / n}°`).join('<br>')
+  };
+}
+
+// Station 2: Wie viele Ecken? (Buch S. 97 Nr. 2)
+function neuEckenzahl(stufe) {
+  if (stufe === 'leicht') {
+    const n = pick([5, 6, 8, 9, 10, 12]), d = 360 / n, k = rnd(2, 3);
+    return {
+      typ: 'ez' + n, art: 'schritte', text: `Lilly hat mit dem Zeichnen eines regelmäßigen Vielecks begonnen. Der Mittelpunktswinkel ist eingezeichnet. Wie viele Ecken hat das Vieleck?`,
+      darst: vielSvg(n, { teil: k, dreieck: true, delta: d + '°', max: 300 }),
+      schritte: [{ frage: `Anzahl der Ecken: 360° : ${d}° =`, ans: n, tipps: ['Wie oft passt der Mittelpunktswinkel in 360°? So viele Dreiecke und so viele Ecken hat das Vieleck.', `360 : ${d} = ?`], fertig: `360° : ${d}° = ${n}. Das Vieleck hat <b>${n} Ecken</b>.` }]
+    };
+  }
+  if (stufe === 'mittel') {
+    const n = pick([8, 9, 10, 12, 15, 18, 20, 24, 30, 36]), d = 360 / n;
+    return {
+      typ: 'ez' + n, art: 'felder', text: `Ein regelmäßiges Vieleck hat den Mittelpunktswinkel δ = ${d}°. Wie viele Ecken hat es?`,
+      felder: [{ label: 'Anzahl der Ecken', ans: n }],
+      tipps: ['Alle Mittelpunktswinkel zusammen sind 360°.', `360 : ${d} = ?`],
+      loesung: `360° : ${d}° = ${n}. Das Vieleck hat ${n} Ecken.`
+    };
+  }
+  // schwer: Gibt es das überhaupt? (360 muss sich ohne Rest teilen lassen)
+  const geht = Math.random() < 0.5;
+  const d = geht ? 360 / pick([8, 9, 10, 12, 15, 18, 20, 24]) : pick([25, 35, 48, 50, 70, 80, 100, 135]);
+  const n = 360 / d;
+  return {
+    typ: 'gibt' + d, art: 'schritte', text: `Gibt es ein regelmäßiges Vieleck mit dem Mittelpunktswinkel δ = ${d}°?`,
+    darst: vielSvg(8, { teil: 2, dreieck: true, delta: true, max: 200, W: 240, H: 220 }),
+    schritte: [
+      { frage: 'Gibt es dieses Vieleck?', janein: true, ans: geht, tipps: ['Die Mittelpunktswinkel müssen zusammen genau 360° ergeben. Geht 360 : δ ohne Rest auf?', `360 : ${d} = ${fmt(Math.floor(n * 100) / 100)}${geht ? '' : ' …'}`], fertig: geht ? `Ja: 360° : ${d}° = ${n}, das geht ohne Rest auf.` : `Nein: 360° : ${d}° = ${fmt(Math.round(n * 100) / 100)} ist keine ganze Zahl.` },
+      geht
+        ? { frage: 'Wie viele Ecken hat es?', ans: n, tipps: ['Teile 360 durch den Mittelpunktswinkel.', `360 : ${d} = ?`], fertig: `Es hat <b>${n} Ecken</b>.` }
+        : { frage: 'Warum nicht?', optionen: optionen('360° lässt sich nicht ohne Rest in gleich große Mittelpunktswinkel aufteilen.', ['Der Mittelpunktswinkel ist zu klein.', 'Ein Vieleck braucht immer einen Mittelpunktswinkel von 60°.', 'Der Mittelpunktswinkel muss größer als 90° sein.']), tipps: ['Wie viele Dreiecke würden um M herum passen?', `${fmt(Math.round(n * 100) / 100)} Dreiecke gibt es nicht.`], fertig: '360° lässt sich nicht in gleich große Teile von dieser Größe aufteilen.' }
+    ]
+  };
+}
+
+// Station 3: Winkel im regelmäßigen Vieleck (Buch S. 97 Nr. 5)
+function neuVielWinkel(stufe) {
+  const n = stufe === 'leicht' ? pick([5, 6, 8, 9, 10, 12]) : stufe === 'mittel' ? pick([5, 8, 9, 10, 12, 15, 18, 20]) : pick([9, 10, 12, 15, 18, 20, 24, 30, 36]);
+  const d = 360 / n, b = (180 - d) / 2, e = 2 * b;
+  const darst = vielSvg(Math.min(n, 12), { dreieck: true, delta: 'δ', basis: true, innen: 'ε', max: 300 });
+  const tippB = 'Das Dreieck aus M und zwei Nachbarecken ist gleichschenklig (beide Schenkel sind Radien). Die beiden Basiswinkel sind gleich groß.';
+  if (stufe === 'leicht') return {
+    typ: 'vw' + n, art: 'schritte', text: `Regelmäßiges ${eckName(n)}: Berechne den Mittelpunktswinkel <b class="c-ges">δ</b>, einen Basiswinkel im <b class="c-hilf">Dreieck</b> und den Innenwinkel ε an einer Ecke.`, darst,
+    schritte: [
+      { frage: `δ = 360° : ${n} =`, ans: d, tipps: ['Teile 360° durch die Anzahl der Ecken.', `360 : ${n} = ?`], fertig: `δ = <b>${fmt(d)}°</b>` },
+      { frage: `Basiswinkel = (180° − ${fmt(d)}°) : 2 =`, ans: b, tipps: [tippB, `180 − ${fmt(d)} = ${fmt(180 - d)}, dann : 2.`], fertig: `Basiswinkel = <b>${fmt(b)}°</b>` },
+      { frage: `ε = 2 ⋅ ${fmt(b)}° =`, ans: e, tipps: ['An jeder Ecke treffen zwei Basiswinkel von zwei Nachbardreiecken zusammen.', `2 ⋅ ${fmt(b)} = ?`], fertig: `ε = <b>${fmt(e)}°</b>` }
+    ]
+  };
+  if (stufe === 'mittel') return {
+    typ: 'vw' + n, art: 'felder', text: `Regelmäßiges ${eckName(n)}: Berechne den Mittelpunktswinkel δ, einen Basiswinkel im Dreieck und den Innenwinkel ε an einer Ecke.`,
+    darst: n <= 12 ? darst : vielSvg(12, { dreieck: true, delta: 'δ', basis: true, innen: 'ε', max: 240 }) + '<p class="klein muted">Skizze mit 12 Ecken, dein Vieleck hat mehr.</p>',
+    felder: [{ label: 'δ in Grad', ans: d }, { label: 'Basiswinkel in Grad', ans: b }, { label: 'ε in Grad', ans: e }],
+    tipps: [tippB, `δ = 360° : ${n}, Basiswinkel = (180° − δ) : 2, ε = 2 ⋅ Basiswinkel`],
+    loesung: `δ = 360° : ${n} = ${fmt(d)}°<br>Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°<br>ε = 2 ⋅ ${fmt(b)}° = ${fmt(e)}°`
+  };
+  return {
+    typ: 'vw' + n, art: 'felder', text: `Wie groß ist ein Innenwinkel ε eines regelmäßigen ${eckName(n)}s?`,
+    darst: vielSvg(8, { dreieck: true, innen: 'ε', max: 200, W: 240, H: 220 }) + '<p class="klein muted">Skizze mit 8 Ecken.</p>',
+    felder: [{ label: 'ε in Grad', ans: e }],
+    tipps: ['Zerlege das Vieleck in Dreiecke mit der Spitze in M. Berechne zuerst den Mittelpunktswinkel, dann die Basiswinkel.', `δ = 360° : ${n} = ${fmt(d)}°, Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°, ε = 2 ⋅ Basiswinkel`],
+    loesung: `δ = 360° : ${n} = ${fmt(d)}°; Basiswinkel = (180° − ${fmt(d)}°) : 2 = ${fmt(b)}°; ε = 2 ⋅ ${fmt(b)}° = ${fmt(e)}°`
+  };
+}
+
+// Station 4: Im Heft konstruieren (Buch S. 97 Nr. 1b und 4)
+function neuVielKonst(stufe) {
+  if (stufe === 'leicht') {
+    const r = halbe(3, 5);
+    return {
+      typ: 'sechs' + r, art: 'felder', text: `Konstruiere im Heft ein regelmäßiges Sechseck mit dem Radius r = ${fmt(r)} cm. So geht es: Zeichne einen Kreis mit r = ${fmt(r)} cm. Stich auf der Kreislinie ein und schlage mit dem gleichen Radius fünfmal einen Bogen auf die Kreislinie. Verbinde die sechs Punkte. Miss dann eine Seite.`,
+      darst: vielSvg(6, { dreieck: true, radius: 'r', max: 280 }),
+      felder: [{ label: 'Seite in cm', ans: r, tol: TOL_CM }],
+      tipps: ['Die Zirkelöffnung bleibt die ganze Zeit gleich: r.', `Im Sechseck sind die Dreiecke gleichseitig. Die Seite ist so lang wie der Radius: ${fmt(r)} cm.`],
+      loesung: `Die Seite ist genau so lang wie der Radius: ${fmt(r)} cm. Die sechs Dreiecke sind gleichseitig.`
+    };
+  }
+  if (stufe === 'mittel') {
+    const n = pick([5, 8, 9, 10, 12]), r = halbe(3, 5), s = 2 * r * Math.sin(Math.PI / n), d = 360 / n;
+    return {
+      typ: 'mw' + n + r, art: 'felder', text: `Konstruiere im Heft ein regelmäßiges ${eckName(n)} mit dem Radius r = ${fmt(r)} cm. Berechne zuerst den Mittelpunktswinkel δ und trage ihn mit dem Geodreieck in M ${n}-mal ab. Miss dann eine Seite.`,
+      darst: vielSvg(n, { teil: 2, dreieck: true, delta: 'δ', radius: 'r', max: 260 }),
+      felder: [{ label: 'δ in Grad', ans: d }, { label: 'Seite in cm', ans: cm1(s), tol: TOL_CM }],
+      tipps: ['δ = 360° : Anzahl der Ecken. Zeichne einen Kreis mit r, dann von M aus die Schenkel im Abstand δ.', `δ = 360° : ${n} = ${d}°. Die Schnittpunkte der Schenkel mit dem Kreis sind die Ecken.`],
+      loesung: `δ = ${d}°. Eine Seite ist etwa ${cmT(s)} lang (bis 2 mm Abweichung zählt).`
+    };
+  }
+  // schwer: neues Sechseck aus den Seitenmitten (Buch S. 97 Nr. 4)
+  const r = pick([6, 7, 8]), s2 = r * Math.sqrt(3) / 2;
+  return {
+    typ: 'mitten' + r, art: 'felder', text: `Konstruiere im Heft ein regelmäßiges Sechseck mit r = ${r} cm. Verbinde die Mittelpunkte benachbarter Seiten. Es entsteht ein neues, kleineres regelmäßiges Sechseck. Miss seine Seitenlänge.`,
+    darst: vielSvg(6, { radius: 'r', max: 240, W: 260, H: 240 }) + '<p class="klein muted">Die Mittelpunkte der Seiten findest du mit dem Geodreieck: Seite messen und halbieren.</p>',
+    felder: [{ label: 'Seite in cm', ans: cm1(s2), tol: TOL_CM }],
+    tipps: ['Das große Sechseck hat die Seitenlänge r. Markiere auf jeder Seite die Mitte.', 'Das neue Sechseck ist etwas kleiner als das alte. Miss genau mit dem Lineal.'],
+    loesung: `Die Seite des neuen Sechsecks ist etwa ${cmT(s2)} lang (bis 2 mm Abweichung zählt).`
+  };
+}
+
+const STATIONEN_VIEL = [
+  { id: 's1', titel: 'Mittelpunktswinkel', text: 'δ = 360° : Anzahl der Ecken.', neu: neuMittelpunkt },
+  { id: 's2', titel: 'Wie viele Ecken?', text: 'Vom Mittelpunktswinkel zur Eckenzahl.', neu: neuEckenzahl },
+  { id: 's3', titel: 'Winkel im Vieleck', text: 'Basiswinkel und Innenwinkel berechnen.', neu: neuVielWinkel },
+  { id: 's4', titel: 'Im Heft konstruieren', text: 'Mit Zirkel und Geodreieck, dann messen.', neu: neuVielKonst }
+];
+
+let labN = 6;
+function zeigeMerkViel() {
+  document.title = 'Regelmäßige Vielecke: Merkwissen';
+  app.innerHTML = kopfMerk('vielecke', 'Merkwissen: Regelmäßige Vielecke') + `
+  <div class="merk">
+    <p>Ein <b>regelmäßiges Vieleck</b> hat <b>gleich lange Seiten</b> und <b>gleich große Winkel</b>. Seine Ecken liegen auf einem Kreis um den Mittelpunkt M. Beispiele: gleichseitiges Dreieck, Quadrat, die Waben der Bienen (Sechsecke).</p>
+    <h3>Mittelpunktswinkel</h3>
+    <p>Verbindest du M mit allen Ecken, entstehen gleich große, gleichschenklige Dreiecke. Der Winkel an der Spitze M heißt <b class="c-ges">Mittelpunktswinkel δ</b>. Alle zusammen ergeben 360°:</p>
+    <div class="rechnung"><b>δ = 360° : Anzahl der Ecken</b><br>Beispiel Neuneck: δ = 360° : 9 = 40°</div>
+    <h3>Das Sechseck mit dem Zirkel</h3>
+    <p>Beim Sechseck ist δ = 60°. Die Dreiecke sind gleichseitig, also ist jede Seite so lang wie der Radius r. Zeichne einen Kreis und trage den Radius fünfmal auf der Kreislinie ab.</p>
+    <h3>Andere Vielecke mit dem Geodreieck</h3>
+    <p>Berechne δ. Trage δ in M immer wieder ab. Die Schenkel schneiden den Kreis in den Ecken.</p>
+  </div>
+  <div class="karte labor">
+    <div class="kopfzeile"><h3 class="platz">Labor: Wie viele Ecken?</h3><button class="btn klein" type="button" id="labMinus" aria-label="Eine Ecke weniger">−</button><button class="btn klein" type="button" id="labPlus" aria-label="Eine Ecke mehr">+</button></div>
+    <div id="labor"></div>
+    <div class="laborinfo" id="labInfo"></div>
+  </div>
+  <a class="btn primaer" href="#vielecke">Zu den Stationen</a>`;
+  const zeichne = () => {
+    const d = 360 / labN, b = (180 - d) / 2;
+    $('labor').innerHTML = vielSvg(labN, { dreieck: true, alleRadien: true, delta: fmt(Math.round(d * 10) / 10) + '°', max: 420, W: 420, H: 380 });
+    $('labInfo').innerHTML = `<div style="font-size:22px">Regelmäßiges ${eckName(labN)}: δ = 360° : ${labN} = <b>${fmt(Math.round(d * 100) / 100)}°</b></div><div>Basiswinkel = (180° − δ) : 2 = ${fmt(Math.round(b * 100) / 100)}°, Innenwinkel = ${fmt(Math.round(2 * b * 100) / 100)}°</div>`;
+  };
+  $('labMinus').onclick = () => { if (labN > 3) { labN--; zeichne(); } };
+  $('labPlus').onclick = () => { if (labN < 12) { labN++; zeichne(); } };
+  zeichne();
+}
+
 const KOENNEN = [];
 const FIT = [];
 const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
@@ -2342,7 +2539,7 @@ const EINHEIT = {
     { nr: '4.1', titel: 'Vierecksformen', text: 'Besondere Vierecke erkennen, Eigenschaften, Diagonalen, Eckpunkte im Koordinatensystem.', aktiv: true },
     { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: true },
     { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: true, sonder: true },
-    { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: false, sonder: true },
+    { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: true, sonder: true },
     { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: true },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: false }
   ]
@@ -2351,7 +2548,8 @@ const KAPITEL = {
   '4.1': { titel: 'Vierecksformen', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Steckbriefe und Labor: Vierecke selbst formen.' },
   '4.2': { titel: 'Eigenschaften der Vierecke', stationen: STATIONEN_42, merk: zeigeMerk42, merkText: 'Erst lesen, dann üben. Mit dem Haus der Vierecke zum Antippen.' },
   '4.3': { titel: 'Winkelsumme im Viereck', stationen: STATIONEN_43, merk: zeigeMerk43, merkText: 'Erst lesen, dann üben. Labor: Ecken ziehen, die Summe bleibt 360°.' },
-  'konstruieren': { nr: '★', titel: 'Vierecke konstruieren', stationen: STATIONEN_KONST, merk: zeigeMerkKonst, merkText: 'Planfigur, Beschreibung und Zeichnung an einem Beispiel.' }
+  'konstruieren': { nr: '★', titel: 'Vierecke konstruieren', stationen: STATIONEN_KONST, merk: zeigeMerkKonst, merkText: 'Planfigur, Beschreibung und Zeichnung an einem Beispiel.' },
+  'vielecke': { nr: '★', titel: 'Regelmäßige Vielecke', stationen: STATIONEN_VIEL, merk: zeigeMerkViel, merkText: 'Mittelpunktswinkel und Sechseck mit dem Zirkel. Labor: Ecken dazunehmen.' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
