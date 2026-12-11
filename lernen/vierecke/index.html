@@ -256,6 +256,19 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .wahlen.ordnen .btn { justify-content: flex-start; text-align: left; min-height: 52px; }
 .btn.wahl span { white-space: normal; }
 /* Vierecke */
+.haus svg { max-height: 62vh; }
+.geo .haus-kante { stroke: var(--line); stroke-width: 3; }
+.geo .haus-kante.an { stroke: var(--muted); stroke-width: 4; }
+.geo .haus-knoten rect { fill: var(--panel); stroke: var(--line); stroke-width: 2.5; }
+.geo .haus-knoten .haus-fig { fill: rgba(154,164,177,.18); stroke: var(--fg); stroke-width: 2; }
+.geo .haus-knoten.wahl rect { fill: rgba(250,204,21,.30); stroke: var(--gelb); stroke-width: 4; }
+.geo .haus-knoten.ober rect { fill: rgba(96,165,250,.22); stroke: var(--minmax); stroke-width: 4; }
+.geo .haus-knoten.unter rect { fill: rgba(248,113,113,.20); stroke: var(--median); stroke-width: 4; }
+#hausSvg .haus-knoten { cursor: pointer; }
+.geo text.haus-text { font-weight: 700; }
+.c-wahl { color: var(--gelb); }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+.paar > div { display: grid; gap: 4px; }
 .geo .diag { stroke: var(--minmax); stroke-width: 2.5; stroke-dasharray: 9 6; }
 .geo .strich { stroke: var(--median); stroke-width: 3; stroke-linecap: round; }
 .geo .achse { stroke: var(--muted); stroke-width: 2; }
@@ -1085,6 +1098,334 @@ function mehrfachLoesung() {
   });
 }
 
+
+// ---------- 4.2 Eigenschaften der Vierecke (Haus der Vierecke) ----------
+// Buch S. 93–94, S. 103 Nr. 9–11, S. 104 Nr. 14, 18–20, S. 105 Nr. 22; AH S. 38, S. 41 Nr. 2–3, S. 42 Nr. 6, 9; Klassenarbeit A Nr. 4, B Nr. 4 und 6
+const H_TYPEN = ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'symtrapez', 'drachen', 'trapez'];
+const HN = {
+  quadrat: { n: 'Quadrat', jed: 'jedes Quadrat', ein: 'ein Quadrat', dat: 'einem Quadrat', pl: 'Quadrate', kpl: 'Quadrate' },
+  rechteck: { n: 'Rechteck', jed: 'jedes Rechteck', ein: 'ein Rechteck', dat: 'einem Rechteck', pl: 'Rechtecke', kpl: 'Rechtecke' },
+  raute: { n: 'Raute', jed: 'jede Raute', ein: 'eine Raute', dat: 'einer Raute', pl: 'Rauten', kpl: 'Rauten' },
+  parallelogramm: { n: 'Parallelogramm', jed: 'jedes Parallelogramm', ein: 'ein Parallelogramm', dat: 'einem Parallelogramm', pl: 'Parallelogramme', kpl: 'Parallelogramme' },
+  symtrapez: { n: 'symmetrisches Trapez', jed: 'jedes symmetrische Trapez', ein: 'ein symmetrisches Trapez', dat: 'einem symmetrischen Trapez', pl: 'symmetrische Trapeze', kpl: 'symmetrischen Trapeze' },
+  drachen: { n: 'Drachen', jed: 'jeder Drachen', ein: 'ein Drachen', dat: 'einem Drachen', pl: 'Drachen', kpl: 'Drachen' },
+  trapez: { n: 'Trapez', jed: 'jedes Trapez', ein: 'ein Trapez', dat: 'einem Trapez', pl: 'Trapeze', kpl: 'Trapeze' }
+};
+const gr = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const kein = (k) => 'k' + HN[k].ein;
+const oder = (xs) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' oder ' + xs[xs.length - 1];
+const und = (xs) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' und ' + xs[xs.length - 1];
+const esSind = (n) => (n === 1 ? 'Es ist eins.' : `Es sind ${n}.`);
+// Kern-Eigenschaften: Ein Viereck gehört zu Y, wenn es alle Kern-Eigenschaften von Y hat.
+const ATOM = {
+  rechte: { hat: 'vier rechte Winkel', nicht: 'muss keine rechten Winkel haben', bei: ['quadrat', 'rechteck'] },
+  gleich4: { hat: 'vier gleich lange Seiten', nicht: 'muss nicht vier gleich lange Seiten haben', bei: ['quadrat', 'raute'] },
+  par2: { hat: 'zwei Paar parallele Seiten', nicht: 'muss nicht zwei Paar parallele Seiten haben', bei: ['quadrat', 'rechteck', 'raute', 'parallelogramm'] },
+  par1: { hat: 'mindestens zwei parallele Seiten', nicht: 'muss keine parallelen Seiten haben', bei: ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'symtrapez', 'trapez'] },
+  nachbar: { hat: 'zwei Paar gleich lange Nachbarseiten', nicht: 'muss keine gleich langen Nachbarseiten haben', bei: ['quadrat', 'raute', 'drachen'] },
+  symachse: { hat: 'eine Symmetrieachse durch die Mitten von zwei parallelen Seiten', nicht: 'muss keine solche Symmetrieachse haben', bei: ['quadrat', 'rechteck', 'symtrapez'] }
+};
+const KERN = { quadrat: ['rechte', 'gleich4'], rechteck: ['rechte'], raute: ['gleich4'], parallelogramm: ['par2'], symtrapez: ['par1', 'symachse'], drachen: ['nachbar'], trapez: ['par1'] };
+const istAuch = (x, y) => KERN[y].every((a) => ATOM[a].bei.includes(x)); // „Jedes x ist ein y“
+const oberVon = (x) => H_TYPEN.filter((y) => y !== x && istAuch(x, y));
+const unterVon = (y) => H_TYPEN.filter((x) => x !== y && istAuch(x, y));
+const fehlt = (x, y) => KERN[y].find((a) => !ATOM[a].bei.includes(x));
+const listeH = (ks) => ks.map((k) => HN[k].n).join(', ');
+
+// Haus der Vierecke als Zeichnung. mark: { k: 'wahl'|'ober'|'unter' }
+const HAUS = {
+  viereck: { x: 0.5, y: 0.08, n: 'allgemeines Viereck' }, trapez: { x: 0.28, y: 0.3 }, drachen: { x: 0.8, y: 0.3 },
+  symtrapez: { x: 0.12, y: 0.52 }, parallelogramm: { x: 0.48, y: 0.52 }, rechteck: { x: 0.3, y: 0.74 }, raute: { x: 0.7, y: 0.74 }, quadrat: { x: 0.5, y: 0.94 }
+};
+const HAUS_KANTEN = [['viereck', 'trapez'], ['viereck', 'drachen'], ['trapez', 'symtrapez'], ['trapez', 'parallelogramm'], ['symtrapez', 'rechteck'], ['parallelogramm', 'rechteck'], ['parallelogramm', 'raute'], ['drachen', 'raute'], ['rechteck', 'quadrat'], ['raute', 'quadrat']];
+function hausSvg(mark = {}, o = {}) {
+  const W = o.W || 640, H = o.H || 600, bw = 152, bh = 74;
+  const pos = (k) => ({ x: 70 + HAUS[k].x * (W - 140), y: 40 + HAUS[k].y * (H - 80) });
+  let h = '';
+  HAUS_KANTEN.forEach(([a, b]) => { const A = pos(a), B = pos(b); const an = mark[a] && mark[b]; h += `<line class="haus-kante${an ? ' an' : ''}" x1="${n1(A.x)}" y1="${n1(A.y + bh / 2)}" x2="${n1(B.x)}" y2="${n1(B.y - bh / 2)}"/>`; });
+  Object.keys(HAUS).forEach((k) => {
+    const P = pos(k), m = mark[k] || '';
+    const F = rahmen(STANDARD[k === 'viereck' ? 'viereck' : k], 60, 34, 3);
+    const Q = STANDARD[k].map((p) => { const q = F.T(p); return `${n1(P.x - 30 + q.x)},${n1(P.y - bh / 2 + 6 + q.y)}`; }).join(' ');
+    h += `<g class="haus-knoten ${m}" data-h="${k}"><rect x="${n1(P.x - bw / 2)}" y="${n1(P.y - bh / 2)}" width="${bw}" height="${bh}" rx="12"/><polygon class="haus-fig" points="${Q}"/>${txt({ x: P.x, y: P.y + 22 }, HAUS[k].n || HN[k].n, 'haus-text', k === 'viereck' || k === 'symtrapez' ? 15 : 18)}</g>`;
+  });
+  return svgHuelle(W, H, h, { id: o.id, label: 'Haus der Vierecke' });
+}
+const hausBox = (mark, o) => `<div class="geo haus">${hausSvg(mark, o)}</div>`;
+
+// Station 1: Ober- und Unterbegriffe (Buch S. 103 Nr. 9 und 10, S. 104 Nr. 19, AH S. 38 Nr. 2, 4 und 5)
+const BEDINGUNG = [
+  { x: 'raute', y: 'quadrat', ok: ['Alle Winkel müssen rechte Winkel sein.', 'Die Diagonalen müssen gleich lang sein.'], falsch: ['Alle Seiten müssen gleich lang sein.', 'Die Diagonalen müssen senkrecht zueinander stehen.', 'Gegenüberliegende Seiten müssen parallel sein.'] },
+  { x: 'rechteck', y: 'quadrat', ok: ['Alle Seiten müssen gleich lang sein.', 'Die Diagonalen müssen senkrecht zueinander stehen.'], falsch: ['Alle Winkel müssen 90° groß sein.', 'Die Diagonalen müssen gleich lang sein.', 'Gegenüberliegende Seiten müssen gleich lang sein.'] },
+  { x: 'parallelogramm', y: 'rechteck', ok: ['Ein Winkel muss ein rechter Winkel sein.', 'Die Diagonalen müssen gleich lang sein.'], falsch: ['Gegenüberliegende Seiten müssen parallel sein.', 'Die Diagonalen müssen sich halbieren.', 'Alle Seiten müssen gleich lang sein.'] },
+  { x: 'parallelogramm', y: 'raute', ok: ['Zwei benachbarte Seiten müssen gleich lang sein.', 'Die Diagonalen müssen senkrecht zueinander stehen.'], falsch: ['Gegenüberliegende Seiten müssen gleich lang sein.', 'Ein Winkel muss ein rechter Winkel sein.', 'Die Diagonalen müssen sich halbieren.'] },
+  { x: 'drachen', y: 'raute', ok: ['Alle vier Seiten müssen gleich lang sein.', 'Die Diagonalen müssen sich gegenseitig halbieren.'], falsch: ['Die Diagonalen müssen senkrecht zueinander stehen.', 'Zwei Paar Nachbarseiten müssen gleich lang sein.', 'Ein Winkel muss ein rechter Winkel sein.'] },
+  { x: 'trapez', y: 'parallelogramm', ok: ['Auch die beiden anderen Seiten müssen parallel sein.', 'Gegenüberliegende Seiten müssen jeweils parallel sein.'], falsch: ['Zwei Seiten müssen parallel sein.', 'Ein Winkel muss ein rechter Winkel sein.', 'Die Diagonalen müssen senkrecht zueinander stehen.'] }
+];
+function neuHaus(stufe) {
+  if (stufe === 'leicht') {
+    const x = pick(['rechteck', 'raute', 'parallelogramm', 'symtrapez', 'drachen'].filter((k) => oberVon(k).length));
+    const y = pick(oberVon(x));
+    const falsch = shuffle(H_TYPEN.filter((k) => k !== x && !istAuch(x, k))).slice(0, 2);
+    return {
+      typ: x + y, art: 'auswahl', text: `Schau ins Haus der Vierecke. Ergänze: <b>${gr(HN[x].jed)} ist auch ${pick(['…', 'immer …'])}</b>`,
+      darst: hausBox({ [x]: 'wahl' }),
+      optionen: shuffle([{ html: HN[y].ein, ok: true }, ...falsch.map((f) => ({ html: HN[f].ein, ok: false }))]),
+      tipps: [`Suche ${HN[x].ein.replace(/^ein(e)? /, 'das Kästchen ')} im Haus. Gehe die Linien nach <b>oben</b>: Alles, was darüber liegt, ist ein Oberbegriff.`, `Oberbegriffe von ${HN[x].n}: ${listeH(oberVon(x))}.`],
+      aufloesung: hausBox(Object.fromEntries([[x, 'wahl'], ...oberVon(x).map((k) => [k, 'ober'])])),
+      loesung: `${gr(HN[x].jed)} hat ${KERN[y].map((a) => ATOM[a].hat).join(' und ')}. Also ist ${HN[x].jed} auch ${HN[y].ein}. Alle Oberbegriffe von ${HN[x].n}: ${listeH(oberVon(x))}.`
+    };
+  }
+  if (stufe === 'mittel') {
+    if (Math.random() < 0.5) {
+      const b = pick(BEDINGUNG);
+      const richtig = pick(b.ok);
+      return {
+        typ: 'bed' + b.x + b.y, art: 'auswahl', text: `Welche Bedingung muss <b>zusätzlich</b> erfüllt sein, damit ${HN[b.x].ein} ${HN[b.y].ein} ist?`,
+        optionen: shuffle([{ html: richtig, ok: true }, ...shuffle(b.falsch).slice(0, 3).map((f) => ({ html: f, ok: false }))]),
+        tipps: [`Was hat ${HN[b.x].jed} schon? Das muss nicht mehr zusätzlich gelten.`, `${gr(HN[b.y].ein)} braucht: ${KERN[b.y].map((a) => ATOM[a].hat).join(' und ')}.`],
+        loesung: `${richtig} Die anderen Eigenschaften hat ${HN[b.x].jed} schon oder sie reichen nicht.`
+      };
+    }
+    const x = pick(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'symtrapez']);
+    const set = oberVon(x);
+    return {
+      typ: 'ober' + x, art: 'mehrfach', text: `Welche anderen besonderen Vierecke ist ${HN[x].jed} auch? Tippe alle an.`,
+      optionen: shuffle(H_TYPEN.filter((k) => k !== x)).map((k) => ({ html: HN[k].n, ok: set.includes(k) })),
+      tipps: ['Denk an das Haus der Vierecke: Alles, was über dem Viereck liegt und mit Linien verbunden ist, zählt.', esSind(set.length)],
+      aufloesung: hausBox(Object.fromEntries([[x, 'wahl'], ...set.map((k) => [k, 'ober'])])),
+      loesung: `${gr(HN[x].jed)} ist auch: ${listeH(set)}.`
+    };
+  }
+  if (Math.random() < 0.5) {
+    // Unterbegriffe (Buch S. 103 Nr. 10)
+    const y = pick(['rechteck', 'raute', 'parallelogramm', 'symtrapez', 'drachen', 'trapez']);
+    const set = unterVon(y);
+    return {
+      typ: 'unter' + y, art: 'mehrfach', text: `${gr(HN[y].ein)} könnte auch … sein. Tippe alle Vierecke an, die passen.`,
+      optionen: shuffle(H_TYPEN.filter((k) => k !== y)).map((k) => ({ html: HN[k].ein, ok: set.includes(k) })),
+      tipps: ['Gesucht sind die Unterbegriffe: Vierecke, die alle Eigenschaften des genannten Vierecks haben und noch mehr.', esSind(set.length)],
+      aufloesung: hausBox(Object.fromEntries([[y, 'wahl'], ...set.map((k) => [k, 'unter'])])),
+      loesung: `${gr(HN[y].ein)} könnte auch ${oder(set.map((k) => HN[k].ein))} sein.`
+    };
+  }
+  // Zugleich zwei Vierecke (Buch S. 104 Nr. 19)
+  let a, b, set;
+  do { [a, b] = shuffle(['rechteck', 'raute', 'parallelogramm', 'symtrapez', 'drachen', 'trapez']).slice(0, 2); set = H_TYPEN.filter((k) => (k === a || istAuch(k, a)) && (k === b || istAuch(k, b))); } while (set.length < 1 || set.includes(a) || set.includes(b));
+  return {
+    typ: 'zugleich' + a + b, art: 'mehrfach', text: `Welches Viereck ist zugleich ${HN[a].ein} <b>und</b> ${HN[b].ein}? Tippe alle Möglichkeiten an.`,
+    optionen: shuffle(H_TYPEN.filter((k) => k !== a && k !== b)).map((k) => ({ html: HN[k].n, ok: set.includes(k) })),
+    tipps: [`Suche die Vierecke, die unter ${HN[a].n} <b>und</b> unter ${HN[b].n} im Haus liegen.`, esSind(set.length)],
+    aufloesung: hausBox(Object.fromEntries([[a, 'wahl'], [b, 'wahl'], ...set.map((k) => [k, 'unter'])])),
+    loesung: `Zugleich ${HN[a].ein} und ${HN[b].ein}: ${listeH(set)}. ${set.length > 1 ? 'Sie liegen' : 'Es liegt'} im Haus unter beiden.`
+  };
+}
+
+// Station 2: Aussagen prüfen und begründen (Klassenarbeit A Nr. 4, B Nr. 4; Buch S. 94 Nr. 3, 4, B; AH S. 38 Nr. 3, S. 41 Nr. 3)
+function grundSaetze(x, y, wahr) {
+  // richtige Begründung und falsche Begründungen, ähnlich lang
+  const A = HN[x], richtig = [], falsch = [];
+  if (wahr) {
+    const GEN2 = { quadrat: 'eines Quadrats', rechteck: 'eines Rechtecks', raute: 'einer Raute', parallelogramm: 'eines Parallelogramms', symtrapez: 'eines symmetrischen Trapezes', drachen: 'eines Drachens', trapez: 'eines Trapezes' };
+    richtig.push(`${gr(A.jed)} hat ${KERN[y].map((a) => ATOM[a].hat).join(' und ')}.`, `${gr(A.pl)} haben alle Eigenschaften ${GEN2[y]}.`);
+    KERN[y].forEach((a) => falsch.push(`${gr(A.ein)} ${ATOM[a].nicht}.`));
+    const fremd = Object.keys(ATOM).filter((a) => !ATOM[a].bei.includes(x));
+    if (fremd.length) falsch.push(`${gr(A.jed)} hat ${ATOM[pick(fremd)].hat}.`);
+  } else {
+    const a = fehlt(x, y);
+    richtig.push(`${gr(A.ein)} ${ATOM[a].nicht}.`, `Nicht ${A.jed} hat ${ATOM[a].hat}.`);
+    falsch.push(`${gr(A.jed)} hat ${ATOM[a].hat}.`);
+    const eigen = Object.keys(ATOM).filter((b) => ATOM[b].bei.includes(x) && b !== a);
+    if (eigen.length) falsch.push(`${gr(A.ein)} ${ATOM[pick(eigen)].nicht}.`);
+    falsch.push(`${gr(HN[y].pl)} haben nie ${ATOM[a].hat}.`);
+  }
+  return { richtig: pick(richtig), falsch: shuffle(falsch).slice(0, 2) };
+}
+function aussageFall(stufe) {
+  if (stufe !== 'schwer' || Math.random() < 0.45) {
+    const pool = stufe === 'leicht' ? ['quadrat', 'rechteck', 'raute', 'parallelogramm'] : H_TYPEN;
+    let x, y; do { [x, y] = shuffle(pool).slice(0, 2); } while (stufe !== 'leicht' && Math.random() < 0.3 && !istAuch(x, y) && !istAuch(y, x));
+    const w = istAuch(x, y);
+    return { x, y, satz: `${gr(HN[x].jed)} ist ${HN[y].ein}.`, wahr: w, art: 'jedes' };
+  }
+  // „Es gibt …, die keine … sind“ und „Manche … sind …“
+  if (Math.random() < 0.55) {
+    let x, y; do { [x, y] = shuffle(H_TYPEN).slice(0, 2); } while (!istAuch(x, y) && !istAuch(y, x) && Math.random() < 0.6);
+    return { x, y, satz: `Es gibt ${HN[x].pl}, die keine ${HN[y].pl} sind.`, wahr: !istAuch(x, y), art: 'gibt' };
+  }
+  let x, y; do { [x, y] = shuffle(H_TYPEN).slice(0, 2); } while (!istAuch(y, x));
+  return { x, y, satz: `Manche ${HN[x].pl} sind ${HN[y].pl}.`, wahr: true, art: 'manche' };
+}
+function neuAussagen(stufe) {
+  const f = aussageFall(stufe);
+  const typ = f.satz;
+  const loesText = () => {
+    if (f.art === 'jedes') return f.wahr ? `Wahr. ${gr(HN[f.x].jed)} hat ${KERN[f.y].map((a) => ATOM[a].hat).join(' und ')}, also alles, was ${HN[f.y].ein} braucht.` : `Falsch. ${gr(HN[f.x].ein)} ${ATOM[fehlt(f.x, f.y)].nicht}.`;
+    if (f.art === 'gibt') return f.wahr ? `Wahr. ${gr(HN[f.x].ein)} ${ATOM[fehlt(f.x, f.y)].nicht}, darum ist nicht jedes davon ${HN[f.y].ein}.` : `Falsch. ${gr(HN[f.x].jed)} ist ${HN[f.y].ein}, es gibt keine Ausnahme.`;
+    return `Wahr. ${gr(HN[f.y].jed)} ist ${HN[f.x].ein}. Also gibt es ${HN[f.x].pl}, die ${HN[f.y].pl} sind.`;
+  };
+  if (stufe === 'leicht') {
+    return {
+      typ, art: 'auswahl', text: `Ist die Aussage wahr oder falsch? Das Haus der Vierecke hilft dir. <span class="karte-zitat">${f.satz}</span>`,
+      darst: hausBox({ [f.x]: 'wahl' }),
+      optionen: [{ html: 'wahr', ok: f.wahr }, { html: 'falsch', ok: !f.wahr }],
+      tipps: [`Suche ${HN[f.x].n} im Haus. Liegt ${HN[f.y].n} darüber und ist mit Linien verbunden? Dann ist die Aussage wahr.`, `${gr(HN[f.y].ein)} braucht: ${KERN[f.y].map((a) => ATOM[a].hat).join(' und ')}. Hat das ${HN[f.x].jed}?`],
+      aufloesung: hausBox(Object.fromEntries([[f.x, 'wahl'], ...oberVon(f.x).map((k) => [k, 'ober'])])),
+      loesung: loesText()
+    };
+  }
+  // mittel und schwer: erst wahr/falsch, dann die passende Begründung (wie in der Klassenarbeit: „Begründe.“)
+  let gruende;
+  if (f.art === 'jedes') gruende = grundSaetze(f.x, f.y, f.wahr);
+  else if (f.art === 'gibt') gruende = f.wahr ? { richtig: `${gr(HN[f.x].ein)} ${ATOM[fehlt(f.x, f.y)].nicht}.`, falsch: [`${gr(HN[f.x].jed)} ist auch ${HN[f.y].ein}.`, `${gr(HN[f.x].jed)} hat ${ATOM[fehlt(f.x, f.y)].hat}.`] } : { richtig: `${gr(HN[f.x].jed)} hat ${KERN[f.y].map((a) => ATOM[a].hat).join(' und ')}.`, falsch: [`${gr(HN[f.x].ein)} ${ATOM[KERN[f.y][0]].nicht}.`, `${gr(HN[f.y].pl)} haben nie ${ATOM[KERN[f.y][0]].hat}.`] };
+  else gruende = { richtig: `${gr(HN[f.y].jed)} ist ${HN[f.x].ein}.`, falsch: [`${gr(kein(f.y))} ist ${HN[f.x].ein}.`, `${gr(HN[f.x].pl)} und ${HN[f.y].pl} haben keine gemeinsamen Eigenschaften.`] };
+  return {
+    typ, art: 'schritte', text: `Prüfe die Aussage und begründe. <span class="karte-zitat">${f.satz}</span>`,
+    schritte: [
+      { frage: 'Ist die Aussage wahr?', janein: true, ans: f.wahr, tipps: [stufe === 'mittel' ? `Stell dir das Haus der Vierecke vor: Wo liegt ${HN[f.x].n}, wo ${HN[f.y].n}?` : 'Denk an ein Beispiel oder ein Gegenbeispiel.', `${gr(HN[f.y].ein)} braucht: ${KERN[f.y].map((a) => ATOM[a].hat).join(' und ')}.`], fertig: `Die Aussage ist <b>${f.wahr ? 'wahr' : 'falsch'}</b>.` },
+      { frage: 'Welche Begründung passt?', optionen: shuffle([{ html: gruende.richtig, ok: true }, ...gruende.falsch.map((x) => ({ html: x, ok: false }))]), tipps: ['Nur eine Begründung ist selbst richtig und passt zu deiner Antwort.', loesText()], fertig: `Begründung: ${gruende.richtig}` }
+    ],
+    loesung: loesText()
+  };
+}
+
+// Station 3: Gegenbeispiel finden (Klassenarbeit B Nr. 6, Buch S. 103 Nr. 11, S. 104 Nr. 18, Rückspiegel Nr. 5)
+const BEHAUPT = [
+  { t: 'alle vier Seiten gleich lang sind', h: 'Alle vier Seiten sind gleich lang.', set: ['quadrat', 'raute'] },
+  { t: 'die Diagonalen senkrecht zueinander stehen', h: 'Die Diagonalen stehen senkrecht zueinander.', set: ['quadrat', 'raute', 'drachen'] },
+  { t: 'die Diagonalen gleich lang sind', h: 'Die Diagonalen sind gleich lang.', set: ['quadrat', 'rechteck', 'symtrapez'] },
+  { t: 'die Diagonalen sich gegenseitig halbieren', h: 'Die Diagonalen halbieren sich gegenseitig.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { t: 'gegenüberliegende Seiten parallel sind', h: 'Gegenüberliegende Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { t: 'es zwei Paar gleich lange Nachbarseiten hat', h: 'Es gibt zwei Paar gleich lange Nachbarseiten.', set: ['quadrat', 'raute', 'drachen'] },
+  { t: 'es genau eine Symmetrieachse hat', h: 'Es gibt genau eine Symmetrieachse.', set: ['symtrapez', 'drachen'] },
+  { t: 'mindestens zwei Seiten parallel sind', h: 'Mindestens zwei Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute', 'symtrapez'] },
+  { t: 'gegenüberliegende Winkel gleich groß sind', h: 'Gegenüberliegende Winkel sind gleich groß.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { t: 'beide Diagonalen Symmetrieachsen sind', h: 'Beide Diagonalen sind Symmetrieachsen.', set: ['quadrat', 'raute'] },
+  { t: 'es vier rechte Winkel hat', h: 'Es gibt vier rechte Winkel.', set: ['quadrat', 'rechteck'] }
+];
+const gehoertZu = (k, y) => k === y || istAuch(k, y);
+function behauptung(mitWahren) {
+  for (;;) {
+    const b = pick(BEHAUPT), y = pick(['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez']);
+    const gegen = b.set.filter((k) => !gehoertZu(k, y));
+    if (b.set.every((k) => k === y)) continue;
+    if (!gegen.length && !mitWahren) continue;
+    if (!gegen.length && Math.random() < 0.6) continue;
+    const satz = pick([`„Ein Viereck, bei dem ${b.t}, ist immer ${HN[y].ein}.“`, `„Wenn bei einem Viereck ${b.t}, dann ist es ${HN[y].ein}.“`].map((s) => s.replace('bei dem es ', 'das ').replace('bei einem Viereck es ', 'ein Viereck ')));
+    const rel = ('bei dem ' + b.t).replace('bei dem es ', 'das ');
+    return { b, y, gegen, satz, rel };
+  }
+}
+function neuGegenbeispiel(stufe) {
+  if (stufe === 'leicht') {
+    let f; do { f = behauptung(false); } while (f.gegen.length !== 1);
+    const passend = f.gegen[0];
+    const andere = shuffle(SECHS.filter((k) => !f.gegen.includes(k))).slice(0, 2);
+    return {
+      typ: f.satz, art: 'auswahl', text: `Diese Behauptung ist falsch: <span class="karte-zitat">${f.satz}</span> Welches Viereck ist ein Gegenbeispiel?`,
+      optionen: shuffle([{ html: `<span class="mini">${miniSvg(passend, { marken: true })}</span><span>${NAME[passend]}</span>`, ok: true }, ...andere.map((k) => ({ html: `<span class="mini">${miniSvg(k, { marken: true })}</span><span>${NAME[k]}</span>`, ok: false }))]),
+      tipps: ['Ein Gegenbeispiel hat die genannte Eigenschaft, ist aber trotzdem nicht das behauptete Viereck.', `Gesucht ist ein Viereck, ${f.rel}, und das trotzdem ${kein(f.y)} ist.`],
+      aufloesung: `<div class="geo" style="max-width:440px">${vierSvg(STANDARD[passend], { marken: true, diag: true, W: 420, H: 230, pad: 24, ohneNamen: true })}</div>` + legende + steckListe(passend),
+      loesung: `${gr(HN[passend].ein)} ist ein Gegenbeispiel. Bei ${HN[passend].dat} gilt: ${f.b.h} Aber ${HN[passend].ein} ist ${kein(f.y)}. Also stimmt die Behauptung nicht.`
+    };
+  }
+  const f = behauptung(stufe === 'schwer');
+  const ohne = !f.gegen.length;
+  const opt = SECHS.map((k) => ({ html: NAME[k], ok: f.gegen.includes(k) }));
+  if (stufe === 'schwer') opt.push({ html: 'Keins: Die Behauptung stimmt.', ok: ohne });
+  return {
+    typ: f.satz, art: 'mehrfach', text: stufe === 'mittel' ? `Diese Behauptung ist falsch: <span class="karte-zitat">${f.satz}</span> Tippe alle Vierecke an, die ein Gegenbeispiel sind.` : `Prüfe die Behauptung: <span class="karte-zitat">${f.satz}</span> Tippe alle Gegenbeispiele an. Gibt es keins, tippe „Keins“ an.`,
+    optionen: stufe === 'schwer' ? [...shuffle(opt.slice(0, 6)), opt[6]] : shuffle(opt),
+    tipps: [`Welche Vierecke haben diese Eigenschaft: „${f.b.h}“? Streiche dann alle, die ${HN[f.y].ein} sind.`, `Die Eigenschaft haben: ${listeNamen(f.b.set)}.`],
+    aufloesung: ohne ? '' : `<div class="paar">${f.gegen.map((k) => `<div><div class="geo">${miniSvg(k, { marken: true, diag: true, W: 220, H: 140 })}</div><b>${NAME[k]}</b></div>`).join('')}</div>` + legende,
+    loesung: ohne ? `Die Behauptung stimmt: Nur ${und(f.b.set.map((k) => HN[k].pl))} haben diese Eigenschaft, und sie sind alle ${HN[f.y].pl}.` : `Gegenbeispiele: ${listeNamen(f.gegen)}. Bei ihnen gilt: ${f.b.h} Aber ${f.gegen.length > 1 ? `sie sind keine ${HN[f.y].kpl}` : `${HN[f.gegen[0]].ein} ist ${kein(f.y)}`}.`
+  };
+}
+
+// Station 4: Gemeinsamkeiten und Unterschiede (Buch S. 94 Nr. 3, S. 104 Nr. 14, AH S. 42 Nr. 9, Rückspiegel Nr. 2)
+function neuVergleich(stufe) {
+  let a, b; do { [a, b] = shuffle(SECHS).slice(0, 2); } while (istAuch(a, b) && istAuch(b, a));
+  // Eine Eigenschaft gilt für JEDES k nur, wenn auch alle Unterbegriffe von k sie haben (Rechteck „genau zwei Achsen“: nein, Quadrat hat vier).
+  const immer = (e, k) => [k, ...unterVon(k)].filter((x) => SECHS.includes(x)).every((x) => e.hat.includes(x));
+  const klar = (e) => [a, b].every((k) => !e.hat.includes(k) || immer(e, k));
+  let pool = EIG.filter((e) => (stufe === 'leicht' ? e.art === 'sicht' : true) && klar(e));
+  if (stufe === 'schwer' && Math.random() < 0.5) {
+    // Unterschied: Was hat a, aber b nicht?
+    // Ist b ein Unterbegriff von a, dann tauschen: Das Quadrat hat mehr als das Parallelogramm.
+    if (istAuch(b, a)) [a, b] = [b, a];
+    let wahr = pool.filter((e) => e.hat.includes(a) && !e.hat.includes(b));
+    if (!wahr.length && !istAuch(a, b)) { [a, b] = [b, a]; wahr = pool.filter((e) => e.hat.includes(a) && !e.hat.includes(b)); }
+    if (!wahr.length) return neuVergleich(stufe);
+    wahr = shuffle(wahr).slice(0, rnd(1, Math.min(3, wahr.length))).map((e) => ({ ...e, w: pick(e.t) }));
+    const falsch = shuffle(pool.filter((e) => !(e.hat.includes(a) && !e.hat.includes(b)))).slice(0, 6 - wahr.length);
+    return {
+      typ: 'unt' + a + b, art: 'mehrfach', text: `Was unterscheidet ${a === 'drachen' ? 'einen Drachen' : HN[a].ein} von ${HN[b].dat}? Tippe alle Eigenschaften an, die <b>${HN[a].jed}</b> hat, aber <b>nicht ${HN[b].jed}</b>.`,
+      optionen: shuffle([...wahr.map((e) => ({ html: e.w, ok: true })), ...falsch.map((e) => ({ html: pick(e.t), ok: false }))]),
+      tipps: ['Prüfe jede Aussage zweimal: Gilt sie für das erste Viereck? Und gilt sie für das zweite nicht?', wahr.length === 1 ? 'Es ist eine.' : `Es sind ${wahr.length}.`],
+      loesung: `Nur ${HN[a].jed}, aber nicht ${HN[b].jed}: ${wahr.map((e) => e.w).join(' ')}`
+    };
+  }
+  const gemein = pool.filter((e) => e.hat.includes(a) && e.hat.includes(b));
+  const nicht = pool.filter((e) => !(e.hat.includes(a) && e.hat.includes(b)));
+  if (!gemein.length) return neuVergleich(stufe);
+  const n = stufe === 'leicht' ? 4 : 6;
+  const w = shuffle(gemein).slice(0, Math.min(gemein.length, stufe === 'leicht' ? 2 : rnd(1, 3))).map((e) => ({ ...e, w: pick(e.t) }));
+  const fl = shuffle(nicht).slice(0, n - w.length);
+  return {
+    typ: 'gem' + a + b, art: 'mehrfach', text: `Was haben ${HN[a].ein} und ${HN[b].ein} gemeinsam? Tippe alle Eigenschaften an, die <b>beide immer</b> haben.${stufe === 'leicht' ? ` <b>Es ${w.length === 1 ? 'ist genau eine' : `sind genau ${w.length}`}.</b>` : ''}`,
+    darst: stufe === 'leicht' ? `<div class="paar"><div><div class="geo">${miniSvg(a, { marken: true, W: 220, H: 140 })}</div><b>${HN[a].n}</b></div><div><div class="geo">${miniSvg(b, { marken: true, W: 220, H: 140 })}</div><b>${HN[b].n}</b></div></div>` : '',
+    optionen: shuffle([...w.map((e) => ({ html: e.w, ok: true })), ...fl.map((e) => ({ html: pick(e.t), ok: false }))]),
+    tipps: [stufe === 'leicht' ? 'Schau auf die Striche und die rechten Winkel in beiden Bildern.' : 'Stell dir beide Vierecke mit Diagonalen vor. Eine Eigenschaft zählt nur, wenn sie bei beiden gilt.', `Steckbrief ${HN[a].n}: ${STECK[a].join(', ')}. Steckbrief ${HN[b].n}: ${STECK[b].join(', ')}.`],
+    loesung: `Gemeinsam: ${w.map((e) => e.w).join(' ')}`
+  };
+}
+
+const STATIONEN_42 = [
+  { id: 's1', titel: 'Ober- und Unterbegriffe', text: 'Haus der Vierecke: Was ist ein Quadrat noch?', neu: neuHaus },
+  { id: 's2', titel: 'Aussagen prüfen', text: 'Wahr oder falsch? Und warum?', neu: neuAussagen },
+  { id: 's3', titel: 'Gegenbeispiel finden', text: 'Eine falsche Behauptung widerlegen.', neu: neuGegenbeispiel },
+  { id: 's4', titel: 'Gemeinsamkeiten und Unterschiede', text: 'Zwei Vierecke vergleichen.', neu: neuVergleich }
+];
+
+let hausSel = null;
+function zeigeMerk42() {
+  document.title = '4.2 Merkwissen';
+  app.innerHTML = kopfMerk('4.2', 'Merkwissen: Haus der Vierecke') + `
+  <div class="merk">
+    <p>Besondere Vierecke kann man nach ihren Eigenschaften ordnen. Das <b>Haus der Vierecke</b> zeigt, wie sie zusammenhängen.</p>
+    <p><b>Beispiel:</b> Ein Quadrat hat vier rechte Winkel. Also hat es alles, was ein Rechteck braucht: <b>Jedes Quadrat ist ein Rechteck.</b> Rechteck ist der <b>Oberbegriff</b>, Quadrat der <b>Unterbegriff</b>.</p>
+    <p><b>Aber:</b> Nicht jedes Rechteck ist ein Quadrat, denn ein Rechteck muss nicht vier gleich lange Seiten haben. Die Aussage „Alle Rechtecke sind Quadrate“ ist <b>falsch</b>.</p>
+  </div>
+  <div class="karte">
+    <div class="kopfzeile"><h3 class="platz">Tippe ein Viereck im Haus an</h3></div>
+    <div class="legende"><span><b class="c-wahl">gelb</b>: dein Viereck</span><span><b class="c-hilf">blau</b>: Oberbegriffe (das ist es auch)</span><span><b class="c-ges">rot</b>: Unterbegriffe (das könnte es auch sein)</span></div>
+    <div id="hausGeo"></div>
+    <div class="schrittinfo" id="hausInfo"></div>
+  </div>
+  <div class="merk">
+    <h3>So prüfst du eine Aussage</h3>
+    <ul>
+      <li><b>„Jedes X ist ein Y.“</b> Wahr, wenn X alle Eigenschaften von Y hat. Im Haus liegt Y dann über X und ist mit Linien verbunden. Beispiel: Jede Raute ist ein Parallelogramm, denn sie hat zwei Paar parallele Seiten.</li>
+      <li><b>Falsch?</b> Dann nenne eine Eigenschaft, die fehlt: „Eine Raute muss keine rechten Winkel haben.“ Oder zeige ein <b>Gegenbeispiel</b>: „Ein Viereck mit vier gleich langen Seiten ist immer ein Quadrat“ stimmt nicht, denn eine Raute hat auch vier gleich lange Seiten.</li>
+    </ul>
+  </div>
+  <a class="btn primaer" href="#4.2">Zu den Stationen</a>`;
+  const zeichne = () => {
+    let mark = {}, info = 'Tippe auf ein Viereck. Dann siehst du, was es noch ist und was es noch sein könnte.';
+    if (hausSel) {
+      mark[hausSel] = 'wahl';
+      const ob = hausSel === 'viereck' ? [] : [...oberVon(hausSel), 'viereck'], un = hausSel === 'viereck' ? H_TYPEN : unterVon(hausSel);
+      ob.forEach((k) => { mark[k] = 'ober'; }); un.forEach((k) => { mark[k] = 'unter'; });
+      const nm = (k) => (k === 'viereck' ? 'ein Viereck' : HN[k].ein);
+      info = hausSel === 'viereck' ? 'Jedes besondere Viereck ist auch ein Viereck.' : `<b>${gr(HN[hausSel].jed)}</b> ist auch: ${ob.map(nm).join(', ')}.${un.length ? `<br>${gr(HN[hausSel].ein)} <b>könnte auch</b> ${un.map(nm).join(', ')} sein.` : ''}`;
+    }
+    $('hausGeo').innerHTML = hausBox(mark, { id: 'hausSvg' });
+    $('hausInfo').innerHTML = info;
+    $('hausSvg').addEventListener('click', (e) => { const t = e.target.closest('[data-h]'); if (t) { hausSel = t.dataset.h; zeichne(); } });
+  };
+  zeichne();
+}
+
 const KOENNEN = [];
 const FIT = [];
 const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
@@ -1287,7 +1628,7 @@ const EINHEIT = {
   klasse: 'Klasse 8 · Kapitel 4',
   kapitel: [
     { nr: '4.1', titel: 'Vierecksformen', text: 'Besondere Vierecke erkennen, Eigenschaften, Diagonalen, Eckpunkte im Koordinatensystem.', aktiv: true },
-    { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: false },
+    { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: true },
     { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: false, sonder: true },
     { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: false, sonder: true },
     { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: false },
@@ -1295,7 +1636,8 @@ const EINHEIT = {
   ]
 };
 const KAPITEL = {
-  '4.1': { titel: 'Vierecksformen', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Steckbriefe und Labor: Vierecke selbst formen.' }
+  '4.1': { titel: 'Vierecksformen', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Steckbriefe und Labor: Vierecke selbst formen.' },
+  '4.2': { titel: 'Eigenschaften der Vierecke', stationen: STATIONEN_42, merk: zeigeMerk42, merkText: 'Erst lesen, dann üben. Mit dem Haus der Vierecke zum Antippen.' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
