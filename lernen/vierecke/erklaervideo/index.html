@@ -190,15 +190,15 @@ const SCHRITTE = [
   { ton: '11', text: 'Jetzt lesen wir das Haus. Wir starten beim ' + G('Quadrat') + ' und gehen die Linien nach oben.', setzt: { mark: { quadrat: 'wahl' }, d: { fig: 'quadrat', titel: 'Start: Quadrat', titelC: 'c-wahl', zeilen: [['Linien nach oben gehen']] } } },
   { ton: '12', text: 'Alles, was du so erreichst, ist das Quadrat auch: ' + B('Rechteck, Raute, Parallelogramm, symmetrisches Trapez, Drachen, Trapez und Viereck') + '.', setzt: { stufen: true, mark: { quadrat: 'wahl', rechteck: 'ober', raute: 'ober', parallelogramm: 'ober', symtrapez: 'ober', drachen: 'ober', trapez: 'ober', viereck: 'ober' },
     d: { titel: 'Ein Quadrat ist auch:', zeilen: [['Rechteck', 'c-ober'], ['Raute', 'c-ober'], ['Parallelogramm', 'c-ober'], ['symmetrisches Trapez', 'c-ober'], ['Drachen', 'c-ober'], ['Trapez', 'c-ober'], ['Viereck', 'c-ober']], eng: true } } },
-  { ton: '13', text: 'Das sind die ' + B('Oberbegriffe') + ' vom Quadrat. Das ' + G('Quadrat') + ' ist ein <b>Unterbegriff</b> von ihnen.', setzt: { mark: { quadrat: 'wahl', rechteck: 'ober', raute: 'ober', parallelogramm: 'ober', symtrapez: 'ober', drachen: 'ober', trapez: 'ober', viereck: 'ober' },
+  { ton: '13', text: 'Das sind die ' + B('Oberbegriffe') + ' vom Quadrat. Das ' + G('Quadrat') + ' ist also ein <b>Unterbegriff</b> von ihnen.', setzt: { mark: { quadrat: 'wahl', rechteck: 'ober', raute: 'ober', parallelogramm: 'ober', symtrapez: 'ober', drachen: 'ober', trapez: 'ober', viereck: 'ober' },
     d: { pfeil: 'hoch', titel: 'Oberbegriffe', titelC: 'c-ober', zeilen: [['liegen darüber'], [''], ['Quadrat', 'c-wahl'], ['ist der Unterbegriff']] } } },
   { ton: '14', text: 'Darum stimmt der Satz: Jedes ' + G('Quadrat') + ' ist ein ' + B('Rechteck') + '.', setzt: { mark: { quadrat: 'wahl', rechteck: 'ober' }, d: { fig: 'quadrat', titel: '„Jedes Quadrat ist ein Rechteck.“', klein: true, zeilen: [['✓ wahr', 'c-ok']] } } },
   { ton: '15', text: 'Umgekehrt gehst du nach unten. Ein ' + G('Rechteck') + ' kann ein ' + R('Quadrat') + ' sein, es muss aber nicht.', setzt: { mark: { rechteck: 'wahl', quadrat: 'unter' }, d: { pfeil: 'runter', titel: 'Ein Rechteck', titelC: 'c-wahl', zeilen: [['kann ein Quadrat sein,', 'c-unter'], ['muss aber nicht.']] } } },
   { ton: '16', text: 'Darum ist der Satz falsch: Jedes Rechteck ist ein Quadrat. Ein <b>Gegenbeispiel</b> ist ein langes, schmales Rechteck. Seine Seiten sind nicht alle gleich lang.', setzt: { mark: { rechteck: 'wahl', quadrat: 'unter' }, d: { fig: 'lang', titel: '„Jedes Rechteck ist ein Quadrat.“', klein: true, zeilen: [['✗ falsch', 'c-falsch'], ['Gegenbeispiel: Seiten nicht alle gleich lang']] } } },
   { ton: '17', text: 'Raute und Rechteck sind im Haus nicht von oben nach unten verbunden. Nicht jede Raute ist ein Rechteck, denn eine Raute muss keine rechten Winkel haben.', setzt: { mark: { raute: 'wahl', rechteck: 'wahl' }, d: { fig: 'raute', titel: '„Jede Raute ist ein Rechteck.“', klein: true, zeilen: [['✗ falsch', 'c-falsch'], ['keine rechten Winkel nötig']] } } },
-  { ton: '18', text: 'Wenn du ein Viereck benennen sollst, nimm den <b>genauesten Namen</b>. Das ist der, der am weitesten unten im Haus steht.', setzt: { d: { pfeil: 'runter', titel: 'genauester Name:', zeilen: [['am weitesten unten'], ['im Haus']] } } },
+  { ton: '18', text: 'Wenn du ein Viereck benennen willst, nimm den <b>genauesten Namen</b>. Das ist der, der am weitesten unten im Haus steht.', setzt: { d: { pfeil: 'runter', titel: 'genauester Name:', zeilen: [['am weitesten unten'], ['im Haus']] } } },
   { ton: '19', text: 'Ein Quadrat ist zwar auch ein ' + B('Parallelogramm') + '. Der genaueste Name ist aber ' + G('Quadrat') + '.', setzt: { mark: { quadrat: 'wahl', parallelogramm: 'ober' }, d: { fig: 'quadrat', titel: 'Wie heißt dieses Viereck?', klein: true, zeilen: [['Parallelogramm: auch richtig', 'c-ober'], ['Quadrat: genauester Name', 'c-wahl']] } } },
-  { ton: '20', text: 'Jetzt kennst du das Haus der Vierecke. Probier es gleich selbst aus!', setzt: { d: { titel: 'Jetzt du!', zeilen: [['Probier es selbst aus.']] } } }
+  { ton: '20', text: 'Jetzt kennst du das Haus der Vierecke. Probier es gleich selber aus!', setzt: { d: { titel: 'Jetzt du!', zeilen: [['Probier es selbst aus.']] } } }
 ];
 const LEER = { titel: false, da: [], neu: null, mark: {}, stufen: false, d: null };
 function zustandBei(i) {
@@ -355,7 +355,7 @@ function zeichnen(z) {
 // 1. Aufgenommene Stimme: ton/<name>/01.mp3 …,
 //    vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
 // 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
-const TONSTIMMEN = [['computer', 'Computerstimme']];  // Platzhalter, bis die Lehrerstimme aufgenommen ist
+const TONSTIMMEN = [['lehrer', 'Lehrerstimme']];
 const tonQuelle = (name, i) => {
   const n = SCHRITTE[i].ton;
   if (window.TON_DATEN && TON_DATEN[name]) return TON_DATEN[name][n] ? 'data:audio/mpeg;base64,' + TON_DATEN[name][n] : 'fehlt:' + n;

@@ -1,5 +1,5 @@
 Sprecherstimme für das Erklärvideo (ein MP3 pro Satz, 01.mp3 = Satz 1 aus SCHRITTE).
-ton/computer: VORLÄUFIG, Computerstimme (Piper, de_DE-thorsten-high, CC0), nur damit man sich das Video vorstellen kann.
-Wird ersetzt durch ton/lehrer (vom Lehrer selbst eingesprochen, eine Aufnahme, an den Pausen geschnitten).
-Wenn ein Satz geändert wird, muss die passende Datei neu erzeugt bzw. eingesprochen werden.
+ton/lehrer: vom Lehrer selbst eingesprochen (eine Aufnahme, an den Pausen geschnitten, bei Wiederholungen die letzte Fassung).
+Filter: Hochpass 80 Hz, Rauschminderung (afftdn), Stille am Anfang/Ende weg, loudnorm I=-16, mono 44,1 kHz, MP3 64 kbit/s.
+Wenn ein Satz geändert wird, muss die passende Datei neu eingesprochen werden.
 Fällt eine Datei aus, liest die Vorlesestimme des Geräts den Satz vor.
