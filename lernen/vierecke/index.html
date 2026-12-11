@@ -562,6 +562,8 @@ function vierSvg(P, o = {}) {
     L.forEach((l, i) => { const M = mitte(Q[i], Q[(i + 1) % 4]); const d = einheit(vek(Q[i], Q[(i + 1) % 4])); let nn = { x: d.y, y: -d.x }; if ((M.x - Z.x) * nn.x + (M.y - Z.y) * nn.y < 0) nn = { x: -nn.x, y: -nn.y }; h += txt({ x: M.x + nn.x * 32, y: M.y + nn.y * 26 }, o.masse.seiten[i], '', 17); });
     wk.forEach((w, i) => { const w1 = bRicht(Q[i], Q[(i + 1) % 4]), w2 = bRicht(Q[i], Q[(i + 3) % 4]); const r = w > 180 ? 24 : bogenR(w) * 0.8; h += keil(Q[i], w1, w2, r, 'k-geg') + keilText(Q[i], w1, w2, o.masse.winkel[i], '', r + 22); });
   }
+  if (o.winkel) o.winkel.forEach((m, i) => { if (m) h += winkelMarke(Q[i], bRicht(Q[i], Q[(i + 1) % 4]), bRicht(Q[i], Q[(i + 3) % 4]), m); });
+  if (o.zusatz) h += o.zusatz(F, Q);
   if (o.nurDiag || o.nurPunkte || o.punkte) (o.welche || [0, 1, 2, 3]).forEach((i) => { h += punkt(Q[i]); });
   if (!o.ohneNamen) {
     (o.welche || [0, 1, 2, 3]).forEach((i) => {
@@ -1426,6 +1428,352 @@ function zeigeMerk42() {
   zeichne();
 }
 
+
+// ---------- 4.3 Winkelsumme im Viereck ----------
+// Buch S. 98–99, S. 103 Nr. 8, AH S. 40, S. 41 Nr. 5; Klassenarbeit A Nr. 6, B Nr. 5
+const GR = ['α', 'β', 'γ', 'δ'];
+const rotP = (P, deg) => { if (!P) return null; const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD); return P.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c })); };
+const richtungP = (P, Q) => Math.atan2(Q.y - P.y, Q.x - P.x) / RAD;
+// Viereck ABCD (gegen den Uhrzeigersinn) mit den Innenwinkeln w = [α, β, γ, δ]; AB waagerecht.
+function viereckAus(w, l0, l1) {
+  for (let t = 0; t < 400; t++) {
+    const L0 = l0 || 5 + Math.random() * 2, L1 = l1 || 2.8 + Math.random() * 2.6;
+    const r = [0, 180 - w[1], 360 - w[1] - w[2], 540 - w[1] - w[2] - w[3]].map((a) => ({ x: Math.cos(a * RAD), y: Math.sin(a * RAD) }));
+    const rx = -(L0 * r[0].x + L1 * r[1].x), ry = -(L0 * r[0].y + L1 * r[1].y);
+    const det = r[2].x * r[3].y - r[3].x * r[2].y;
+    if (Math.abs(det) < 1e-6) continue;
+    const L2 = (rx * r[3].y - r[3].x * ry) / det, L3 = (r[2].x * ry - rx * r[2].y) / det;
+    if (L2 < 2.2 || L3 < 2.2 || L2 > 10 || L3 > 10) { if (l1) return null; continue; }
+    const P = [{ x: 0, y: 0 }];
+    [L0, L1, L2].forEach((L, i) => P.push({ x: P[i].x + L * r[i].x, y: P[i].y + L * r[i].y }));
+    return P;
+  }
+  return null;
+}
+const viereckSicher = (w) => { for (;;) { const P = viereckAus(w); if (P) return P; } };
+// Winkel eines allgemeinen Vierecks (ganze Zahlen, alle zwischen lo und hi)
+function vierWinkel(stufe, lo = 50, hi = 140) {
+  for (;;) {
+    const st = stufe === 'leicht' ? 5 : 1;
+    const w = [0, 1, 2].map(() => st * rnd(Math.ceil(lo / st), Math.floor(hi / st)));
+    w.push(360 - w[0] - w[1] - w[2]);
+    if (w[3] < lo || w[3] > hi) continue;
+    if (w.filter((x) => x === 90).length > 1) continue;
+    if (new Set(w).size < 3) continue;
+    if (viereckAus(w)) return w;
+  }
+}
+function besonderesViereck(typ, a, b) {
+  // a: Winkel α; b: beim Drachen β (= δ)
+  if (typ === 'parallelogramm') return { w: [a, 180 - a, a, 180 - a], P: viereckAus([a, 180 - a, a, 180 - a], 5.5, 3.4) };
+  if (typ === 'raute') { const w = [a, 180 - a, a, 180 - a]; const P = viereckAus(w, 4.2, 4.2); return { w, P: P && rotP(P, -richtungP(P[0], P[2])) }; }
+  if (typ === 'symtrapez') { const w = [a, a, 180 - a, 180 - a]; return { w, P: viereckAus(w, 6.5, Math.min(3.6, 2.4 / Math.cos(a * RAD))) }; }
+  // Drachen ABCD mit Symmetrieachse AC: β = δ
+  const g = 360 - a - 2 * b, w = [a, b, g, b];
+  const P = viereckAus(w, 5, 5 * Math.sin(a / 2 * RAD) / Math.sin(g / 2 * RAD));
+  return { w, P: P && rotP(P, 90 - richtungP(P[0], P[2])) };
+}
+// Verlängerung der Seite j→i über die Ecke i hinaus (Nebenwinkel)
+const verl = (P, i, j, L = 2) => { const d = abst(P[j], P[i]); return { x: P[i].x + (P[i].x - P[j].x) / d * L, y: P[i].y + (P[i].y - P[j].y) / d * L }; };
+function nebenMarke(F, P, i, j, E, m) {
+  const k = j === (i + 1) % 4 ? (i + 3) % 4 : (i + 1) % 4;
+  const Qi = F.T(P[i]), QE = F.T(E), Qk = F.T(P[k]);
+  let a = bRicht(Qi, QE), b = bRicht(Qi, Qk); if (norm(b - a) > 180) [a, b] = [b, a];
+  return strecke(Qi, QE, 'linie') + winkelMarke(Qi, a, b, Object.assign({ r: 34 }, m));
+}
+const wBild = (P, winkel, o = {}) => `<div class="geo"${o.max ? ` style="max-width:${o.max}px"` : ''}>${vierSvg(P, Object.assign({ winkel, H: Math.round(GW * 0.62) }, o))}</div>`;
+const geg = (x) => ({ t: x + '°' });
+const ges = (i) => ({ t: GR[i], c: 'ges' });
+const wArt = (x) => (x === 90 ? 'ein rechter Winkel' : x < 90 ? 'spitz' : x < 180 ? 'stumpf' : 'überstumpf');
+
+// Station 1: vierter Winkel (Buch S. 98 Nr. 1 und 3, S. 99 A und B, AH S. 40 Nr. 1 und 2)
+function neuVierter(stufe) {
+  if (stufe === 'schwer') {
+    const zeilen = [0, 1, 2].map(() => { const w = vierWinkel('schwer', 25, 165); return { w, fehlt: rnd(0, 3) }; });
+    const tab = `<div class="tabwrap"><table class="kg"><thead><tr><th></th>${GR.map((k) => `<th>${k}</th>`).join('')}</tr></thead><tbody>${zeilen.map((z, i) => `<tr><th>${'abc'[i]})</th>${z.w.map((x, j) => `<td class="${j === z.fehlt ? 'luecke' : ''}">${j === z.fehlt ? '?' : x + '°'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const rech = (z) => `${GR[z.fehlt]} = 360° − ${z.w.filter((_, j) => j !== z.fehlt).map((x) => x + '°').join(' − ')} = ${z.w[z.fehlt]}°`;
+    return {
+      typ: 'tabelle', art: 'felder', text: 'Von einem Viereck sind jeweils drei Winkel bekannt. Berechne den fehlenden Winkel.', darst: tab,
+      felder: zeilen.map((z, i) => ({ label: `${'abc'[i]}) ${GR[z.fehlt]} in Grad`, ans: z.w[z.fehlt] })),
+      tipps: ['α + β + γ + δ = 360°. Ziehe die drei bekannten Winkel von 360° ab.', zeilen.map((z, i) => `${'abc'[i]}) 360° − ${z.w.filter((_, j) => j !== z.fehlt).map((x) => x + '°').join(' − ')}`).join('<br>')],
+      loesung: zeilen.map((z, i) => `${'abc'[i]}) ${rech(z)}`).join('<br>')
+    };
+  }
+  let w, fehlt;
+  do { w = vierWinkel(stufe, stufe === 'leicht' ? 55 : 45, stufe === 'leicht' ? 135 : 150); fehlt = rnd(0, 3); } while (stufe === 'mittel' && w[fehlt] !== 90 && Math.abs(w[fehlt] - 90) < 12);
+  const bek = [0, 1, 2, 3].filter((i) => i !== fehlt), x = w[fehlt];
+  const summe = bek.reduce((s, i) => s + w[i], 0), liste = bek.map((i) => w[i] + '°');
+  const P = viereckSicher(w);
+  const darst = wBild(P, w.map((v, i) => (i === fehlt ? ges(i) : geg(v))));
+  const ziel = `<b class="c-ges">${GR[fehlt]}</b>`;
+  if (stufe === 'leicht') return {
+    typ: 'bild' + fehlt, art: 'schritte', text: `Berechne den fehlenden Winkel ${ziel}.`, darst,
+    schritte: [
+      { frage: `Addiere die bekannten Winkel: ${liste.join(' + ')} =`, ans: summe, tipps: ['Rechne die drei Zahlen zusammen.', `${w[bek[0]]} + ${w[bek[1]]} = ${w[bek[0]] + w[bek[1]]}, dann noch + ${w[bek[2]]}.`], fertig: `${liste.join(' + ')} = <b>${summe}°</b>` },
+      { frage: `${GR[fehlt]} = 360° − ${summe}° =`, ans: x, tipps: ['Alle vier Winkel zusammen sind 360°.', `360 − ${summe} = ?`], fertig: `${GR[fehlt]} = <b>${x}°</b>` }
+    ]
+  };
+  // mittel: erst einschätzen (spitz/stumpf), dann rechnen (Buch S. 98 Nr. 1, S. 99 A)
+  const arten = ['spitz', 'ein rechter Winkel', 'stumpf'];
+  return {
+    typ: 'bild' + fehlt, art: 'schritte', text: `Schau dir den Winkel ${ziel} an und berechne ihn.`, darst,
+    schritte: [
+      { frage: `Ist ${GR[fehlt]} spitz, ein rechter Winkel oder stumpf?`, optionen: arten.map((a) => ({ html: a, ok: a === wArt(x) })), tipps: ['Spitz: kleiner als 90°. Stumpf: größer als 90°. Vergleiche mit der Ecke eines Blatts.', `${GR[fehlt]} ist ${wArt(x)}.`], fertig: `${GR[fehlt]} ist <b>${wArt(x)}</b>.` },
+      { frage: `${GR[fehlt]} =`, ans: x, tipps: ['Die Winkelsumme im Viereck beträgt 360°.', `${GR[fehlt]} = 360° − ${liste.join(' − ')}`], fertig: `${GR[fehlt]} = 360° − ${liste.join(' − ')} = <b>${x}°</b>` }
+    ]
+  };
+}
+
+// Station 2: Winkel in besonderen Vierecken (Buch S. 99 Nr. 4 und 6, AH S. 40 Nr. 3 und 4)
+const BES_REGEL = {
+  parallelogramm: 'Im Parallelogramm sind gegenüberliegende Winkel gleich groß. Zwei benachbarte Winkel ergeben zusammen 180°.',
+  raute: 'In der Raute sind gegenüberliegende Winkel gleich groß. Zwei benachbarte Winkel ergeben zusammen 180°.',
+  symtrapez: 'Im symmetrischen Trapez sind die beiden Winkel an der Grundseite gleich groß (α = β) und die beiden oberen auch (γ = δ). α und δ ergeben zusammen 180°.',
+  drachen: 'Im Drachen sind die beiden Winkel neben der Symmetrieachse gleich groß (β = δ). Die anderen beiden findest du mit der Winkelsumme 360°.'
+};
+function besondersFall(stufe) {
+  const typ = stufe === 'leicht' ? pick(['parallelogramm', 'raute']) : pick(['parallelogramm', 'raute', 'symtrapez', 'drachen']);
+  let a, b = 0, V;
+  do {
+    if (typ === 'symtrapez') a = stufe === 'leicht' ? 5 * rnd(10, 16) : rnd(50, 80);
+    else if (typ === 'drachen') { a = rnd(5, 14) * 5; b = rnd(16, 26) * 5; if (stufe !== 'leicht') { a += rnd(-2, 2); b += rnd(-2, 2); } }
+    else { a = stufe === 'leicht' ? 5 * rnd(8, 15) : rnd(40, 140); if (Math.abs(a - 90) < 8) continue; }
+    V = besonderesViereck(typ, a, b);
+  } while (!V || !V.P || (typ === 'drachen' && (V.w[2] < 30 || V.w[2] > 150 || V.w[2] === V.w[0])));
+  // gegebene Winkel: eine Ecke (Drachen: zwei Ecken, eine davon neben der Achse)
+  let gegeben;
+  if (typ === 'drachen') gegeben = pick([[0, 1], [0, 3], [2, 1], [2, 3]]);
+  else gegeben = [rnd(0, 3)];
+  return { typ, w: V.w, P: V.P, gegeben, ges: [0, 1, 2, 3].filter((i) => !gegeben.includes(i)) };
+}
+function besLoesung(f) {
+  const w = f.w, z = [];
+  if (f.typ === 'drachen') {
+    const neben = f.gegeben.find((i) => i % 2 === 1), achse = f.gegeben.find((i) => i % 2 === 0), andere = neben === 1 ? 3 : 1, rest = achse === 0 ? 2 : 0;
+    z.push(`${GR[andere]} = ${GR[neben]} = ${w[neben]}° (Symmetrie)`);
+    z.push(`${GR[rest]} = 360° − ${w[achse]}° − ${w[neben]}° − ${w[neben]}° = ${w[rest]}° (Winkelsumme)`);
+  } else f.ges.forEach((i) => {
+    const g = f.gegeben[0];
+    if (f.typ === 'symtrapez') {
+      const gleich = { 0: 1, 1: 0, 2: 3, 3: 2 }[g];
+      z.push(i === gleich ? `${GR[i]} = ${GR[g]} = ${w[i]}° (gleich große Winkel)` : `${GR[i]} = 180° − ${w[g]}° = ${w[i]}°`);
+    } else z.push((i + 2) % 4 === g ? `${GR[i]} = ${GR[g]} = ${w[i]}° (gegenüberliegend)` : `${GR[i]} = 180° − ${w[g]}° = ${w[i]}° (benachbart)`);
+  });
+  return z.join('<br>');
+}
+function neuBesonders(stufe) {
+  const f = besondersFall(stufe);
+  const geg2 = f.gegeben.map((i) => `${GR[i]} = ${f.w[i]}°`).join(' und ');
+  const felder = f.ges.map((i) => ({ label: GR[i] + ' in Grad', ans: f.w[i] }));
+  const aufl = wBild(f.P, f.w.map((v, i) => (f.gegeben.includes(i) ? geg(v) : { t: v + '°', c: 'ges' })), { marken: true });
+  if (stufe === 'schwer') {
+    // ohne Zeichnung (Buch S. 103 Nr. 8): Lage der Winkel selbst überlegen
+    return {
+      typ: f.typ + f.gegeben.join(''), art: 'felder', text: `In ${mitArtikel(f.typ).replace(/^ein /, 'einem ').replace(/^eine /, 'einer ').replace('einem symmetrisches', 'einem symmetrischen')} ABCD ist ${geg2}. Berechne die anderen Winkel. Mach dir eine Skizze im Heft.`,
+      felder,
+      tipps: [f.typ === 'drachen' ? 'Beim Drachen ABCD liegt die Symmetrieachse durch A und C. Welche Winkel sind dann gleich groß?' : 'Skizziere das Viereck und beschrifte A, B, C, D gegen den Uhrzeigersinn. Welche Winkel liegen sich gegenüber, welche nebeneinander?', BES_REGEL[f.typ]],
+      aufloesung: aufl,
+      loesung: besLoesung(f)
+    };
+  }
+  const bild = wBild(f.P, f.w.map((v, i) => (f.gegeben.includes(i) ? geg(v) : ges(i))), { marken: stufe === 'leicht' });
+  return {
+    typ: f.typ + f.gegeben.join(''), art: 'felder',
+    text: `Das Viereck ist ${mitArtikel(f.typ)}. Berechne die rot markierten Winkel.${stufe === 'leicht' ? `<span class="karte-zitat">${BES_REGEL[f.typ]}</span>` : ''}`,
+    darst: bild, felder,
+    tipps: stufe === 'leicht' ? ['Suche zuerst den Winkel, der dem bekannten Winkel gegenüberliegt. Er ist genauso groß.', besLoesung(f).split('<br>').find((z) => z.includes('gegenüber')) || BES_REGEL[f.typ]] : ['Welche Winkel sind in diesem Viereck gleich groß? Denk an den Steckbrief.', BES_REGEL[f.typ]],
+    aufloesung: aufl,
+    loesung: besLoesung(f)
+  };
+}
+
+// Station 3: Nebenwinkel und Winkel an Parallelen (Buch S. 99 Nr. 5 und 7, AH S. 40 Nr. 3, Klassenarbeit A Nr. 6, B Nr. 5)
+function neuNeben(stufe) {
+  if (stufe === 'leicht') {
+    // Parallelogramm, Seite DC über C hinaus verlängert (Klassenarbeit A Nr. 6)
+    let a, V; do { a = 5 * rnd(9, 15); V = besonderesViereck('parallelogramm', a); } while (!V.P);
+    const P = V.P, E = verl(P, 2, 3, 2.2), au = 180 - a;
+    const darst = wBild(P, [ges(0), ges(1), ges(2), ges(3)], { extra: [E], zusatz: (F) => nebenMarke(F, P, 2, 3, E, { t: au + '°' }) });
+    return {
+      typ: 'par' + a, art: 'schritte', text: 'ABCD ist ein Parallelogramm. Die Seite DC ist über C hinaus verlängert. Berechne die Winkel.', darst,
+      schritte: [
+        { frage: `γ = 180° − ${au}° =`, ans: a, tipps: ['γ und der Winkel außen liegen nebeneinander auf einer Geraden. Nebenwinkel ergänzen sich zu 180°.', `180 − ${au} = ?`], fertig: `γ = 180° − ${au}° = <b>${a}°</b> (Nebenwinkel)` },
+        { frage: 'α =', ans: a, tipps: ['α liegt γ gegenüber.', 'Im Parallelogramm sind gegenüberliegende Winkel gleich groß.'], fertig: `α = γ = <b>${a}°</b> (gegenüberliegend)` },
+        { frage: 'β =', ans: au, tipps: ['β liegt neben α. Benachbarte Winkel im Parallelogramm ergeben zusammen 180°.', `β = 180° − ${a}°`], fertig: `β = 180° − ${a}° = <b>${au}°</b>` },
+        { frage: 'δ =', ans: au, tipps: ['δ liegt β gegenüber.', 'Gegenüberliegende Winkel sind gleich groß.'], fertig: `δ = β = <b>${au}°</b>` }
+      ]
+    };
+  }
+  if (stufe === 'mittel') {
+    // allgemeines Viereck: eine Seite verlängert, zwei Innenwinkel gegeben (Buch S. 99 Nr. 5)
+    const w = vierWinkel('mittel', 55, 135), i = rnd(0, 3), j = (i + 3) % 4, P = viereckSicher(w);
+    const E = verl(P, i, j, 2.2), au = 180 - w[i];
+    const rest = [0, 1, 2, 3].filter((k) => k !== i), letzt = pick(rest), bek = rest.filter((k) => k !== letzt);
+    const marks = w.map((v, k) => (k === i || k === letzt ? ges(k) : geg(v)));
+    return {
+      typ: 'neben' + i + letzt, art: 'felder', text: `Die Seite ${ECK[j]}${ECK[i]} ist über ${ECK[i]} hinaus verlängert. Berechne die rot markierten Winkel.`,
+      darst: wBild(P, marks, { extra: [E], zusatz: (F) => nebenMarke(F, P, i, j, E, { t: au + '°' }) }),
+      felder: [{ label: GR[i] + ' in Grad', ans: w[i] }, { label: GR[letzt] + ' in Grad', ans: w[letzt] }],
+      tipps: [`Zuerst ${GR[i]}: Der Winkel außen und ${GR[i]} sind Nebenwinkel, sie ergänzen sich zu 180°. Dann ${GR[letzt]} mit der Winkelsumme 360°.`, `${GR[i]} = 180° − ${au}°, ${GR[letzt]} = 360° − ${GR[i]} − ${w[bek[0]]}° − ${w[bek[1]]}°`],
+      loesung: `${GR[i]} = 180° − ${au}° = ${w[i]}° (Nebenwinkel)<br>${GR[letzt]} = 360° − ${w[i]}° − ${w[bek[0]]}° − ${w[bek[1]]}° = ${w[letzt]}° (Winkelsumme)`
+    };
+  }
+  // schwer: allgemeines Trapez mit AB ∥ CD (Klassenarbeit B Nr. 5, Buch S. 99 Nr. 7)
+  let al, be, P;
+  do { al = rnd(95, 125); be = rnd(35, 70); P = viereckAus([al, be, 180 - be, 180 - al], 7, 3 + Math.random()); } while (!P);
+  const w = [al, be, 180 - be, 180 - al];
+  const EA = verl(P, 0, 1, 2), EC = verl(P, 2, 3, 2.2), aA = 180 - al, aC = be;
+  const darst = wBild(P, [ges(0), ges(1), ges(2), ges(3)], { extra: [EA, EC], zusatz: (F) => nebenMarke(F, P, 0, 1, EA, { t: aA + '°' }) + nebenMarke(F, P, 2, 3, EC, { t: aC + '°' }) + `<text x="14" y="22" font-size="19" style="text-anchor:start">AB ∥ CD</text>` });
+  const REL = ['Wechselwinkel', 'Stufenwinkel', 'Nebenwinkel', 'Scheitelwinkel'];
+  return {
+    typ: 'trapez' + al + be, art: 'schritte', text: 'ABCD ist ein allgemeines Trapez mit AB ∥ CD. Die Seiten AB und DC sind verlängert. Berechne die fehlenden Winkel.', darst,
+    schritte: [
+      { frage: 'α =', ans: al, tipps: ['Schau auf die Ecke A: Der Winkel außen und α liegen auf einer Geraden.', `α = 180° − ${aA}°`], fertig: `α = 180° − ${aA}° = <b>${al}°</b> (Nebenwinkel)` },
+      { frage: 'γ =', ans: 180 - be, tipps: ['Schau auf die Ecke C: Der Winkel außen und γ liegen auf einer Geraden.', `γ = 180° − ${aC}°`], fertig: `γ = 180° − ${aC}° = <b>${180 - be}°</b> (Nebenwinkel)` },
+      { frage: 'β =', ans: be, tipps: ['Die Verlängerung von DC ist parallel zu AB. BC schneidet beide Parallelen.', `Der Winkel außen bei C und β sind gleich groß: β = ${aC}°.`], fertig: `β = <b>${be}°</b>` },
+      { frage: `Warum ist β genauso groß wie der ${aC}°-Winkel bei C?`, optionen: shuffle(REL).map((r) => ({ html: `Sie sind ${r}.`, ok: r === 'Wechselwinkel' })), tipps: ['Die beiden Winkel liegen an den Parallelen AB und CD, auf verschiedenen Seiten von BC und „über Kreuz“ (Z-Form).', 'Winkel in Z-Form an Parallelen heißen Wechselwinkel.'], fertig: 'β und der Winkel bei C sind <b>Wechselwinkel</b> an Parallelen.' },
+      { frage: 'δ =', ans: 180 - al, tipps: ['Jetzt kennst du drei Winkel. Nutze die Winkelsumme 360°.', `δ = 360° − ${al}° − ${be}° − ${180 - be}°`], fertig: `δ = 360° − ${al}° − ${be}° − ${180 - be}° = <b>${180 - al}°</b> (Winkelsumme)` }
+    ]
+  };
+}
+
+// Station 4: Winkel-Rätsel (Buch S. 99 Nr. 6, AH S. 40 Nr. 4)
+function neuRaetsel(stufe) {
+  if (stufe === 'leicht') {
+    // „um … größer als β“, mit Rechenweg (Buch S. 99 Nr. 6a)
+    let x, d; do { x = 5 * rnd(6, 16); d = shuffle([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110]).slice(0, 3); } while (360 - d[0] - d[1] - d[2] !== 4 * x || x + Math.max(...d) >= 180);
+    const w = [x + d[0], x, x + d[1], x + d[2]], rest = 360 - d[0] - d[1] - d[2];
+    return {
+      typ: 'um' + d.join('-'), art: 'schritte',
+      text: `Löse das Rätsel. <span class="karte-zitat">α ist um ${d[0]}° größer als β, γ ist um ${d[1]}° größer als β und δ ist um ${d[2]}° größer als β.</span>`,
+      schritte: [
+        { frage: `Ziehe die Zusätze von 360° ab: 360° − ${d[0]}° − ${d[1]}° − ${d[2]}° =`, ans: rest, tipps: ['Wenn man die Zusätze weglässt, sind alle vier Winkel so groß wie β.', `360 − ${d[0]} − ${d[1]} − ${d[2]} = ?`], fertig: `Übrig bleiben <b>${rest}°</b>, das sind 4-mal β.` },
+        { frage: `β = ${rest}° : 4 =`, ans: x, tipps: ['Teile durch 4.', `${rest} : 4 = ?`], fertig: `β = <b>${x}°</b>` },
+        { frage: 'δ =', ans: w[3], tipps: [`δ ist um ${d[2]}° größer als β.`, `δ = ${x}° + ${d[2]}°`], fertig: `δ = ${x}° + ${d[2]}° = <b>${w[3]}°</b>` }
+      ]
+    };
+  }
+  if (stufe === 'mittel') {
+    // Vielfache von β (AH S. 40 Nr. 4)
+    let k, x; do { k = [rnd(2, 6), 1, rnd(2, 6), rnd(2, 6)]; const T = k.reduce((s, v) => s + v, 0); x = 360 / T; } while (!Number.isInteger(x) || k.some((v) => v * x >= 180) || new Set(k).size < 3);
+    const T = k.reduce((s, v) => s + v, 0), w = k.map((v) => v * x);
+    const satz = (i) => (k[i] === 2 ? `doppelt so groß wie β` : `${k[i]}-mal so groß wie β`);
+    return {
+      typ: 'mal' + k.join(''), art: 'felder',
+      text: `Löse das Rätsel und berechne alle Winkel. <span class="karte-zitat">α ist ${satz(0)}, γ ist ${satz(2)} und δ ist ${satz(3)}.</span>`,
+      felder: GR.map((g, i) => ({ label: g + ' in Grad', ans: w[i] })),
+      tipps: ['Zähle, wie oft β insgesamt in den vier Winkeln steckt. Zusammen sind es 360°.', `${k[0]} + 1 + ${k[2]} + ${k[3]} = ${T}, also β = 360° : ${T}.`],
+      loesung: `β steckt ${T}-mal in 360°: β = 360° : ${T} = ${x}°<br>${[0, 2, 3].map((i) => `${GR[i]} = ${k[i]} · ${x}° = ${w[i]}°`).join('<br>')}`.replace(/ · /g, ' ⋅ ')
+    };
+  }
+  // schwer: gemischt (um … größer, … -mal so groß)
+  for (;;) {
+    const x = rnd(25, 60), m = rnd(2, 3), d = 5 * rnd(2, 12);
+    const w = [m * x, x, x + d, 0]; w[3] = 360 - w[0] - w[1] - w[2];
+    if (w[3] < 20 || w[3] >= 180 || w.some((v) => v >= 180) || new Set(w).size < 4) continue;
+    const e = w[3] - w[2]; if (e === 0) continue;
+    const S = `α ist ${m === 2 ? 'doppelt' : 'dreimal'} so groß wie β, γ ist um ${d}° größer als β und δ ist um ${Math.abs(e)}° ${e > 0 ? 'größer' : 'kleiner'} als γ.`;
+    return {
+      typ: 'mix' + x + d, art: 'felder', text: `Löse das Rätsel und berechne alle Winkel. <span class="karte-zitat">${S}</span>`,
+      felder: GR.map((g, i) => ({ label: g + ' in Grad', ans: w[i] })),
+      tipps: [`Schreibe alle Winkel mit β: α = ${m} · β, γ = β + ${d}°, δ = β + ${d}° ${e > 0 ? '+' : '−'} ${Math.abs(e)}°.`.replace(/ · /g, ' ⋅ '), `Zusammen: ${m + 3} · β + ${d + d + e}° = 360°. Also ${m + 3} · β = ${360 - d - d - e}°.`.replace(/ · /g, ' ⋅ ')],
+      loesung: `${m + 3} ⋅ β + ${2 * d + e}° = 360° → ${m + 3} ⋅ β = ${360 - 2 * d - e}° → β = ${x}°<br>α = ${m} ⋅ ${x}° = ${w[0]}°<br>γ = ${x}° + ${d}° = ${w[2]}°<br>δ = ${w[2]}° ${e > 0 ? '+' : '−'} ${Math.abs(e)}° = ${w[3]}°`
+    };
+  }
+}
+
+const STATIONEN_43 = [
+  { id: 's1', titel: 'Vierter Winkel', text: 'Drei Winkel sind bekannt. Wie groß ist der vierte?', neu: neuVierter },
+  { id: 's2', titel: 'Besondere Vierecke', text: 'Parallelogramm, Raute, Trapez, Drachen: Welche Winkel sind gleich?', neu: neuBesonders },
+  { id: 's3', titel: 'Nebenwinkel und Parallelen', text: 'Winkel außen am Viereck nutzen.', neu: neuNeben },
+  { id: 's4', titel: 'Winkel-Rätsel', text: 'Aus Beziehungen alle vier Winkel finden.', neu: neuRaetsel }
+];
+
+// Labor: Ecken ziehen, Winkelsumme bleibt 360°
+let labW = null, labWDiag = false;
+function laborWinkel() {
+  const start = () => [{ x: 2, y: 2 }, { x: 11, y: 1 }, { x: 12, y: 7 }, { x: 4, y: 8 }];
+  if (!labW) labW = start();
+  const F = { W: LABV.W, H: LABV.H, s: LABV.k, T: (p) => ({ x: p.x * LABV.k, y: LABV.H - p.y * LABV.k }) };
+  let zieht = -1;
+  const svgP = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  function zeichne() {
+    const P = labW, kreuz = ueberkreuzt(P);
+    const PD = gegenUhr(P.slice()), namen = flaecheS(P) < 0 ? ['A', 'D', 'C', 'B'] : ECK;
+    if (kreuz) {
+      $('labSvg').innerHTML = vierSvg(PD, { fix: F, gitter: true, ohneNamen: true }).replace(/^<svg[^>]*>|<\/svg>$/g, '') + P.map((p, i) => { const q = F.T(p); return `<circle class="griff" cx="${q.x}" cy="${q.y}" r="10"/><circle class="griff-hit" data-i="${i}" cx="${q.x}" cy="${q.y}" r="28"/>`; }).join('');
+      $('labInfo').innerHTML = '<div><b>Die Seiten überkreuzen sich.</b> So entsteht kein Viereck. Ziehe eine Ecke zurück.</div>'; return;
+    }
+    const W = winkel4(PD), R = W.map((x) => Math.round(x));
+    const diff = 360 - R.reduce((s, v) => s + v, 0);
+    if (diff) { const i = W.map((x, k) => [Math.abs(x - R[k] - Math.sign(diff)), k]).sort((p, q) => p[0] - q[0])[0][1]; R[i] += diff; }
+    const gn = namen.map((n) => GR[ECK.indexOf(n)]);
+    let inner = vierSvg(PD, { fix: F, gitter: true, namen, winkel: R.map((r, i) => ({ t: r + '°', c: ['hilf', 'ges', 'wahl', 'geg'][ECK.indexOf(namen[i])] })) }).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+    if (labWDiag) { const Q = PD.map(F.T); inner += strecke(Q[0], Q[2], 'diag'); }
+    P.forEach((p, i) => { const q = F.T(p); inner += `<circle class="griff" cx="${q.x}" cy="${q.y}" r="10"/><circle class="griff-hit" data-i="${i}" cx="${q.x}" cy="${q.y}" r="28"/>`; });
+    $('labSvg').innerHTML = inner;
+    const ord = [0, 1, 2, 3].map((k) => namen.indexOf(ECK[k]));
+    $('labInfo').innerHTML = `<div style="font-size:22px">${ord.map((i) => gn[i]).join(' + ')} = ${ord.map((i) => R[i] + '°').join(' + ')} = <b>360°</b></div>${labWDiag ? '<div>Die Diagonale AC zerlegt das Viereck in zwei Dreiecke. Jedes hat 180°, zusammen 360°.</div>' : ''}${W.some((x) => x > 180) ? '<div>Eine Ecke zeigt nach innen: Ihr Winkel ist größer als 180°. Die Summe bleibt trotzdem 360°.</div>' : ''}`;
+  }
+  $('labor').innerHTML = `<svg id="labSvg" viewBox="0 0 ${LABV.W} ${LABV.H}" role="img" aria-label="Viereck mit ziehbaren Ecken und Winkeln"></svg>`;
+  const svg = $('labSvg');
+  svg.addEventListener('pointerdown', (e) => { const t = e.target.closest('[data-i]'); if (!t) return; zieht = +t.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', (e) => {
+    if (zieht < 0) return; const q = svgP(svg, e);
+    const x = Math.min(14, Math.max(1, Math.round(q.x / LABV.k))), y = Math.min(9, Math.max(1, Math.round((LABV.H - q.y) / LABV.k)));
+    const alt = labW[zieht]; if (alt.x === x && alt.y === y) return;
+    labW[zieht] = { x, y };
+    const ok = labW.every((p, i) => labW.every((r, j) => i === j || p.x !== r.x || p.y !== r.y)) && [0, 1, 2, 3].every((i) => Math.abs(flaecheS([labW[i], labW[(i + 1) % 4], labW[(i + 2) % 4]])) > 0.4);
+    if (!ok) { labW[zieht] = alt; return; }
+    zeichne();
+  });
+  const los = () => { zieht = -1; };
+  svg.addEventListener('pointerup', los); svg.addEventListener('pointercancel', los);
+  $('labDiag').onclick = () => { labWDiag = !labWDiag; $('labDiag').setAttribute('aria-pressed', labWDiag); $('labDiag').classList.toggle('primaer', labWDiag); zeichne(); };
+  $('labDiag').classList.toggle('primaer', labWDiag); $('labDiag').setAttribute('aria-pressed', labWDiag);
+  $('labNeu').onclick = () => { labW = start(); zeichne(); };
+  zeichne();
+}
+
+function zeigeMerk43() {
+  document.title = '4.3 Merkwissen';
+  const Pz = viereckAus([70, 65, 140, 85], 6, 3.6);
+  const zerl = `<div class="geo" style="max-width:520px">${vierSvg(Pz, { H: Math.round(GW * 0.55), zusatz: (F, Q) => `<polygon class="k-hilf" points="${[Q[0], Q[1], Q[2]].map((q) => `${n1(q.x)},${n1(q.y)}`).join(' ')}"/><polygon class="k-wahl" points="${[Q[0], Q[2], Q[3]].map((q) => `${n1(q.x)},${n1(q.y)}`).join(' ')}"/>` + strecke(Q[0], Q[2], 'diag') })}</div>`;
+  const Pb = viereckAus([65, 70, 140, 85], 6, 3.4);
+  const bsp = `<div class="geo" style="max-width:520px">${vierSvg(Pb, { H: Math.round(GW * 0.55), winkel: [geg(65), geg(70), geg(140), { t: 'δ', c: 'ges' }] })}</div>`;
+  app.innerHTML = kopfMerk('4.3', 'Merkwissen: Winkelsumme im Viereck') + `
+  <div class="merk">
+    <h3>Winkelsummensatz für das Viereck</h3>
+    <p>In jedem Viereck sind die vier Innenwinkel zusammen <b>360°</b> groß: <b>α + β + γ + δ = 360°</b>.</p>
+    <p><b>Beispiel Rechteck:</b> Es hat vier rechte Winkel, also 4 ⋅ 90° = 360°.</p>
+    <p><b>Warum gilt das für jedes Viereck?</b> Die Diagonale AC zerlegt das Viereck in zwei Dreiecke (<b class="c-hilf">blau</b> und <b class="c-wahl">gelb</b>). Jedes Dreieck hat die Winkelsumme 180°. Zusammen sind das 2 ⋅ 180° = 360°.</p>
+    ${zerl}
+  </div>
+  <div class="merk">
+    <h3>Beispiel: fehlenden Winkel berechnen</h3>
+    <p>Im Viereck ABCD sind α = 65°, β = 70° und γ = 140° gegeben. Gesucht ist <b class="c-ges">δ</b>.</p>
+    ${bsp}
+    <div class="rechnung">α + β + γ + δ = 360°<br>65° + 70° + 140° + δ = 360°<br>275° + δ = 360° &nbsp;&nbsp;| − 275°<br><b>δ = 85°</b></div>
+  </div>
+  <div class="merk">
+    <h3>Besondere Vierecke: Diese Winkel sind gleich</h3>
+    <ul>
+      <li><b>Parallelogramm und Raute:</b> Gegenüberliegende Winkel sind gleich groß (α = γ, β = δ). Benachbarte Winkel ergeben zusammen 180°.</li>
+      <li><b>Symmetrisches Trapez:</b> α = β und γ = δ. Außerdem α + δ = 180°.</li>
+      <li><b>Drachen</b> (Achse durch A und C): β = δ.</li>
+      <li><b>Nebenwinkel:</b> Wird eine Seite verlängert, ergänzen sich der Winkel außen und der Innenwinkel zu 180°.</li>
+    </ul>
+  </div>
+  <div class="karte labor">
+    <div class="kopfzeile"><h3 class="platz">Labor: Ziehe an den gelben Ecken</h3><button class="btn klein" type="button" id="labDiag" aria-pressed="false">Diagonale</button><button class="btn klein" type="button" id="labNeu">Neu</button></div>
+    <p class="muted klein">Die Winkel ändern sich. Was passiert mit der Summe?</p>
+    <div class="geo" id="labor"></div>
+    <div class="laborinfo" id="labInfo"></div>
+  </div>
+  <a class="btn primaer" href="#4.3">Zu den Stationen</a>`;
+  laborWinkel();
+}
+
 const KOENNEN = [];
 const FIT = [];
 const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
@@ -1631,13 +1979,14 @@ const EINHEIT = {
     { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: true },
     { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: false, sonder: true },
     { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: false, sonder: true },
-    { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: false },
+    { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: true },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: false }
   ]
 };
 const KAPITEL = {
   '4.1': { titel: 'Vierecksformen', stationen: STATIONEN_41, merk: zeigeMerk41, merkText: 'Erst lesen, dann üben. Steckbriefe und Labor: Vierecke selbst formen.' },
-  '4.2': { titel: 'Eigenschaften der Vierecke', stationen: STATIONEN_42, merk: zeigeMerk42, merkText: 'Erst lesen, dann üben. Mit dem Haus der Vierecke zum Antippen.' }
+  '4.2': { titel: 'Eigenschaften der Vierecke', stationen: STATIONEN_42, merk: zeigeMerk42, merkText: 'Erst lesen, dann üben. Mit dem Haus der Vierecke zum Antippen.' },
+  '4.3': { titel: 'Winkelsumme im Viereck', stationen: STATIONEN_43, merk: zeigeMerk43, merkText: 'Erst lesen, dann üben. Labor: Ecken ziehen, die Summe bleibt 360°.' }
 };
 
 // ---------- Fortschritt (nur auf diesem Gerät) ----------
