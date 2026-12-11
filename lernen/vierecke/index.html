@@ -280,6 +280,12 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .steckbrief ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 17px; }
 .steckbrief .geo svg { max-height: 190px; }
 .wahlen.liste { flex-direction: column; }
+.beispiel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: center; }
+.beispiel ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.beispiel .geo svg { max-height: 300px; }
+@media (max-width: 700px) { .beispiel { grid-template-columns: 1fr; } }
+.geo .pfeil { fill: none; stroke: var(--ok); stroke-width: 3; }
+.geo .pfeilspitze { fill: var(--ok); }
 .wahlen.liste .btn { justify-content: flex-start; text-align: left; }
 </style>
 </head>
@@ -916,8 +922,25 @@ function zeigeMerk41() {
   document.title = '4.1 Merkwissen';
   app.innerHTML = kopfMerk('4.1', 'Merkwissen: Vierecksformen') + `
   <div class="merk">
-    <p>Ein <b>Viereck</b> hat vier Eckpunkte, vier Seiten und vier Winkel. Die Eckpunkte werden <b>gegen den Uhrzeigersinn</b> mit A, B, C, D benannt. Die beiden <b>Diagonalen</b> AC und BD verbinden gegenüberliegende Eckpunkte.</p>
-    <p>Vierecke mit weiteren Eigenschaften heißen <b>besondere Vierecke</b>. Gleich lange Seiten haben gleich viele Striche, rechte Winkel ein kleines Eck.</p>
+    <h3>Beispiel: das Viereck ABCD</h3>
+    <div class="beispiel">
+      <div class="geo">${beispielSvg()}</div>
+      <ul>
+        <li><b>4 Eckpunkte:</b> A, B, C, D. Man fängt unten links bei A an und geht <b>gegen den Uhrzeigersinn</b> weiter (Pfeil).</li>
+        <li><b>4 Seiten:</b> a von A nach B, b von B nach C, c von C nach D, d von D nach A.</li>
+        <li><b>4 Winkel:</b> α bei A, β bei B, γ bei C, δ bei D.</li>
+        <li><b class="c-hilf">2 Diagonalen</b> (gestrichelt): e von A nach C und f von B nach D. Sie verbinden Ecken, die sich gegenüberliegen.</li>
+      </ul>
+    </div>
+    <h3>So erkennst du besondere Vierecke</h3>
+    <div class="beispiel">
+      <div class="geo">${vierSvg(STANDARD.rechteck, { W: 360, H: 220, pad: 40, marken: true })}</div>
+      <ul>
+        <li>Hat ein Viereck <b>besondere Eigenschaften</b>, zum Beispiel gleich lange Seiten oder rechte Winkel, ist es ein <b>besonderes Viereck</b>. Dieses hier ist ein Rechteck.</li>
+        <li><b class="c-ges">Striche</b> auf den Seiten: Seiten mit <b>gleich vielen Strichen</b> sind gleich lang. Hier: AB und CD (ein Strich), BC und DA (zwei Striche).</li>
+        <li>Das <b>kleine Eck</b> in einer Ecke heißt: Hier ist ein <b>rechter Winkel</b> (90°).</li>
+      </ul>
+    </div>
   </div>
   <div class="steck">${['rechteck', 'parallelogramm', 'drachen', 'quadrat', 'raute', 'symtrapez'].map((k) => `<div class="steckbrief"><h3>${NAME[k][0].toUpperCase() + NAME[k].slice(1)}</h3><div class="geo">${vierSvg(STANDARD[k], { W: 300, H: 180, pad: 34, marken: true, diag: true })}</div><ul>${STECK[k].map((x) => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
   <div class="merk">
@@ -933,6 +956,31 @@ function zeigeMerk41() {
   <a class="btn primaer" href="#4.1">Zu den Stationen</a>`;
   laborVier();
 }
+// Beispiel-Viereck für das Merkwissen: Ecken, Seiten, Winkel, Diagonalen, Pfeil gegen den Uhrzeigersinn
+function beispielSvg() {
+  const P = [{ x: 0, y: 0 }, { x: 5.2, y: 0.5 }, { x: 4.2, y: 3.4 }, { x: 0.8, y: 2.8 }];
+  const W = 420, H = 300, F = rahmen(P, W, H, 60), Q = P.map(F.T), wk = winkel4(P);
+  let h = `<polygon class="flaeche" points="${Q.map((q) => `${n1(q.x)},${n1(q.y)}`).join(' ')}"/>` + strecke(Q[0], Q[2], 'diag') + strecke(Q[1], Q[3], 'diag');
+  const gr = ['α', 'β', 'γ', 'δ'], sl = ['a', 'b', 'c', 'd'];
+  const Z = mitte(mitte(Q[0], Q[2]), mitte(Q[1], Q[3]));
+  Q.forEach((q, i) => {
+    const w1 = bRicht(q, Q[(i + 1) % 4]), w2 = bRicht(q, Q[(i + 3) % 4]);
+    h += keil(q, w1, w2, 30, 'k-geg') + keilText(q, w1, w2, gr[i], '', 48);
+    const M = mitte(q, Q[(i + 1) % 4]), d = einheit(vek(Z, M));
+    h += txt({ x: M.x + d.x * 22, y: M.y + d.y * 22 }, sl[i], 'halo', 22);
+    const u = einheit(vek(Z, q)); h += txt({ x: q.x + u.x * 24, y: q.y + u.y * 24 }, ECK[i], 'halo', 22);
+  });
+  const E = mitte(Q[0], Q[2]), Fm = mitte(Q[1], Q[3]);
+  h += txt({ x: (Q[0].x + E.x) / 2 - 2, y: (Q[0].y + E.y) / 2 - 14 }, 'e', 't-hilf halo', 20) + txt({ x: (Q[1].x + Fm.x) / 2 + 4, y: (Q[1].y + Fm.y) / 2 - 14 }, 'f', 't-hilf halo', 20);
+  // Pfeil gegen den Uhrzeigersinn um den Mittelpunkt
+  const r = 34, a1 = -60, a2 = 200, p = (w) => ({ x: Z.x + 18 + r * Math.cos(w * RAD), y: Z.y + 6 - r * Math.sin(w * RAD) });
+  const S = p(a1), E2 = p(a2);
+  h += `<path class="pfeil" d="M${n1(S.x)} ${n1(S.y)} A${r} ${r} 0 1 0 ${n1(E2.x)} ${n1(E2.y)}"/>`;
+  const t = { x: -Math.sin(a2 * RAD), y: -Math.cos(a2 * RAD) }, n = { x: -t.y, y: t.x };
+  h += `<path class="pfeilspitze" d="M${n1(E2.x + t.x * 10)} ${n1(E2.y + t.y * 10)} L${n1(E2.x - t.x * 4 + n.x * 7)} ${n1(E2.y - t.y * 4 + n.y * 7)} L${n1(E2.x - t.x * 4 - n.x * 7)} ${n1(E2.y - t.y * 4 - n.y * 7)} Z"/>`;
+  return svgHuelle(W, H, h, { label: 'Viereck ABCD mit Seiten, Winkeln und Diagonalen' });
+}
+
 // Labor: vier ziehbare Ecken auf einem Gitter
 const LABV = { W: 600, H: 400, k: 40 };
 let labV = null, labVDiag = false;
