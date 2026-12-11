@@ -77,10 +77,8 @@ button.btn:disabled { opacity: .35; cursor: default; }
   .kap .teilen-mini span { display: none; } .kap .teilen-mini { padding: 0 9px; } .kap .titel { font-size: 18px; } .kap .kap-text { font-size: 14px; } }
 .kap.bald { opacity: .5; }
 .kapitel .kap:last-child { margin-top: 8px; }
-.kap.sonder { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); margin-left: 28px; }
-.kap .sonder-marke { font-size: 12px; }
-.kap.sonder .nr { color: var(--quartil); }
-.kap .sonder-marke { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--quartil); margin-bottom: 2px; }
+.kap.sonder { margin-left: 28px; }
+.kap .sonder-marke { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
 @media (max-width: 600px) { .kap.sonder { margin-left: 0; } }
 .kap.bald .nr { color: var(--muted); }
 
@@ -1290,8 +1288,9 @@ const EINHEIT = {
   kapitel: [
     { nr: '4.1', titel: 'Vierecksformen', text: 'Besondere Vierecke erkennen, Eigenschaften, Diagonalen, Eckpunkte im Koordinatensystem.', aktiv: true },
     { nr: '4.2', titel: 'Eigenschaften der Vierecke', text: 'Haus der Vierecke: Ober- und Unterbegriffe, Aussagen prüfen und begründen.', aktiv: false },
+    { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: false, sonder: true },
+    { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: false, sonder: true },
     { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: false },
-    { nr: '★', id: 'extra', marke: 'Extra', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: false, sonder: true },
     { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: false }
   ]
 };
