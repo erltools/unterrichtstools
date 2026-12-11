@@ -2352,8 +2352,30 @@ function zeigeMerkViel() {
   zeichne();
 }
 
-const KOENNEN = [];
-const FIT = [];
+// ---------- Abschluss Vierecke: Ich-kann-Zeilen und Fit-Check ----------
+// Zeilen nach Selbsteinschätzungsbogen (Formen erkennen, Eigenschaften prüfen, Winkel berechnen) und den Checklisten der Klassenarbeiten.
+const KOENNEN = [
+  { id: 'benennen', text: 'besondere Vierecke erkennen und mit dem genauesten Namen benennen.', kurz: 'Vierecke benennen', merk: ['4.1'], ueben: [['4.1', 's1'], ['4.1', 's3']] },
+  { id: 'eigen', text: 'die Eigenschaften der besonderen Vierecke angeben: Seiten, Winkel, Diagonalen und Symmetrie.', kurz: 'Eigenschaften und Diagonalen', merk: ['4.1'], ueben: [['4.1', 's2'], ['4.1', 's4']] },
+  { id: 'ks', text: 'ein Viereck im Koordinatensystem ergänzen.', kurz: 'Vierecke im Koordinatensystem', merk: ['4.1'], ueben: [['4.1', 's5']] },
+  { id: 'haus', text: 'mit dem Haus der Vierecke Ober- und Unterbegriffe finden und Vierecke vergleichen.', kurz: 'Haus der Vierecke', merk: ['4.2'], ueben: [['4.2', 's1'], ['4.2', 's4']] },
+  { id: 'aussagen', text: 'Aussagen über Vierecke prüfen und begründen, auch mit einem Gegenbeispiel.', kurz: 'Aussagen prüfen', merk: ['4.2'], ueben: [['4.2', 's2'], ['4.2', 's3']] },
+  { id: 'konst', text: 'eine Planfigur lesen und eine Konstruktionsbeschreibung ordnen.', kurz: 'Vierecke konstruieren', merk: ['konstruieren'], ueben: [['konstruieren', 's1'], ['konstruieren', 's2'], ['konstruieren', 's3']] },
+  { id: 'summe', text: 'mit der Winkelsumme 360° fehlende Winkel im Viereck berechnen.', kurz: 'Winkelsumme', merk: ['4.3'], ueben: [['4.3', 's1'], ['4.3', 's4']] },
+  { id: 'besondere', text: 'Winkel in besonderen Vierecken berechnen, auch mit Neben- und Wechselwinkeln.', kurz: 'Winkel in besonderen Vierecken', merk: ['4.3'], ueben: [['4.3', 's2'], ['4.3', 's3']] }
+];
+// Ein Durchgang: erst Grundlagen (wie die leichtere Arbeit), dann ein Profi-Teil (wie die schwerere). Keine Aufgaben im Heft.
+const FIT = [
+  ['4.1', 's1', 'mittel', 'benennen', 'g'], ['4.1', 's2', 'mittel', 'eigen', 'g'], ['4.1', 's3', 'mittel', 'benennen', 'g'],
+  ['4.1', 's4', 'mittel', 'eigen', 'g'], ['4.2', 's1', 'mittel', 'haus', 'g'], ['4.2', 's2', 'mittel', 'aussagen', 'g'],
+  ['4.3', 's1', 'mittel', 'summe', 'g'], ['4.3', 's2', 'mittel', 'besondere', 'g'], ['4.3', 's3', 'mittel', 'besondere', 'g'],
+  ['4.2', 's1', 'schwer', 'haus', 'p'], ['4.1', 's5', 'mittel', 'ks', 'p'], ['4.2', 's2', 'schwer', 'aussagen', 'p'],
+  ['4.2', 's3', 'mittel', 'aussagen', 'p'], ['konstruieren', 's2', 'mittel', 'konst', 'p'], ['4.3', 's3', 'schwer', 'besondere', 'p'],
+  ['4.3', 's4', 'mittel', 'summe', 'p']
+];
+// Im Abschluss: Sonderkapitel mit Namen, damit „★ Station 1“ eindeutig ist
+const kapLang = (kap) => (KAPITEL[kap].nr === '★' ? '★ ' + KAPITEL[kap].titel : kap);
+
 const TEIL = { g: 'Grundlagen', p: 'Profi-Teil' };
 const WERTUNG = { gut: ['🙂', 'gut'], etwas: ['😐', 'etwas'], nicht: ['🙁', 'nicht gut'] };
 const abStand = () => { stand.abschluss = stand.abschluss || { einsch: {} }; stand.abschluss.einsch = stand.abschluss.einsch || {}; return stand.abschluss; };
@@ -2470,9 +2492,9 @@ function zeigeEinschaetzung() {
       ${v ? `<span class="muted klein">Fit-Check: ${v.r} von ${v.n} richtig${ab.einsch[k.id] ? '' : ' · Vorschlag'}</span>` : ''}
       <div class="wertung">${Object.entries(WERTUNG).map(([id, [e, t]]) => `<button class="btn" type="button" data-kg="${k.id}" data-w="${id}" aria-pressed="${w === id}"><span class="emo">${e}</span><span>${t}</span></button>`).join('')}</div>
       ${w && w !== 'gut' ? `<div class="hilfe"><span class="marke">Nachlesen</span>
-        ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${m}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
+        ${k.merk.map((m) => `<a class="hilfe-link" href="#${m}/merk"><span><b>Merkwissen ${kapLang(m)}</b><small>${KAPITEL[m].titel}</small></span><span class="pfeil">›</span></a>`).join('')}
         <span class="marke">Üben</span>
-        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kapNr(kap)} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
+        ${k.ueben.map(([kap, sid]) => `<a class="hilfe-link" href="#${kap}/${sid}"><span><b>${kapLang(kap)} Station ${stationNr(kap, sid)}</b><small>${stationVon(kap, sid).titel}</small></span><span class="pfeil">›</span></a>`).join('')}</div>` : ''}
     </div>`;
   });
   h += `</div><div class="knopfreihe"><a class="btn primaer" href="#abschluss/plan">Zum Übungsplan</a><a class="btn" href="#abschluss/ergebnis">Ergebnis-Blatt anzeigen</a></div>`;
@@ -2500,7 +2522,7 @@ function uebungsplan() {
   }));
   return out;
 }
-const planText = (x) => `${x.kap} Station ${stationNr(x.kap, x.sid)}: ${stationVon(x.kap, x.sid).titel}`;
+const planText = (x) => `${kapLang(x.kap)} Station ${stationNr(x.kap, x.sid)}: ${stationVon(x.kap, x.sid).titel}`;
 function zeigePlan() {
   document.title = 'Übungsplan';
   const plan = uebungsplan(), offen = plan.filter((x) => !x.fertig), naechste = offen[0];
@@ -2558,7 +2580,7 @@ const EINHEIT = {
     { nr: '★', id: 'konstruieren', marke: 'Sonderkapitel', titel: 'Vierecke konstruieren', text: 'Planfigur, Zeichnung und Konstruktionsbeschreibung.', aktiv: true, sonder: true },
     { nr: '★', id: 'vielecke', marke: 'Sonderkapitel', titel: 'Regelmäßige Vielecke', text: 'Sechseck mit dem Zirkel, Mittelpunktswinkel berechnen.', aktiv: true, sonder: true },
     { nr: '4.3', titel: 'Winkelsumme im Viereck', text: 'α + β + γ + δ = 360°: fehlende Winkel berechnen, auch in besonderen Vierecken.', aktiv: true },
-    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: false }
+    { nr: '✓', id: 'abschluss', titel: 'Abschluss', text: 'Fit-Check, Selbsteinschätzung und Übungsplan vor der Klassenarbeit. Erst zum Schluss!', aktiv: true }
   ]
 };
 const KAPITEL = {
