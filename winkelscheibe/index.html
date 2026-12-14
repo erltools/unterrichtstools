@@ -16,12 +16,14 @@
   --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
   --akzent: #60a5fa; --akzent-flaeche: rgba(96,165,250,.22); --schenkel1: #9aa4b1;
   --alpha: #f87171; --beta: #4ade80; --gamma: #fbbf24;
+  --geo-flaeche: rgba(186,230,253,.13); --geo-linie: #bae6fd; --geo-knopf: #38bdf8;
   --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
 :root[data-thema="hell"] {
   --akzent: #1d4ed8; --akzent-flaeche: rgba(37,99,235,.16); --schenkel1: #6b7280;
   --alpha: #dc2626; --beta: #15803d; --gamma: #b45309;
+  --geo-flaeche: rgba(14,116,144,.09); --geo-linie: #0c4a6e; --geo-knopf: #0284c7;
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -195,6 +197,16 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
         <button type="button" data-dzeig="art" aria-pressed="true">Dreiecksart</button>
       </div>
     </div>
+    <div class="gruppe">
+      <span>Messen</span>
+      <div class="reihe" id="geoReihe">
+        <button type="button" id="geoAn" aria-pressed="false">📐 Geodreieck</button>
+        <button type="button" data-anlegen="0" hidden>an A</button>
+        <button type="button" data-anlegen="1" hidden>an B</button>
+        <button type="button" data-anlegen="2" hidden>an C</button>
+      </div>
+    </div>
+    <p class="hinweis breit" id="geoHinweis" hidden>Geodreieck mit dem Finger verschieben, am runden Knopf drehen. Der Nullpunkt rastet an den Ecken ein, die lange Kante an den Seiten.</p>
     <p class="hinweis breit">Ecken A, B, C mit dem Finger ziehen. In der Nähe von 90° und bei gleich langen Seiten rastet die Ecke ein.</p>
   </div>
 </div>
@@ -465,6 +477,95 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     d.boegen = el('g', {}, svg);
     d.texte = el('g', {}, svg);
     d.griffe = [0, 1, 2].map(function () { return el('circle', { r: 18, fill: 'var(--fg)', stroke: 'var(--panel)', 'stroke-width': 5 }, svg); });
+    geoBauen();
+  }
+
+  /* ---------- Geodreieck: verschieben, drehen, an Ecken und Seiten einrasten ---------- */
+  var G = { an: false, x: 500, y: 500, dreh: 0 }, GH = 480, geoZug = null;
+  function geoBauen() {
+    var g = d.geo = el('g', {}, svg), L = 'var(--geo-linie)';
+    el('path', { d: 'M' + -GH + ' 0L' + GH + ' 0L0 ' + -GH + 'Z', fill: 'var(--geo-flaeche)', stroke: L, 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
+    // Lineal an der langen Kante, Nullpunkt in der Mitte (100 Einheiten = 1 cm)
+    var dp = '';
+    for (var mm = -450; mm <= 450; mm += 10) { var l = mm % 100 === 0 ? 30 : mm % 50 === 0 ? 21 : 12; dp += 'M' + mm + ' 0L' + mm + ' ' + -l; }
+    el('path', { d: dp, stroke: L, 'stroke-width': 2 }, g);
+    for (var c = -4; c <= 4; c++) if (c) {
+      var tc = el('text', { x: c * 100, y: -46, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 20, fill: L, 'stroke-width': 0 }, g);
+      tc.textContent = Math.abs(c);
+    }
+    // Gradskala im Halbkreis, außen 0→180 von rechts, innen 180→0
+    var R1 = 340, wp = '';
+    for (var a = 0; a <= 180; a++) {
+      var lg = a % 10 === 0 ? 26 : a % 5 === 0 ? 17 : 10, ca = Math.cos(rad(a)), sa = Math.sin(rad(a));
+      wp += 'M' + f(ca * R1) + ' ' + f(-sa * R1) + 'L' + f(ca * (R1 - lg)) + ' ' + f(-sa * (R1 - lg));
+    }
+    el('path', { d: wp, stroke: L, 'stroke-width': 2 }, g);
+    el('path', { d: 'M' + R1 + ' 0A' + R1 + ' ' + R1 + ' 0 0 0 ' + -R1 + ' 0', fill: 'none', stroke: L, 'stroke-width': 1.5, opacity: .6 }, g);
+    for (var b = 0; b <= 180; b += 10) {
+      [[296, b, 22, L, 1], [260, 180 - b, 17, L, .7]].forEach(function (z, zi) {
+        if (zi === 1 && (b === 0 || b === 180)) return;
+        var rr = z[0], cb = Math.cos(rad(b)), sb = Math.sin(rad(b)), x = cb * rr, y = -sb * rr;
+        if (b === 0 || b === 180) y -= 16;
+        var t = el('text', { x: f(x), y: f(y), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': z[2], fill: z[3], opacity: z[4], 'stroke-width': 0,
+          transform: 'rotate(' + (90 - b) + ' ' + f(x) + ' ' + f(y) + ')' }, g);
+        t.textContent = z[1];
+      });
+    }
+    // Mittellinie und Nullpunkt
+    el('line', { x1: 0, y1: 0, x2: 0, y2: -230, stroke: L, 'stroke-width': 2, 'stroke-dasharray': '8 8' }, g);
+    el('path', { d: 'M-14 0L14 0M0 0L0 -14', stroke: L, 'stroke-width': 4 }, g);
+    el('circle', { cx: 0, cy: 0, r: 7, fill: 'none', stroke: L, 'stroke-width': 3 }, g);
+    // Drehknopf
+    el('circle', { cx: 0, cy: -GH + 95, r: 32, fill: 'var(--geo-knopf)', stroke: 'var(--panel)', 'stroke-width': 4 }, g);
+    var tk = el('text', { x: 0, y: -GH + 97, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 36, fill: '#fff', 'stroke-width': 0 }, g);
+    tk.textContent = '⟳';
+  }
+  function geoSetzen() {
+    if (!d.geo) return;
+    d.geo.style.display = G.an ? '' : 'none';
+    d.geo.setAttribute('transform', 'translate(' + f(G.x) + ' ' + f(G.y) + ') rotate(' + f(G.dreh) + ')');
+  }
+  function geoLokal(p) {
+    var dx = p[0] - G.x, dy = p[1] - G.y, c = Math.cos(rad(G.dreh)), s = Math.sin(rad(G.dreh));
+    return [dx * c + dy * s, -dx * s + dy * c];
+  }
+  // Nullpunkt an Ecke i, lange Kante auf einer Seite, das Dreieck liegt im Geodreieck
+  function anlegen(i) {
+    var P = D.P[i], Q = D.P[(i + 1) % 3], S = D.P[(i + 2) % 3];
+    function passt(r, X) { var n = [Math.sin(rad(r)), -Math.cos(rad(r))], v = sub(X, P); return n[0] * v[0] + n[1] * v[1] > 0; }
+    // zwei Möglichkeiten (lange Kante auf der einen oder der anderen Seite): die, bei der mehr vom Geodreieck im Bild bleibt
+    var r1 = richt(sub(Q, P)), r2 = richt(sub(S, P));
+    if (!passt(r1, S)) r1 += 180; if (!passt(r2, Q)) r2 += 180;
+    function abstand(r) { var m = [P[0] + Math.sin(rad(r)) * GH * 0.4, P[1] - Math.cos(rad(r)) * GH * 0.4]; return len(sub(m, [D.welt[0] / 2, D.welt[1] / 2])); }
+    G.x = P[0]; G.y = P[1]; G.dreh = abstand(r1) <= abstand(r2) ? r1 : r2;
+  }
+  function geoEcke() {
+    for (var i = 0; i < 3; i++) if (len(sub(D.P[i], [G.x, G.y])) < 1) return i;
+    return -1;
+  }
+  function geoDown(p) {
+    if (!G.an) return false;
+    var q = geoLokal(p);
+    if (len(sub(q, [0, -GH + 95])) < 55) {
+      geoZug = { art: 'dreh', a0: deg(Math.atan2(p[1] - G.y, p[0] - G.x)), d0: G.dreh }; return true;
+    }
+    if (q[1] <= 8 && q[1] >= -GH && Math.abs(q[0]) <= GH + q[1] + 8) {
+      geoZug = { art: 'schieb', versatz: [G.x - p[0], G.y - p[1]] }; return true;
+    }
+    return false;
+  }
+  function geoMove(p) {
+    if (geoZug.art === 'schieb') {
+      G.x = p[0] + geoZug.versatz[0]; G.y = p[1] + geoZug.versatz[1];
+      D.P.forEach(function (e) { if (len(sub(e, [G.x, G.y])) < 30) { G.x = e[0]; G.y = e[1]; } });
+    } else {
+      var r = geoZug.d0 + deg(Math.atan2(p[1] - G.y, p[0] - G.x)) - geoZug.a0;
+      var ziele = [0, 90], i = geoEcke();
+      if (i >= 0) ziele = [richt(sub(D.P[(i + 1) % 3], D.P[i])), richt(sub(D.P[(i + 2) % 3], D.P[i]))];
+      ziele.forEach(function (z) { var dz = ((r - z) % 180 + 270) % 180 - 90; if (Math.abs(dz) < 4) r -= dz; });
+      G.dreh = r;
+    }
+    planen();
   }
 
   function bogen(P, g1, g2, r, farbe, eltern, recht) {
@@ -557,6 +658,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
       d.parallele.style.display = 'none';
     }
     P.forEach(function (p, k) { d.griffe[k].setAttribute('cx', f(p[0])); d.griffe[k].setAttribute('cy', f(p[1])); });
+    geoSetzen();
 
     // Anzeige oben: Summe und Dreiecksart
     anzeige.textContent = '';
@@ -591,11 +693,15 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
   function dreieckDown(ev) {
     var p = svgPunkt(ev), best = -1, bd = 110;
     D.P.forEach(function (q, i) { var dd = len(sub(p, q)); if (dd < bd) { bd = dd; best = i; } });
+    // erst Ecke direkt unter dem Finger, dann Geodreieck, dann Ecke in der Nähe
+    var direkt = best >= 0 && bd < 36 && !(G.an && geoEcke() === best);
+    if (!direkt && geoDown(p)) { svg.setPointerCapture(ev.pointerId); return; }
     if (best < 0) return;
     eckZug = { i: best, versatz: sub(D.P[best], p) };
     svg.setPointerCapture(ev.pointerId);
   }
   function dreieckMove(ev) {
+    if (geoZug) { geoMove(svgPunkt(ev)); return; }
     if (!eckZug) return;
     var p = svgPunkt(ev), i = eckZug.i;
     var x = klemm(p[0] + eckZug.versatz[0], 40, D.welt[0] - 40), y = klemm(p[1] + eckZug.versatz[1], 60, D.welt[1] - 40);
@@ -645,7 +751,7 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
 
   svg.addEventListener('pointerdown', function (ev) { ev.preventDefault(); if (modus === 'winkel') winkelDown(ev); else dreieckDown(ev); });
   svg.addEventListener('pointermove', function (ev) { if (modus === 'winkel') winkelMove(ev); else dreieckMove(ev); });
-  function los() { zug = null; eckZug = null; }
+  function los() { zug = null; eckZug = null; geoZug = null; }
   svg.addEventListener('pointerup', los);
   svg.addEventListener('pointercancel', los);
 
@@ -707,6 +813,19 @@ body.gross .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: min
     b.addEventListener('click', function () {
       var k = b.dataset.dzeig; D[k] = !D[k]; b.setAttribute('aria-pressed', String(D[k])); zeichnen();
     });
+  });
+
+  var geoKnopf = document.getElementById('geoAn');
+  geoKnopf.addEventListener('click', function () {
+    G.an = !G.an;
+    if (G.an) anlegen(0);
+    geoKnopf.setAttribute('aria-pressed', String(G.an));
+    document.querySelectorAll('[data-anlegen]').forEach(function (b) { b.hidden = !G.an; });
+    document.getElementById('geoHinweis').hidden = !G.an;
+    zeichnen();
+  });
+  document.querySelectorAll('[data-anlegen]').forEach(function (b) {
+    b.addEventListener('click', function () { anlegen(+b.dataset.anlegen); zeichnen(); });
   });
 
   document.querySelectorAll('[data-modus]').forEach(function (b) {
