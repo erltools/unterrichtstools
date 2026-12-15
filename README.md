@@ -12,7 +12,7 @@ Vorschau ohne Server-Funktionen: https://erltools.github.io/unterrichtstools/
 | Abstimmung | `abstimmung/` (braucht PHP, speichert nur Stimmen je Antwort, löscht nach 24 h) |
 | Gruppen einteilen | `gruppen/` (braucht PHP, speichert nur Zahlen und Gruppennamen, löscht nach 24 h) |
 | Timer | `timer/` |
-| Glücksrad | `gluecksrad/` (Listen nur lokal im Browser) |
+| Glücksrad + Gameshow | `gluecksrad/`, `gluecksrad/gameshow/` (Listen lokal; eigene Gameshow-Aufgaben optional per Code teilen: `gluecksrad/gameshow/api.php`) |
 | Mathefußball | `mathefussball/` |
 | Winkel-Golf | `winkelputt/` (Winkel eingeben und einlochen, Bahnen werden zufällig erzeugt, läuft komplett im Browser) |
 | Vokabelfußball | `vokabelfussball/` (Listen lokal im Browser; geteilte Listen per 5-stelligem Code in `vokabelfussball/listen/`, braucht PHP, Löschung nach 5 Jahren ohne Abruf) |
