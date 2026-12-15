@@ -199,15 +199,15 @@ function el(name, attr, eltern, text, key, art) {
 }
 function layout(hoch) {
   if (!hoch) return { W: 1160, H: 600, hoch,
-    k: { s: 90, ax: 170, ay: 480, geo: 140 },
+    k: { s: 90, ax: 140, ay: 430, geo: 140 },
     plan: { x: 190, y: 170, w: 450, h: 300, f: 1 }, planKlein: { x: 868, y: 128, w: 204, h: 136, f: 0.62 },
     tafel: { x: 792, y: 14, w: 356, h: 572 }, tx: 970, tw: 326, gegY: 54, zeilenY: 340, zeilenYohne: 92, fs: 24, zab: 40,
-    wsw: { x: 210, y: 120, fs: 72 }, titelFs: 58 };
+    wsw: { x: 590, y: 120, fs: 72 }, titelFs: 58 };
   return { W: 600, H: 840, hoch,
-    k: { s: 72, ax: 110, ay: 440, geo: 110 },
+    k: { s: 72, ax: 112, ay: 390, geo: 110 },
     plan: { x: 100, y: 160, w: 400, h: 270, f: 0.92 }, planKlein: { x: 40, y: 640, w: 150, h: 100, f: 0.5 },
     tafel: { x: 8, y: 560, w: 584, h: 272 }, tx: 300, tw: 556, gegY: 592, zeilenY: 640, zeilenYohne: 600, fs: 22, zab: 33,
-    klein: { tx: 400, tw: 340 }, wsw: { x: 150, y: 96, fs: 58 }, titelFs: 44 };
+    klein: { tx: 400, tw: 340 }, wsw: { x: 450, y: 96, fs: 58 }, titelFs: 44 };
 }
 const P = (V, r, w) => ({ x: V.x + r * Math.cos(w * RAD), y: V.y - r * Math.sin(w * RAD) });
 const pt = (p) => r1(p.x) + ',' + r1(p.y);
@@ -220,76 +220,79 @@ function bogen(V, r, w1, w2, g, cls, key, beschr, bcls, fs) {
 }
 function punktName(V, name, dx, dy, g, fs, cls, key) { el('text', { x: r1(V.x + dx), y: r1(V.y + dy), class: 'mitte name ' + (cls || ''), 'font-size': fs }, g, name, key); }
 
-// Planfigur (Skizze, nicht maßstabsgetreu) in einem Rahmen; stufe wie im Drehbuch
+// Richtung von V nach Q (Grad, mathematisch: 0° rechts, gegen den Uhrzeigersinn)
+const richtung = (V, Q) => (Math.atan2(V.y - Q.y, Q.x - V.x) / RAD + 360) % 360;
+// Winkel bei V zwischen den Schenkeln V→P1 und V→P2 (immer der Innenwinkel)
+function winkel(V, P1, P2, r, g, cls, key, beschr, bcls, fs) {
+  let a1 = richtung(V, P1), a2 = richtung(V, P2);
+  if ((a2 - a1 + 360) % 360 > 180) [a1, a2] = [a2, a1];
+  bogen(V, r, a1, a1 + (a2 - a1 + 360) % 360, g, cls, key, beschr, bcls, fs);
+}
+// Beschriftung einer Seite außen neben der Mitte (S = gegenüberliegende Ecke)
+function seitenName(P1, P2, S, t, g, fs, cls, key, ab) {
+  const m = { x: (P1.x + P2.x) / 2, y: (P1.y + P2.y) / 2 }, dx = m.x - S.x, dy = m.y - S.y, l = Math.hypot(dx, dy);
+  el('text', { x: r1(m.x + dx / l * (ab || 24)), y: r1(m.y + dy / l * (ab || 24)), class: 'mitte seite ' + (cls || ''), 'font-size': fs }, g, t, key);
+}
+// Planfigur (Skizze, nicht maßstabsgetreu): A unten links, B unten rechts, C oben (gegen den Uhrzeigersinn)
 function planfigur(R0, stufe, g, praefix) {
-  const f = R0.f, A = { x: R0.x, y: R0.y + R0.h }, C = { x: R0.x + R0.w, y: R0.y + R0.h }, B = { x: R0.x + R0.w * 0.66, y: R0.y };
+  const f = R0.f, A = { x: R0.x, y: R0.y + R0.h }, B = { x: R0.x + R0.w, y: R0.y + R0.h }, C = { x: R0.x + R0.w * 0.4, y: R0.y };
   const k = (n) => praefix + n, fs = 30 * f, rw = 56 * f;
-  const wA = Math.atan2(A.y - B.y, B.x - A.x) / RAD, wC = Math.atan2(C.y - B.y, B.x - C.x) / RAD;
-  // leicht krumme Linien: Skizze aus der Hand
   const krumm = (a, b, s) => { const m = { x: (a.x + b.x) / 2 + s * (b.y - a.y) * 0.025, y: (a.y + b.y) / 2 - s * (b.x - a.x) * 0.025 }; return `M${pt(a)} Q${pt(m)} ${pt(b)}`; };
-  if (stufe >= 2) { bogen(A, rw, 0, wA, g, stufe >= 3 ? 'k-wahl' : 'k-ges', k('wa'), 'α', stufe >= 3 ? 'c-wahl' : 'c-unter', 24 * f); bogen(C, rw, wC, 180, g, stufe >= 3 ? 'k-wahl' : 'k-ges', k('wc'), 'γ', stufe >= 3 ? 'c-wahl' : 'c-unter', 24 * f); }
-  el('path', { d: krumm(A, B, 1), class: 'skizze' }, g, null, k('ab'), 'zeichne');
+  const wc = stufe >= 3 ? 'k-wahl' : 'k-ges', tc = stufe >= 3 ? 'c-wahl' : 'c-unter';
+  if (stufe >= 2) { winkel(A, B, C, rw, g, wc, k('wa'), 'α', tc, 24 * f); winkel(C, A, B, rw, g, wc, k('wc'), 'γ', tc, 24 * f); }
+  el('path', { d: krumm(A, B, -1), class: 'skizze' }, g, null, k('ab'), 'zeichne');
   el('path', { d: krumm(B, C, 1), class: 'skizze' }, g, null, k('bc'), 'zeichne');
-  el('path', { d: krumm(C, A, -1), class: 'skizze' + (stufe >= 3 ? ' s-wahl' : stufe >= 2 ? ' s-ges' : '') }, g, null, k('ca'), 'zeichne');
+  el('path', { d: krumm(C, A, 1), class: 'skizze' + (stufe >= 3 ? ' s-wahl' : stufe >= 2 ? ' s-ges' : '') }, g, null, k('ca'), 'zeichne');
   if (stufe >= 1) {
-    punktName(A, 'A', -22 * f, 14 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nA')); punktName(C, 'C', 22 * f, 14 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nC')); punktName(B, 'B', 0, -24 * f, g, fs, '', k('nB'));
-    const mAB = { x: (A.x + B.x) / 2 - 22 * f, y: (A.y + B.y) / 2 - 16 * f }, mBC = { x: (B.x + C.x) / 2 + 22 * f, y: (B.y + C.y) / 2 - 10 * f }, mCA = { x: (A.x + C.x) / 2, y: A.y + 30 * f };
-    el('text', { x: r1(mAB.x), y: r1(mAB.y), class: 'mitte seite', 'font-size': fs * 0.9 }, g, 'c', k('sc'));
-    el('text', { x: r1(mBC.x), y: r1(mBC.y), class: 'mitte seite', 'font-size': fs * 0.9 }, g, 'a', k('sa'));
-    el('text', { x: r1(mCA.x), y: r1(mCA.y), class: 'mitte seite ' + (stufe >= 3 ? 'c-wahl' : stufe >= 2 ? 'c-unter' : ''), 'font-size': fs * 0.9 }, g, 'b', k('sb'));
+    punktName(A, 'A', -20 * f, 14 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nA')); punktName(B, 'B', 20 * f, 14 * f, g, fs, '', k('nB')); punktName(C, 'C', 0, -24 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nC'));
+    seitenName(A, B, C, 'c', g, fs * 0.9, '', k('sc'), 26 * f);
+    seitenName(B, C, A, 'a', g, fs * 0.9, '', k('sa'), 22 * f);
+    seitenName(C, A, B, 'b', g, fs * 0.9, stufe >= 3 ? 'c-wahl' : stufe >= 2 ? 'c-unter' : '', k('sb'), 22 * f);
   }
   if (stufe === 3) { el('circle', { cx: A.x, cy: A.y, r: 9 * f, class: 'puls' }, g, null, k('pA')); el('circle', { cx: C.x, cy: C.y, r: 9 * f, class: 'puls' }, g, null, k('pC')); }
 }
 
-// Konstruktion (maßstabsgetreu: 1 cm = s Pixel)
+// Konstruktion (maßstabsgetreu: 1 cm = s Pixel). Zuerst b = AC (schräg), am Ende liegt AB waagerecht unten.
 function konstruktion(z, g) {
-  const K = L.k, s = K.s, A = { x: K.ax, y: K.ay }, C = { x: K.ax + GEG.b * s, y: K.ay };
-  const B = P(A, SEITE_C * s, GEG.al);
+  const K = L.k, s = K.s, A = { x: K.ax, y: K.ay };
+  const C = P(A, GEG.b * s, GEG.al), B = P(A, SEITE_C * s, 0);
   const merke = z.links === 'merke', fehlt = z.links === 'fehlt', fertig = z.k >= 5;
   const fs = L.hoch ? 26 : 30, wfs = L.hoch ? 20 : 22, rw = L.hoch ? 46 : 56;
-  // Dreieck füllen
+  const rayA = P(A, (SEITE_C + 1.25) * s, 0), rayC = P(C, (SEITE_A + 1.25) * s, richtung(C, B));
   if (fertig) el('path', { d: `M${pt(A)} L${pt(B)} L${pt(C)} Z`, class: 'flaeche' }, g, null, 'fl');
-  // Winkel
-  if (z.k >= 2) {
-    const cls = fehlt ? 'k-ges' : merke ? 'k-wahl' : 'k-ges';
-    bogen(A, rw, 0, GEG.al, g, cls, 'wa', fertig ? 'α' : '40°', merke ? 'c-wahl' : 'c-unter', wfs);
-  }
-  if (z.k >= 3 && !fehlt) bogen(C, rw, 180 - GEG.ga, 180, g, merke ? 'k-wahl' : 'k-ges', 'wc', fertig ? 'γ' : '75°', merke ? 'c-wahl' : 'c-unter', wfs);
-  if (fehlt) { bogen(C, rw, 180 - GEG.ga, 180, g, 'k-frage', 'wcf', '?', 'c-wahl', wfs + 4); bogen(B, rw, 180 + GEG.al, 360 - GEG.ga, g, 'k-ges', 'wbf', 'β', 'c-unter', wfs); }
-  if (z.k >= 6 && !merke) bogen(B, rw, 180 + GEG.al, 360 - GEG.ga, g, 'k-wahl', 'wb', '65°', 'c-wahl', wfs);
-  // freie Schenkel (Hilfslinien), nach dem Nachzeichnen dünn
-  if (z.k >= 2) el('path', { d: linie(A, P(A, (SEITE_C + 1.25) * s, GEG.al)), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'ra', 'zeichne');
-  if (z.k >= 3) el('path', { d: linie(C, P(C, (SEITE_A + 1.25) * s, 180 - GEG.ga)), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'rc', 'zeichne');
-  // Seiten
+  if (z.k >= 2) winkel(A, rayA, C, rw, g, merke ? 'k-wahl' : 'k-ges', 'wa', fertig ? 'α' : '40°', merke ? 'c-wahl' : 'c-unter', wfs);
+  if (z.k >= 3 && !fehlt) winkel(C, A, rayC, rw, g, merke ? 'k-wahl' : 'k-ges', 'wc', fertig ? 'γ' : '75°', merke ? 'c-wahl' : 'c-unter', wfs);
+  if (fehlt) { winkel(C, A, B, rw, g, 'k-frage', 'wcf', '?', 'c-wahl', wfs + 4); winkel(B, C, A, rw, g, 'k-ges', 'wbf', 'β', 'c-unter', wfs); }
+  if (z.k >= 6 && !merke) winkel(B, C, A, rw, g, 'k-wahl', 'wb', '65°', 'c-wahl', wfs);
+  if (z.k >= 2) el('path', { d: linie(A, rayA), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'ra', 'zeichne');
+  if (z.k >= 3) el('path', { d: linie(C, rayC), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'rc', 'zeichne');
   el('path', { d: linie(A, C), class: 'strecke' + (merke ? ' s-wahl' : fehlt ? ' s-ges' : (z.k === 1 ? ' s-neu' : '')) }, g, null, 'ac', 'zeichne');
   if (fertig) { el('path', { d: linie(A, B), class: 'strecke' }, g, null, 'ab', 'zeichne'); el('path', { d: linie(C, B), class: 'strecke' }, g, null, 'cb', 'zeichne'); }
-  // Geodreieck
-  if (z.geo) geodreieck(z.geo === 'A' ? A : C, z.geo === 'A' ? GEG.al : 180 - GEG.ga, g, z.geo);
-  // Namen und Maße
-  punktName(A, 'A', -20, 22, g, fs, merke ? 'c-wahl' : '', 'nA'); punktName(C, 'C', 20, 22, g, fs, merke ? 'c-wahl' : '', 'nC');
-  el('circle', { cx: A.x, cy: A.y, r: 5, class: 'punkt' }, g); el('circle', { cx: C.x, cy: C.y, r: 5, class: 'punkt' }, g);
-  if (!fertig) el('text', { x: r1((A.x + C.x) / 2), y: A.y + 34, class: 'mitte c-neu', 'font-size': wfs + 2 }, g, '5 cm', 'mb');
-  else el('text', { x: r1((A.x + C.x) / 2), y: A.y + 32, class: 'mitte seite ' + (merke ? 'c-wahl' : fehlt ? 'c-unter' : ''), 'font-size': fs * 0.9 }, g, 'b', 'sb');
+  // Geodreieck: liegt auf AC, auf der Seite, auf der B entsteht
+  if (z.geo === 'A') geodreieck(A, GEG.al, -GEG.al, g, 'A');
+  if (z.geo === 'C') geodreieck(C, GEG.al, -(180 - GEG.ga), g, 'C');
+  punktName(A, 'A', -20, 20, g, fs, merke ? 'c-wahl' : '', 'nA'); punktName(C, 'C', -6, -26, g, fs, merke ? 'c-wahl' : '', 'nC');
+  el('circle', { cx: A.x, cy: A.y, r: 5, class: 'punkt' }, g); el('circle', { cx: r1(C.x), cy: r1(C.y), r: 5, class: 'punkt' }, g);
+  const ref = { x: A.x + 4 * s, y: A.y + 1 * s };  // Punkt unterhalb von AC: Beschriftung von b kommt auf die andere Seite
+  if (!fertig) seitenName(A, C, ref, '5 cm', g, wfs + 2, 'c-neu', 'mb', 30);
+  else seitenName(A, C, B, 'b', g, fs * 0.9, merke ? 'c-wahl' : fehlt ? 'c-unter' : '', 'sb', 24);
   if (z.k >= 4) {
     if (z.k === 4) el('circle', { cx: r1(B.x), cy: r1(B.y), r: 11, class: 'puls' }, g, null, 'pB');
     el('circle', { cx: r1(B.x), cy: r1(B.y), r: 5, class: 'punkt' }, g, null, 'B');
-    punktName(B, 'B', 20, -18, g, fs, '', 'nB');
+    punktName(B, 'B', 4, 28, g, fs, '', 'nB');
   }
-  if (fertig) {
-    const mAB = { x: (A.x + B.x) / 2 - 20, y: (A.y + B.y) / 2 - 14 }, mCB = { x: (C.x + B.x) / 2 + 22, y: (C.y + B.y) / 2 };
-    el('text', { x: r1(mAB.x), y: r1(mAB.y), class: 'mitte seite', 'font-size': fs * 0.9 }, g, 'c', 'sc');
-    el('text', { x: r1(mCB.x), y: r1(mCB.y), class: 'mitte seite', 'font-size': fs * 0.9 }, g, 'a', 'sa');
-  }
+  if (fertig) { seitenName(A, B, C, 'c', g, fs * 0.9, '', 'sc', 28); seitenName(C, B, A, 'a', g, fs * 0.9, '', 'sa', 24); }
 }
-// Geodreieck: lange Seite auf AC, Nullpunkt am Scheitel, Winkelskala als Halbkreis; Marke beim Winkel w
-function geodreieck(V, w, g, key) {
-  const h = L.k.geo, gg = el('g', { class: 'geodreieck' }, g, null, 'geo' + key);
-  el('path', { d: `M${r1(V.x - h)},${V.y} L${r1(V.x + h)},${V.y} L${V.x},${r1(V.y - h)} Z`, class: 'geo-flaeche' }, gg);
+// Geodreieck: lange Kante auf der Geraden (Richtung basis), Nullpunkt am Scheitel V, liegt unterhalb der Kante (lokal);
+// marke = Winkel der Marke im lokalen System (negativ = unterhalb)
+function geodreieck(V, basis, marke, g, key) {
+  const h = L.k.geo, gg = el('g', { class: 'geodreieck', transform: `rotate(${-basis} ${r1(V.x)} ${r1(V.y)})` }, g, null, 'geo' + key);
+  const x = r1(V.x), y = r1(V.y);
+  el('path', { d: `M${r1(x - h)},${y} L${r1(x + h)},${y} L${x},${r1(y + h)} Z`, class: 'geo-flaeche' }, gg);
   const r = h * 0.62;
-  el('path', { d: `M${r1(V.x - r)},${V.y} A${r1(r)},${r1(r)} 0 0 1 ${r1(V.x + r)},${V.y}`, class: 'geo-skala' }, gg);
-  for (let t = 0; t <= 180; t += 10) { const lang = t % 90 === 0 ? 16 : t % 30 === 0 ? 11 : 7; el('path', { d: linie(P(V, r, t), P(V, r - lang, t)), class: 'geo-skala' }, gg); }
-  el('path', { d: linie({ x: V.x, y: V.y }, { x: V.x, y: V.y - 12 }), class: 'geo-skala' }, gg);
-  const m = P(V, r, w);
+  el('path', { d: `M${r1(x - r)},${y} A${r1(r)},${r1(r)} 0 0 0 ${r1(x + r)},${y}`, class: 'geo-skala' }, gg);
+  for (let t = 0; t <= 180; t += 10) { const lang = t % 90 === 0 ? 16 : t % 30 === 0 ? 11 : 7; el('path', { d: linie(P(V, r, -t), P(V, r - lang, -t)), class: 'geo-skala' }, gg); }
+  const m = P(V, r, marke);
   el('circle', { cx: r1(m.x), cy: r1(m.y), r: 7, class: 'geo-marke' }, gg);
 }
 // Die gegebenen Stücke einzeln (Satz 2)
