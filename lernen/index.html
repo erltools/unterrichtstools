@@ -64,6 +64,15 @@ details.unterliste > summary::after { content:""; width:8px; height:8px; border-
 details.unterliste[open] > summary::after { transform:rotate(-135deg) translate(-2px,0); }
 details.unterliste > summary:hover { border-color:var(--muted); color:var(--fg); }
 details.unterliste > .unter { margin-top:10px; }
+/* Suche (wie bei den Tools) */
+.suche { position:relative; }
+.suche svg { position:absolute; left:18px; top:50%; width:24px; height:24px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+.suche input { box-sizing:border-box; width:100%; font:inherit; font-size:20px; min-height:56px; padding:12px 18px 12px 54px; border-radius:14px;
+  color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-appearance:none; appearance:none; }
+.suche input::placeholder { color:var(--muted); opacity:1; }
+.suche input:focus { outline:none; border-color:var(--fg); }
+.keintreffer { display:grid; gap:10px; padding:20px; border:2px dashed var(--line); border-radius:16px; text-align:center; }
+.keintreffer a { color:var(--fg); }
 </style>
 </head>
 <body>
@@ -84,26 +93,37 @@ details.unterliste > .unter { margin-top:10px; }
     <button type="button" data-fach="sport" aria-pressed="false">Sport <small>bald</small></button>
   </div>
 
+  <!-- Suche: findet Themen und einzelne Unterkapitel in allen Fächern (Titel, Text, data-stichworte an .kapitel und an den Unterkapitel-Links). -->
+  <div class="suche" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input type="search" id="suche" placeholder="Thema suchen, z. B. Boxplot, Winkel, Morse" aria-label="Lerneinheit suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+  </div>
+
+  <div class="keintreffer" id="keintreffer" hidden>
+    <p>Keine Lerneinheit gefunden.</p>
+    <p><a href="../tools/">Bei den Tools schauen</a> oder <a href="../feedback/?zu=Lerneinheiten">Wunsch für eine Lerneinheit schicken</a></p>
+  </div>
+
   <section class="fach" id="mathe">
     <h2>Mathematik</h2>
 
     <details class="klasse" id="mathe-7">
       <summary>Klasse 7 <small>1 Thema</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Geometrie Winkel Nebenwinkel Scheitelwinkel Stufenwinkel Wechselwinkel Winkelsumme 180 Grad spitz stumpf rechtwinklig gleichschenklig gleichseitig Konstruktion konstruieren Zirkel Geodreieck SSS SWS WSW Thales Thaleskreis Höhe Mittelsenkrechte Umkreis">
         <a href="dreiecke/">
           <span class="dots"><i style="width:0;height:0;background:none;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:18px solid #60a5fa;border-radius:0"></i><i style="width:0;height:0;background:none;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:18px solid #f87171;border-radius:0"></i></span>
           <strong>Dreiecke</strong>
           <p>Winkel, Winkelsumme, Dreiecksformen, Konstruieren, Thales, Höhen und Umkreis üben.</p>
         </a>
         <ul class="unter">
-          <li><a href="dreiecke/#3.1">3.1 Winkel an Geraden</a></li>
-          <li><a href="dreiecke/#3.2">3.2 Winkelsumme im Dreieck</a></li>
-          <li><a href="dreiecke/#3.3">3.3 Dreiecksformen</a></li>
-          <li><a href="dreiecke/#3.4">3.4 Dreiecke konstruieren</a></li>
-          <li><a href="dreiecke/#3.5">3.5 Satz des Thales</a></li>
+          <li><a href="dreiecke/#3.1" data-stichworte="Nebenwinkel Scheitelwinkel Stufenwinkel Wechselwinkel Geraden parallel">3.1 Winkel an Geraden</a></li>
+          <li><a href="dreiecke/#3.2" data-stichworte="180 Grad Innenwinkel">3.2 Winkelsumme im Dreieck</a></li>
+          <li><a href="dreiecke/#3.3" data-stichworte="spitzwinklig stumpfwinklig rechtwinklig gleichschenklig gleichseitig">3.3 Dreiecksformen</a></li>
+          <li><a href="dreiecke/#3.4" data-stichworte="Zirkel Geodreieck SSS SWS WSW Kongruenz Planfigur">3.4 Dreiecke konstruieren</a></li>
+          <li><a href="dreiecke/#3.5" data-stichworte="Thaleskreis Halbkreis rechter Winkel">3.5 Satz des Thales</a></li>
           <li><a href="dreiecke/#3.6">3.6 Höhen</a></li>
-          <li><a href="dreiecke/#3.7">3.7 Mittelsenkrechte und Umkreis</a></li>
+          <li><a href="dreiecke/#3.7" data-stichworte="Umkreismittelpunkt">3.7 Mittelsenkrechte und Umkreis</a></li>
         </ul>
       </div>
       </div>
@@ -112,33 +132,33 @@ details.unterliste > .unter { margin-top:10px; }
     <details class="klasse" id="mathe-8">
       <summary>Klasse 8 <small>2 Themen</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Statistik Daten Rangliste Median Zentralwert Quartil unteres oberes Minimum Maximum Spannweite Quartilsabstand Kenngrößen Box Whisker Antenne Urliste Mittelwert Ausreißer">
         <a href="quartile-boxplots/">
           <span class="dots"><svg class="sym" viewBox="0 0 66 26" aria-hidden="true"><path d="M4 13H18M46 13H62" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/><path d="M4 6v14M62 6v14" stroke="#60a5fa" stroke-width="3.4" stroke-linecap="round"/><rect x="18" y="3.5" width="28" height="19" rx="2" fill="#facc15" fill-opacity=".35" stroke="#facc15" stroke-width="3"/><path d="M29 3.5v19" stroke="#f87171" stroke-width="3.4"/></svg></span>
           <strong>Quartile und Boxplots</strong>
           <p>Rangliste, Median, Quartile und Boxplots üben.</p>
         </a>
         <ul class="unter">
-          <li><a href="quartile-boxplots/#3.1">3.1 Quartile</a></li>
-          <li><a href="quartile-boxplots/#3.2">3.2 Boxplots</a></li>
-          <li><a href="quartile-boxplots/urliste-boxplot/">★ Boxplot – Von der Urliste bis zum Boxplot</a></li>
-          <li><a href="quartile-boxplots/#3.3">3.3 Kenngrößen vergleichen</a></li>
-          <li><a href="quartile-boxplots/#abschluss">Abschluss: Fit-Check und Übungsplan</a></li>
+          <li><a href="quartile-boxplots/#3.1" data-stichworte="Rangliste Median Zentralwert unteres oberes Quartil Mittelwert">3.1 Quartile</a></li>
+          <li><a href="quartile-boxplots/#3.2" data-stichworte="Box Whisker Antenne Spannweite Quartilsabstand zeichnen">3.2 Boxplots</a></li>
+          <li><a href="quartile-boxplots/urliste-boxplot/" data-stichworte="Urliste Rangliste Median Quartile zeichnen">★ Boxplot – Von der Urliste bis zum Boxplot</a></li>
+          <li><a href="quartile-boxplots/#3.3" data-stichworte="vergleichen interpretieren Aussagen Spannweite Quartilsabstand">3.3 Kenngrößen vergleichen</a></li>
+          <li><a href="quartile-boxplots/#abschluss" data-stichworte="Test Klassenarbeit Wiederholung üben">Abschluss: Fit-Check und Übungsplan</a></li>
         </ul>
       </div>
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Geometrie Quadrat Rechteck Raute Parallelogramm Trapez Drachen Drachenviereck Diagonalen parallel Symmetrie Haus der Vierecke Winkelsumme 360 Grad Vieleck Sechseck Achteck regelmäßig konstruieren">
         <a href="vierecke/">
           <span class="dots"><svg class="sym" viewBox="0 0 66 26" aria-hidden="true"><path d="M4 22L14 4H34L24 22Z" fill="#60a5fa" fill-opacity=".25" stroke="#60a5fa" stroke-width="3" stroke-linejoin="round"/><path d="M50 2L62 13L50 24L38 13Z" fill="#f87171" fill-opacity=".25" stroke="#f87171" stroke-width="3" stroke-linejoin="round"/></svg></span>
           <strong>Vierecke</strong>
           <p>Besondere Vierecke erkennen, Haus der Vierecke und Winkelsumme üben.</p>
         </a>
         <ul class="unter">
-          <li><a href="vierecke/#4.1">4.1 Vierecksformen</a></li>
-          <li><a href="vierecke/#4.2">4.2 Eigenschaften der Vierecke</a></li>
-          <li><a href="vierecke/#konstruieren">★ Vierecke konstruieren</a></li>
-          <li><a href="vierecke/#vielecke">★ Regelmäßige Vielecke</a></li>
-          <li><a href="vierecke/#4.3">4.3 Winkelsumme im Viereck</a></li>
-          <li><a href="vierecke/#abschluss">Abschluss: Fit-Check und Übungsplan</a></li>
+          <li><a href="vierecke/#4.1" data-stichworte="Quadrat Rechteck Raute Parallelogramm Trapez Drachen erkennen">4.1 Vierecksformen</a></li>
+          <li><a href="vierecke/#4.2" data-stichworte="Haus der Vierecke Diagonalen parallel Symmetrie Symmetrieachse">4.2 Eigenschaften der Vierecke</a></li>
+          <li><a href="vierecke/#konstruieren" data-stichworte="Zirkel Geodreieck Planfigur">★ Vierecke konstruieren</a></li>
+          <li><a href="vierecke/#vielecke" data-stichworte="Sechseck Achteck Fünfeck Mittelpunktswinkel">★ Regelmäßige Vielecke</a></li>
+          <li><a href="vierecke/#4.3" data-stichworte="360 Grad Innenwinkel">4.3 Winkelsumme im Viereck</a></li>
+          <li><a href="vierecke/#abschluss" data-stichworte="Test Klassenarbeit Wiederholung üben">Abschluss: Fit-Check und Übungsplan</a></li>
         </ul>
       </div>
       </div>
@@ -147,14 +167,14 @@ details.unterliste > .unter { margin-top:10px; }
     <details class="klasse" id="mathe-10">
       <summary>Klasse 10 <small>1 Thema</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="quadratische Funktion Parabel Scheitelpunkt Scheitel Normalform quadratische Ergänzung binomische Formel ausmultiplizieren umformen Funktionsgleichung">
         <a href="scheitelpunktform/">
           <span class="dots"><svg class="sym" viewBox="0 0 52 26" aria-hidden="true"><path d="M5 2Q26 40 47 2" fill="none" stroke="#60a5fa" stroke-width="3.4" stroke-linecap="round"/><circle cx="26" cy="21" r="3.6" fill="#fb923c"/></svg></span>
           <strong>Scheitelpunktform und Normalform</strong>
           <p>Quadratische Funktionen umformen: Schritt für Schritt erklärt und selbst rechnen.</p>
         </a>
         <ul class="unter">
-          <li><a href="scheitelpunktform/#erklaeren">Schritt für Schritt erklärt</a></li>
+          <li><a href="scheitelpunktform/#erklaeren" data-stichworte="quadratische Ergänzung binomische Formel">Schritt für Schritt erklärt</a></li>
           <li><a href="scheitelpunktform/#ueben-spf">Üben: Normalform → Scheitelpunktform</a></li>
           <li><a href="scheitelpunktform/#ueben-nf">Üben: Scheitelpunktform → Normalform</a></li>
           <li><a href="scheitelpunktform/#ueben-mix">Üben: Gemischt</a></li>
@@ -170,17 +190,17 @@ details.unterliste > .unter { margin-top:10px; }
     <details class="klasse" id="informatik-5">
       <summary>Klasse 5 <small>1 Thema</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Verschlüsselung verschlüsseln entschlüsseln Code Codes Geheimschrift Geheimsprache Morse Morsealphabet Braille Blindenschrift Punkte Caesar Cäsar Verschiebung Schlüssel Biber">
         <a href="geheime-botschaften/">
           <span class="dots"><svg class="sym" viewBox="0 0 52 26" aria-hidden="true"><path d="M8 11V8a6 6 0 0 1 12 0v3" fill="none" stroke="#9aa4b1" stroke-width="3"/><rect x="4" y="11" width="20" height="14" rx="3" fill="#b7791f"/><circle cx="14" cy="17" r="2.2" fill="#fff"/><circle cx="31" cy="18" r="2.6" fill="#b7791f"/><rect x="36" y="16" width="12" height="4.4" rx="2.2" fill="#b7791f"/></svg></span>
           <strong>Geheime Botschaften</strong>
           <p>Codes und Verschlüsselung: vom Biberdorf bis zur Caesar-Scheibe.</p>
         </a>
         <ul class="unter">
-          <li><a href="geheime-botschaften/#1">Das Biberdorf</a></li>
-          <li><a href="geheime-botschaften/#2">Morsecode</a></li>
-          <li><a href="geheime-botschaften/#3">Blindenschrift</a></li>
-          <li><a href="geheime-botschaften/#4">Caesar-Scheibe</a></li>
+          <li><a href="geheime-botschaften/#1" data-stichworte="Biber Zeichen Symbole">Das Biberdorf</a></li>
+          <li><a href="geheime-botschaften/#2" data-stichworte="Morse Morsealphabet Punkt Strich kurz lang">Morsecode</a></li>
+          <li><a href="geheime-botschaften/#3" data-stichworte="Braille Punktschrift tasten">Blindenschrift</a></li>
+          <li><a href="geheime-botschaften/#4" data-stichworte="Caesar Cäsar Verschiebung Schlüssel verschlüsseln entschlüsseln">Caesar-Scheibe</a></li>
         </ul>
       </div>
       </div>
@@ -189,17 +209,17 @@ details.unterliste > .unter { margin-top:10px; }
     <details class="klasse" id="informatik-6">
       <summary>Klasse 6 <small>1 Thema</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Programmieren programmieren Blöcke Block Skript Figur Sprite Bühne Schleife wiederhole Wiederholung Ereignis Spiel Algorithmus">
         <a href="scratch/">
           <span class="dots"><svg class="sym" viewBox="0 0 52 26" aria-hidden="true"><path d="M2 2h8l2 3h6l2-3h22a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H20l-2 3h-6l-2-3H4a2 2 0 0 1-2-2z" fill="#ffbf00"/><path d="M2 14h8l2 3h6l2-3h28a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#4c97ff"/></svg></span>
           <strong>Scratch</strong>
           <p>Mit Blöcken programmieren: Skripte lesen, puzzeln und verstehen.</p>
         </a>
         <ul class="unter">
-          <li><a href="scratch/#1">Erste Schritte</a></li>
-          <li><a href="scratch/#2">Figuren spielen Theater</a></li>
-          <li><a href="scratch/#3">Wiederholungen</a></li>
-          <li><a href="scratch/#4">Ein eigenes Spiel</a></li>
+          <li><a href="scratch/#1" data-stichworte="Blöcke Skript Figur bewegen">Erste Schritte</a></li>
+          <li><a href="scratch/#2" data-stichworte="Figuren sagen Dialog Kostüm">Figuren spielen Theater</a></li>
+          <li><a href="scratch/#3" data-stichworte="Schleife wiederhole fortlaufend">Wiederholungen</a></li>
+          <li><a href="scratch/#4" data-stichworte="Spiel Punkte Variable">Ein eigenes Spiel</a></li>
         </ul>
       </div>
       </div>
@@ -212,18 +232,18 @@ details.unterliste > .unter { margin-top:10px; }
     <details class="klasse" id="technik-8">
       <summary>Klasse 8 <small>1 Thema</small></summary>
       <div class="grid">
-      <div class="kapitel">
+      <div class="kapitel" data-stichworte="Physik Strom Elektrizität Schaltung Schaltplan Schalter Lampe Batterie Reihenschaltung Parallelschaltung Spannung Volt Stromstärke Ampere Widerstand Ohm Farbcode Farbringe ohmsches Gesetz URI">
         <a href="stromkreis/">
           <span class="dots"><svg class="sym" viewBox="0 0 52 26" aria-hidden="true"><path d="M8 13V3h36v20H8V13" fill="none" stroke="#9aa4b1" stroke-width="2.6" stroke-linejoin="round"/><rect x="2" y="9" width="12" height="2.8" fill="#9aa4b1"/><rect x="5" y="14.2" width="6" height="2.8" fill="#9aa4b1"/><rect x="3" y="11.8" width="10" height="2.4" fill="var(--panel)"/><circle cx="44" cy="13" r="7" fill="#facc15" stroke="#9aa4b1" stroke-width="2.6"/><path d="M39.6 8.6l8.8 8.8M48.4 8.6l-8.8 8.8" stroke="#3f3f46" stroke-width="2"/><rect x="19" y="18.5" width="14" height="9" rx="1" fill="var(--panel)"/><rect x="19" y="19" width="14" height="8" rx="1" fill="none" stroke="#60a5fa" stroke-width="2.6"/></svg></span>
           <strong>Stromkreis und Widerstand</strong>
           <p>Schalter, Reihe und parallel, Spannung, Stromstärke, Farbcode und das ohmsche Gesetz.</p>
         </a>
         <ul class="unter">
-          <li><a href="stromkreis/#1">Der einfache Stromkreis</a></li>
-          <li><a href="stromkreis/#2">Reihen- und Parallelschaltung</a></li>
-          <li><a href="stromkreis/#3">Spannung, Stromstärke, Widerstand</a></li>
-          <li><a href="stromkreis/#4">Widerstände und Farbcode</a></li>
-          <li><a href="stromkreis/#5">Das ohmsche Gesetz</a></li>
+          <li><a href="stromkreis/#1" data-stichworte="Lampe Batterie Schalter Schaltplan Schaltzeichen">Der einfache Stromkreis</a></li>
+          <li><a href="stromkreis/#2" data-stichworte="Reihenschaltung Parallelschaltung">Reihen- und Parallelschaltung</a></li>
+          <li><a href="stromkreis/#3" data-stichworte="Volt Ampere Ohm Messgerät messen">Spannung, Stromstärke, Widerstand</a></li>
+          <li><a href="stromkreis/#4" data-stichworte="Farbringe Ohm">Widerstände und Farbcode</a></li>
+          <li><a href="stromkreis/#5" data-stichworte="URI Formel berechnen">Das ohmsche Gesetz</a></li>
         </ul>
       </div>
       </div>
@@ -261,6 +281,7 @@ document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
   document.querySelectorAll('details.klasse').forEach(function (d) {
     if (offen.indexOf(d.id) >= 0) d.open = true;
     d.addEventListener('toggle', function () {
+      if (document.body.classList.contains('sucht')) return; // Aufklappen durch die Suche nicht merken
       var ids = [].map.call(document.querySelectorAll('details.klasse[open]'), function (x) { return x.id; });
       try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {}
     });
@@ -274,7 +295,9 @@ document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
   var KEY = 'lernen-fach';
   var knoepfe = document.querySelectorAll('.faecher button');
   var faecher = document.querySelectorAll('section.fach');
+  var aktiv = '';
   function zeigen(f) {
+    aktiv = f;
     knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.fach === f ? 'true' : 'false'); });
     faecher.forEach(function (s) {
       // Bei „Alle“ bleibt der Sport-Platzhalter weg, er erscheint nur über seinen Knopf.
@@ -284,6 +307,7 @@ document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
   knoepfe.forEach(function (b) {
     b.addEventListener('click', function () {
       var f = b.dataset.fach;
+      if (window.lernenSucheLeeren) window.lernenSucheLeeren();
       zeigen(f);
       if (f) document.querySelectorAll('#' + f + ' details.klasse').forEach(function (d) { d.open = true; });
       try { localStorage.setItem(KEY, f); } catch (e) {}
@@ -294,6 +318,122 @@ document.querySelectorAll('.kapitel > ul.unter').forEach(function (ul) {
     try { start = localStorage.getItem(KEY) || ''; } catch (e) { start = ''; }
   }
   if (document.querySelector('.faecher button[data-fach="' + start + '"]')) zeigen(start);
+  window.lernenFachZeigen = function () { zeigen(aktiv); };
+})();
+</script>
+<script>
+// Suche: findet Themen und einzelne Unterkapitel in allen Fächern.
+// Passt die Suche zum Thema selbst (Titel, Fach, Klasse), erscheint die Karte mit allen Unterkapiteln.
+// Passt sie zu einzelnen Unterkapiteln (Titel oder deren Stichwörter), erscheinen nur diese, schon aufgeklappt.
+// Passt sie nur zur Beschreibung oder den Stichwörtern des Themas, erscheint die ganze Karte.
+// Zahlen zählen nur am Wortanfang, damit „Klasse 8“ nicht „180 Grad“ findet.
+(function () {
+  var suche = document.getElementById('suche');
+  var keintreffer = document.getElementById('keintreffer');
+  var faecher = document.querySelectorAll('section.fach');
+  var knoepfe = document.querySelectorAll('.faecher button');
+  var vorher = null; // Auf-/Zu-Zustand vor der Suche, wird danach wiederhergestellt
+
+  // Klein, ohne Umlaute, damit "wurfel", "würfel" und "wuerfel" gleich sind
+  function norm(t) {
+    return (t || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+      .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/[-–→⇄]/g, ' ');
+  }
+  var karten = [];
+  faecher.forEach(function (sec) {
+    var fach = sec.querySelector('h2').textContent;
+    sec.querySelectorAll('details.klasse').forEach(function (kl) {
+      var klasse = kl.querySelector('summary').firstChild.textContent; // „Klasse 8“
+      kl.querySelectorAll('.kapitel').forEach(function (k) {
+        var a = k.querySelector(':scope > a');
+        karten.push({
+          el: k, klasse: kl, fach: sec, liste: k.querySelector('details.unterliste'),
+          kopf: ' ' + norm(fach + ' ' + klasse + ' ' + a.querySelector('strong').textContent),
+          text: ' ' + norm(a.textContent + ' ' + (k.dataset.stichworte || '')),
+          unter: [].map.call(k.querySelectorAll('ul.unter li'), function (li) {
+            var l = li.querySelector('a');
+            return { el: li, text: ' ' + norm(li.textContent + ' ' + (l && l.dataset.stichworte || '')) };
+          })
+        });
+      });
+    });
+  });
+  var alleDetails = document.querySelectorAll('details.klasse, details.unterliste');
+  // Anzahlen („2 Themen“, „7 Einheiten“) zeigen beim Suchen „1 von 2 Themen“
+  var zaehler = [].map.call(document.querySelectorAll('details.klasse > summary small, details.unterliste > summary'), function (el) {
+    return { el: el, alt: el.textContent };
+  });
+  function zaehlen(el, n) {
+    for (var i = 0; i < zaehler.length; i++) if (zaehler[i].el === el) {
+      var z = zaehler[i], gesamt = parseInt(z.alt, 10);
+      el.textContent = n === null || n === gesamt ? z.alt : n + ' von ' + z.alt;
+    }
+  }
+
+  function passt(text, w) {
+    if (/^[0-9]/.test(w)) return new RegExp('[^0-9.,]' + w.replace(/[.,]/g, '\\$&')).test(text);
+    return text.indexOf(w) >= 0;
+  }
+  // Jedes Wort muss in mindestens einem der Texte vorkommen
+  function enthaelt(texte, woerter) {
+    return woerter.every(function (w) { return texte.some(function (t) { return passt(t, w); }); });
+  }
+
+  function zeigen() {
+    var woerter = norm(suche.value).split(/\s+/).filter(Boolean);
+    var suchend = woerter.length > 0;
+    if (suchend && !vorher) {
+      vorher = [].map.call(alleDetails, function (d) { return d.open; });
+      document.body.classList.add('sucht');
+    }
+    if (!suchend) {
+      if (vorher) {
+        karten.forEach(function (k) { k.el.hidden = false; k.unter.forEach(function (u) { u.el.hidden = false; }); });
+        document.querySelectorAll('details.klasse').forEach(function (d) { d.hidden = false; });
+        alleDetails.forEach(function (d, i) { d.open = vorher[i]; });
+        zaehler.forEach(function (z) { z.el.textContent = z.alt; });
+        vorher = null;
+        document.body.classList.remove('sucht');
+      }
+      keintreffer.hidden = true;
+      window.lernenFachZeigen();
+      return;
+    }
+    // Beim Suchen wird in allen Fächern gesucht
+    knoepfe.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+    var treffer = 0;
+    karten.forEach(function (k) {
+      var ganz = enthaelt([k.kopf], woerter);
+      var teil = 0;
+      k.unter.forEach(function (u) {
+        var an = ganz || enthaelt([k.kopf, u.text], woerter);
+        u.el.hidden = !an; if (an) teil++;
+      });
+      if (!teil && enthaelt([k.kopf, k.text].concat(k.unter.map(function (u) { return u.text; })), woerter)) {
+        ganz = true; k.unter.forEach(function (u) { u.el.hidden = false; });
+      }
+      var an = ganz || teil > 0;
+      k.el.hidden = !an;
+      if (k.liste) { k.liste.open = an && !ganz; zaehlen(k.liste.querySelector('summary'), teil); }
+      if (an) treffer++;
+    });
+    document.querySelectorAll('details.klasse').forEach(function (d) {
+      var an = !!d.querySelector('.kapitel:not([hidden])');
+      d.hidden = !an; d.open = an;
+      zaehlen(d.querySelector('summary small'), d.querySelectorAll('.kapitel:not([hidden])').length);
+    });
+    faecher.forEach(function (s) { s.hidden = !s.querySelector('details.klasse:not([hidden])'); });
+    keintreffer.hidden = treffer > 0;
+  }
+  window.lernenSucheLeeren = function () { if (suche.value) { suche.value = ''; zeigen(); } };
+
+  suche.addEventListener('input', zeigen);
+  suche.addEventListener('search', zeigen);
+  suche.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { suche.value = ''; zeigen(); }
+    if (e.key === 'Enter') suche.blur(); // Tastatur auf dem iPad einklappen
+  });
+  if (suche.value) zeigen(); // Safari füllt das Feld beim Zurückgehen manchmal wieder
 })();
 </script>
 </body>
