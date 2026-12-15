@@ -454,8 +454,12 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
 <div class="fenster" id="qrfenster" hidden role="dialog" aria-modal="true" aria-labelledby="qrTitel">
   <div class="karte">
     <h2 id="qrTitel" style="margin:0;font-size:26px">Scanne den Code mit deinem Handy</h2>
+    <div class="seg" id="qrArt" style="justify-content:center;margin-top:12px">
+      <button type="button" data-q="seite">Mit Seite</button>
+      <button type="button" data-q="text">Nur Text (ohne Internet)</button>
+    </div>
     <div class="qr" id="qrFeld"></div>
-    <p class="hinweis" style="margin:0 0 12px">Der Begriff steht nur auf dem Handy, nicht am Beamer. Er wird nicht an den Server geschickt.</p>
+    <p class="hinweis" id="qrHinweis" style="margin:0 0 12px"></p>
     <button class="knopf haupt" type="button" id="qrZu">Fertig gescannt</button>
   </div>
 </div>
@@ -1059,16 +1063,24 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
 
   // ---------- QR aufs Handy ----------
   function b64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
-  $("qrBtn").onclick = () => {
+  // Zwei Arten: „Mit Seite“ öffnet geheim/ (Begriff im #-Teil, nie am Server),
+  // „Nur Text“ steckt den Begriff direkt in den QR-Code (kein Internet nötig, Anzeige macht das Handy).
+  function zeigeQr() {
     const f = spiel().felder[aktuell]; if (!f) return;
-    // Der Begriff steckt im #-Teil des Links. Den schickt der Browser nie an den Server.
-    const basis = seitenLink().replace(/\/?$/, "/") + "geheim/";
-    const link = basis + "#" + b64url(JSON.stringify({ a: f.art, t: f.text }));
+    const nurText = st.qrArt === "text";
+    const inhalt = nurText ? ART[f.art].name + ": " + f.text
+      : seitenLink().replace(/\/?$/, "/") + "geheim/#" + b64url(JSON.stringify({ a: f.art, t: f.text }));
     let svg = "";
-    try { const q = qrcode(0, "L"); q.addData(unescape(encodeURIComponent(link)), "Byte"); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+    try { const q = qrcode(0, "L"); q.addData(unescape(encodeURIComponent(inhalt)), "Byte"); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
     catch (e) { svg = "<p style='color:#000'>QR-Code konnte nicht erzeugt werden.</p>"; }
-    $("qrFeld").innerHTML = svg; $("qrfenster").hidden = false;
-  };
+    $("qrFeld").innerHTML = svg;
+    $("qrArt").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === (nurText ? "text" : "seite")));
+    $("qrHinweis").textContent = nurText
+      ? "Der Begriff steckt direkt im Code. Das Handy zeigt ihn als Text an, ganz ohne Internet."
+      : "Das Handy öffnet eine Seite, auf der man den Begriff antippt. Er wird nicht an den Server geschickt.";
+  }
+  $("qrBtn").onclick = () => { zeigeQr(); $("qrfenster").hidden = false; };
+  $("qrArt").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st.qrArt = b.dataset.q; speichern(); zeigeQr(); });
   $("qrZu").onclick = () => $("qrfenster").hidden = true;
 
   // ---------- Preis und Finale ----------
