@@ -44,16 +44,8 @@ button:focus-visible { outline:3px solid var(--fokus); outline-offset:2px; }
     <label><span>Worum geht es?</span>
       <select id="bereich">
         <option value="">Allgemein</option>
-        <option>Neue Idee</option>
-        <option>Lautstärke-Ampel</option>
-        <option>Wortwolke</option>
-        <option>Abstimmung</option>
-        <option>Gruppen einteilen</option>
-        <option>Timer</option>
-        <option>Glücksrad</option>
-        <option>Mathefußball</option>
-        <option>Vokabelfußball</option>
-        <option>Sitzplan-Würfel</option>
+        <option>Lerneinheiten</option>
+        <option>Tools</option>
       </select></label>
     <label><span>Ihre Nachricht</span>
       <textarea id="nachricht" maxlength="3000" required placeholder="Was gefällt Ihnen, was fehlt, was klappt nicht?"></textarea>
@@ -80,7 +72,7 @@ button:focus-visible { outline:3px solid var(--fokus); outline-offset:2px; }
   let marke = "";
   const markeHolen = () => fetch("senden.php", { cache: "no-store" }).then((r) => r.json()).then((j) => { marke = j.marke || ""; }).catch(() => {});
   markeHolen();
-  // Bereich aus der Adresse übernehmen, z. B. feedback/?zu=Vokabelfußball
+  // Bereich aus der Adresse übernehmen, z. B. feedback/?zu=Tools
   const zu = new URLSearchParams(location.search).get("zu");
   if (zu) for (const o of $("bereich").options) if (o.text === zu) o.selected = true;
   $("nachricht").oninput = () => { $("zaehler").textContent = `${$("nachricht").value.length} / 3000`; };
