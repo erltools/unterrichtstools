@@ -13,7 +13,7 @@
 <script src="../gemeinsam/thema.js"></script>
 </head>
 <body>
-<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<a class="zurueck" href="../" aria-label="Zurück zur Startseite">‹ Startseite</a>
 <main>
   <h1>Impressum</h1>
 
