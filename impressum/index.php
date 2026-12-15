@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Impressum · Unterrichtstools</title>
+<title>Impressum · Klassenkit</title>
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/textseite.css">
@@ -13,7 +13,7 @@
 <script src="../gemeinsam/thema.js"></script>
 </head>
 <body>
-<a class="zurueck" href="../" aria-label="Zurück zur Übersicht">‹ Übersicht</a>
+<a class="zurueck" href="../" aria-label="Zurück zur Startseite">‹ Startseite</a>
 <main>
   <h1>Impressum</h1>
 
