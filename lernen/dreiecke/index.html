@@ -221,6 +221,9 @@ table.kg td.luecke { color: var(--median); }
 .geo text.t-hilf, .c-hilf { fill: var(--minmax); color: var(--minmax); }
 .geo text.t-klein { font-size: 17px; fill: var(--muted); }
 .c-scheitel { color: var(--median); } .c-neben { color: var(--minmax); } .c-stufen { color: var(--quartil); } .c-wechsel { color: var(--ok); }
+.station.video { border-color: var(--quartil); background: linear-gradient(135deg, rgba(192,132,252,.16), rgba(96,165,250,.10)); }
+.station.video strong { color: var(--quartil); }
+.merk .videoknopf { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 10px; width: max-content; justify-self: start; }
 .geo .hit { fill: transparent; stroke: none; cursor: pointer; }
 .geo .hit.richtig { fill: rgba(34,197,94,.45); }
 .geo .hit.falsch { fill: rgba(239,68,68,.40); }
@@ -1948,6 +1951,7 @@ function zeigeMerk34() {
     <p>Drei passende Stücke (Seiten und Winkel) legen ein Dreieck eindeutig fest. Stimmen zwei Dreiecke darin überein, sind sie <b>deckungsgleich</b> (kongruent).</p>
     <p>Vor dem Konstruieren skizzierst du eine <b>Planfigur</b> und markierst die gegebenen Stücke farbig. Die genauen Maße sind dabei noch egal.</p>
     <h3>Die vier Kongruenzsätze</h3>
+    <a class="btn klein videoknopf" href="erklaervideo/">${VIDEO_ICON}WSW als Video ansehen</a>
     <div class="merkfig">
       ${karte('SSS', 'drei Seiten', t1, ['a', 'b', 'c'], k('SSS', t1))}
       ${karte('SWS', 'zwei Seiten und der eingeschlossene Winkel', t2, ['b', 'c', 'al'], k('SWS', t2))}
@@ -2707,11 +2711,17 @@ function zeigeUebersicht() {
   });
   app.innerHTML = h + '</div>';
 }
+// Erklärvideos (erklaervideo/), Karte zwischen Merkwissen und Stationen
+const ERKLAERVIDEO = {
+  '3.4': { href: 'erklaervideo/', titel: 'Dreieck konstruieren nach WSW', text: 'Planfigur, Kongruenzsatz, Konstruktion und Konstruktionsbeschreibung Schritt für Schritt. Mit Ton, ca. 2 Minuten.' }
+};
+const VIDEO_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:.85em;height:.85em;vertical-align:-.05em;margin-right:.3em"><path d="M6 4l14 8-14 8z"/></svg>';
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
   document.title = `${kap} ${K.titel}`;
   let h = `<header style="display:grid;gap:8px"><a class="marke" href="#" style="text-decoration:none">‹ ${EINHEIT.titel}</a><div class="kapitelkopf"><h1>${kap} ${K.titel}</h1><button class="btn klein teilen-mini" type="button" data-qr="${kap}" data-titel="${kap} ${K.titel}">${QR_ICON}Teilen</button></div></header>
   <a class="station" href="#${kap}/merk" style="background:var(--merk);border-color:var(--merk-rand)"><div><strong>Merkwissen</strong><span class="muted klein">${K.merkText}</span></div><span style="font-size:28px">›</span></a>
+  ${ERKLAERVIDEO[kap] ? `<a class="station video" href="${ERKLAERVIDEO[kap].href}"><div><strong>${VIDEO_ICON}Erklärvideo: ${ERKLAERVIDEO[kap].titel}</strong><span class="muted klein">${ERKLAERVIDEO[kap].text}</span></div><span style="font-size:28px">›</span></a>` : ''}
   <div class="stationen">`;
   K.stationen.forEach((s, i) => {
     const st = stStand(kap, s.id);

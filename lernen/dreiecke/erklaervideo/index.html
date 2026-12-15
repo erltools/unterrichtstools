@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Erklärvideo: Dreieck konstruieren nach WSW</title>
+<link rel="stylesheet" href="../../../schrift/schrift.css">
+<link rel="stylesheet" href="../../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../../gemeinsam/thema.css">
+<script src="../../../gemeinsam/thema.js"></script>
+<style>
+/* Erklärvideo „Dreieck konstruieren nach WSW“ (Lerneinheit Dreiecke Kl. 7, verlinkt aus 3.4): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
+   Stimme: vorher aufgenommene MP3s (ton/…, siehe ton/LIESMICH.txt), Ersatz: Vorlesestimme des Geräts.
+   Kein fremder Server, kein Tracking. Gespeichert wird nur lokal: Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --ober: #60a5fa; --unter: #f87171; --gelb: #facc15; --ok: #22c55e; --neu: #c084fc;
+  --ober-bg: rgba(96,165,250,.22); --unter-bg: rgba(248,113,113,.20); --gelb-bg: rgba(250,204,21,.28); --neu-bg: rgba(192,132,252,.2);
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --ober: #1d4ed8; --unter: #dc2626; --gelb: #a16207; --ok: #15803d; --neu: #7e22ce;
+  --ober-bg: rgba(29,78,216,.12); --unter-bg: rgba(220,38,38,.12); --gelb-bg: rgba(250,204,21,.35); --neu-bg: rgba(126,34,206,.12);
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-tap-highlight-color: transparent; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.app { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto;
+  padding: calc(66px + env(safe-area-inset-top,0px)) max(14px, env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px, env(safe-area-inset-left,0px)); }
+h1 { position: absolute; top: calc(14px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%); margin: 0; font-size: clamp(17px, 2.4vw, 22px);
+  color: var(--muted); white-space: nowrap; max-width: calc(100% - 260px); overflow: hidden; text-overflow: ellipsis; }
+
+.buehne { position: relative; flex: 1 1 auto; min-height: 0; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+#bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Untertitel */
+.untertitel { flex: 0 0 auto; box-sizing: border-box; min-height: 3.4em; margin: 12px 0 10px; padding: 10px 16px; border-radius: 14px;
+  background: var(--panel2); font-size: clamp(20px, 2.7vw, 30px); line-height: 1.35; text-align: center; display: flex; align-items: center; justify-content: center; }
+.untertitel b { font-weight: 700; }
+.c-ober { color: var(--ober); font-weight: 700; } .c-unter { color: var(--unter); font-weight: 700; } .c-wahl { color: var(--gelb); font-weight: 700; }
+
+/* Steuerleiste */
+.leiste { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; }
+.knopf { min-height: 52px; min-width: 52px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel);
+  font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.knopf:active { background: var(--panel2); }
+.knopf:disabled { opacity: .35; cursor: default; }
+.knopf svg { width: 24px; height: 24px; }
+.knopf.haupt { min-width: 170px; background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.knopf.aus { color: var(--muted); text-decoration: line-through; }
+.fortschritt { flex: 1 1 100%; order: -1; display: flex; gap: 4px; margin-bottom: 2px; }
+.fortschritt button { flex: 1; height: 14px; padding: 0; border: 0; border-radius: 7px; background: var(--line); }
+.fortschritt button.fertig { background: var(--muted); }
+.fortschritt button.jetzt { background: var(--fg); }
+.zaehler { color: var(--muted); font-weight: 700; min-width: 64px; text-align: center; }
+.einst { display: inline-flex; gap: 10px; align-items: center; }
+select.knopf { appearance: none; -webkit-appearance: none; max-width: 230px; padding-right: 16px; }
+
+/* Startbildschirm über der Bühne */
+.start { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 9%; box-sizing: border-box; background: color-mix(in srgb, var(--panel) 80%, transparent); }
+.start .knopf.haupt { min-height: 80px; font-size: 26px; padding: 0 34px; border-radius: 20px; }
+.start .knopf.haupt svg { width: 32px; height: 32px; }
+.start p { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 17px; max-width: 34em; padding: 0 16px; }
+.start .innen { display: grid; justify-items: center; }
+.hinweis { color: var(--muted); font-size: 15px; text-align: center; margin: 8px 0 0; }
+
+/* SVG-Bühne */
+svg text { font-family: var(--font); fill: var(--fg); }
+svg text.mitte { text-anchor: middle; dominant-baseline: central; }
+svg text.name, svg text.seite { font-weight: 700; }
+svg text.seite { font-style: italic; }
+.tafel { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+.tafeltitel { font-weight: 700; dominant-baseline: central; }
+.tafelzeile { fill: var(--muted) !important; font-weight: 700; dominant-baseline: central; }
+.grosstitel { font-weight: 700; }
+.untertitel-bild { fill: var(--muted) !important; font-weight: 700; }
+.skizze { fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.strecke { fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.schenkel { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; }
+.schenkel.alt { stroke-dasharray: 8 7; opacity: .7; }
+.s-ges { stroke: var(--unter); stroke-width: 6; } .s-wahl { stroke: var(--gelb); stroke-width: 6; } .s-neu { stroke: var(--neu); stroke-width: 6; }
+.flaeche { fill: rgba(154,164,177,.14); stroke: none; }
+.keil { stroke-width: 3; }
+.k-ges { fill: var(--unter-bg); stroke: var(--unter); } .k-wahl { fill: var(--gelb-bg); stroke: var(--gelb); }
+.k-frage { fill: var(--gelb-bg); stroke: var(--gelb); stroke-dasharray: 6 5; }
+.punkt { fill: var(--fg); }
+.puls { fill: none; stroke: var(--gelb); stroke-width: 4; animation: puls 1.2s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes puls { 50% { transform: scale(1.8); opacity: .4; } }
+.geo-flaeche { fill: rgba(96,165,250,.16); stroke: var(--ober); stroke-width: 2.5; stroke-linejoin: round; }
+.geo-skala { fill: none; stroke: var(--ober); stroke-width: 2; }
+.geo-marke { fill: var(--gelb); stroke: var(--bg); stroke-width: 2; }
+svg .c-ober { fill: var(--ober) !important; } svg .c-unter { fill: var(--unter) !important; } svg .c-wahl { fill: var(--gelb) !important; }
+svg .c-neu { fill: var(--neu) !important; } svg .c-ok { fill: var(--ok) !important; }
+.c-neu { color: var(--neu); font-weight: 700; }
+/* Neues einblenden bzw. Linien zeichnen */
+.auf { animation: einblenden .7s ease-out both; }
+.zeichne { stroke-dasharray: 1; stroke-dashoffset: 1; animation: zeichnen 1.1s ease-in-out .15s forwards; }
+.schenkel.zeichne { animation-delay: .7s; animation-duration: 1.3s; }
+@keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zeichnen { to { stroke-dashoffset: 0; } }
+
+@media (max-width: 700px) {
+  .app { padding-top: calc(60px + env(safe-area-inset-top,0px)); }
+  h1 { display: none; }
+  .knopf { min-height: 48px; min-width: 48px; padding: 0 12px; font-size: 16px; }
+  .knopf.haupt { min-width: 130px; }
+  .knopf .lang { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .auf, .puls { animation: none !important; } .zeichne { animation-duration: .01s !important; animation-delay: 0s !important; } }
+</style>
+
+<a class="zurueck" id="zurueckLink" href="../#3.4" aria-label="Zurück zur Lerneinheit">‹ Lerneinheit</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+
+<div class="app">
+  <h1>Erklärvideo: Dreieck konstruieren nach WSW</h1>
+  <div class="buehne" id="buehne">
+    <svg id="bild" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+    <div class="start" id="start">
+      <div class="innen">
+        <button class="knopf haupt" id="startKnopf" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg> Abspielen</button>
+        <p id="startHinweis">Ton anmachen! Die Erklärung wird Satz für Satz vorgelesen.</p>
+      </div>
+    </div>
+  </div>
+  <div class="untertitel" id="untertitel" aria-live="polite"></div>
+  <div class="leiste">
+    <div class="fortschritt" id="fortschritt"></div>
+    <button class="knopf" id="vonVorn" type="button" title="Von vorn" aria-label="Von vorn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+    <button class="knopf" id="zurueckKnopf" type="button" aria-label="Satz zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="lang">Zurück</span></button>
+    <button class="knopf haupt" id="spielKnopf" type="button"></button>
+    <button class="knopf" id="weiterKnopf" type="button" aria-label="Nächster Satz"><span class="lang">Weiter</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span class="zaehler" id="zaehler"></span>
+    <span class="einst">
+      <button class="knopf" id="stimmeKnopf" type="button" title="Stimme an/aus"></button>
+      <button class="knopf" id="tempoKnopf" type="button" title="Sprechtempo"></button>
+      <select class="knopf" id="stimmeWahl" aria-label="Stimme auswählen"></select>
+    </span>
+  </div>
+  <p class="hinweis" id="stimmHinweis" hidden></p>
+</div>
+
+<script>
+'use strict';
+/* ---------------- Aufgabe (eigene Zahlen, Aufbau wie KA B Aufg. 3: Seite b mit α und γ) ---------------- */
+const RAD = Math.PI / 180;
+const GEG = { b: 5, al: 40, ga: 75, be: 65 };
+const SEITE_C = GEG.b * Math.sin(GEG.ga * RAD) / Math.sin(GEG.be * RAD);   // AB ≈ 5,33 cm
+const SEITE_A = GEG.b * Math.sin(GEG.al * RAD) / Math.sin(GEG.be * RAD);   // CB ≈ 3,55 cm
+
+/* ---------------- Drehbuch: ein Satz = ein Schritt ---------------- */
+// text: Untertitel (HTML). setzt: Bildzustand
+//   links: 'titel' | 'stuecke' | 'plan' | 'konst' | 'merke' | 'fehlt'
+//   plan: Stufe der großen Planfigur (0 Skizze, 1 Namen, 2 gegeben farbig, 3 an der Seite, 4 WSW)
+//   k: Stufe der Konstruktion (1 Seite b, 2 α, 3 γ, 4 B, 5 Seiten, 6 β-Kontrolle), geo: Geodreieck bei 'A'|'C'
+//   d: Tafel rechts (geg: Gegeben oben, klein: kleine Planfigur, titel, zeilen)
+const R = (t) => '<span class="c-unter">' + t + '</span>', G = (t) => '<span class="c-wahl">' + t + '</span>';
+const GEGEBEN = 'b = 5 cm, α = 40°, γ = 75°';
+const BESCHR = [['1. die Seite b = AC'], ['2. der Winkel α'], ['3. der Winkel γ'], ['4. der Schnittpunkt B der freien Schenkel von α und\u00a0γ'], ['5. die Seiten AB und CB']];
+const SCHRITTE = [
+  { ton: '01', text: 'Wie konstruierst du ein Dreieck, wenn eine Seite und zwei Winkel gegeben sind? Das zeige ich dir jetzt Schritt für Schritt.', setzt: { links: 'titel' } },
+  { ton: '02', text: 'Gegeben sind: ' + R('b = 5 cm') + ', ' + R('α = 40°') + ' und ' + R('γ = 75°') + '.', setzt: { links: 'stuecke', d: { titel: 'Gegeben:', zeilen: [['b = 5 cm', 'c-unter'], ['α = 40°', 'c-unter'], ['γ = 75°', 'c-unter']] } } },
+  { ton: '03', text: 'Zuerst skizzierst du eine <b>Planfigur</b>. Die genauen Maße sind dabei noch egal.', setzt: { links: 'plan', plan: 0, d: { geg: true, titel: 'Planfigur', zeilen: [['eine Skizze,'], ['Maße noch egal']] } } },
+  { ton: '04', text: 'Beschrifte die Ecken A, B und C. Die Seite a liegt gegenüber von A, b gegenüber von B und c gegenüber von C.', setzt: { links: 'plan', plan: 1, d: { geg: true, titel: 'Beschriften', zeilen: [['Ecken: A, B, C'], ['Seite a gegenüber von A'], ['Seite b gegenüber von B'], ['Seite c gegenüber von C']] } } },
+  { ton: '05', text: 'Jetzt markierst du die gegebenen Stücke farbig: die Seite ' + R('b') + ' und die Winkel ' + R('α') + ' und ' + R('γ') + '.', setzt: { links: 'plan', plan: 2, d: { geg: true, titel: 'Gegebenes markieren', zeilen: [['Seite b', 'c-unter'], ['Winkel α und γ', 'c-unter']] } } },
+  { ton: '06', text: 'Die Seite b verbindet ' + G('A') + ' und ' + G('C') + '. α liegt bei ' + G('A') + ', γ liegt bei ' + G('C') + '. Beide Winkel liegen also <b>an der Seite b</b>.', setzt: { links: 'plan', plan: 3, d: { geg: true, titel: 'Wo liegen die Winkel?', zeilen: [['b = AC'], ['α bei A, γ bei C'], ['beide an der Seite b', 'c-wahl']] } } },
+  { ton: '07', text: 'Eine Seite und die beiden anliegenden Winkel: Das ist der Kongruenzsatz <b>WSW</b>.', setzt: { links: 'plan', plan: 4, d: { geg: true, titel: 'Kongruenzsatz WSW', titelC: 'c-wahl', zeilen: [['Winkel – Seite – Winkel'], ['eine Seite und die beiden anliegenden Winkel']] } } },
+  { ton: '08', text: 'Jetzt konstruieren wir. Zeichne zuerst die gegebene Seite <b>b = AC</b> mit 5 cm.', setzt: { links: 'konst', k: 1, d: { geg: true, klein: true, zeilen: [['1. Seite b = AC', 'c-neu'], ['5 cm lang']] } } },
+  { ton: '09', text: 'Lege das Geodreieck bei A an und trage den Winkel <b>α = 40°</b> an. Zeichne den freien Schenkel lang genug.', setzt: { links: 'konst', k: 2, geo: 'A', d: { geg: true, klein: true, zeilen: [['2. Winkel α bei A', 'c-neu'], ['40° antragen'], ['Schenkel lang zeichnen']] } } },
+  { ton: '10', text: 'Dann trägst du bei C den Winkel <b>γ = 75°</b> an. Beide Winkel müssen auf derselben Seite von AC liegen.', setzt: { links: 'konst', k: 3, geo: 'C', d: { geg: true, klein: true, zeilen: [['3. Winkel γ bei C', 'c-neu'], ['75° antragen'], ['auf derselben Seite wie α']] } } },
+  { ton: '11', text: 'Die beiden freien Schenkel schneiden sich. Der Schnittpunkt ist die dritte Ecke <b>B</b>.', setzt: { links: 'konst', k: 4, d: { geg: true, klein: true, zeilen: [['4. Schnittpunkt B', 'c-neu'], ['der freien Schenkel']] } } },
+  { ton: '12', text: 'Zeichne die Seiten AB und CB nach. Fertig ist das Dreieck.', setzt: { links: 'konst', k: 5, d: { geg: true, klein: true, zeilen: [['5. Seiten AB und CB', 'c-neu'], ['nachzeichnen'], ['fertig!', 'c-ok']] } } },
+  { ton: '13', text: 'Zur Kontrolle: ' + G('β') + ' muss 180° − 40° − 75° sein, also ' + G('65°') + '.', setzt: { links: 'konst', k: 6, d: { geg: true, titel: 'Kontrolle', zeilen: [['β = 180° − 40° − 75°'], ['β = 65°', 'c-wahl']] } } },
+  { ton: '14', text: 'Zum Schluss schreibst du die <b>Konstruktionsbeschreibung</b>. Konstruiert werden:', setzt: { links: 'konst', k: 6, d: { titel: 'Konstruiert werden:', links: true, zeilen: [] } } },
+  { ton: '15', text: '1. die Seite b = AC<br>2. der Winkel α<br>3. der Winkel γ', sprich: 'Erstens die Seite b gleich A C. Zweitens der Winkel Alpha. Drittens der Winkel Gamma.', setzt: { links: 'konst', k: 6, d: { titel: 'Konstruiert werden:', links: true, zeilen: BESCHR.slice(0, 3) } } },
+  { ton: '16', text: '4. der Schnittpunkt B der freien Schenkel von α und γ<br>5. die Seiten AB und CB', sprich: 'Viertens der Schnittpunkt B der freien Schenkel von Alpha und Gamma. Fünftens die Seiten A B und C B.', setzt: { links: 'konst', k: 6, d: { titel: 'Konstruiert werden:', links: true, zeilen: BESCHR } } },
+  { ton: '17', text: 'Merke: Bei WSW zeichnest du zuerst die ' + G('gegebene Seite') + '. Die beiden Winkel trägst du ' + G('an ihren Enden') + ' an.', setzt: { links: 'merke', k: 5, d: { titel: 'Merke: WSW', titelC: 'c-wahl', zeilen: [['1. zuerst die gegebene Seite'], ['2. an beiden Enden die Winkel antragen'], ['3. Schnittpunkt = dritte Ecke']] } } },
+  { ton: '18', text: 'Manchmal liegt einer der gegebenen Winkel nicht an der Seite. Dann rechnest du den fehlenden Winkel zuerst mit der <b>Winkelsumme</b> aus.', setzt: { links: 'fehlt', k: 5, d: { titel: 'Winkel nicht an der Seite?', zeilen: [['z. B. gegeben: b, α, β', 'c-unter'], ['β liegt nicht an b.'], ['γ = 180° − 40° − 65°'], ['γ = 75°', 'c-wahl'], ['Dann weiter mit WSW.']] } } },
+  { ton: '19', text: 'Jetzt kennst du die Konstruktion nach WSW. Probier es gleich selber aus!', setzt: { links: 'konst', k: 5, ende: true, d: { titel: 'Jetzt du!', zeilen: [['Probier es selbst aus.']] } } }
+];
+const zustandBei = (i) => Object.assign({ links: '', plan: -1, k: 0, geo: null, d: null, ende: false }, SCHRITTE[i].setzt);
+
+/* ---------------- Bild (SVG), Quer- und Hochformat ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('bild');
+const r1 = (v) => Math.round(v * 10) / 10;
+let L = null, format = '', vorher = new Set(), jetzt = new Set();
+// key: Elemente, die neu dazukommen, werden eingeblendet bzw. gezeichnet (art 'zeichne')
+function el(name, attr, eltern, text, key, art) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attr) if (attr[k] != null) e.setAttribute(k, attr[k]);
+  if (text != null) e.textContent = text;
+  if (key) { jetzt.add(key); if (!vorher.has(key)) { e.classList.add(art === 'zeichne' ? 'zeichne' : 'auf'); if (art === 'zeichne') e.setAttribute('pathLength', 1); } }
+  (eltern || svg).appendChild(e); return e;
+}
+function layout(hoch) {
+  if (!hoch) return { W: 1160, H: 600, hoch,
+    k: { s: 90, ax: 140, ay: 430, geo: 140 },
+    plan: { x: 190, y: 170, w: 450, h: 300, f: 1 }, planKlein: { x: 868, y: 128, w: 204, h: 136, f: 0.62 },
+    tafel: { x: 792, y: 14, w: 356, h: 572 }, tx: 970, tw: 326, gegY: 54, zeilenY: 340, zeilenYohne: 92, fs: 24, zab: 40,
+    wsw: { x: 590, y: 120, fs: 72 }, titelFs: 58 };
+  return { W: 600, H: 840, hoch,
+    k: { s: 72, ax: 112, ay: 390, geo: 110 },
+    plan: { x: 100, y: 160, w: 400, h: 270, f: 0.92 }, planKlein: { x: 40, y: 640, w: 150, h: 100, f: 0.5 },
+    tafel: { x: 8, y: 560, w: 584, h: 272 }, tx: 300, tw: 556, gegY: 592, zeilenY: 640, zeilenYohne: 600, fs: 22, zab: 33,
+    klein: { tx: 400, tw: 340 }, wsw: { x: 450, y: 96, fs: 58 }, titelFs: 44 };
+}
+const P = (V, r, w) => ({ x: V.x + r * Math.cos(w * RAD), y: V.y - r * Math.sin(w * RAD) });
+const pt = (p) => r1(p.x) + ',' + r1(p.y);
+const linie = (a, b) => `M${pt(a)} L${pt(b)}`;
+// Winkelbogen bei V von Richtung w1 bis w2 (Grad, gegen den Uhrzeigersinn, mathematisch)
+function bogen(V, r, w1, w2, g, cls, key, beschr, bcls, fs) {
+  const a = P(V, r, w1), b = P(V, r, w2);
+  el('path', { d: `M${pt(V)} L${pt(a)} A${r},${r} 0 0 0 ${pt(b)} Z`, class: 'keil ' + cls }, g, null, key);
+  if (beschr) { const m = P(V, r + (fs || 22) * 1.05, (w1 + w2) / 2); el('text', { x: r1(m.x), y: r1(m.y), class: 'mitte ' + (bcls || ''), 'font-size': fs || 22 }, g, beschr, key && key + 't'); }
+}
+function punktName(V, name, dx, dy, g, fs, cls, key) { el('text', { x: r1(V.x + dx), y: r1(V.y + dy), class: 'mitte name ' + (cls || ''), 'font-size': fs }, g, name, key); }
+
+// Richtung von V nach Q (Grad, mathematisch: 0° rechts, gegen den Uhrzeigersinn)
+const richtung = (V, Q) => (Math.atan2(V.y - Q.y, Q.x - V.x) / RAD + 360) % 360;
+// Winkel bei V zwischen den Schenkeln V→P1 und V→P2 (immer der Innenwinkel)
+function winkel(V, P1, P2, r, g, cls, key, beschr, bcls, fs) {
+  let a1 = richtung(V, P1), a2 = richtung(V, P2);
+  if ((a2 - a1 + 360) % 360 > 180) [a1, a2] = [a2, a1];
+  bogen(V, r, a1, a1 + (a2 - a1 + 360) % 360, g, cls, key, beschr, bcls, fs);
+}
+// Beschriftung einer Seite außen neben der Mitte (S = gegenüberliegende Ecke)
+function seitenName(P1, P2, S, t, g, fs, cls, key, ab) {
+  const m = { x: (P1.x + P2.x) / 2, y: (P1.y + P2.y) / 2 }, dx = m.x - S.x, dy = m.y - S.y, l = Math.hypot(dx, dy);
+  el('text', { x: r1(m.x + dx / l * (ab || 24)), y: r1(m.y + dy / l * (ab || 24)), class: 'mitte seite ' + (cls || ''), 'font-size': fs }, g, t, key);
+}
+// Planfigur (Skizze, nicht maßstabsgetreu): A unten links, B unten rechts, C oben (gegen den Uhrzeigersinn)
+function planfigur(R0, stufe, g, praefix) {
+  const f = R0.f, A = { x: R0.x, y: R0.y + R0.h }, B = { x: R0.x + R0.w, y: R0.y + R0.h }, C = { x: R0.x + R0.w * 0.4, y: R0.y };
+  const k = (n) => praefix + n, fs = 30 * f, rw = 56 * f;
+  const krumm = (a, b, s) => { const m = { x: (a.x + b.x) / 2 + s * (b.y - a.y) * 0.025, y: (a.y + b.y) / 2 - s * (b.x - a.x) * 0.025 }; return `M${pt(a)} Q${pt(m)} ${pt(b)}`; };
+  const wc = stufe >= 3 ? 'k-wahl' : 'k-ges', tc = stufe >= 3 ? 'c-wahl' : 'c-unter';
+  if (stufe >= 2) { winkel(A, B, C, rw, g, wc, k('wa'), 'α', tc, 24 * f); winkel(C, A, B, rw, g, wc, k('wc'), 'γ', tc, 24 * f); }
+  el('path', { d: krumm(A, B, -1), class: 'skizze' }, g, null, k('ab'), 'zeichne');
+  el('path', { d: krumm(B, C, 1), class: 'skizze' }, g, null, k('bc'), 'zeichne');
+  el('path', { d: krumm(C, A, 1), class: 'skizze' + (stufe >= 3 ? ' s-wahl' : stufe >= 2 ? ' s-ges' : '') }, g, null, k('ca'), 'zeichne');
+  if (stufe >= 1) {
+    punktName(A, 'A', -20 * f, 14 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nA')); punktName(B, 'B', 20 * f, 14 * f, g, fs, '', k('nB')); punktName(C, 'C', 0, -24 * f, g, fs, stufe >= 3 ? 'c-wahl' : '', k('nC'));
+    seitenName(A, B, C, 'c', g, fs * 0.9, '', k('sc'), 26 * f);
+    seitenName(B, C, A, 'a', g, fs * 0.9, '', k('sa'), 22 * f);
+    seitenName(C, A, B, 'b', g, fs * 0.9, stufe >= 3 ? 'c-wahl' : stufe >= 2 ? 'c-unter' : '', k('sb'), 22 * f);
+  }
+  if (stufe === 3) { el('circle', { cx: A.x, cy: A.y, r: 9 * f, class: 'puls' }, g, null, k('pA')); el('circle', { cx: C.x, cy: C.y, r: 9 * f, class: 'puls' }, g, null, k('pC')); }
+}
+
+// Konstruktion (maßstabsgetreu: 1 cm = s Pixel). Zuerst b = AC (schräg), am Ende liegt AB waagerecht unten.
+function konstruktion(z, g) {
+  const K = L.k, s = K.s, A = { x: K.ax, y: K.ay };
+  const C = P(A, GEG.b * s, GEG.al), B = P(A, SEITE_C * s, 0);
+  const merke = z.links === 'merke', fehlt = z.links === 'fehlt', fertig = z.k >= 5;
+  const fs = L.hoch ? 26 : 30, wfs = L.hoch ? 20 : 22, rw = L.hoch ? 46 : 56;
+  const rayA = P(A, (SEITE_C + 1.25) * s, 0), rayC = P(C, (SEITE_A + 1.25) * s, richtung(C, B));
+  if (fertig) el('path', { d: `M${pt(A)} L${pt(B)} L${pt(C)} Z`, class: 'flaeche' }, g, null, 'fl');
+  if (z.k >= 2) winkel(A, rayA, C, rw, g, merke ? 'k-wahl' : 'k-ges', 'wa', fertig ? 'α' : '40°', merke ? 'c-wahl' : 'c-unter', wfs);
+  if (z.k >= 3 && !fehlt) winkel(C, A, rayC, rw, g, merke ? 'k-wahl' : 'k-ges', 'wc', fertig ? 'γ' : '75°', merke ? 'c-wahl' : 'c-unter', wfs);
+  if (fehlt) { winkel(C, A, B, rw, g, 'k-frage', 'wcf', '?', 'c-wahl', wfs + 4); winkel(B, C, A, rw, g, 'k-ges', 'wbf', 'β', 'c-unter', wfs); }
+  if (z.k >= 6 && !merke) winkel(B, C, A, rw, g, 'k-wahl', 'wb', '65°', 'c-wahl', wfs);
+  if (z.k >= 2) el('path', { d: linie(A, rayA), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'ra', 'zeichne');
+  if (z.k >= 3) el('path', { d: linie(C, rayC), class: 'schenkel' + (fertig ? ' alt' : '') }, g, null, 'rc', 'zeichne');
+  el('path', { d: linie(A, C), class: 'strecke' + (merke ? ' s-wahl' : fehlt ? ' s-ges' : (z.k === 1 ? ' s-neu' : '')) }, g, null, 'ac', 'zeichne');
+  if (fertig) { el('path', { d: linie(A, B), class: 'strecke' }, g, null, 'ab', 'zeichne'); el('path', { d: linie(C, B), class: 'strecke' }, g, null, 'cb', 'zeichne'); }
+  // Geodreieck: liegt auf AC, auf der Seite, auf der B entsteht
+  if (z.geo === 'A') geodreieck(A, GEG.al, -GEG.al, g, 'A');
+  if (z.geo === 'C') geodreieck(C, GEG.al, -(180 - GEG.ga), g, 'C');
+  punktName(A, 'A', -20, 20, g, fs, merke ? 'c-wahl' : '', 'nA'); punktName(C, 'C', -6, -26, g, fs, merke ? 'c-wahl' : '', 'nC');
+  el('circle', { cx: A.x, cy: A.y, r: 5, class: 'punkt' }, g); el('circle', { cx: r1(C.x), cy: r1(C.y), r: 5, class: 'punkt' }, g);
+  const ref = { x: A.x + 4 * s, y: A.y + 1 * s };  // Punkt unterhalb von AC: Beschriftung von b kommt auf die andere Seite
+  if (!fertig) seitenName(A, C, ref, '5 cm', g, wfs + 2, 'c-neu', 'mb', 30);
+  else seitenName(A, C, B, 'b', g, fs * 0.9, merke ? 'c-wahl' : fehlt ? 'c-unter' : '', 'sb', 24);
+  if (z.k >= 4) {
+    if (z.k === 4) el('circle', { cx: r1(B.x), cy: r1(B.y), r: 11, class: 'puls' }, g, null, 'pB');
+    el('circle', { cx: r1(B.x), cy: r1(B.y), r: 5, class: 'punkt' }, g, null, 'B');
+    punktName(B, 'B', 4, 28, g, fs, '', 'nB');
+  }
+  if (fertig) { seitenName(A, B, C, 'c', g, fs * 0.9, '', 'sc', 28); seitenName(C, B, A, 'a', g, fs * 0.9, '', 'sa', 24); }
+}
+// Geodreieck: lange Kante auf der Geraden (Richtung basis), Nullpunkt am Scheitel V, liegt unterhalb der Kante (lokal);
+// marke = Winkel der Marke im lokalen System (negativ = unterhalb)
+function geodreieck(V, basis, marke, g, key) {
+  const h = L.k.geo, gg = el('g', { class: 'geodreieck', transform: `rotate(${-basis} ${r1(V.x)} ${r1(V.y)})` }, g, null, 'geo' + key);
+  const x = r1(V.x), y = r1(V.y);
+  el('path', { d: `M${r1(x - h)},${y} L${r1(x + h)},${y} L${x},${r1(y + h)} Z`, class: 'geo-flaeche' }, gg);
+  const r = h * 0.62;
+  el('path', { d: `M${r1(x - r)},${y} A${r1(r)},${r1(r)} 0 0 0 ${r1(x + r)},${y}`, class: 'geo-skala' }, gg);
+  for (let t = 0; t <= 180; t += 10) { const lang = t % 90 === 0 ? 16 : t % 30 === 0 ? 11 : 7; el('path', { d: linie(P(V, r, -t), P(V, r - lang, -t)), class: 'geo-skala' }, gg); }
+  const m = P(V, r, marke);
+  el('circle', { cx: r1(m.x), cy: r1(m.y), r: 7, class: 'geo-marke' }, gg);
+}
+// Die gegebenen Stücke einzeln (Satz 2)
+function stuecke(g) {
+  const hoch = L.hoch, s = L.k.s, x0 = hoch ? 120 : 180, y0 = hoch ? 120 : 150;
+  const a = { x: x0, y: y0 }, b = { x: x0 + GEG.b * s, y: y0 };
+  el('path', { d: linie(a, b), class: 'strecke s-ges' }, g, null, 'st-b', 'zeichne');
+  el('text', { x: r1((a.x + b.x) / 2), y: y0 + 36, class: 'mitte c-unter', 'font-size': hoch ? 26 : 30 }, g, 'b = 5 cm', 'st-bt');
+  const r = hoch ? 150 : 190, VA = { x: x0, y: hoch ? 440 : 470 }, VC = { x: hoch ? 320 : 470, y: VA.y }, rw = hoch ? 56 : 66;
+  [[VA, GEG.al, 'α = 40°'], [VC, GEG.ga, 'γ = 75°']].forEach(([V, w, t], i) => {
+    bogen(V, rw, 0, w, g, 'k-ges', 'st-w' + i);
+    el('text', { x: r1(V.x + r * 0.5), y: V.y + 32, class: 'mitte c-unter', 'font-size': hoch ? 24 : 28, 'font-weight': 700 }, g, t, 'st-t' + i);
+    el('path', { d: linie(V, P(V, r, 0)) + ' ' + linie(V, P(V, r, w)), class: 'schenkel' }, g, null, 'st-s' + i, 'zeichne');
+  });
+}
+function umbrechen(t, fs, breite) {
+  const max = Math.max(8, Math.floor(breite / (fs * 0.53))), aus = [];
+  let z = '';
+  t.split(' ').forEach((w) => { if (z && (z + ' ' + w).length > max) { aus.push(z); z = w; } else z = z ? z + ' ' + w : w; });
+  aus.push(z); return aus;
+}
+function tafel(d, g) {
+  const T = L.tafel, hoch = L.hoch;
+  el('rect', { class: 'tafel', x: T.x, y: T.y, width: T.w, height: T.h, rx: 16 }, g);
+  let y = L.zeilenYohne, tx = L.tx, tw = L.tw, fs = L.fs, anker = 'middle';
+  if (d.geg) {
+    if (hoch) el('text', { x: L.tx, y: L.gegY, class: 'mitte tafelzeile', 'font-size': fs }, g, 'Gegeben: ' + GEGEBEN, 'geg');
+    else { el('text', { x: L.tx, y: L.gegY - 16, class: 'mitte tafelzeile', 'font-size': fs * 0.9 }, g, 'Gegeben:', 'geg0'); el('text', { x: L.tx, y: L.gegY + 16, class: 'mitte c-unter', 'font-size': fs * 0.9, 'font-weight': 700 }, g, GEGEBEN, 'geg'); }
+    y = L.zeilenY;
+    if (!hoch && !d.klein) y = 150;
+  }
+  if (d.klein) {
+    planfigur(L.planKlein, 2, g, 'k');
+    if (hoch) { tx = L.klein.tx; tw = L.klein.tw; y = 650; }
+  }
+  if (d.links) { anker = 'start'; tx = T.x + 22; tw = T.w - 40; y = hoch ? T.y + 34 : T.y + 50; fs = hoch ? 21 : 23; }
+  const zeilen = [];
+  if (d.titel) umbrechen(d.titel, fs * 1.1, tw).forEach((t) => zeilen.push({ t, c: 'tafeltitel ' + (d.titelC || ''), fs: fs * 1.1 }));
+  d.zeilen.forEach(([t, c], i) => umbrechen(t, fs, tw).forEach((u, j) => zeilen.push({ t: u, c: 'tafelzeile ' + (c || ''), fs, key: 'z' + t + j, einr: d.links && j > 0 })));
+  zeilen.forEach((z, i) => {
+    el('text', { x: r1(tx + (z.einr ? 24 : 0)), y: r1(y), class: z.c, 'font-size': r1(z.fs), 'text-anchor': anker }, g, z.t, z.key || ('t' + z.t));
+    y += (z.c.startsWith('tafeltitel') && zeilen[i + 1] && !zeilen[i + 1].c.startsWith('tafeltitel')) ? L.zab * 1.25 : (zeilen[i + 1] && zeilen[i + 1].einr ? L.zab * 0.85 : L.zab);
+  });
+}
+function aufbauen() {
+  const hoch = window.innerWidth < window.innerHeight * 0.9;
+  const neu = hoch ? 'hoch' : 'quer';
+  if (neu === format) return false;
+  format = neu; L = layout(hoch);
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  return true;
+}
+let letzterSchritt = -1;
+function zeichnen(z, i) {
+  // Nur beim Schritt nach vorn wird Neues eingeblendet; beim Springen steht das Bild sofort da
+  if (i !== letzterSchritt + 1) vorher = new Set(['*alles*']);
+  const sofort = vorher.has('*alles*');
+  jetzt = new Set();
+  svg.textContent = '';
+  const g = el('g', {});
+  if (z.links === 'titel') {
+    el('text', { x: L.W / 2, y: L.H / 2 - 30, class: 'mitte grosstitel', 'font-size': L.titelFs }, g, 'Dreieck konstruieren', 'titel');
+    el('text', { x: L.W / 2, y: L.H / 2 + 40, class: 'mitte untertitel-bild', 'font-size': L.hoch ? 26 : 30 }, g, 'nach WSW: Winkel – Seite – Winkel', 'titel2');
+  } else if (z.links === 'stuecke') stuecke(g);
+  else if (z.links === 'plan') {
+    planfigur(L.plan, z.plan, g, 'p');
+    el('text', { x: L.hoch ? 20 : 24, y: L.hoch ? 34 : 40, class: 'tafelzeile', 'font-size': L.hoch ? 22 : 24 }, g, 'Planfigur', 'pTitel');
+    if (z.plan >= 4) {
+      const W = L.wsw, gw = el('g', {}, g, null, 'wsw');
+      [['W', 'α', -1], ['S', 'b', 0], ['W', 'γ', 1]].forEach(([b, u, o]) => {
+        el('text', { x: W.x + o * W.fs * 0.85, y: W.y, class: 'mitte c-wahl', 'font-size': W.fs, 'font-weight': 700 }, gw, b);
+        el('text', { x: W.x + o * W.fs * 0.85, y: W.y + W.fs * 0.75, class: 'mitte c-unter', 'font-size': W.fs * 0.45, 'font-weight': 700 }, gw, u);
+      });
+    }
+  } else if (z.links) konstruktion(z, g);
+  if (z.d) tafel(z.d, g);
+  if (z.ende) el('text', { x: L.hoch ? L.W / 2 : 400, y: L.hoch ? 40 : 46, class: 'mitte tafeltitel c-ok', 'font-size': L.hoch ? 28 : 32 }, g, 'Konstruktion nach WSW', 'endeT');
+  if (sofort) svg.querySelectorAll('.auf, .zeichne').forEach((e) => { e.classList.remove('auf', 'zeichne'); e.removeAttribute('pathLength'); });
+  vorher = jetzt; letzterSchritt = i;
+}
+
+// Für die Gerätestimme: Zeichen ausschreiben
+const sprechbar = (t) => t.replace(/α/g, 'Alpha').replace(/β/g, 'Beta').replace(/γ/g, 'Gamma').replace(/(\d)°/g, '$1 Grad').replace(/(\d) cm/g, '$1 Zentimeter')
+  .replace(/ − /g, ' minus ').replace(/ = /g, ' gleich ').replace(/\bWSW\b/g, 'W S W').replace(/\bAC\b/g, 'A C').replace(/\bAB\b/g, 'A B').replace(/\bCB\b/g, 'C B');
+// Linie fertig gezeichnet: Hilfsattribute wieder weg (sonst stört pathLength die Strichelung)
+svg.addEventListener('animationend', (e) => { if (e.target.classList.contains('zeichne')) { e.target.classList.remove('zeichne'); e.target.removeAttribute('pathLength'); } });
+
+/* ---------------- Stimme ---------------- */
+// 1. Aufgenommene Stimme: ton/<name>/01.mp3 …,
+//    vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
+// 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
+const TONSTIMMEN = [['lehrer', 'Lehrerstimme']];
+const tonQuelle = (name, i) => {
+  const n = SCHRITTE[i].ton;
+  if (window.TON_DATEN && TON_DATEN[name]) return TON_DATEN[name][n] ? 'data:audio/mpeg;base64,' + TON_DATEN[name][n] : 'fehlt:' + n;
+  return `ton/${name}/${n}.mp3`;
+};
+const SPEICHER = 'klassenkit-erklaer';
+const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
+  e = Object.assign({ stimme: 'ton:' + TONSTIMMEN[0][0], an: true, tempo: 1 }, e);
+  if (e.v !== 4) { e.stimme = 'ton:' + TONSTIMMEN[0][0]; e.v = 4; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
+  return e; })();
+const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
+const synth = window.speechSynthesis || null;
+const audio = new Audio(); audio.preload = 'auto';
+let stimmen = [], aktuelleAussage = null, stimmenGeladen = false;
+const istTon = () => einst.stimme.startsWith('ton:');
+
+function stimmenLaden() {
+  if (synth) {
+    const alle = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang));
+    // Bewertung: auf dem Gerät (kein Online-Dienst) > Deutschland > bessere Qualität
+    const punkte = v => (v.localService ? 100 : 0) + (/^de[-_]DE/i.test(v.lang) ? 20 : 0)
+      + (/premium|enhanced|erweitert|neural|natural/i.test(v.name) ? 10 : 0) + (/anna|helena|petra|markus|yannick|katja|conrad/i.test(v.name) ? 3 : 0)
+      - (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|organ|jester|superstar|ralph|kathy|junior|fred/i.test(v.name) ? 50 : 0);
+    stimmen = alle.sort((a, b) => punkte(b) - punkte(a));
+  }
+  const wahl = document.getElementById('stimmeWahl');
+  wahl.textContent = '';
+  const gruppe = (titel) => { const g = document.createElement('optgroup'); g.label = titel; wahl.appendChild(g); return g; };
+  const opt = (g, wert, text) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; g.appendChild(o); };
+  const g1 = gruppe('Aufgenommene Stimme');
+  TONSTIMMEN.forEach(([n, t]) => opt(g1, 'ton:' + n, t));
+  if (stimmen.length) { const g2 = gruppe('Vorlesestimme des Geräts'); stimmen.forEach(v => opt(g2, v.voiceURI, v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'))); }
+  // Auswahl nur zeigen, wenn es mehr als eine aufgenommene Stimme gibt; die Gerätestimme springt nur als Ersatz ein
+  wahl.hidden = TONSTIMMEN.length < 2;
+  if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:' + TONSTIMMEN[0][0];
+  wahl.value = einst.stimme;
+  hinweisZeigen();
+}
+function hinweisZeigen() {
+  const h = document.getElementById('stimmHinweis');
+  let t = '';
+  if (!istTon()) { const v = gewaehlteStimme(); if (v && !v.localService) t = 'Hinweis: Diese Stimme läuft online über einen fremden Dienst. Besser eine aufgenommene Stimme wählen.'; }
+  h.textContent = t; h.hidden = !t;
+}
+const gewaehlteStimme = () => stimmen.find(v => v.voiceURI === einst.stimme) || stimmen[0] || null;
+if (synth) {
+  if (synth.getVoices().length) stimmenGeladen = true;
+  synth.addEventListener ? synth.addEventListener('voiceschanged', () => { stimmenGeladen = true; stimmenLaden(); }) : (synth.onvoiceschanged = () => { stimmenGeladen = true; stimmenLaden(); });
+  setTimeout(() => { stimmenGeladen = true; stimmenLaden(); }, 1500);
+}
+stimmenLaden();
+
+/* ---------------- Abspieler ---------------- */
+let schritt = 0, spielt = false, token = 0, uhr = null, wache = null;
+const $ = id => document.getElementById(id);
+const nurText = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+
+function anhalten() {
+  token++;
+  clearTimeout(uhr); clearTimeout(wache);
+  if (synth) synth.cancel();
+  audio.onended = audio.onerror = null; audio.pause();
+}
+function zeigen(i) {
+  schritt = Math.max(0, Math.min(SCHRITTE.length - 1, i));
+  zeichnen(zustandBei(schritt), schritt);
+  $('untertitel').innerHTML = '<span>' + SCHRITTE[schritt].text.replace(/\{(\d+)\/(\d+)\}/g, '<span class="bruch"><span>$1</span><span>$2</span></span>') + '</span>';
+  knoepfe();
+}
+function satzSprechen() {
+  const meins = ++token;
+  const s = SCHRITTE[schritt];
+  const text = s.sprich || sprechbar(nurText(s.text));
+  const weiter = () => { if (meins !== token) return; clearTimeout(wache); uhr = setTimeout(() => { if (meins === token) naechster(); }, 700); };
+  const stumm = () => { uhr = setTimeout(weiter, 1400 + text.length * 62 / einst.tempo); };
+  if (!einst.an) return stumm();
+  if (istTon()) {
+    // Aufgenommene Stimme; klappt das nicht, spricht die Gerätestimme diesen Satz
+    const ersatz = () => { if (meins !== token) return; audio.onended = audio.onerror = null; geraetSprechen(text, meins, weiter, stumm); };
+    audio.onended = () => { if (meins === token) weiter(); };
+    audio.onerror = ersatz;
+    audio.src = tonQuelle(einst.stimme.slice(4), schritt);
+    audio.playbackRate = einst.tempo; audio.defaultPlaybackRate = einst.tempo;
+    const p = audio.play();
+    if (p && p.catch) p.catch(e => { if (meins === token && e && e.name !== 'AbortError') ersatz(); });
+    return;
+  }
+  geraetSprechen(text, meins, weiter, stumm);
+}
+function geraetSprechen(text, meins, weiter, stumm) {
+  if (!(synth && stimmen.length)) return stumm();
+  // Kleine Pause nach cancel(), sonst verschluckt Chrome den Satz manchmal
+  setTimeout(() => {
+    if (meins !== token) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const v = istTon() ? stimmen[0] : gewaehlteStimme(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
+    u.rate = einst.tempo; u.pitch = 1;
+    u.onend = weiter;
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') weiter(); };
+    aktuelleAussage = u; // Referenz halten (Chrome verliert sonst onend)
+    synth.speak(u);
+    // Wache: falls ein Browser onend nicht meldet, trotzdem weitergehen, sobald nicht mehr gesprochen wird
+    const pruefen = () => { if (meins !== token) return; if (synth.speaking || synth.pending) wache = setTimeout(pruefen, 800); else weiter(); };
+    wache = setTimeout(pruefen, 1500 + text.length * 90 / einst.tempo);
+  }, 60);
+}
+function naechster() {
+  if (schritt >= SCHRITTE.length - 1) { spielt = false; knoepfe(); return; }
+  zeigen(schritt + 1);
+  if (spielt) satzSprechen();
+}
+function abspielen() {
+  $('start').hidden = true;
+  if (schritt >= SCHRITTE.length - 1 && !spielt) zeigen(0);
+  spielt = true; knoepfe();
+  satzSprechen();  // Satz beginnt immer von vorn (Pause per cancel ist auf iPad zuverlässiger als pause())
+}
+function pause() { spielt = false; anhalten(); knoepfe(); }
+function springen(i) { $('start').hidden = true; anhalten(); zeigen(i); if (spielt) satzSprechen(); }
+
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1"/><rect x="14" y="4.5" width="4.5" height="15" rx="1"/></svg>';
+function knoepfe() {
+  const ende = schritt >= SCHRITTE.length - 1 && !spielt;
+  $('spielKnopf').innerHTML = spielt ? PAUSE + ' Pause' : PLAY + (ende ? ' Nochmal' : ' Abspielen');
+  $('zurueckKnopf').disabled = schritt === 0;
+  $('weiterKnopf').disabled = schritt >= SCHRITTE.length - 1;
+  $('zaehler').textContent = `${schritt + 1} / ${SCHRITTE.length}`;
+  [...$('fortschritt').children].forEach((b, i) => { b.className = i === schritt ? 'jetzt' : i < schritt ? 'fertig' : ''; });
+  const sk = $('stimmeKnopf');
+  sk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (einst.an ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>') + '</svg><span class="lang">' + (einst.an ? 'Stimme an' : 'Stimme aus') + '</span>';
+  sk.setAttribute('aria-label', einst.an ? 'Stimme ausschalten' : 'Stimme einschalten');
+  $('tempoKnopf').textContent = einst.tempo < 1 ? 'Langsam' : 'Normal';
+}
+
+SCHRITTE.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Satz ' + (i + 1)); b.onclick = () => springen(i); $('fortschritt').appendChild(b); });
+$('startKnopf').onclick = abspielen;
+$('spielKnopf').onclick = () => spielt ? pause() : abspielen();
+$('weiterKnopf').onclick = () => springen(schritt + 1);
+$('zurueckKnopf').onclick = () => springen(schritt - 1);
+$('vonVorn').onclick = () => springen(0);
+$('stimmeKnopf').onclick = () => { einst.an = !einst.an; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('tempoKnopf').onclick = () => { einst.tempo = einst.tempo < 1 ? 1 : 0.8; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('stimmeWahl').onchange = e => { einst.stimme = e.target.value; speichern(); hinweisZeigen(); if (spielt) { anhalten(); satzSprechen(); } };
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('select')) return;
+  if (e.key === ' ') { e.preventDefault(); spielt ? pause() : abspielen(); }
+  else if (e.key === 'ArrowRight') springen(schritt + 1);
+  else if (e.key === 'ArrowLeft') springen(schritt - 1);
+});
+// Formatwechsel (iPad drehen): Bild neu aufbauen, ohne Animation
+function formatPruefen() {
+  if (!aufbauen()) return;
+  letzterSchritt = -5; zeichnen(zustandBei(schritt), schritt);
+}
+const ohneAnim = document.createElement('style'); ohneAnim.textContent = '#bild.ohne *{transition:none!important}'; document.head.appendChild(ohneAnim);
+window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne'))); });
+// Seite verlassen/verstecken: Stimme stoppen
+document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
+window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
+
+aufbauen(); letzterSchritt = -5; zeigen(0);
+</script>
