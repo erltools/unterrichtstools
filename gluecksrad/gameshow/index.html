@@ -383,6 +383,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     </div>
   </div>
   <div class="start-leiste">
+    <button class="knopf" type="button" id="resetBtn" hidden>Spiel zurücksetzen</button>
     <button class="knopf" type="button" id="weiterBtn" hidden>Zurück zur Show</button>
     <button class="knopf haupt" type="button" id="startBtn">Show starten</button>
   </div>
@@ -678,6 +679,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     $("startBtn").disabled = !ok;
     $("startBtn").textContent = ok ? "Show starten" : (st.thema === "eigene" ? "Erst eigene Aufgaben eintragen" : "Keine Aufgaben");
     $("weiterBtn").hidden = !(st.spiel && st.spiel.thema === st.thema && offene().length);
+    $("resetBtn").hidden = !st.spiel;
   }
   function zeigeEigeneZahl() {
     const l = leseEigene(st.eigene);
@@ -1143,6 +1145,13 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   function zuEinst() { $("show").hidden = true; $("einst").hidden = false; zeigeEinst(); }
   $("startBtn").onclick = () => { neuesSpiel(); rot = 0; zuShow(); };
   $("weiterBtn").onclick = zuShow;
+  // Spiel zurücksetzen: alle Felder wieder offen, neu gemischt, Punkte auf 0 (mit zweitem Tippen bestätigen)
+  let resetScharf = null;
+  $("resetBtn").onclick = () => {
+    if (!resetScharf) { $("resetBtn").textContent = "Wirklich zurücksetzen?"; resetScharf = setTimeout(() => { resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen"; }, 3000); return; }
+    clearTimeout(resetScharf); resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen";
+    neuesSpiel(); rot = 0; zeigeEinst(); toast("Spiel zurückgesetzt: neu gemischt, alle Felder offen, Punkte auf 0.");
+  };
   $("einstBtn").onclick = zuEinst;
   let neuScharf = null;
   $("neuBtn").onclick = () => {
