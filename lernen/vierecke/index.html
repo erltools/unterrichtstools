@@ -130,6 +130,9 @@ input.zahl.falsch { border-color: var(--err); }
 .schritt { display: grid; gap: 8px; }
 .schritt.erledigt { color: var(--muted); }
 .schritt.erledigt b { color: var(--ok); }
+.schritt.erledigt.fehl { color: var(--fg); border-left: 4px solid var(--err); padding-left: 10px; }
+.schritt.erledigt.fehl b { color: var(--err); }
+.fehlinfo { color: var(--err); font-size: .9em; }
 .schritt .zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .schritt input.zahl { width: 160px; }
 .janein .btn { min-width: 100px; }
@@ -2095,7 +2098,7 @@ function initOrdnen() {
         if (lauf.fertig) return;
         const t = a.teile.find((x) => x.id === b.dataset.o);
         if (t.vor.every((v) => lauf.ordnung.includes(v))) { lauf.ordnung.push(t.id); zeichne(); if (lauf.ordnung.length === a.teile.length) aufgabeGeloest(); return; }
-        lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch(); zeigeLoesung();
+        lauf.fehler++; b.classList.add('falsch'); if (probeAus()) return; wahlFalsch(`Du hast „${t.txt.replace(/\.$/, '')}“ zu früh gewählt.`); zeigeLoesung();
       };
     });
   };
@@ -2654,7 +2657,7 @@ function neueAufgabe() {
   for (let i = 0; i < 15; i++) { a = lauf.station.neu(lauf.stufe); if (!a.typ || !lauf.gesehen.includes(a.typ)) break; }
   if (a.typ) lauf.gesehen.push(a.typ);
   lauf.aufgabe = a;
-  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fertig = false; lauf.schritt = 0;
+  lauf.fehler = 0; lauf.tippStufe = 0; lauf.tippBenutzt = false; lauf.loesung = false; lauf.wahlFalsch = false; lauf.wahlInfo = ''; lauf.fehlSchritte = {}; lauf.endInfo = ''; lauf.fertig = false; lauf.schritt = 0;
   zeigeAufgabe();
 }
 function kopfStation() {
@@ -2795,8 +2798,20 @@ function zeigeLoesung() {
   abschliessen();
 }
 // Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
+// Falscher Schritt in mehrschrittigen Aufgaben: merken, rot markieren, am Ende benennen
+function schrittFehl(gew) {
+  wahlFalsch(); (lauf.fehlSchritte ||= {})[lauf.schritt] = gew || '';
+  const nrn = Object.keys(lauf.fehlSchritte).map((x) => +x + 1);
+  lauf.endInfo = `Leider falsch bei Schritt ${nrn.join(' und ')} (rot markiert). Die richtige Antwort ist dort eingetragen. Diese Aufgabe zählt nicht als gelöst.`;
+}
+function erledigtZeile(s, i) {
+  const f = lauf.fehlSchritte && i in lauf.fehlSchritte;
+  if (!f) return `<div class="schritt erledigt"><span>✓ ${s.fertig}</span></div>`;
+  const g = lauf.fehlSchritte[i];
+  return `<div class="schritt erledigt fehl"><span>✗ ${s.fertig}${g ? `<br><span class="fehlinfo">Du hattest: ${g}</span>` : ''}</span></div>`;
+}
 function wahlFalsch(info) { lauf.loesung = true; lauf.wahlFalsch = true; lauf.wahlInfo = info || ''; }
-function wahlSchrittMeldung() { if (!lauf.fertig) meldung('Leider falsch, die richtige Antwort ist eingetragen. Die Aufgabe zählt nicht als gelöst, mach trotzdem weiter.', 'err'); }
+function wahlSchrittMeldung() { if (!lauf.fertig) meldung('Leider falsch. Die richtige Antwort ist eingetragen und rot markiert. Die Aufgabe zählt nicht als gelöst, mach trotzdem weiter.', 'err'); }
 function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
@@ -2810,7 +2825,8 @@ function abschliessen() {
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
   const st = stStand(lauf.kap, lauf.station.id);
   st.aufgaben++; if (anhieb) st.anhieb++; if (!lauf.loesung) st.geloest++; sichern();
-  if (lauf.loesung) meldung(lauf.wahlFalsch ? 'Leider falsch, die richtige Antwort ist markiert. Diese Aufgabe zählt nicht als gelöst.' : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
+  if (lauf.loesung && lauf.endInfo) meldung(lauf.endInfo, 'err');
+  else if (lauf.loesung) meldung(lauf.wahlFalsch ? (lauf.wahlInfo ? lauf.wahlInfo + ' ' : '') + 'Leider falsch, die richtige Antwort ist markiert. Diese Aufgabe zählt nicht als gelöst.' : 'Schau dir die Lösung genau an.', lauf.wahlFalsch ? 'err' : '');
   else {
     meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
     // Auch bei richtiger Antwort kurz zeigen, warum (z. B. welche Winkelbeziehung)
@@ -2869,7 +2885,7 @@ function zeigeRundenende() {
 function zeichneSchritte() {
   const a = lauf.aufgabe; let h = '';
   a.schritte.forEach((s, i) => {
-    if (i < lauf.schritt) h += `<div class="schritt erledigt"><span>✓ ${s.fertig}</span></div>`;
+    if (i < lauf.schritt) h += erledigtZeile(s, i);
     else if (i === lauf.schritt) {
       h += `<div class="schritt"><div class="zeile"><span style="font-size:21px">${s.frage}</span>`;
       if (s.optionen) h += `</div><div class="optionen">${s.optionen.map((o, j) => `<button class="btn wahl" type="button" data-so="${j}"><span>${o.html}</span></button>`).join('')}`;
@@ -2885,7 +2901,7 @@ function zeichneSchritte() {
       if (lauf.fertig || b.disabled) return;
       if (s.optionen[+b.dataset.so].ok) { schrittGeloest(false); return; }
       lauf.fehler++; b.classList.add('falsch'); b.disabled = true; if (probeAus()) return;
-      wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung();
+      schrittFehl(s.optionen[+b.dataset.so].html); schrittGeloest(true); wahlSchrittMeldung();
     };
   });
   else if (s.janein) app.querySelectorAll('[data-jn]').forEach((b) => { b.onclick = () => pruefeSchritt(b.dataset.jn === '1'); });
@@ -2905,12 +2921,12 @@ function pruefeSchritt(v) {
   if (!s.janein && v === null) { meldung('Gib eine Zahl ein.', ''); return; }
   lauf.fehler++; if ($('sIn')) $('sIn').classList.add('falsch'); if (probeAus()) return;
   if ($('sIn')) $('sIn').classList.add('falsch');
-  if (s.janein) { wahlFalsch(); schrittGeloest(true); wahlSchrittMeldung(); return; }
+  if (s.janein) { schrittFehl(v ? 'Ja' : 'Nein'); schrittGeloest(true); wahlSchrittMeldung(); return; }
   meldung('Das stimmt noch nicht. Versuch es nochmal oder hol dir einen Tipp.', 'err');
 }
 function schrittGeloest(mitLoesung) {
   const a = lauf.aufgabe;
-  if (mitLoesung) meldung('Lösung für diesen Schritt eingesetzt.', ''); else meldung('', '');
+  if (mitLoesung) meldung('Lösung für diesen Schritt eingesetzt.', ''); else if (!lauf.endInfo) meldung('', '');
   lauf.schritt++; lauf.tippStufe = 0; $('tipps').innerHTML = ''; $('tippBtn').textContent = lauf.probe ? 'Weiß ich nicht' : 'Tipp';
   if (lauf.schritt >= a.schritte.length) { zeichneSchritte(); abschliessen(); return; }
   zeichneSchritte();
