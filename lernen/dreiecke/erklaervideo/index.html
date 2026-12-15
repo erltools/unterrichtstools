@@ -180,7 +180,7 @@ const SCHRITTE = [
   { ton: '16', text: 'Viertens der Schnittpunkt B der freien Schenkel von α und γ. Fünftens die Seiten AB und CB.', setzt: { links: 'konst', k: 6, d: { titel: 'Konstruiert werden:', links: true, zeilen: BESCHR } } },
   { ton: '17', text: 'Merke: Bei WSW zeichnest du zuerst die ' + G('gegebene Seite') + '. Die beiden Winkel trägst du ' + G('an ihren Enden') + ' an.', setzt: { links: 'merke', k: 5, d: { titel: 'Merke: WSW', titelC: 'c-wahl', zeilen: [['1. zuerst die gegebene Seite'], ['2. an beiden Enden die Winkel antragen'], ['3. Schnittpunkt = dritte Ecke']] } } },
   { ton: '18', text: 'Manchmal liegt einer der gegebenen Winkel nicht an der Seite. Dann rechnest du den fehlenden Winkel zuerst mit der <b>Winkelsumme</b> aus.', setzt: { links: 'fehlt', k: 5, d: { titel: 'Winkel nicht an der Seite?', zeilen: [['z. B. gegeben: b, α, β', 'c-unter'], ['β liegt nicht an b.'], ['γ = 180° − 40° − 65°'], ['γ = 75°', 'c-wahl'], ['Dann weiter mit WSW.']] } } },
-  { ton: '19', text: 'Jetzt kennst du die Konstruktion nach WSW. Probier es gleich selbst aus!', setzt: { links: 'konst', k: 5, ende: true, d: { titel: 'Jetzt du!', zeilen: [['Probier es selbst aus.']] } } }
+  { ton: '19', text: 'Jetzt kennst du die Konstruktion nach WSW. Probier es gleich selber aus!', setzt: { links: 'konst', k: 5, ende: true, d: { titel: 'Jetzt du!', zeilen: [['Probier es selbst aus.']] } } }
 ];
 const zustandBei = (i) => Object.assign({ links: '', plan: -1, k: 0, geo: null, d: null, ende: false }, SCHRITTE[i].setzt);
 
