@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Impressum · Unterrichtstools</title>
+<title>Impressum · Klassenkit</title>
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/textseite.css">
