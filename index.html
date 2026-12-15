@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Klassenkit</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="schrift/schrift.css">
 <link rel="stylesheet" href="gemeinsam/thema.css">
 <script src="gemeinsam/thema.js"></script>
@@ -21,7 +22,9 @@ body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hy
   padding-left:max(20px,env(safe-area-inset-left,0px)); padding-right:max(20px,env(safe-area-inset-right,0px)); padding-block:32px;
   box-sizing:border-box; min-height:100vh; min-height:100dvh; display:flex; }
 main { width:100%; max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
-h1 { margin:0; font-size:clamp(32px,6vw,56px); padding-right:56px; }
+h1 { margin:0; font-size:clamp(32px,6vw,56px); padding-right:56px; display:flex; align-items:center; gap:.3em; line-height:1.1; }
+h1 svg.logo { width:1.15em; height:1.15em; flex:none; }
+h1 .griff { stroke:var(--fg); } h1 .koffer { fill:var(--lern); stroke:var(--lern-rand); } h1 .haken { stroke:var(--tool-rand); }
 p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
 
 .felder { display:grid; gap:20px; grid-template-columns:1fr 1fr; margin-top:12px; }
@@ -58,7 +61,7 @@ footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underl
   <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
 </button>
 <main>
-  <h1>Klassenkit</h1>
+  <h1><svg class="logo" viewBox="0 0 64 64" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path class="griff" d="M24 17v-4a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v4"/><rect class="koffer" x="6" y="17" width="52" height="39" rx="7"/><path class="haken" d="M20 36l8 8 16-17" stroke-width="5.5"/></svg>Klassenkit</h1>
   <p>Lerneinheiten zum Üben und kleine Helfer für den Unterricht.</p>
 
   <div class="felder">
