@@ -1059,7 +1059,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     $("qrFeld").innerHTML = svg;
     $("qrArt").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === (nurText ? "text" : "seite")));
     $("qrHinweis").textContent = nurText
-      ? "Der Begriff steckt direkt im Code. Das Handy zeigt ihn als Text an, ganz ohne Internet."
+      ? "Der Begriff steckt direkt im Code, ganz ohne Internet. Android zeigt ihn an. Die iPhone-Kamera zeigt reinen Text leider nicht an („Keine verwendbaren Daten“): Am iPhone „Mit Seite“ nehmen oder eine QR-Scanner-App nutzen."
       : "Das Handy öffnet eine Seite, auf der man den Begriff antippt. Er wird nicht an den Server geschickt.";
   }
   $("qrBtn").onclick = () => { zeigeQr(); $("qrfenster").hidden = false; };
