@@ -81,7 +81,7 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .kap .sonder-marke { font-size: 12px; }
 .kap.sonder .nr { color: var(--quartil); }
 .kap .sonder-marke { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--quartil); margin-bottom: 2px; }
-@media (max-width: 600px) { .kap.sonder { margin-left: 0; } }
+@media (max-width: 600px) { .kap.sonder { margin-left: 18px; } }
 .kap.bald .nr { color: var(--muted); }
 
 /* Unterkapitel */
@@ -263,6 +263,12 @@ ol.ordnen-liste li.nachgetragen { color: var(--gelb); }
 .wahlen.ordnen { flex-direction: column; }
 .wahlen.ordnen .btn { justify-content: flex-start; text-align: left; min-height: 52px; }
 .btn.wahl span { white-space: normal; }
+.fitwahl { display: grid; gap: 8px; }
+.fitwahl .btn { justify-content: flex-start; text-align: left; }
+.fitwahl .btn .fw-haken { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--line); color: transparent; margin-right: 6px; flex: none; }
+.fitwahl .btn[aria-pressed="true"] { border-color: var(--fg); }
+.fitwahl .btn[aria-pressed="true"] .fw-haken { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.btn.aus { opacity: .45; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -2483,6 +2489,39 @@ function vorschlag(id) {
 const wertungVon = (id) => abStand().einsch[id] || (vorschlag(id) || {}).w || null;
 const kopfFit = (titel) => `<header style="display:grid;gap:8px"><a class="marke" href="#abschluss" style="text-decoration:none">‹ Abschluss</a>${titel ? `<h1>${titel}</h1>` : ''}`;
 
+const FIT_MEHR = [
+  ['3.1', 's1', 'mittel', 'winkel', 'g'], ['3.1', 's3', 'mittel', 'winkel', 'g'], ['3.1', 's4', 'mittel', 'winkel', 'p'],
+  ['3.2', 's2', 'mittel', 'summe', 'g'], ['3.3', 's1', 'mittel', 'formen', 'g'], ['3.3', 's5', 'mittel', 'formen', 'p'],
+  ['3.4', 's1', 'mittel', 'kongruenz', 'g'], ['3.5', 's1', 'mittel', 'thales', 'g'], ['3.5', 's2', 'mittel', 'thales', 'g'],
+  ['3.6', 's3', 'mittel', 'hoehen', 'g'], ['3.6', 's4', 'mittel', 'hoehen', 'p'], ['3.7', 's2', 'mittel', 'umkreis', 'g'], ['3.7', 's4', 'mittel', 'umkreis', 'p']
+];
+// Fit-Check: vorher Unterkapitel auswählen (Sergej 16.12.2026, gilt für alle Einheiten).
+// Bei einer Teilauswahl kommen Aufgaben aus FIT_MEHR dazu, damit jedes gewählte Unterkapitel genug Aufgaben hat.
+const fitKap = () => EINHEIT.kapitel.map((k) => k.id || k.nr).filter((k) => FIT.some((x) => x[0] === k));
+const fitKapName = (k) => (KAPITEL[k].nr === '★' ? '★ ' : k + ' ') + KAPITEL[k].titel;
+function fitWahl() { const alle = fitKap(), w = abStand().fitKap || alle; return alle.filter((k) => w.includes(k)); }
+function fitListe() {
+  const w = fitWahl(), alle = fitKap();
+  if (!w.length || w.length === alle.length) return FIT;
+  const L = [...FIT, ...(typeof FIT_MEHR !== 'undefined' ? FIT_MEHR : [])].filter((x) => w.includes(x[0]));
+  return [...L.filter((x) => x[4] === 'g'), ...L.filter((x) => x[4] === 'p')];
+}
+function fitText() { const L = fitListe(), g = L.filter((x) => x[4] === 'g').length; return `${L.length} Aufgaben: ${g} aus den Grundlagen, ${L.length - g} aus dem Profi-Teil.`; }
+function fitAuswahlHtml() {
+  const w = fitWahl();
+  return `<p class="klein" style="margin:4px 0 0"><b>Was willst du prüfen?</b> Tippe an, was dabei sein soll.</p>
+    <div class="fitwahl">${fitKap().map((k) => `<button class="btn" type="button" data-fk="${k}" aria-pressed="${w.includes(k)}"><span class="fw-haken">✓</span> ${fitKapName(k)}</button>`).join('')}</div>`;
+}
+function fitAuswahlInit() {
+  app.querySelectorAll('[data-fk]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.fk; let w = fitWahl();
+      w = w.includes(k) ? w.filter((x) => x !== k) : [...w, k];
+      abStand().fitKap = fitKap().filter((x) => w.includes(x)); sichern();
+      const y = window.scrollY; zeigeAbschluss(); window.scrollTo(0, y);
+    };
+  });
+}
 function zeigeAbschluss() {
   document.title = 'Abschluss: Dreiecke';
   const ab = abStand(), p = ab.probe;
@@ -2492,18 +2531,20 @@ function zeigeAbschluss() {
     <p class="muted">Bist du fit für die Arbeit? Mach zuerst den Fit-Check, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
   <div class="karte">
     <h3>1. Fit-Check</h3>
-    <p class="muted klein">${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[4] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. Ein paar Aufgaben sind Konstruktionen in der App.</p>
+    ${fitAuswahlHtml()}
+    <p class="muted klein">${fitText()} Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. Ein paar Aufgaben sind Konstruktionen in der App.</p>
     ${p ? `<p class="klein">Zuletzt: ${teilErgebnis(p.items)}</p>` : ''}
-    <a class="btn primaer" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
+    <a class="btn primaer${fitWahl().length ? '' : ' aus'}" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
   </div>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Fit-Check, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+  fitAuswahlInit();
 }
 
 const teilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
 function startProbe() {
-  lauf = { probe: 'fit', liste: FIT, nr: 0, ergebnisse: [], gesehen: [] };
+  lauf = { probe: 'fit', liste: fitListe(), nr: 0, ergebnisse: [], gesehen: [] };
   probeAufgabe();
 }
 function probeAufgabe() {
