@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gameshow</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Gameshow: Rad mit Aufgabenfeldern. Das Rad wird nur bei Änderungen auf ein Canvas gemalt und beim Drehen
+   per CSS-Transform gedreht. Hintergründe sind statisch (keine Dauer-Animation), damit es beim Spiegeln flüssig bleibt. */
+:root {
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gruen: #22c55e; --rot: #ef4444;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font); font-size: 16px; color: var(--s-fg); background: var(--s-bg);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; overflow: hidden;
+  /* Grundwerte (Thema „eigene“, dunkel) */
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #2a2f63 0%, #14162e 60%, #0c0d1c 100%);
+  --s-flaeche: #14162e; --s-panel: rgba(255,255,255,.06); --s-panel-rand: rgba(255,255,255,.14);
+  --s-fg: #f4f5ff; --s-muted: #b4b8dc; --s-akzent: #fbbf24; --s-akzent2: #818cf8; --s-akzent-text: #1b1405;
+  --s-eingabe: rgba(0,0,0,.28); --s-abdeckung: rgba(8,9,20,.86); --s-karte: #1d2045;
+  color-scheme: dark;
+}
+body[data-show="weihnachten"] {
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #1d5a3a 0%, #0f2f20 55%, #08190f 100%);
+  --s-flaeche: #0f2f20; --s-fg: #fbf6ea; --s-muted: #cfe0d2; --s-akzent: #f2c14e; --s-akzent2: #e2475a; --s-karte: #133b29;
+  --s-abdeckung: rgba(4,16,9,.86);
+}
+body[data-show="klassenfest"] {
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #5a2a8a 0%, #2c1450 55%, #170a2c 100%);
+  --s-flaeche: #2c1450; --s-fg: #fdf4ff; --s-muted: #e2cdf2; --s-akzent: #ffd447; --s-akzent2: #ff5fa2; --s-karte: #3a1d63;
+  --s-abdeckung: rgba(16,6,30,.86);
+}
+body[data-show="ferien"] {
+  --s-bg: linear-gradient(180deg, #0f5f8f 0%, #0b4569 55%, #08314b 100%);
+  --s-flaeche: #0b4569; --s-fg: #f2fbff; --s-muted: #c6e6f5; --s-akzent: #ffd23f; --s-akzent2: #ff7a59; --s-karte: #0e5279;
+  --s-abdeckung: rgba(4,22,34,.86);
+}
+/* Hell (Standard auf der Seite): helle Flächen in Themenfarbe, dunkle Schrift */
+:root[data-thema="hell"] body {
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #eef0ff 0%, #dfe2fb 100%);
+  --s-flaeche: #eef0ff; --s-panel: rgba(255,255,255,.75); --s-panel-rand: rgba(30,35,90,.16);
+  --s-fg: #161a3a; --s-muted: #4a4f78; --s-akzent: #b7791f; --s-akzent2: #4f46e5;
+  --s-eingabe: #fff; --s-abdeckung: rgba(238,240,255,.9); --s-karte: #ffffff; color-scheme: light;
+}
+:root[data-thema="hell"] body[data-show="weihnachten"] {
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #f7f3e6 0%, #e7efe2 100%);
+  --s-flaeche: #f7f3e6; --s-fg: #13301f; --s-muted: #3f5a48; --s-akzent: #a0281f; --s-akzent2: #1d7a46; --s-panel-rand: rgba(19,48,31,.18);
+  --s-abdeckung: rgba(247,243,230,.9);
+}
+:root[data-thema="hell"] body[data-show="klassenfest"] {
+  --s-bg: radial-gradient(120% 90% at 50% 0%, #fbf0ff 0%, #f0e2fb 100%);
+  --s-flaeche: #fbf0ff; --s-fg: #2a1148; --s-muted: #5b4378; --s-akzent: #b0186a; --s-akzent2: #6d28d9; --s-panel-rand: rgba(42,17,72,.16);
+  --s-abdeckung: rgba(251,240,255,.9);
+}
+:root[data-thema="hell"] body[data-show="ferien"] {
+  --s-bg: linear-gradient(180deg, #e4f6ff 0%, #fff6dc 100%);
+  --s-flaeche: #e4f6ff; --s-fg: #0b3550; --s-muted: #3d6178; --s-akzent: #c2410c; --s-akzent2: #0e7490; --s-panel-rand: rgba(11,53,80,.16);
+  --s-abdeckung: rgba(228,246,255,.9);
+}
+
+/* Deko je Thema, statisch hinter allem */
+.deko { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.deko > * { position: absolute; }
+.zurueck { z-index: 5; }
+
+
+.ansicht { position: relative; z-index: 2; height: 100%; padding-top: calc(52px + env(safe-area-inset-top, 0px)); }
+
+/* ---------- Einstellungen ---------- */
+#einst { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.einst-innen { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 120px max(16px, env(safe-area-inset-left, 0px)); }
+.kopf { text-align: center; margin: 6px 0 18px; }
+.kopf .klein { font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--s-muted); }
+.kopf h1 { margin: 4px 0 6px; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; color: var(--s-akzent); }
+.kopf p { margin: 0; color: var(--s-muted); font-size: 18px; }
+.block { background: var(--s-panel); border: 2px solid var(--s-panel-rand); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+.block h2 { margin: 0 0 12px; font-size: 20px; }
+.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.raster .block { margin: 0; }
+.themen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.themen button {
+  display: flex; gap: 12px; align-items: center; text-align: left; padding: 12px; min-height: 76px; cursor: pointer;
+  font: inherit; color: var(--s-fg); background: var(--s-eingabe); border: 2px solid var(--s-panel-rand); border-radius: 14px;
+}
+.themen button[aria-pressed="true"] { border-color: var(--s-akzent); box-shadow: 0 0 0 2px var(--s-akzent) inset; }
+.themen .sym { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; }
+.themen .sym svg { width: 30px; height: 30px; }
+.themen strong { display: block; font-size: 18px; }
+.themen small { display: block; color: var(--s-muted); font-size: 14px; line-height: 1.3; }
+label.feld { display: block; font-size: 14px; font-weight: 700; color: var(--s-muted); margin: 10px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+label.feld:first-of-type { margin-top: 0; }
+input[type=text], select, textarea {
+  width: 100%; font: inherit; font-size: 18px; color: var(--s-fg); background: var(--s-eingabe);
+  border: 2px solid var(--s-panel-rand); border-radius: 12px; min-height: 48px; padding: 0 12px;
+}
+textarea { min-height: 200px; padding: 10px 12px; line-height: 1.45; resize: vertical; font-size: 17px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--s-akzent); outline-offset: 2px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper output { min-width: 48px; text-align: center; font-size: 28px; font-weight: 700; }
+.stepper input[type=range] { flex: 1; accent-color: var(--s-akzent); height: 32px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button, .seg button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: 700; color: var(--s-muted); background: transparent;
+  border: 2px solid var(--s-panel-rand); border-radius: 999px;
+}
+.chips button svg { width: 18px; height: 18px; }
+.chips button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--s-fg); background: var(--s-eingabe); border-color: var(--s-akzent); }
+.chips button:disabled { opacity: .35; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; min-height: 40px; cursor: pointer; padding: 4px 0; line-height: 1.3; }
+label.check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--s-akzent); }
+label.check small { display: block; color: var(--s-muted); font-size: 14px; }
+.hinweis { margin: 8px 0 0; color: var(--s-muted); font-size: 15px; line-height: 1.45; }
+.hinweis code { font-family: inherit; font-weight: 700; color: var(--s-fg); }
+.zeile { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.zeile input[type=text] { flex: 1; min-width: 120px; width: auto; }
+#codeIn { text-transform: uppercase; letter-spacing: .2em; font-weight: 700; max-width: 180px; }
+.meldung { margin: 8px 0 0; font-size: 16px; font-weight: 700; }
+.meldung.gut { color: var(--gruen); } .meldung.schlecht { color: var(--rot); }
+:root[data-thema="hell"] .meldung.gut { color: #15803d; } :root[data-thema="hell"] .meldung.schlecht { color: #b91c1c; }
+.codebox { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--s-akzent); background: var(--s-eingabe); }
+.codebox small { display: block; font-size: 13px; font-weight: 700; color: var(--s-muted); }
+.codebox b { font-size: 34px; letter-spacing: .14em; }
+.codebox div { flex: 1; }
+.start-leiste {
+  position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--s-flaeche) 60%, transparent);
+}
+
+button.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-size: 18px; font-weight: 700; color: var(--s-fg); cursor: pointer;
+  background: var(--s-panel); border: 2px solid var(--s-panel-rand); border-radius: 14px; min-height: 52px; padding: 0 18px;
+}
+button.knopf svg { width: 22px; height: 22px; }
+button.knopf.haupt {
+  color: var(--s-akzent-text); background: var(--s-akzent); border-color: var(--s-akzent); min-width: 220px; font-size: 22px; min-height: 60px;
+  box-shadow: 0 4px 0 rgba(0,0,0,.25);
+}
+:root[data-thema="hell"] button.knopf.haupt { color: #fff; }
+button.knopf.klein { font-size: 16px; min-height: 44px; padding: 0 12px; }
+button.knopf.gut { background: #16a34a; border-color: #16a34a; color: #fff; }
+button.knopf:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Show ---------- */
+#show { display: flex; gap: 18px; padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.buehne { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.rad { position: relative; -webkit-user-select: none; user-select: none; touch-action: none; cursor: grab; }
+.rad canvas { display: block; width: 100%; height: 100%; border-radius: 50%; will-change: transform; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+.zeiger { position: absolute; left: 50%; top: -14px; width: 56px; height: 66px; transform: translateX(-50%); filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+.nabe {
+  position: absolute; left: 50%; top: 50%; width: 19%; height: 19%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: #fffdf6; color: #1d1d24; border: 5px solid var(--s-akzent); display: grid; place-items: center; text-align: center;
+  pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+.nabe b { display: block; font-size: clamp(20px, 4.2vmin, 46px); line-height: 1; }
+.nabe span { display: block; font-size: clamp(10px, 1.4vmin, 15px); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #555; }
+
+.seite {
+  width: min(360px, 34vw); flex: none; display: flex; flex-direction: column; gap: 12px; min-height: 0;
+  background: var(--s-panel); border: 2px solid var(--s-panel-rand); border-radius: 20px; padding: 16px; overflow-y: auto;
+}
+.seite .oben { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--s-muted); text-align: center; }
+.seite h1 { margin: 0; text-align: center; font-size: clamp(24px, 2.8vw, 34px); line-height: 1.1; color: var(--s-akzent); overflow-wrap: anywhere; }
+.punkte { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.punkte i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--s-muted); }
+.punkte i.ok { background: var(--gruen); border-color: var(--gruen); }
+.punkte i.nein { background: var(--rot); border-color: var(--rot); }
+.punkte i.sonder { background: var(--s-akzent); border-color: var(--s-akzent); }
+.stand { text-align: center; color: var(--s-muted); font-size: 16px; margin: 0; }
+.teams { display: grid; gap: 8px; }
+.team {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 2px solid var(--s-panel-rand);
+  font-size: 20px; font-weight: 700;
+}
+.team .farbe { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.team .name { flex: 1; min-width: 0; }
+.team .zahl { font-size: 26px; min-width: 36px; text-align: right; }
+.team.dran { border-color: var(--s-akzent); background: var(--s-eingabe); }
+.team.sieger { border-color: var(--s-akzent); background: var(--s-eingabe); }
+.team.dran .name::after { content: " ist dran"; font-size: 14px; color: var(--s-akzent); }
+.preisbox { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--s-eingabe); font-size: 16px; }
+.preisbox svg { width: 32px; height: 32px; flex: none; }
+.preisbox small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--s-muted); }
+.seite .luecke { flex: 1; }
+.seite .reihe { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.seite .reihe button { flex: 1; }
+.toast {
+  position: fixed; z-index: 60; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  background: var(--s-karte); color: var(--s-fg); border: 2px solid var(--s-akzent); border-radius: 12px; padding: 10px 16px; font-weight: 700;
+}
+body.dreht .seite button, body.dreht .zurueck { pointer-events: none; }
+body.dreht .zurueck { opacity: .25; }
+
+/* ---------- Fenster (Aufgabe, Geheim, QR, Preis, Finale) ---------- */
+.fenster {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--s-abdeckung);
+  overflow-y: auto;
+}
+.karte {
+  position: relative; width: min(860px, 100%); background: var(--s-karte); color: var(--s-fg); border-radius: 22px;
+  border: 2px solid var(--s-panel-rand); padding: 26px 26px 22px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  overflow: hidden;
+}
+.karte::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--k-farbe, var(--s-akzent)); }
+.karte .art { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--s-muted); }
+.karte .art svg { width: 22px; height: 22px; color: var(--s-fg); }
+.karte .wer { margin: 8px 0 0; font-size: 18px; font-weight: 700; color: var(--s-akzent); }
+.karte .anleitung { margin: 10px 0 0; font-size: clamp(22px, 3vw, 32px); font-weight: 700; line-height: 1.25; }
+.karte .inhalt { margin: 18px auto 0; font-size: clamp(28px, 4.4vw, 52px); font-weight: 700; line-height: 1.15; max-width: 760px; overflow-wrap: anywhere; }
+.karte .loesung { margin: 14px auto 0; font-size: clamp(22px, 3vw, 34px); font-weight: 700; color: var(--s-akzent); }
+.geheimbox {
+  margin: 18px auto 0; max-width: 620px; border: 3px dashed var(--s-akzent); border-radius: 18px; padding: 16px;
+  display: grid; gap: 12px; justify-items: center;
+}
+.geheimbox p { margin: 0; font-size: 20px; font-weight: 700; }
+.geheimbox .reihe { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.uhrzeile { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 18px; }
+.uhr { position: relative; width: 84px; height: 84px; cursor: pointer; border: 0; padding: 0; background: none; color: var(--s-fg); font: inherit; }
+.uhr svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.uhr .rest { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+.uhr.um .rest { color: var(--rot); }
+.uhrtext { font-size: 16px; color: var(--s-muted); text-align: left; }
+.aktionen { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+.aktionen .knopf { min-width: 150px; }
+.zu {
+  position: absolute; right: 12px; top: 16px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--s-panel-rand);
+  background: transparent; color: var(--s-muted); font-size: 26px; line-height: 1; cursor: pointer;
+}
+
+/* „Alle schauen weg“: dunkler Vollbild-Vorhang */
+#vorhang { background: #0b0c12; color: #fff; z-index: 70; }
+#vorhang .gross { font-size: min(34vw, 46vh); font-weight: 700; line-height: 1; color: #ffd447; }
+#vorhang .titel { font-size: clamp(28px, 5vw, 56px); font-weight: 700; margin: 0 0 10px; }
+#vorhang .unter { font-size: clamp(18px, 2.6vw, 28px); color: #c9cbe0; margin: 0; }
+#vorhang .begriff { font-size: clamp(40px, 9vw, 110px); font-weight: 700; line-height: 1.1; color: #ffd447; margin: 12px 0 18px; overflow-wrap: anywhere; }
+#vorhang .balken { width: min(600px, 80vw); height: 8px; margin: 0 auto 20px; background: #2a2c3a; border-radius: 4px; overflow: hidden; }
+#vorhang .balken i { display: block; height: 100%; width: 100%; background: #ffd447; transform-origin: left; }
+#vorhang .innen { text-align: center; }
+#vorhang button { min-height: 52px; padding: 0 20px; border-radius: 12px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  color: #fff; background: #232634; border: 2px solid #3a3e52; margin: 4px; }
+
+/* QR für den geheimen Begriff: immer weißes Feld */
+#qrfenster .karte { width: min(560px, 100%); }
+#qrfenster .qr { background: #fff; border-radius: 16px; padding: 12px; width: min(50vh, 78vw, 400px); margin: 14px auto; }
+#qrfenster .qr svg { display: block; width: 100%; height: auto; }
+
+/* Preis und Finale */
+.preis-karte .geschenk { width: 130px; height: 130px; margin: 6px auto 0; display: block; }
+.preis-karte h2 { margin: 6px 0 0; font-size: clamp(36px, 6vw, 64px); color: var(--s-akzent); line-height: 1.05; }
+.preis-karte .preistext { margin: 12px 0 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 700; }
+.rangliste { display: grid; gap: 8px; max-width: 520px; margin: 18px auto 0; text-align: left; }
+#konfetti { position: fixed; inset: 0; z-index: 80; pointer-events: none; width: 100%; height: 100%; }
+
+/* Hochformat / schmal */
+@media (max-width: 900px), (orientation: portrait) {
+  body { overflow: auto; }
+  .ansicht { height: auto; min-height: 100%; }
+  #show { flex-direction: column; }
+  .buehne { height: min(92vw, 62vh); flex: none; }
+  .seite { width: 100%; overflow: visible; }
+  .themen { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .karte { padding: 22px 16px 18px; }
+  .themen { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body data-show="weihnachten">
+<div class="deko" id="deko" aria-hidden="true"></div>
+<a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+
+<!-- ================= Einstellungen ================= -->
+<section class="ansicht" id="einst">
+  <div class="einst-innen">
+    <header class="kopf">
+      <div class="klein" id="kopfThema">Weihnachten</div>
+      <h1 id="kopfTitel">Gameshow</h1>
+      <p>Dreht das Rad, löst die Aufgabe und holt euch den Preis.</p>
+    </header>
+
+    <div class="block">
+      <h2>Thema</h2>
+      <div class="themen" id="themen"></div>
+    </div>
+
+    <div class="raster">
+      <div class="block">
+        <h2>Spiel</h2>
+        <label class="feld" for="titelIn">Name der Show</label>
+        <input type="text" id="titelIn" maxlength="40" autocomplete="off">
+        <label class="feld" for="anzahl">Felder auf dem Rad</label>
+        <div class="stepper">
+          <button class="knopf klein" type="button" id="wenigerBtn" aria-label="Weniger Felder">−</button>
+          <input type="range" id="anzahl" min="4" max="35" step="1">
+          <button class="knopf klein" type="button" id="mehrBtn" aria-label="Mehr Felder">+</button>
+          <output id="anzahlOut">12</output>
+        </div>
+        <p class="hinweis">Jedes Kind soll genau ein Feld bekommen? Dann so viele Felder wie Kinder einstellen und Joker und Pause ausschalten.</p>
+        <label class="feld">Aufgabenarten</label>
+        <div class="chips" id="arten"></div>
+        <label class="feld">Wer spielt?</label>
+        <div class="seg" id="teamsSeg">
+          <button type="button" data-n="0">Ganze Klasse</button>
+          <button type="button" data-n="2">2 Teams</button>
+          <button type="button" data-n="3">3 Teams</button>
+          <button type="button" data-n="4">4 Teams</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>Sonderfelder und Preis</h2>
+        <label class="check"><input type="checkbox" id="sJoker"><span>Joker <small>Gleich noch einmal drehen.</small></span></label>
+        <label class="check"><input type="checkbox" id="sGlueck"><span>Glücksfeld <small>Preis ohne Aufgabe.</small></span></label>
+        <label class="check"><input type="checkbox" id="sPause"><span>Pause <small>Keine Aufgabe, die Nächsten sind dran.</small></span></label>
+        <p class="hinweis">Jedes Sonderfeld kommt einmal aufs Rad (ab 6 Feldern).</p>
+        <label class="feld" for="preisIn">Preis</label>
+        <input type="text" id="preisIn" maxlength="80" autocomplete="off">
+        <label class="feld" for="preisWann">Wann gibt es den Preis?</label>
+        <select id="preisWann">
+          <option value="jedes">Nach jeder geschafften Aufgabe</option>
+          <option value="finale">Erst im Finale</option>
+          <option value="aus">Gar nicht, nur Punkte</option>
+        </select>
+      </div>
+
+      <div class="block" id="eigeneBlock">
+        <h2>Eigene Aufgaben</h2>
+        <textarea id="eigeneIn" spellcheck="false" aria-label="Eigene Aufgaben, eine pro Zeile" placeholder="Quiz: Wie heißt die Hauptstadt von Polen? = Warschau
+Pantomime: Zähne putzen
+Zeichnen: Giraffe
+Erklären: Fahrkarte
+Summen: Alle meine Entchen
+Aufzählen: Nenne 5 Gemüsesorten.
+Mitmachen: Alle stehen auf und strecken sich."></textarea>
+        <p class="hinweis">Eine Aufgabe pro Zeile. Vorne steht die Art: <code>Quiz:</code> <code>Summen:</code> <code>Pantomime:</code> <code>Zeichnen:</code> <code>Erklären:</code> <code>Aufzählen:</code> <code>Mitmachen:</code>. Bei Quiz steht hinter dem Fragezeichen ein <code>=</code> und dann die Lösung, z. B. <code>Quiz: Was ist 7 · 8? = 56</code>.</p>
+        <p class="hinweis" id="eigeneZahl"></p>
+        <label class="check"><input type="checkbox" id="mischen"><span>Eigene Aufgaben auch in die anderen Themen mischen</span></label>
+        <div class="zeile">
+          <button class="knopf klein" type="button" id="teilenBtn">Teilen (Code)</button>
+          <input type="text" id="codeIn" maxlength="7" placeholder="Code" autocomplete="off" autocapitalize="characters" aria-label="Code zum Laden">
+          <button class="knopf klein" type="button" id="ladenBtn">Laden</button>
+          <button class="knopf klein" type="button" id="rueckBtn" hidden>Rückgängig</button>
+        </div>
+        <p class="meldung" id="eigeneMeldung" hidden></p>
+        <div class="codebox" id="codeBox" hidden>
+          <div><small>Dein Code</small><b id="codeGross"></b></div>
+          <button class="knopf klein" type="button" id="kopierBtn">Link kopieren</button>
+        </div>
+        <p class="hinweis">Eigene Aufgaben bleiben auf diesem Gerät. Nur wenn du auf „Teilen“ tippst, werden sie mit einem Code auf dem Server gespeichert. Bitte keine Namen von Personen.</p>
+      </div>
+    </div>
+  </div>
+  <div class="start-leiste">
+    <button class="knopf" type="button" id="resetBtn" hidden>Spiel zurücksetzen</button>
+    <button class="knopf" type="button" id="weiterBtn" hidden>Zurück zur Show</button>
+    <button class="knopf haupt" type="button" id="startBtn">Show starten</button>
+  </div>
+</section>
+
+<!-- ================= Show ================= -->
+<section class="ansicht" id="show" hidden>
+  <div class="buehne" id="buehne">
+    <div class="rad" id="rad" role="button" tabindex="0" aria-label="Rad drehen">
+      <canvas id="cv"></canvas>
+      <div class="nabe" aria-hidden="true"><div><b id="offenZahl">12</b><span>übrig</span></div></div>
+      <svg class="zeiger" viewBox="0 0 56 66" aria-hidden="true"><path d="M28 64 L6 22 A24 24 0 1 1 50 22 Z" fill="var(--s-akzent)" stroke="#fff" stroke-width="3"/><circle cx="28" cy="22" r="8" fill="#fff"/></svg>
+    </div>
+  </div>
+  <aside class="seite">
+    <div class="oben" id="showThema">Weihnachten</div>
+    <h1 id="showTitel">Gameshow</h1>
+    <div class="punkte" id="punkte" aria-hidden="true"></div>
+    <p class="stand" id="stand"></p>
+    <div class="teams" id="teams"></div>
+    <div class="preisbox" id="preisbox"></div>
+    <div class="luecke"></div>
+    <button class="knopf haupt" type="button" id="drehBtn">Drehen</button>
+    <div class="reihe">
+      <button class="knopf klein" type="button" id="einstBtn">Einstellungen</button>
+      <button class="knopf klein" type="button" id="neuBtn">Neu mischen</button>
+    </div>
+    <div class="reihe">
+      <button class="knopf klein" type="button" id="tonBtn" aria-pressed="true">Ton an</button>
+      <button class="knopf klein" type="button" id="vollBtn">Vollbild</button>
+    </div>
+  </aside>
+</section>
+
+<!-- Aufgabe -->
+<div class="fenster" id="aufgabe" hidden role="dialog" aria-modal="true" aria-labelledby="kAnleitung">
+  <div class="karte" id="karte">
+    <button class="zu" type="button" id="kZu" aria-label="Schließen, Feld bleibt offen">×</button>
+    <div class="art" id="kArt"></div>
+    <p class="wer" id="kWer" hidden></p>
+    <p class="anleitung" id="kAnleitung"></p>
+    <div class="inhalt" id="kInhalt"></div>
+    <div class="loesung" id="kLoesung" hidden></div>
+    <div class="geheimbox" id="kGeheim" hidden>
+      <p id="kGeheimText">Der Begriff ist geheim.</p>
+      <div class="reihe">
+        <button class="knopf" type="button" id="wegBtn">Alle schauen weg: zeigen</button>
+        <button class="knopf" type="button" id="qrBtn">Aufs Handy (QR-Code)</button>
+      </div>
+    </div>
+    <div class="uhrzeile" id="kUhrZeile">
+      <button class="uhr" type="button" id="uhr" aria-label="Zeit starten">
+        <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="var(--s-panel-rand)" stroke-width="8"/>
+          <circle id="uhrRing" cx="42" cy="42" r="36" fill="none" stroke="var(--s-akzent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="0"/></svg>
+        <span class="rest" id="uhrRest">1:00</span>
+      </button>
+      <div class="uhrtext" id="uhrText">Zeit starten</div>
+    </div>
+    <div class="aktionen" id="kAktionen"></div>
+  </div>
+</div>
+
+<!-- Alle schauen weg -->
+<div class="fenster" id="vorhang" hidden role="dialog" aria-modal="true">
+  <div class="innen" id="vorhangInnen"></div>
+</div>
+
+<!-- QR für geheimen Begriff -->
+<div class="fenster" id="qrfenster" hidden role="dialog" aria-modal="true" aria-labelledby="qrTitel">
+  <div class="karte">
+    <h2 id="qrTitel" style="margin:0;font-size:26px">Scanne den Code mit deinem Handy</h2>
+    <div class="seg" id="qrArt" style="justify-content:center;margin-top:12px">
+      <button type="button" data-q="seite">Mit Seite</button>
+      <button type="button" data-q="text">Nur Text (ohne Internet)</button>
+    </div>
+    <div class="qr" id="qrFeld"></div>
+    <p class="hinweis" id="qrHinweis" style="margin:0 0 12px"></p>
+    <button class="knopf haupt" type="button" id="qrZu">Fertig gescannt</button>
+  </div>
+</div>
+
+<!-- Preis / Finale -->
+<div class="fenster" id="preis" hidden role="dialog" aria-modal="true">
+  <div class="karte preis-karte" id="preisKarte"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<canvas id="konfetti" hidden></canvas>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="aufgaben.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = "gameshow-v1";
+  const AUFG = window.SHOW_AUFGABEN || {};
+
+  // ---------- Symbole ----------
+  const SVG = (p, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra || ""}>${p}</svg>`;
+  const ICON = {
+    quiz: SVG('<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/>'),
+    summen: SVG('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/>'),
+    pantomime: SVG('<circle cx="12" cy="4.5" r="2.2"/><path d="M5 9l7 1.5L19 9M12 10.5V15M12 15l-3.5 6M12 15l3.5 6"/>'),
+    zeichnen: SVG('<path d="M15.5 4.5l4 4L8 20H4v-4z"/><path d="M13 7l4 4"/>'),
+    erklaeren: SVG('<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>'),
+    aufzaehlen: SVG('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+    mitmachen: SVG('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'),
+    joker: SVG('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/>'),
+    glueck: SVG('<path d="M4 10h16v10H4zM2.5 6.5h19V10h-19zM12 6.5V20"/><path d="M12 6.5C10 2.5 6 3.5 7.5 6.5M12 6.5c2-4 6-3 4.5 0"/>'),
+    pause: SVG('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>')
+  };
+  const ARTEN = [
+    { id: "quiz", name: "Quiz", zeit: 30, geheim: false, anl: "Beantworte die Frage." },
+    { id: "summen", name: "Summen", zeit: 60, geheim: true, anl: "Summe das Lied, ohne Worte. Die Klasse errät den Titel." },
+    { id: "pantomime", name: "Pantomime", zeit: 60, geheim: true, anl: "Spiel den Begriff vor, ohne zu sprechen. Die Klasse rät." },
+    { id: "zeichnen", name: "Zeichnen", zeit: 90, geheim: true, anl: "Zeichne den Begriff an die Tafel, ohne Buchstaben und Zahlen. Die Klasse rät." },
+    { id: "erklaeren", name: "Erklären", zeit: 60, geheim: true, anl: "Erkläre den Begriff, ohne das Wort selbst zu sagen. Die Klasse rät." },
+    { id: "aufzaehlen", name: "Aufzählen", zeit: 45, geheim: false, anl: "Schaffst du es, bevor die Zeit um ist?" },
+    { id: "mitmachen", name: "Mitmachen", zeit: 60, geheim: false, anl: "Los geht’s!" }
+  ];
+  const ART = Object.fromEntries(ARTEN.map(a => [a.id, a]));
+  const SONDER = {
+    joker: { name: "Joker", lang: "Joker!", text: "Dreht gleich noch einmal." },
+    glueck: { name: "Glücksfeld", lang: "Glücksfeld!", text: "Gewonnen, ganz ohne Aufgabe." },
+    pause: { name: "Pause", lang: "Pause", text: "Diesmal keine Aufgabe." }
+  };
+
+  const THEMEN = {
+    weihnachten: {
+      name: "Weihnachten", kurz: "Plätzchen, Schnee, Geschenke", titel: "Die Weihnachts-Show", preis: "Such dir ein Päckchen aus!",
+      farben: ["#c8283b", "#1f7d49", "#e3aa2b", "#f4ead2", "#8f1d2c", "#2e9a5d", "#d9603a"], rand: "#123f27", lampe: "#ffd76a",
+      sym: '<path d="M12 2.5l4.5 6h-2.5l4 5.5h-3l4 5.5H5l4-5.5H6l4-5.5H7.5z" fill="#fff"/><rect x="10.8" y="19.5" width="2.4" height="2.5" fill="#fff"/>',
+      symBg: "linear-gradient(135deg,#c8283b,#1f7d49)"
+    },
+    klassenfest: {
+      name: "Klassenfest", kurz: "Schuljahresende, Party", titel: "Die Klassenfest-Show", preis: "Applaus! Such dir einen Preis aus.",
+      farben: ["#e2457f", "#7c4ddb", "#1fb3c9", "#f5c542", "#ff8a3d", "#3ec27a", "#4c6ef5"], rand: "#2f1a5a", lampe: "#fff3b0",
+      sym: '<ellipse cx="12" cy="9" rx="6" ry="7" fill="#fff"/><path d="M12 16l-1.2 1.6h2.4z" fill="#fff"/><path d="M12 17.6c0 2-2 2.4-1 4.4" stroke="#fff" stroke-width="1.4" fill="none"/>',
+      symBg: "linear-gradient(135deg,#e2457f,#7c4ddb)"
+    },
+    ferien: {
+      name: "Ferien", kurz: "Sommer, Sonne, Meer", titel: "Die Ferien-Show", preis: "Ab in die Ferien! Such dir einen Preis aus.",
+      farben: ["#14a3b5", "#ff7a59", "#ffcf3a", "#2e6fd8", "#f2deb0", "#2fbf71", "#e0457b"], rand: "#0c4366", lampe: "#ffffff",
+      sym: '<circle cx="12" cy="10" r="4.2" fill="#fff"/><path d="M12 2.5v2M12 15.5v2M4.5 10h2M17.5 10h2M6.7 4.7l1.4 1.4M15.9 13.9l1.4 1.4M6.7 15.3l1.4-1.4M15.9 6.1l1.4-1.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M2 20c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0 4-1.2 5-.6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+      symBg: "linear-gradient(135deg,#ffb23a,#14a3b5)"
+    },
+    eigene: {
+      name: "Eigene Aufgaben", kurz: "Deine Fragen und Aufgaben", titel: "Unsere Gameshow", preis: "Du hast einen Preis gewonnen!",
+      farben: ["#6366f1", "#14b8a6", "#f59e0b", "#ef4444", "#a855f7", "#22c55e", "#0ea5e9"], rand: "#24285a", lampe: "#e0e7ff",
+      sym: '<path d="M15.5 4.5l4 4L8 20H4v-4z" fill="#fff"/><path d="M5 3.5l.8 1.7 1.7.8-1.7.8L5 8.5l-.8-1.7-1.7-.8 1.7-.8z" fill="#fff"/>',
+      symBg: "linear-gradient(135deg,#6366f1,#14b8a6)"
+    }
+  };
+  const TEAMFARBEN = ["#ef4444", "#3b82f6", "#facc15", "#22c55e"];
+  const TEAMNAMEN = ["Team Rot", "Team Blau", "Team Gelb", "Team Grün"];
+
+  // ---------- Zustand ----------
+  const STANDARD = {
+    thema: "weihnachten", titel: {}, preis: {}, anzahl: 12, arten: ARTEN.map(a => a.id), teams: 0,
+    joker: true, glueck: true, pause: false, preisWann: "jedes", eigene: "", mischen: false, ton: true, spiel: null
+  };
+  let st = JSON.parse(JSON.stringify(STANDARD));
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (s && typeof s === "object") st = Object.assign(st, s);
+  } catch (e) {}
+  if (!THEMEN[st.thema]) st.thema = "weihnachten";
+  st.anzahl = Math.max(4, Math.min(35, +st.anzahl || 12));
+  const speichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const thema = () => THEMEN[st.thema];
+  const titel = () => (st.titel[st.thema] || "").trim() || thema().titel;
+  const preisText = () => (st.preis[st.thema] || "").trim() || thema().preis;
+
+  // ---------- Hilfen ----------
+  const zufall = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  const mische = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = zufall(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function hellText(hex) {
+    const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? "#1d1a14" : "#ffffff";
+  }
+  let toastT;
+  function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+  // ---------- Eigene Aufgaben lesen ----------
+  const ART_WORTE = {
+    quiz: "quiz", frage: "quiz", summen: "summen", lied: "summen", pantomime: "pantomime", vormachen: "pantomime",
+    zeichnen: "zeichnen", malen: "zeichnen", "erklären": "erklaeren", erklaeren: "erklaeren", umschreiben: "erklaeren",
+    "aufzählen": "aufzaehlen", aufzaehlen: "aufzaehlen", nennen: "aufzaehlen", mitmachen: "mitmachen", aktion: "mitmachen"
+  };
+  function leseEigene(text) {
+    const liste = [];
+    String(text || "").split("\n").forEach(z => {
+      z = z.trim(); if (!z) return;
+      let art = null;
+      const m = z.match(/^([A-Za-zÄÖÜäöüß]+)\s*:\s*(.+)$/);
+      if (m && ART_WORTE[m[1].toLowerCase()]) { art = ART_WORTE[m[1].toLowerCase()]; z = m[2].trim(); }
+      // Quiz: „Frage? = Lösung“ (früher auch „Frage | Lösung“)
+      let loesung = "";
+      if (!art || art === "quiz") {
+        const gl = z.match(/^(.*\?)\s*=\s*(.+)$/);
+        const teil = z.split("|");
+        if (gl) { z = gl[1].trim(); loesung = gl[2].trim(); art = "quiz"; }
+        else if (teil.length > 1) { loesung = teil.slice(1).join("|").trim(); z = teil[0].trim(); art = "quiz"; }
+      }
+      if (!art) art = "mitmachen";
+      if (z) liste.push({ art, text: z.slice(0, 200), loesung: loesung.slice(0, 120) });
+    });
+    return liste;
+  }
+  function eigeneAlsText(liste) {
+    return liste.map(a => ART[a.art].name + ": " + a.text + (a.loesung ? " = " + a.loesung : "")).join("\n");
+  }
+
+  // Aufgabenpool für ein Thema: { art: [ {art,text,loesung} ] }
+  function pool(themaId) {
+    const p = {}; ARTEN.forEach(a => p[a.id] = []);
+    if (themaId !== "eigene") {
+      const q = AUFG[themaId] || {};
+      ARTEN.forEach(a => (q[a.id] || []).forEach(t => {
+        const [text, loesung] = a.id === "quiz" ? t.split("|") : [t, ""];
+        p[a.id].push({ art: a.id, text, loesung: loesung || "" });
+      }));
+    }
+    if (themaId === "eigene" || st.mischen) leseEigene(st.eigene).forEach(a => p[a.art].push(a));
+    return p;
+  }
+
+  // ---------- Deko je Thema (statisch) ----------
+  function deko() {
+    const d = $("deko"), t = st.thema;
+    let h = "";
+    const schnee = () => { let s = ""; for (let i = 0; i < 46; i++) { const x = (i * 37 % 100), y = (i * 53 % 100), r = 1.5 + (i % 3); s += `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#fff" opacity="${.25 + (i % 4) * .12}"/>`; } return s; };
+    if (t === "weihnachten") {
+      h = `<svg style="inset:0;width:100%;height:100%" class="schnee">${schnee()}</svg>
+        <svg viewBox="0 0 300 80" preserveAspectRatio="xMinYMax meet" style="left:0;bottom:0;width:min(46vw,420px);opacity:.5">
+          <path d="M40 80 L60 30 L50 30 L66 0 L82 30 L72 30 L92 80Z" fill="#0b3a22"/><path d="M100 80 L114 46 L106 46 L118 22 L130 46 L122 46 L136 80Z" fill="#0d4429"/>
+          <path d="M0 80 L12 52 L6 52 L16 32 L26 52 L20 52 L32 80Z" fill="#0d4429"/></svg>`;
+    } else if (t === "klassenfest") {
+      let w = ""; const f = THEMEN.klassenfest.farben;
+      for (let i = 0; i < 24; i++) w += `<path d="M${i * 50} 8 L${i * 50 + 50} 8 L${i * 50 + 25} 44Z" fill="${f[i % f.length]}"/>`;
+      h = `<svg viewBox="0 0 1200 50" preserveAspectRatio="none" style="left:0;top:0;width:100%;height:48px;opacity:.75"><path d="M0 8 Q600 22 1200 8" stroke="#fff" stroke-opacity=".4" fill="none"/>${w}</svg>
+        <svg viewBox="0 0 60 120" style="right:3vw;bottom:6vh;width:70px;opacity:.55"><ellipse cx="30" cy="34" rx="24" ry="30" fill="#ff5fa2"/><path d="M30 64 C24 80 38 92 28 118" stroke="#fff" stroke-opacity=".6" fill="none" stroke-width="2"/></svg>
+        <svg viewBox="0 0 60 120" style="left:3vw;bottom:14vh;width:54px;opacity:.45"><ellipse cx="30" cy="34" rx="24" ry="30" fill="#4c6ef5"/><path d="M30 64 C36 80 22 92 32 118" stroke="#fff" stroke-opacity=".6" fill="none" stroke-width="2"/></svg>`;
+    } else if (t === "ferien") {
+      h = `<svg viewBox="0 0 100 100" style="right:-40px;top:-40px;width:220px;opacity:.85"><circle cx="50" cy="50" r="34" fill="#ffd23f"/><circle cx="50" cy="50" r="46" fill="#ffd23f" opacity=".25"/></svg>
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" style="left:0;bottom:0;width:100%;height:16vh;opacity:.45">
+          <path d="M0 50 Q75 20 150 50 T300 50 T450 50 T600 50 T750 50 T900 50 T1050 50 T1200 50 V120 H0Z" fill="#14a3b5"/>
+          <path d="M0 80 Q75 55 150 80 T300 80 T450 80 T600 80 T750 80 T900 80 T1050 80 T1200 80 V120 H0Z" fill="#2e6fd8"/></svg>`;
+    } else {
+      h = `<svg style="inset:0;width:100%;height:100%">${schnee().replace(/fill="#fff"/g, 'fill="#a5b4fc"')}</svg>`;
+    }
+    d.innerHTML = h;
+  }
+
+  // ---------- Einstellungen anzeigen ----------
+  function zaehle(themaId) { const p = pool(themaId); return ARTEN.reduce((n, a) => n + p[a.id].length, 0); }
+  function zeigeEinst() {
+    document.body.dataset.show = st.thema; deko();
+    $("kopfThema").textContent = thema().name; $("kopfTitel").textContent = titel();
+    const th = $("themen"); th.innerHTML = "";
+    Object.entries(THEMEN).forEach(([id, t]) => {
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", id === st.thema);
+      const n = zaehle(id);
+      b.innerHTML = `<span class="sym" style="background:${t.symBg}"><svg viewBox="0 0 24 24">${t.sym}</svg></span><span><strong>${esc(t.name)}</strong><small>${esc(t.kurz)}</small><small><b>${n} Aufgabe${n === 1 ? "" : "n"}</b></small></span>`;
+      b.onclick = () => { st.thema = id; speichern(); zeigeEinst(); };
+      th.appendChild(b);
+    });
+    $("titelIn").value = st.titel[st.thema] || ""; $("titelIn").placeholder = thema().titel;
+    $("preisIn").value = st.preis[st.thema] || ""; $("preisIn").placeholder = thema().preis;
+    $("anzahl").value = st.anzahl; $("anzahlOut").textContent = st.anzahl;
+    const p = pool(st.thema), ar = $("arten"); ar.innerHTML = "";
+    ARTEN.forEach(a => {
+      const b = document.createElement("button"); b.type = "button";
+      const leer = !p[a.id].length;
+      b.disabled = leer; b.setAttribute("aria-pressed", !leer && st.arten.includes(a.id));
+      b.innerHTML = ICON[a.id] + esc(a.name); b.title = leer ? "Für dieses Thema gibt es keine Aufgaben dieser Art" : "";
+      b.onclick = () => {
+        const i = st.arten.indexOf(a.id);
+        if (i >= 0) { if (aktiveArten().length <= 1) { toast("Mindestens eine Aufgabenart muss an sein."); return; } st.arten.splice(i, 1); }
+        else st.arten.push(a.id);
+        speichern(); zeigeEinst();
+      };
+      ar.appendChild(b);
+    });
+    $("teamsSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.n === st.teams));
+    $("sJoker").checked = st.joker; $("sGlueck").checked = st.glueck; $("sPause").checked = st.pause;
+    $("preisWann").value = st.preisWann;
+    if (document.activeElement !== $("eigeneIn")) $("eigeneIn").value = st.eigene;
+    $("mischen").checked = st.mischen;
+    zeigeEigeneZahl();
+    const ok = aktiveArten().length > 0;
+    $("startBtn").disabled = !ok;
+    $("startBtn").textContent = ok ? "Show starten" : (st.thema === "eigene" ? "Erst eigene Aufgaben eintragen" : "Keine Aufgaben");
+    $("weiterBtn").hidden = !(st.spiel && st.spiel.thema === st.thema && offene().length);
+    $("resetBtn").hidden = !st.spiel;
+  }
+  function zeigeEigeneZahl() {
+    const l = leseEigene(st.eigene);
+    if (!l.length) { $("eigeneZahl").textContent = "Noch keine eigenen Aufgaben."; return; }
+    const z = {}; l.forEach(a => z[a.art] = (z[a.art] || 0) + 1);
+    $("eigeneZahl").textContent = `${l.length} Aufgabe${l.length === 1 ? "" : "n"}: ` + ARTEN.filter(a => z[a.id]).map(a => `${z[a.id]} ${a.name}`).join(", ");
+  }
+  function aktiveArten() { const p = pool(st.thema); return st.arten.filter(a => ART[a] && p[a].length); }
+
+  $("titelIn").addEventListener("input", e => { st.titel[st.thema] = e.target.value; speichern(); $("kopfTitel").textContent = titel(); });
+  $("preisIn").addEventListener("input", e => { st.preis[st.thema] = e.target.value; speichern(); });
+  $("anzahl").addEventListener("input", e => { st.anzahl = +e.target.value; $("anzahlOut").textContent = st.anzahl; speichern(); });
+  $("wenigerBtn").onclick = () => { st.anzahl = Math.max(4, st.anzahl - 1); speichern(); zeigeEinst(); };
+  $("mehrBtn").onclick = () => { st.anzahl = Math.min(35, st.anzahl + 1); speichern(); zeigeEinst(); };
+  $("teamsSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st.teams = +b.dataset.n; speichern(); zeigeEinst(); });
+  ["sJoker:joker", "sGlueck:glueck", "sPause:pause"].forEach(x => { const [id, k] = x.split(":"); $(id).onchange = e => { st[k] = e.target.checked; speichern(); }; });
+  $("preisWann").onchange = e => { st.preisWann = e.target.value; speichern(); };
+  let eigT;
+  $("eigeneIn").addEventListener("input", e => { st.eigene = e.target.value; speichern(); clearTimeout(eigT); eigT = setTimeout(zeigeEinst, 400); });
+  $("mischen").onchange = e => { st.mischen = e.target.checked; speichern(); zeigeEinst(); };
+
+  // ---------- Teilen per Code ----------
+  function meldung(text, gut) { const m = $("eigeneMeldung"); m.textContent = text; m.className = "meldung " + (gut ? "gut" : "schlecht"); m.hidden = false; }
+  async function api(daten, get) {
+    const r = get ? await fetch("api.php?" + new URLSearchParams(daten)) : await fetch("api.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!j) throw new Error("Keine Verbindung zum Server.");
+    if (!j.ok) throw new Error(j.error || "Fehler");
+    return j;
+  }
+  function seitenLink() {
+    const h = location.protocol.startsWith("http") && !/claude|anthropic|usercontent/.test(location.hostname);
+    return h ? location.href.split("#")[0].split("?")[0] : "https://klassenkit.de/gameshow/";
+  }
+  $("teilenBtn").onclick = async () => {
+    const l = leseEigene(st.eigene);
+    if (!l.length) { meldung("Trag zuerst eigene Aufgaben ein.", false); return; }
+    $("teilenBtn").disabled = true;
+    try {
+      const j = await api({ action: "teilen", name: (st.titel[st.thema] || "").trim() || "Eigene Aufgaben", aufgaben: l.map(a => [a.art, a.text, a.loesung]) });
+      meldung(`Geteilt: ${l.length} Aufgaben. Mit dem Code kann jede Lehrkraft eine Kopie laden.`, true);
+      $("codeGross").textContent = j.code; $("codeBox").hidden = false;
+      $("kopierBtn").dataset.link = seitenLink() + "?code=" + j.code; $("kopierBtn").textContent = "Link kopieren";
+    } catch (e) { meldung(e.message, false); }
+    $("teilenBtn").disabled = false;
+  };
+  $("kopierBtn").onclick = async () => {
+    const b = $("kopierBtn");
+    try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Kopiert ✓"; }
+    catch (e) { b.textContent = b.dataset.link.replace(/^https?:\/\//, ""); }
+  };
+  let vorher = null;
+  async function ladeCode(code) {
+    code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 5) { meldung("Ein Code hat 5 Zeichen.", false); return; }
+    $("ladenBtn").disabled = true;
+    try {
+      const j = await api({ action: "laden", code }, true);
+      const l = (j.sammlung.aufgaben || []).filter(a => Array.isArray(a) && ART[a[0]]).map(a => ({ art: a[0], text: String(a[1] || ""), loesung: String(a[2] || "") }));
+      vorher = st.eigene;
+      st.eigene = eigeneAlsText(l); st.thema = "eigene";
+      if (j.sammlung.name && j.sammlung.name !== "Eigene Aufgaben") st.titel.eigene = j.sammlung.name;
+      st.arten = ARTEN.map(a => a.id);
+      speichern(); $("eigeneIn").value = st.eigene; zeigeEinst();
+      $("rueckBtn").hidden = !vorher;
+      meldung(`${l.length} Aufgaben geladen${j.sammlung.name ? " („" + j.sammlung.name + "“)" : ""}.`, true);
+      $("eigeneBlock").scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (e) { meldung(e.message, false); }
+    $("ladenBtn").disabled = false;
+  }
+  $("ladenBtn").onclick = () => ladeCode($("codeIn").value);
+  $("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") ladeCode($("codeIn").value); });
+  $("rueckBtn").onclick = () => { if (vorher === null) return; st.eigene = vorher; vorher = null; speichern(); $("eigeneIn").value = st.eigene; zeigeEinst(); $("rueckBtn").hidden = true; meldung("Deine vorherigen Aufgaben sind zurück.", true); };
+
+  // ---------- Spiel anlegen ----------
+  function neuesSpiel() {
+    const p = pool(st.thema), arten = mische(aktiveArten().slice());
+    const sonder = st.anzahl >= 6 ? ["joker", "glueck", "pause"].filter(k => st[k]) : [];
+    const nAufg = st.anzahl - sonder.length;
+    const reste = {}; arten.forEach(a => reste[a] = mische(p[a].slice()));
+    const zieh = a => { if (!reste[a].length) reste[a] = mische(p[a].slice()); return reste[a].pop(); };
+    let felder = [];
+    for (let i = 0; i < nAufg; i++) { const a = arten[i % arten.length]; felder.push(Object.assign({ status: null }, zieh(a))); }
+    mische(felder);
+    sonder.forEach(s => felder.splice(zufall(felder.length + 1), 0, { art: s, status: null }));
+    // Gleiche Arten nicht nebeneinander (soweit möglich)
+    for (let r = 0; r < 4; r++) for (let i = 0; i < felder.length; i++) {
+      const j = (i + 1) % felder.length;
+      if (felder[i].art === felder[j].art) {
+        const k = felder.findIndex((f, x) => x !== i && x !== j && f.art !== felder[i].art && felder[(x + 1) % felder.length].art !== felder[i].art && felder[(x - 1 + felder.length) % felder.length].art !== felder[i].art);
+        if (k >= 0) [felder[j], felder[k]] = [felder[k], felder[j]];
+      }
+    }
+    st.spiel = {
+      thema: st.thema, felder, dran: 0, letztes: -1,
+      teams: st.teams ? Array.from({ length: st.teams }, (_, i) => ({ name: TEAMNAMEN[i], punkte: 0 })) : [],
+      geschafft: 0
+    };
+    speichern();
+  }
+  const spiel = () => st.spiel;
+  const offene = () => st.spiel ? st.spiel.felder.map((f, i) => f.status ? -1 : i).filter(i => i >= 0) : [];
+
+  // ---------- Rad malen ----------
+  const rad = $("rad"), cv = $("cv"), ctx = cv.getContext("2d");
+  let rot = 0, dreht = false;
+  function farbeVon(f) {
+    if (SONDER[f.art]) return "#1c1a24";
+    return thema().farben[ARTEN.findIndex(a => a.id === f.art) % thema().farben.length];
+  }
+  function passText(text, maxB, groesse) {
+    ctx.font = `700 ${groesse}px ${getComputedStyle(document.body).fontFamily}`;
+    if (ctx.measureText(text).width <= maxB) return text;
+    let t = text; while (t.length > 1 && ctx.measureText(t + "…").width > maxB) t = t.slice(0, -1); return t + "…";
+  }
+  function male() {
+    if (!spiel()) return;
+    const box = $("buehne");
+    const groesse = Math.max(220, Math.floor(Math.min(box.clientWidth, box.clientHeight) - 30));
+    rad.style.width = rad.style.height = groesse + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = cv.height = Math.round(groesse * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = groesse / 2, rand = Math.max(14, groesse * 0.055), ri = r - rand;
+    const felder = spiel().felder, n = felder.length, seg = 2 * Math.PI / n;
+    ctx.clearRect(0, 0, groesse, groesse);
+    // Rand mit Lämpchen
+    ctx.beginPath(); ctx.arc(r, r, r, 0, 2 * Math.PI); ctx.fillStyle = thema().rand; ctx.fill();
+    const lampen = Math.max(16, n * 2);
+    for (let i = 0; i < lampen; i++) {
+      const a = i / lampen * 2 * Math.PI, x = r + Math.cos(a) * (r - rand / 2), y = r + Math.sin(a) * (r - rand / 2);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, rand * 0.2), 0, 2 * Math.PI); ctx.fillStyle = i % 2 ? thema().lampe : "rgba(255,255,255,.35)"; ctx.fill();
+    }
+    for (let i = 0; i < n; i++) {
+      const a0 = -Math.PI / 2 + i * seg, a1 = a0 + seg, f = felder[i];
+      ctx.beginPath(); ctx.moveTo(r, r); ctx.arc(r, r, ri, a0, a1); ctx.closePath();
+      ctx.fillStyle = farbeVon(f); ctx.fill();
+      if (f.status) { ctx.fillStyle = "rgba(20,20,28,.62)"; ctx.fill(); }
+      ctx.lineWidth = Math.max(1.5, groesse / 320); ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.stroke();
+    }
+    // Schriftgröße so wählen, dass auch das längste Wort ganz aufs Feld passt
+    const maxB = ri * 0.66;
+    let fs = Math.max(12, Math.min(groesse / 17, (2 * Math.PI * ri * 0.6 / n) * 0.55));
+    ctx.font = `700 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+    const breiteste = Math.max(...felder.map(f => ctx.measureText((f.status ? "✓ " : "") + (SONDER[f.art] ? SONDER[f.art].name : ART[f.art].name)).width));
+    if (breiteste > maxB) fs = Math.max(11, fs * maxB / breiteste * 0.96);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let i = 0; i < n; i++) {
+      const f = felder[i], mitte = -Math.PI / 2 + (i + .5) * seg;
+      let text = SONDER[f.art] ? SONDER[f.art].name : ART[f.art].name;
+      if (f.status === "ok") text = "✓ " + text; else if (f.status === "nein") text = "✗ " + text;
+      ctx.save(); ctx.translate(r, r); ctx.rotate(mitte);
+      ctx.fillStyle = f.status ? "rgba(255,255,255,.55)" : (SONDER[f.art] ? "#f5c542" : hellText(farbeVon(f)));
+      ctx.fillText(passText(text, maxB, fs), ri * 0.93, 0);
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(r, r, ri, 0, 2 * Math.PI); ctx.lineWidth = Math.max(2, groesse / 200); ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.stroke();
+    cv.style.transform = `rotate(${rot}deg)`;
+  }
+
+  // ---------- Seitenleiste ----------
+  function zeigeStand() {
+    const s = spiel(); if (!s) return;
+    $("showThema").textContent = thema().name; $("showTitel").textContent = titel();
+    const off = offene();
+    $("offenZahl").textContent = off.length;
+    $("punkte").innerHTML = s.felder.map(f => `<i class="${f.status || ""}"></i>`).join("");
+    const gespielt = s.felder.length - off.length;
+    $("stand").textContent = `${gespielt} von ${s.felder.length} gespielt · ${s.geschafft} geschafft`;
+    const te = $("teams"); te.innerHTML = "";
+    s.teams.forEach((t, i) => {
+      const d = document.createElement("div"); d.className = "team" + (i === s.dran ? " dran" : "");
+      d.innerHTML = `<span class="farbe" style="background:${TEAMFARBEN[i]}"></span><span class="name">${esc(t.name)}</span><span class="zahl">${t.punkte}</span>`;
+      te.appendChild(d);
+    });
+    const pb = $("preisbox");
+    pb.hidden = st.preisWann === "aus";
+    pb.innerHTML = `${geschenkSVG()}<div><small>${st.preisWann === "finale" ? "Im Finale zu gewinnen" : "Zu gewinnen"}</small>${esc(preisText())}</div>`;
+    $("drehBtn").disabled = !off.length;
+    $("drehBtn").textContent = off.length ? "Drehen" : "Finale!";
+    if (!off.length) $("drehBtn").disabled = false;
+  }
+  function geschenkSVG(cls) {
+    return `<svg ${cls ? `class="${cls}"` : ""} viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="26" width="48" height="32" rx="3" fill="${thema().farben[0]}"/><rect x="5" y="17" width="54" height="11" rx="3" fill="${thema().farben[0]}" stroke="rgba(0,0,0,.15)"/>
+      <rect x="28" y="17" width="8" height="41" fill="${thema().farben[2]}"/><path d="M32 17c-4-9-14-9-12-2 1 3 7 3 12 2zM32 17c4-9 14-9 12-2-1 3-7 3-12 2z" fill="none" stroke="${thema().farben[2]}" stroke-width="4" stroke-linejoin="round"/></svg>`;
+  }
+
+  // ---------- Ton ----------
+  let ac = null;
+  function ton(freq, dauer, art, laut, start) {
+    if (!st.ton) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (start || 0);
+      o.type = art || "square"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut || 0.08, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+    } catch (e) {}
+  }
+  const tick = () => ton(1500, 0.03, "square", 0.06);
+  const fanfare = () => [523, 659, 784, 1047].forEach((f, k) => ton(f, 0.4, "triangle", 0.22, k * 0.11));
+  const tusch = () => [392, 494, 587].forEach((f, k) => ton(f, 0.25, "triangle", 0.18, k * 0.08));
+  const schade = () => { ton(330, 0.25, "sawtooth", 0.06); ton(247, 0.45, "sawtooth", 0.06, 0.22); };
+
+  // ---------- Drehen ----------
+  function dreh(richtung, staerke) {
+    const off = offene();
+    if (dreht || !spiel()) return;
+    if (!off.length) { finale(); return; }
+    const n = spiel().felder.length, seg = 360 / n, idx = off[zufall(off.length)];
+    const imFeld = seg * (0.18 + 0.64 * zufall(1000) / 1000);
+    const ziel = ((360 - (idx * seg + imFeld)) % 360 + 360) % 360;
+    const start = rot, mod = ((start % 360) + 360) % 360;
+    const runden = Math.max(3, Math.min(9, Math.round(3 + (staerke || 1) * 2 + zufall(2))));
+    const ende = richtung >= 0 ? start + runden * 360 + ((ziel - mod + 360) % 360) : start - runden * 360 - ((mod - ziel + 360) % 360);
+    const dauer = Math.min(7000, 3800 + (staerke || 1) * 700 + zufall(800));
+    dreht = true; document.body.classList.add("dreht");
+    tick();
+    const t0 = performance.now(); let letztes = Math.floor(start / seg);
+    const ease = t => 1 - Math.pow(1 - t, 4);
+    function bild(jetzt) {
+      const t = Math.min(1, (jetzt - t0) / dauer);
+      rot = start + (ende - start) * ease(t);
+      cv.style.transform = `rotate(${rot}deg)`;
+      const s = Math.floor(rot / seg); if (s !== letztes) { letztes = s; tick(); }
+      if (t < 1) requestAnimationFrame(bild);
+      else { rot = ((rot % 360) + 360) % 360; cv.style.transform = `rotate(${rot}deg)`; dreht = false; document.body.classList.remove("dreht"); setTimeout(() => oeffne(idx), 350); }
+    }
+    requestAnimationFrame(bild);
+  }
+  // Mit dem Finger anschubsen (oder kurz antippen)
+  let zug = null;
+  const winkel = e => { const b = rad.getBoundingClientRect(); return Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180 / Math.PI; };
+  rad.addEventListener("pointerdown", e => {
+    if (dreht) return;
+    rad.setPointerCapture(e.pointerId);
+    zug = { w0: winkel(e), r0: rot, weg: 0, proben: [{ t: performance.now(), r: rot }] };
+  });
+  rad.addEventListener("pointermove", e => {
+    if (!zug) return;
+    let d = winkel(e) - zug.w0; d = ((d + 540) % 360) - 180;
+    zug.w0 = winkel(e); zug.weg += Math.abs(d);
+    rot += d; cv.style.transform = `rotate(${rot}deg)`;
+    zug.proben.push({ t: performance.now(), r: rot }); if (zug.proben.length > 8) zug.proben.shift();
+  });
+  function loslassen() {
+    if (!zug) return;
+    const z = zug; zug = null;
+    if (z.weg < 6) { dreh(1, 1); return; }
+    const jetzt = performance.now(), p = z.proben.filter(x => jetzt - x.t < 120);
+    if (p.length < 2) return;
+    const v = (p[p.length - 1].r - p[0].r) / Math.max(16, p[p.length - 1].t - p[0].t); // Grad pro ms
+    if (Math.abs(v) > 0.25) dreh(Math.sign(v), Math.min(3, Math.abs(v)));
+  }
+  rad.addEventListener("pointerup", loslassen);
+  rad.addEventListener("pointercancel", () => { zug = null; });
+  rad.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dreh(1, 1); } });
+  $("drehBtn").onclick = () => dreh(1, 1 + zufall(10) / 10);
+  document.addEventListener("keydown", e => {
+    if (e.key === " " && !$("show").hidden && alleZu() && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); dreh(1, 1); }
+    if (e.key === "Escape") { if (!$("qrfenster").hidden) $("qrfenster").hidden = true; else if (!$("vorhang").hidden) vorhangZu(); else if (!$("aufgabe").hidden) karteZu(); }
+  });
+  const alleZu = () => ["aufgabe", "vorhang", "qrfenster", "preis"].every(id => $(id).hidden);
+
+  // ---------- Aufgabenkarte ----------
+  let aktuell = -1;
+  function werDran() { const s = spiel(); return s.teams.length ? s.teams[s.dran] : null; }
+  function oeffne(idx) {
+    aktuell = idx; spiel().letztes = idx; speichern();
+    const f = spiel().felder[idx], k = $("karte");
+    uhrStop();
+    const wer = werDran();
+    $("kWer").hidden = !wer; if (wer) $("kWer").textContent = wer.name + " ist dran";
+    $("kLoesung").hidden = true; $("kGeheim").hidden = true; $("kInhalt").textContent = ""; $("kInhalt").hidden = false;
+    const akt = $("kAktionen"); akt.innerHTML = "";
+    const knopf = (text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "knopf " + (cls || ""); b.innerHTML = text; b.onclick = fn; akt.appendChild(b); return b; };
+    if (SONDER[f.art]) {
+      const s = SONDER[f.art];
+      k.style.setProperty("--k-farbe", "#f5c542");
+      $("kArt").innerHTML = ICON[f.art] + "Sonderfeld";
+      $("kAnleitung").textContent = s.lang;
+      $("kInhalt").textContent = s.text;
+      $("kUhrZeile").hidden = true; $("kZu").hidden = true;
+      if (f.art === "joker") knopf("Nochmal drehen", "haupt", () => { setzeStatus("sonder", false); karteZu(); setTimeout(() => dreh(1, 1), 250); });
+      else if (f.art === "glueck") knopf("Preis abholen", "haupt", () => { setzeStatus("sonder", true); karteZu(); preisMoment(true); });
+      else knopf("Weiter", "haupt", () => { setzeStatus("sonder", false); naechste(); karteZu(); });
+      tusch();
+    } else {
+      const a = ART[f.art];
+      k.style.setProperty("--k-farbe", farbeVon(f));
+      $("kArt").innerHTML = ICON[f.art] + esc(a.name) + ` · Feld ${idx + 1}`;
+      $("kAnleitung").textContent = a.anl;
+      $("kZu").hidden = false;
+      if (a.geheim) {
+        $("kInhalt").hidden = true; $("kGeheim").hidden = false;
+        $("kGeheimText").textContent = f.art === "summen" ? "Das Lied ist geheim." : "Der Begriff ist geheim.";
+      } else {
+        $("kInhalt").textContent = f.text;
+        if (f.art === "quiz" && f.loesung) knopf("Lösung zeigen", "", function () { $("kLoesung").textContent = f.loesung; $("kLoesung").hidden = false; this.remove(); });
+      }
+      if (a.geheim) knopf("Begriff zeigen", "", function () { $("kInhalt").hidden = false; $("kInhalt").textContent = f.text; this.remove(); }).title = "Am Ende für alle aufdecken";
+      $("kUhrZeile").hidden = false; uhrSetzen(a.zeit);
+      knopf("✓ Geschafft", "gut", () => { setzeStatus("ok", true); karteZu(); if (st.preisWann === "jedes") preisMoment(false); else { tusch(); naechsteOderFinale(); } });
+      knopf("Nicht geschafft", "", () => { setzeStatus("nein", false); schade(); karteZu(); naechsteOderFinale(); });
+      knopf("⇄ Andere Aufgabe", "", () => andereAufgabe(idx));
+    }
+    $("aufgabe").hidden = false;
+  }
+  function setzeStatus(status, punkt) {
+    const s = spiel(), f = s.felder[aktuell]; if (!f) return;
+    f.status = status;
+    if (punkt) { s.geschafft += status === "ok" ? 1 : 0; if (s.teams.length) s.teams[s.dran].punkte++; }
+    speichern(); male(); zeigeStand();
+  }
+  function naechste() { const s = spiel(); if (s.teams.length) { s.dran = (s.dran + 1) % s.teams.length; speichern(); zeigeStand(); } }
+  function naechsteOderFinale() { naechste(); if (!offene().length) setTimeout(finale, 500); }
+  function karteZu() { $("aufgabe").hidden = true; uhrStop(); aktuell = aktuell; }
+  $("kZu").onclick = karteZu;
+  function andereAufgabe(idx) {
+    const s = spiel(), f = s.felder[idx], p = pool(st.thema)[f.art] || [];
+    const benutzt = new Set(s.felder.map(x => x.text));
+    let frei = p.filter(x => !benutzt.has(x.text));
+    if (!frei.length) frei = p.filter(x => x.text !== f.text);
+    if (!frei.length) { toast("Keine andere Aufgabe dieser Art."); return; }
+    const neu = frei[zufall(frei.length)];
+    s.felder[idx] = Object.assign({ status: null }, neu); speichern();
+    oeffne(idx);
+  }
+
+  // ---------- Zeit ----------
+  let uhrGesamt = 60, uhrRest = 60, uhrT = null, uhrEnde = 0;
+  const UMFANG = 2 * Math.PI * 36;
+  function uhrZeigen() {
+    const r = Math.max(0, Math.ceil(uhrRest));
+    $("uhrRest").textContent = Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0");
+    $("uhrRing").setAttribute("stroke-dashoffset", (UMFANG * (1 - uhrRest / uhrGesamt)).toFixed(1));
+    $("uhr").classList.toggle("um", uhrRest <= 0);
+  }
+  function uhrSetzen(s) { uhrStop(); uhrGesamt = uhrRest = s; uhrZeigen(); $("uhrText").textContent = "Zeit starten"; }
+  function uhrStop() { if (uhrT) cancelAnimationFrame(uhrT); uhrT = null; }
+  $("uhr").onclick = () => {
+    if (uhrT) { uhrStop(); $("uhrText").textContent = "Pause, antippen zum Weitermachen"; return; }
+    if (uhrRest <= 0) { uhrSetzen(uhrGesamt); return; }
+    ton(880, 0.12, "sine", 0.15);
+    uhrEnde = performance.now() + uhrRest * 1000; $("uhrText").textContent = "Läuft … antippen für Pause";
+    let letzteSek = Math.ceil(uhrRest);
+    const lauf = () => {
+      uhrRest = (uhrEnde - performance.now()) / 1000; uhrZeigen();
+      const sek = Math.ceil(uhrRest);
+      if (sek !== letzteSek) { letzteSek = sek; if (sek <= 5 && sek > 0) ton(660, 0.08, "sine", 0.12); }
+      if (uhrRest <= 0) { uhrT = null; uhrRest = 0; uhrZeigen(); $("uhrText").textContent = "Zeit um! Antippen für neu"; ton(220, 0.6, "square", 0.12); return; }
+      uhrT = requestAnimationFrame(lauf);
+    };
+    uhrT = requestAnimationFrame(lauf);
+  };
+
+  // ---------- Alle schauen weg ----------
+  let vorhangT = [];
+  function vorhangZu() { vorhangT.forEach(clearTimeout); vorhangT = []; $("vorhang").hidden = true; }
+  function vorhang() {
+    const f = spiel().felder[aktuell]; if (!f) return;
+    const innen = $("vorhangInnen"), wer = werDran();
+    vorhangT.forEach(clearTimeout); vorhangT = [];
+    $("vorhang").hidden = false;
+    const zaehl = n => { innen.innerHTML = `<p class="titel">Alle schauen weg!</p><p class="unter">Nur ${wer ? "wer aus " + esc(wer.name) + " dran ist" : "wer dran ist"}, schaut nach vorn.</p><div class="gross">${n}</div><button type="button" data-v="ab">Abbrechen</button>`; if (n) ton(520, 0.1, "sine", 0.12); };
+    zaehl(3);
+    vorhangT.push(setTimeout(() => zaehl(2), 1000), setTimeout(() => zaehl(1), 2000), setTimeout(zeigen, 3000));
+    function zeigen() {
+      innen.innerHTML = `<p class="unter">${esc(ART[f.art].name)}</p><div class="begriff">${esc(f.text)}</div><div class="balken"><i id="vBalken"></i></div>
+        <button type="button" data-v="zu">Verbergen</button><button type="button" data-v="nochmal">Nochmal zeigen</button>`;
+      const b = $("vBalken"); b.style.transition = "none"; b.style.transform = "scaleX(1)";
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = "transform 6s linear"; b.style.transform = "scaleX(0)"; }));
+      vorhangT.push(setTimeout(verdeckt, 6000));
+    }
+    function verdeckt() { innen.innerHTML = `<p class="titel">Verdeckt</p><p class="unter">Alle dürfen wieder schauen.</p><p><button type="button" data-v="zu">Zurück zur Aufgabe</button><button type="button" data-v="nochmal">Nochmal zeigen</button></p>`; }
+  }
+  $("vorhangInnen").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.v === "nochmal") vorhang(); else vorhangZu();
+  });
+  $("wegBtn").onclick = vorhang;
+
+  // ---------- QR aufs Handy ----------
+  function b64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  // Zwei Arten: „Mit Seite“ öffnet geheim/ (Begriff im #-Teil, nie am Server),
+  // „Nur Text“ steckt den Begriff direkt in den QR-Code (kein Internet nötig, Anzeige macht das Handy).
+  function zeigeQr() {
+    const f = spiel().felder[aktuell]; if (!f) return;
+    const nurText = st.qrArt === "text";
+    const inhalt = nurText ? ART[f.art].name + ": " + f.text
+      : seitenLink().replace(/\/?$/, "/") + "geheim/#" + b64url(JSON.stringify({ a: f.art, t: f.text }));
+    let svg = "";
+    try { const q = qrcode(0, "L"); q.addData(unescape(encodeURIComponent(inhalt)), "Byte"); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+    catch (e) { svg = "<p style='color:#000'>QR-Code konnte nicht erzeugt werden.</p>"; }
+    $("qrFeld").innerHTML = svg;
+    $("qrArt").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === (nurText ? "text" : "seite")));
+    $("qrHinweis").textContent = nurText
+      ? "Der Begriff steckt direkt im Code. Das Handy zeigt ihn als Text an, ganz ohne Internet."
+      : "Das Handy öffnet eine Seite, auf der man den Begriff antippt. Er wird nicht an den Server geschickt.";
+  }
+  $("qrBtn").onclick = () => { zeigeQr(); $("qrfenster").hidden = false; };
+  $("qrArt").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st.qrArt = b.dataset.q; speichern(); zeigeQr(); });
+  $("qrZu").onclick = () => $("qrfenster").hidden = true;
+
+  // ---------- Preis und Finale ----------
+  function preisMoment(glueck) {
+    const k = $("preisKarte"), wer = werDran();
+    const mitPreis = st.preisWann !== "aus";
+    k.innerHTML = `${geschenkSVG("geschenk")}<h2>${glueck ? "Glücksfeld!" : "Geschafft!"}</h2>
+      ${wer ? `<p class="wer" style="font-size:22px">${esc(wer.name)} bekommt einen Punkt</p>` : ""}
+      <p class="preistext">${mitPreis ? esc(preisText()) : "Super gemacht!"}</p>
+      <div class="aktionen"><button class="knopf haupt" type="button" id="preisWeiter">Weiter</button></div>`;
+    $("preis").hidden = false; fanfare(); konfetti();
+    $("preisWeiter").onclick = () => { $("preis").hidden = true; naechsteOderFinale(); };
+  }
+  function finale() {
+    const s = spiel(), k = $("preisKarte");
+    let mitte = "";
+    if (s.teams.length) {
+      const sortiert = s.teams.map((t, i) => Object.assign({ i }, t)).sort((a, b) => b.punkte - a.punkte);
+      const max = sortiert[0].punkte, sieger = sortiert.filter(t => t.punkte === max);
+      mitte = `<p class="preistext">${sieger.length > 1 ? "Unentschieden: " + sieger.map(t => esc(t.name)).join(" und ") : esc(sieger[0].name) + " gewinnt!"}</p>
+        <div class="rangliste">${sortiert.map(t => `<div class="team${t.punkte === max ? " sieger" : ""}"><span class="farbe" style="background:${TEAMFARBEN[t.i]}"></span><span class="name">${esc(t.name)}</span><span class="zahl">${t.punkte}</span></div>`).join("")}</div>`;
+    } else {
+      mitte = `<p class="preistext">${s.geschafft} von ${s.felder.filter(f => !SONDER[f.art]).length} Aufgaben geschafft!</p>`;
+    }
+    k.innerHTML = `${geschenkSVG("geschenk")}<h2>Finale!</h2>${mitte}
+      ${st.preisWann === "finale" ? `<p class="preistext" style="color:var(--s-akzent)">${esc(preisText())}</p>` : ""}
+      <div class="aktionen"><button class="knopf" type="button" id="finEinst">Einstellungen</button><button class="knopf haupt" type="button" id="finNeu">Neue Runde</button></div>`;
+    $("preis").hidden = false; fanfare(); konfetti();
+    $("finNeu").onclick = () => { $("preis").hidden = true; neuesSpiel(); rot = 0; male(); zeigeStand(); };
+    $("finEinst").onclick = () => { $("preis").hidden = true; zuEinst(); };
+  }
+
+  // Konfetti: kurz, begrenzte Anzahl, danach Canvas weg
+  function konfetti() {
+    const c = $("konfetti"), g = c.getContext("2d"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.hidden = false; c.width = innerWidth * dpr; c.height = innerHeight * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const farben = thema().farben.concat(["#ffffff"]);
+    const teile = Array.from({ length: 150 }, () => ({
+      x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .3, y: innerHeight * .35,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
+      d: Math.random() * 6, vd: (Math.random() - .5) * .3, f: farben[Math.floor(Math.random() * farben.length)]
+    }));
+    const t0 = performance.now();
+    (function bild(jetzt) {
+      const t = jetzt - t0;
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      teile.forEach(p => { p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.d += p.vd;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.d); g.fillStyle = p.f; g.globalAlpha = Math.max(0, 1 - t / 3200); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.d * 2))); g.restore(); });
+      if (t < 3200) requestAnimationFrame(bild); else { g.clearRect(0, 0, innerWidth, innerHeight); c.hidden = true; }
+    })(t0);
+  }
+
+  // ---------- Ansichten ----------
+  function zuShow() {
+    if (!aktiveArten().length) return;
+    $("einst").hidden = true; $("show").hidden = false;
+    document.body.dataset.show = st.thema; deko();
+    requestAnimationFrame(() => { male(); zeigeStand(); });
+  }
+  function zuEinst() { $("show").hidden = true; $("einst").hidden = false; zeigeEinst(); }
+  $("startBtn").onclick = () => { neuesSpiel(); rot = 0; zuShow(); };
+  $("weiterBtn").onclick = zuShow;
+  // Spiel zurücksetzen: alle Felder wieder offen, neu gemischt, Punkte auf 0 (mit zweitem Tippen bestätigen)
+  let resetScharf = null;
+  $("resetBtn").onclick = () => {
+    if (!resetScharf) { $("resetBtn").textContent = "Wirklich zurücksetzen?"; resetScharf = setTimeout(() => { resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen"; }, 3000); return; }
+    clearTimeout(resetScharf); resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen";
+    neuesSpiel(); rot = 0; zeigeEinst(); toast("Spiel zurückgesetzt: neu gemischt, alle Felder offen, Punkte auf 0.");
+  };
+  $("einstBtn").onclick = zuEinst;
+  let neuScharf = null;
+  $("neuBtn").onclick = () => {
+    const s = spiel();
+    if (s && s.felder.some(f => f.status) && !neuScharf) { $("neuBtn").textContent = "Wirklich?"; neuScharf = setTimeout(() => { neuScharf = null; $("neuBtn").textContent = "Neu mischen"; }, 3000); return; }
+    clearTimeout(neuScharf); neuScharf = null; $("neuBtn").textContent = "Neu mischen";
+    neuesSpiel(); male(); zeigeStand(); toast("Neue Aufgaben gemischt.");
+  };
+  const setzeTon = () => { $("tonBtn").setAttribute("aria-pressed", st.ton); $("tonBtn").textContent = st.ton ? "Ton an" : "Ton aus"; };
+  $("tonBtn").onclick = () => { st.ton = !st.ton; speichern(); setzeTon(); };
+  setzeTon();
+  const de = document.documentElement, kannVoll = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (!kannVoll) $("vollBtn").hidden = true;
+  $("vollBtn").onclick = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else kannVoll.call(de);
+  };
+  let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!dreht && !$("show").hidden) male(); }, 120); });
+  document.addEventListener("themawechsel", () => { if (!$("show").hidden) { male(); zeigeStand(); } });
+
+  // Start: laufendes Spiel fortsetzen, sonst Einstellungen. ?code=XXXXX lädt geteilte Aufgaben.
+  const code = new URLSearchParams(location.search).get("code");
+  zeigeEinst();
+  if (code) { history.replaceState(null, "", location.pathname); $("codeIn").value = code; ladeCode(code); }
+  else if (st.spiel && st.spiel.thema === st.thema && offene().length && st.spiel.felder.some(f => f.status)) zuShow();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$("show").hidden && !dreht) male(); });
+})();
+</script>
+</body>
+</html>
