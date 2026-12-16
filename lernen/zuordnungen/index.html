@@ -373,6 +373,12 @@ table.kg.tk td { border: 1px solid var(--line); font-size: 18px; font-family: ui
 .tabwrap.mehr { position: relative; }
 .tabwrap.mehr::after { content: 'Die Tabelle geht rechts weiter: wischen ›'; display: block; font-size: 14px; color: var(--muted); margin-top: 4px; position: sticky; left: 0; }
 @media (max-width: 520px) { .paar { grid-template-columns: 1fr; text-align: left; } .paar > div { gap: 0; } }
+.fitwahl { display: grid; gap: 8px; }
+.fitwahl .btn { justify-content: flex-start; text-align: left; }
+.fitwahl .btn .fw-haken { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--line); color: transparent; margin-right: 6px; flex: none; }
+.fitwahl .btn[aria-pressed="true"] { border-color: var(--fg); }
+.fitwahl .btn[aria-pressed="true"] .fw-haken { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.btn.aus { opacity: .45; pointer-events: none; }
 
 </style>
 </head>
@@ -2169,6 +2175,39 @@ const FIT = [
   ['2.3', 's3', 'schwer', 'sach', 'p'], ['2.4', 's3', 'mittel', 'graph', 'p'], ['2.5', 's3', 'schwer', 'eind', 'p']
 ];
 
+// Fit-Check nur für ausgewählte Unterkapitel (Sergej 16.12.). Bei einer Auswahl kommen Zusatzaufgaben dazu,
+// damit jedes gewählte Unterkapitel mindestens 4 Aufgaben hat.
+const FIT_MEHR = [
+  ['2.2', 's4', 'mittel', 'terme', 'g'], ['2.2', 's5', 'mittel', 'terme', 'p'],
+  ['2.3', 's1', 'mittel', 'sach', 'g'], ['2.3', 's2', 'mittel', 'sach', 'g'], ['2.3', 's4', 'schwer', 'sach', 'p'],
+  ['2.4', 's2', 'mittel', 'graph', 'g'], ['2.4', 's4', 'mittel', 'graph', 'g'], ['2.4', 's1', 'schwer', 'graph', 'p'],
+  ['2.5', 's2', 'mittel', 'eind', 'g'], ['2.5', 's1', 'schwer', 'eind', 'p']
+];
+const FIT_KAP = [...new Set(FIT.map((x) => x[0]))];
+function fitWahl() { const w = (typeof abStand === 'function' && abStand().fitKap) || FIT_KAP; const r = FIT_KAP.filter((k) => w.includes(k)); return r; }
+function fitListe() {
+  const w = fitWahl();
+  if (!w.length || w.length === FIT_KAP.length) return FIT;
+  const L = [...FIT, ...FIT_MEHR].filter((x) => w.includes(x[0]));
+  return [...L.filter((x) => x[4] === 'g'), ...L.filter((x) => x[4] === 'p')];
+}
+function fitAuswahlHtml() {
+  const w = fitWahl();
+  const name = (k) => (EINHEIT.kapitel.find((x) => x.nr === k) || {}).titel || '';
+  return `<p class="klein" style="margin:4px 0 0"><b>Was willst du prüfen?</b> Tippe an, was dabei sein soll.</p>
+    <div class="fitwahl">${FIT_KAP.map((k) => `<button class="btn" type="button" data-fk="${k}" aria-pressed="${w.includes(k)}"><span class="fw-haken">✓</span> ${k} ${name(k)}</button>`).join('')}</div>`;
+}
+function fitAuswahlInit() {
+  app.querySelectorAll('[data-fk]').forEach((b) => {
+    b.onclick = () => {
+      const ab = abStand(); let w = fitWahl(); const k = b.dataset.fk;
+      w = w.includes(k) ? w.filter((x) => x !== k) : [...w, k];
+      ab.fitKap = FIT_KAP.filter((x) => w.includes(x)); sichern();
+      const y = window.scrollY; zeigeAbschluss(); window.scrollTo(0, y);
+    };
+  });
+}
+
 function initMehrfach() {
   app.querySelectorAll('[data-m]').forEach((b) => {
     b.onclick = () => { if (lauf.fertig) return; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); meldung('', ''); };
@@ -2245,18 +2284,20 @@ function zeigeAbschluss() {
     <p class="muted">Bist du fit für die Arbeit? Mach zuerst den Fit-Check, schätze dann ein, was du schon kannst, und übe gezielt mit deinem Übungsplan.</p></header>
   <div class="karte">
     <h3>1. Fit-Check</h3>
-    <p class="muted klein">${FIT.length} Aufgaben: erst ${FIT.filter((x) => x[4] === 'g').length} Grundlagen, dann ${FIT.filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. </p>
+    ${fitAuswahlHtml()}
+    <p class="muted klein">${fitListe().length} Aufgaben: erst ${fitListe().filter((x) => x[4] === 'g').length} Grundlagen, dann ${fitListe().filter((x) => x[4] === 'p').length} im Profi-Teil. Jede Aufgabe wird sofort geprüft: richtig oder falsch. Es gibt keine Tipps und keine Note. Jedes Mal kommen neue Zahlen. </p>
     ${p ? `<p class="klein">Zuletzt: ${teilErgebnis(p.items)}</p>` : ''}
-    <a class="btn primaer" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
+    <a class="btn primaer${fitWahl().length ? '' : ' aus'}" href="#abschluss/check">${p ? 'Fit-Check nochmal machen' : 'Fit-Check starten'}</a>
   </div>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/einschaetzung"><div><strong>2. Selbsteinschätzung</strong><span class="muted klein">Ich kann … gut, etwas oder nicht gut. Mit Links zum Nachlesen und Üben.${bewertet ? ` (${bewertet} von ${KOENNEN.length} eingeschätzt)` : ''}</span></div><span style="font-size:28px">›</span></a>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/plan"><div><strong>3. Übungsplan</strong><span class="muted klein">Die Stationen, die du noch üben solltest, der Reihe nach.${plan.length ? ` (${plan.filter((x) => x.fertig).length} von ${plan.length} erledigt)` : ''}</span></div><span style="font-size:28px">›</span></a>
   <a class="station" style="grid-template-columns:1fr auto" href="#abschluss/ergebnis"><div><strong>4. Ergebnis-Blatt</strong><span class="muted klein">Fit-Check, Selbsteinschätzung und Übungsplan auf einen Blick, zum Zeigen oder als Screenshot.</span></div><span style="font-size:28px">›</span></a>`;
+  fitAuswahlInit();
 }
 
 const teilErgebnis = (items) => Object.entries(TEIL).map(([t, name]) => { const x = items.filter((y) => y.teil === t); return `${name} <b>${x.filter((y) => y.ok).length} von ${x.length}</b>`; }).join(' · ');
 function startProbe() {
-  lauf = { probe: 'fit', liste: FIT, nr: 0, ergebnisse: [], gesehen: [] };
+  lauf = { probe: 'fit', liste: fitListe(), nr: 0, ergebnisse: [], gesehen: [] };
   probeAufgabe();
 }
 function probeAufgabe() {
