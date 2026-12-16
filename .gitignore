@@ -3,8 +3,10 @@
 /vokabelfussball/listen/index-*
 /gemeinsam/schutz/*.json
 /gemeinsam/schutz/salz.txt
+/gemeinsam/schutz/salz.php
 /feedback/daten/zaehler.json
 /feedback/daten/geheim.txt
+/feedback/daten/geheim.php
 /lernen/quartile-boxplots/urliste-boxplot/daten/*.json
 /lernen/quartile-boxplots/urliste-boxplot/daten/index-*
 /gluecksrad/gameshow/sammlungen/*.json

@@ -53,3 +53,9 @@ function wort_erlaubt(string $wort): bool {
   }
   return true;
 }
+
+// true, wenn kein Wort im Text gefiltert wird (für ganze Sätze, z. B. Gameshow-Aufgaben oder Vokabelpaare).
+function text_erlaubt(string $s): bool {
+  foreach (preg_split('/[\s,.;:!?„“"()\/|=-]+/u', $s) ?: [] as $w) if ($w !== '' && !wort_erlaubt($w)) return false;
+  return true;
+}

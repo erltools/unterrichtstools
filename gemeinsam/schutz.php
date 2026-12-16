@@ -16,19 +16,61 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 // Fehlermeldungen von PHP nie im Browser zeigen (sie verraten Ordnernamen auf dem Server).
 @ini_set('display_errors', '0');
 
+// Antworten der Schnittstellen: PHP-Version nicht verraten, nichts davon als Seite ausführen oder einbetten.
+header_remove('X-Powered-By');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+
+// Nur Anfragen von klassenkit.de selbst annehmen.
+// Fremde Webseiten könnten sonst im Hintergrund über die Browser ihrer Besucher Runden anlegen oder Listen teilen.
+// - Sec-Fetch-Site schicken alle aktuellen Browser mit: "cross-site" heißt, die Anfrage kommt von einer fremden Seite.
+// - POST muss als JSON kommen. Fremde Seiten dürfen das nur nach Erlaubnis des Servers (die es nie gibt).
+function schutz_nur_eigene_seite(): void {
+  $site = (string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '');
+  $abbruch = function (int $status): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'Diese Anfrage geht nur über klassenkit.de selbst.'], JSON_UNESCAPED_UNICODE);
+    exit;
+  };
+  if ($site !== '' && !in_array($site, ['same-origin', 'same-site', 'none'], true)) $abbruch(403);
+  if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+      && !str_starts_with(strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? ''))), 'application/json')) $abbruch(415);
+}
+schutz_nur_eigene_seite();
+
 const SCHUTZ_DIR = __DIR__ . '/schutz';
 const SCHUTZ_MAX_ALTER = 86400;   // Zählerdateien und Zufallswert höchstens 1 Tag
 
-function schutz_salz(): string {
-  $f = SCHUTZ_DIR . '/salz.txt';
-  $t = @filemtime($f);
-  $s = ($t !== false && time() - $t < SCHUTZ_MAX_ALTER) ? (string)@file_get_contents($f) : '';
-  if (strlen($s) !== 64) {
+// Geheimer Zufallswert in einer .php-Datei. Ruft jemand die Datei im Browser auf, führt der Server sie aus
+// und sie gibt nichts preis, auch wenn ein Webserver den Ordnerschutz (.htaccess) einmal nicht beachtet.
+// Gelesen wird sie als Text (nicht per include), damit kein Zwischenspeicher einen alten Wert liefert.
+// $maxAlter > 0: nach so vielen Sekunden neu würfeln. $alt: frühere .txt-Datei, wird übernommen und gelöscht.
+const GEHEIM_KOPF = "<?php http_response_code(404); exit; ?>\n";
+function geheim_datei(string $datei, int $maxAlter = 0, string $alt = ''): string {
+  if ($alt !== '' && is_file($alt)) {
+    $w = trim((string)@file_get_contents($alt));
+    $t = @filemtime($alt);
+    if (!is_file($datei) && preg_match('/^[0-9a-f]{64}$/', $w) && ($maxAlter === 0 || ($t !== false && time() - $t < $maxAlter))) {
+      @file_put_contents($datei, GEHEIM_KOPF . $w, LOCK_EX);
+      @chmod($datei, 0600);
+      if ($t !== false) @touch($datei, $t);
+    }
+    @unlink($alt);
+  }
+  $t = @filemtime($datei);
+  $roh = ($t !== false && ($maxAlter === 0 || time() - $t < $maxAlter)) ? (string)@file_get_contents($datei) : '';
+  $s = str_starts_with($roh, GEHEIM_KOPF) ? substr($roh, strlen(GEHEIM_KOPF)) : '';
+  if (!preg_match('/^[0-9a-f]{64}$/', $s)) {
     $s = bin2hex(random_bytes(32));
-    @file_put_contents($f, $s, LOCK_EX);
-    @chmod($f, 0600);
+    @file_put_contents($datei, GEHEIM_KOPF . $s, LOCK_EX);
+    @chmod($datei, 0600);
   }
   return $s;
+}
+
+function schutz_salz(): string {
+  static $s = null;
+  return $s ??= geheim_datei(SCHUTZ_DIR . '/salz.php', SCHUTZ_MAX_ALTER, SCHUTZ_DIR . '/salz.txt');
 }
 
 // Prüfwert für das anfragende Netz. Bei IPv6 zählt das ganze /64-Netz (ein Gerät hat dort viele Adressen).

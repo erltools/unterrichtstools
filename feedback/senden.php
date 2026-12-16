@@ -17,20 +17,15 @@ const MAX_TEXT = 3000;
 const MIN_MS = 3000;          // schneller abgeschickt = Programm
 const MAX_ALTER = 86400;      // Formular länger als einen Tag offen: bitte neu laden
 const ZAEHLER = __DIR__ . '/daten/zaehler.json';
-const GEHEIM = __DIR__ . '/daten/geheim.txt';
+const GEHEIM = __DIR__ . '/daten/geheim.php';
 
 function out(array $d, int $status = 200): void { http_response_code($status); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $msg, int $status = 400): void { out(['ok' => false, 'error' => $msg], $status); }
 
 // Geheimer Zufallswert, mit dem der Server seine Zeitmarke unterschreibt (liegt nur auf dem Server).
 function geheim(): string {
-  $s = (string)@file_get_contents(GEHEIM);
-  if (strlen($s) !== 64) {
-    $s = bin2hex(random_bytes(32));
-    @file_put_contents(GEHEIM, $s, LOCK_EX);
-    @chmod(GEHEIM, 0600);
-  }
-  return $s;
+  static $s = null;
+  return $s ??= geheim_datei(GEHEIM, 0, __DIR__ . '/daten/geheim.txt');
 }
 function marke_fuer(int $t): string { return $t . '.' . substr(hash_hmac('sha256', (string)$t, geheim()), 0, 32); }
 

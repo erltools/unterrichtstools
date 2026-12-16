@@ -9,6 +9,7 @@
 
 declare(strict_types=1);
 require __DIR__ . '/../../../gemeinsam/schutz.php';
+require __DIR__ . '/../../../gemeinsam/wortfilter.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -60,7 +61,10 @@ switch ($action) {
       if (is_finite($v) && $v >= 0 && $v <= 10000000) $werte[] = $v;
     }
     if (count($werte) < 1) fail('Es sind noch keine Werte eingetragen.');
-    $daten = ['was' => clean($in['was'] ?? '', 40), 'einheit' => clean($in['einheit'] ?? '', 10), 'werte' => $werte];
+    $was = clean($in['was'] ?? '', 40); $einheit = clean($in['einheit'] ?? '', 10);
+    if (!text_erlaubt($was)) $was = '';
+    if (!text_erlaubt($einheit)) $einheit = '';
+    $daten = ['was' => $was, 'einheit' => $einheit, 'werte' => $werte];
     $json = json_encode($daten, JSON_UNESCAPED_UNICODE);
 
     // Gleiche Daten schon einmal gesichert? Dann denselben Code zurückgeben.

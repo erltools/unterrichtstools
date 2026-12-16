@@ -14,7 +14,20 @@
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # HSTS: Browser rufen klassenkit.de ein Jahr lang nur noch verschlüsselt (https) auf
+  Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
+
+# kontakt.php (Name und Anschrift fürs Impressum) und Sicherungskopien davon (kontakt.php.bak, kontakt.php~)
+# nie im Browser ausliefern. Impressum und Datenschutz lesen die Datei direkt auf dem Server, das geht weiter.
+<FilesMatch "^kontakt\.php">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
 
 # Git-Verwaltungsdateien nie ausliefern, falls sie einmal mit hochgeladen werden
 <IfModule mod_alias.c>
