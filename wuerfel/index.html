@@ -44,6 +44,7 @@ button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 .kopf h1 { margin: 0; font-size: 24px; }
 .kopf .leer { flex: 1; }
 
+.karte > * { min-width: 0; }
 .karte { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .wurf { grid-area: wurf; align-self: start; }
 .liste { grid-area: liste; }
@@ -149,8 +150,11 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   td { font-size: 18px; padding: 3px 5px; } th { padding: 0 5px 6px; }
   .buehne { min-height: 160px; }
   th .lang { display: none; }
+  th button { white-space: normal; max-width: 84px; line-height: 1.15; padding: 3px 6px; }
+  .liste-kopf h2, .diagramm-kopf h2 { font-size: 20px; }
 }
 @media (min-width: 601px) { th .kurz { display: none; } }
+@media (max-width: 400px) { td, tr.dicht td { font-size: 15px; padding-left: 3px; padding-right: 3px; } th { padding-left: 3px; padding-right: 3px; } .karte.liste { padding-left: 10px; padding-right: 10px; } }
 </style>
 
 <a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
@@ -348,7 +352,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
 
   /* ---------- Strichliste ---------- */
   function stricheSvg(n) {
-    var MAX_STRICHE = window.innerWidth < 600 ? 25 : 40;
+    var MAX_STRICHE = maxStriche;
     var zeig = Math.min(n, MAX_STRICHE), gruppen = Math.ceil(zeig / 5), b = Math.max(gruppen * 34 - 6, 1), s = '';
     for (var gI = 0; gI < gruppen; gI++) {
       var x0 = gI * 34 + 3, inGruppe = Math.min(5, zeig - gI * 5);
@@ -365,16 +369,25 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     return zahl(100 * n / N, 1) + ' %';
   }
   var REL_NAME = { prozent: '%', dezimal: 'Dezimal', bruch: 'Bruch' };
+  var maxStriche = 40;
   function tabelleZeigen() {
+    maxStriche = 40;
     var m = modus(), d = daten(), N = d.n.reduce(function (a, b) { return a + b; }, 0), dicht = m.werte.length > 11, h = '';
     m.werte.forEach(function (w, i) {
       h += '<tr class="' + (dicht ? 'dicht ' : '') + (i === hervor ? 'neu ' : '') + (zustand.echt ? 'antippbar' : '') + '" data-i="' + i + '">' +
         '<td class="erg">' + w + '</td><td class="striche">' + stricheSvg(d.n[i]) + '</td><td class="zahl">' + d.n[i] + '</td><td class="zahl">' + relText(d.n[i], N) + '</td></tr>';
     });
-    tabelle.innerHTML = h;
     $('thErg').textContent = m.kopf;
     $('gesamt').textContent = N === 1 ? '1 Wurf' : zahl(N, 0) + ' Würfe';
-    $('relArt').innerHTML = '<span class="lang">rel. Häufigkeit</span><span class="kurz">rel. H.</span>: ' + REL_NAME[zustand.rel];
+    $('relArt').innerHTML = '<span class="lang">rel. Häufigkeit: </span><span class="kurz">rel. H. </span>' + REL_NAME[zustand.rel];
+    tabelle.innerHTML = h;
+    // Passt die Tabelle nicht in die Kachel, weniger Striche zeigen (Rest als „+n“)
+    var tab = tabelle.parentNode, karte = tab.parentNode, cs = getComputedStyle(karte);
+    var frei = karte.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    while (tab.offsetWidth > frei + 0.5 && maxStriche > 5) {
+      maxStriche -= 5;
+      tabelle.querySelectorAll('tr').forEach(function (tr) { tr.children[1].innerHTML = stricheSvg(d.n[+tr.dataset.i]); });
+    }
     $('zurueckNehmen').disabled = !(rueckgaengig[zustand.modus] || []).length;
     return N;
   }
@@ -382,7 +395,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   /* ---------- Säulendiagramm (SVG) ---------- */
   function diagrammZeigen(N) {
     var m = modus(), d = daten(), k = m.werte.length, rel = zustand.diag === 'rel';
-    var B = 640, H = 300, L = 52, R = 10, O = 26, U = 34, bw = (B - L - R) / k;
+    var B = Math.max(300, Math.min(640, diagramm.clientWidth || 640)), H = B < 500 ? 260 : 300, L = 52, R = 10, O = 26, U = 34, bw = (B - L - R) / k;
     var werte = d.n.map(function (n) { return rel ? (N ? n / N : 0) : n; });
     var erw = m.wk.map(function (p) { return rel ? p : p * N; });
     var max = Math.max.apply(null, werte.concat(zustand.erw ? erw : []));
