@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Notenschlüssel · Klassenkit</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Notenschlüssel: Höchstpunktzahl + Grenzen in Prozent → Tabelle Punkte → Note zum Drucken.
+   Alles bleibt auf dem Gerät (Einstellungen in localStorage „klassenkit-notenschluessel“, Punkte vom Notenspiegel gar nicht). */
+:root { --bg:#0f1216; --panel:#1a1f26; --panel2:#232a33; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1;
+  --akzent:#60a5fa; --akzent-text:#0f1216; --gut:#4ade80; --schlecht:#f87171; color-scheme:dark; }
+:root[data-thema="hell"] { --akzent:#1d4ed8; --akzent-text:#ffffff; --gut:#15803d; --schlecht:#b91c1c; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif; font-size:18px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-block:68px 40px;
+  -webkit-tap-highlight-color:transparent; }
+main { max-width:1100px; margin:0 auto; display:grid; gap:20px; }
+h1 { margin:0; font-size:clamp(30px,5.5vw,48px); padding-right:56px; }
+.unter { margin:4px 0 0; color:var(--muted); line-height:1.45; }
+.spalten { display:grid; gap:20px; grid-template-columns:minmax(0,420px) minmax(0,1fr); align-items:start; }
+@media (max-width:820px) { .spalten { grid-template-columns:1fr; } }
+.karte { background:var(--panel); border:2px solid var(--line); border-radius:18px; padding:18px 20px; display:grid; gap:16px; }
+.karte h2 { margin:0; font-size:22px; }
+.feld { display:grid; gap:8px; }
+.feld > span, .feld > label { font-weight:700; }
+.hinweis { margin:0; color:var(--muted); font-size:15px; line-height:1.4; }
+input[type=text], input[type=number], input[inputmode], textarea {
+  font:inherit; font-size:20px; color:var(--fg); background:var(--bg); border:2px solid var(--line); border-radius:12px;
+  padding:10px 14px; min-height:52px; width:100%; -webkit-appearance:none; appearance:none; }
+textarea { min-height:90px; resize:vertical; line-height:1.5; }
+input:focus, textarea:focus { outline:none; border-color:var(--fg); }
+input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
+/* Höchstpunktzahl mit − / + */
+.zahlfeld { display:grid; grid-template-columns:60px 1fr 60px; gap:8px; }
+.zahlfeld input { text-align:center; font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+button { font:inherit; color:var(--fg); cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.rund { min-height:52px; font-size:28px; font-weight:700; background:var(--panel2); border:2px solid var(--line); border-radius:12px; }
+.rund:active { border-color:var(--fg); }
+/* Umschalter in Pillenform */
+.wahl { display:flex; flex-wrap:wrap; gap:8px; }
+.wahl button { font-size:17px; min-height:46px; padding:8px 16px; border-radius:999px; background:var(--panel2); border:2px solid var(--line); }
+.wahl button:hover { border-color:var(--muted); }
+.wahl button[aria-pressed="true"] { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:700; }
+button:focus-visible { outline:3px solid var(--fg); outline-offset:2px; }
+/* Grenzen in Prozent */
+details { border-top:2px solid var(--line); padding-top:12px; }
+summary { cursor:pointer; font-weight:700; min-height:40px; display:flex; align-items:center; }
+.grenzen { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; margin-top:10px; }
+.grenzen label { display:grid; gap:4px; font-size:15px; color:var(--muted); }
+.grenzen label b { color:var(--fg); font-size:17px; }
+.grenzen .pz { position:relative; }
+.grenzen .pz input { font-size:19px; padding-right:30px; min-height:46px; }
+.grenzen .pz::after { content:"%"; position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--muted); }
+.schalter { display:flex; align-items:center; gap:12px; min-height:48px; cursor:pointer; font-weight:700; }
+.schalter input { width:28px; height:28px; accent-color:var(--akzent); flex:none; }
+/* Ergebnis */
+.kopf { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+.knopf { font-size:18px; font-weight:700; min-height:50px; padding:10px 20px; border-radius:12px; background:var(--akzent); color:var(--akzent-text); border:2px solid var(--akzent); }
+.knopf.leise { background:var(--panel2); color:var(--fg); border-color:var(--line); }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+th, td { padding:10px 10px; text-align:left; border-bottom:2px solid var(--line); }
+th { color:var(--muted); font-size:15px; font-weight:700; }
+td.note { font-size:24px; font-weight:700; width:1%; white-space:nowrap; padding-right:18px; }
+td.note small { display:block; font-size:14px; font-weight:400; color:var(--muted); }
+td.pkt { font-size:22px; font-weight:700; }
+td.leer { color:var(--muted); font-size:16px; }
+td.pr { color:var(--muted); font-size:16px; white-space:nowrap; text-align:right; }
+.warnung { margin:0; padding:10px 14px; border-radius:12px; border:2px solid var(--schlecht); color:var(--fg); font-size:16px; line-height:1.4; }
+/* Schnell nachschauen */
+.schnell { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:center; }
+.schnell .aus { min-width:120px; min-height:76px; display:grid; place-items:center; text-align:center; font-size:44px; font-weight:700;
+  background:var(--panel2); border:2px solid var(--line); border-radius:14px; padding:0 14px; }
+.schnell .aus.klein { font-size:17px; font-weight:400; color:var(--muted); }
+/* Alle Punkte */
+.liste { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:6px; font-variant-numeric:tabular-nums; }
+.liste div { display:flex; justify-content:space-between; gap:8px; padding:6px 10px; border-radius:8px; background:var(--panel2); font-size:17px; }
+.liste div b { font-weight:700; }
+.liste div.wechsel { box-shadow:inset 0 3px 0 var(--muted); }
+/* Notenspiegel */
+.spiegel { display:grid; gap:6px; }
+.balken { display:grid; grid-template-columns:52px 1fr 40px; gap:10px; align-items:center; font-variant-numeric:tabular-nums; }
+.balken b { font-size:20px; }
+.balken .spur { height:26px; background:var(--panel2); border-radius:6px; overflow:hidden; }
+.balken .spur i { display:block; height:100%; background:var(--akzent); border-radius:6px; }
+.balken span { text-align:right; font-weight:700; font-size:20px; }
+.werte { display:flex; flex-wrap:wrap; gap:8px 24px; font-size:18px; }
+.werte b { font-size:22px; }
+.druckkopf { display:none; }
+[hidden] { display:none !important; }
+
+@media print {
+  @page { margin:14mm; }
+  :root, :root[data-thema="hell"] { --bg:#fff; --panel:#fff; --panel2:#f1f3f5; --line:#bbb; --fg:#000; --muted:#444; --akzent:#555; }
+  body { padding:0; font-size:12pt; background:#fff; color:#000; }
+  main { max-width:none; gap:8mm; }
+  .bedienung, .kopf .knopf, h1, .unter, .nicht-drucken { display:none !important; }
+  .spalten { display:block; }
+  .karte { border:0; padding:0; gap:4mm; break-inside:avoid; }
+  .druckkopf { display:block; }
+  .druckkopf h2 { font-size:18pt; margin:0; }
+  .druckkopf p { margin:2mm 0 0; color:#444; }
+  td.note { font-size:15pt; } td.pkt { font-size:14pt; }
+  th, td { padding:5px 8px; border-bottom:1px solid #999; }
+  .liste { grid-template-columns:repeat(6,1fr); gap:2px 4px; }
+  .liste div { font-size:10.5pt; padding:2px 6px; background:none; border:1px solid #ccc; }
+  .balken .spur { border:1px solid #999; }
+  .balken .spur i { background:#777; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+}
+</style>
+</head>
+<body>
+<a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
+<main>
+  <div>
+    <h1>Notenschlüssel</h1>
+    <p class="unter">Höchstpunktzahl eingeben, Grenzen wählen, fertig ist die Tabelle zum Drucken. Alles bleibt auf diesem Gerät.</p>
+  </div>
+
+  <div class="spalten">
+    <!-- Einstellungen -->
+    <section class="karte bedienung" aria-label="Einstellungen">
+      <div class="feld">
+        <label for="titel">Überschrift (freiwillig)</label>
+        <input type="text" id="titel" placeholder="z. B. Klassenarbeit Nr. 2 · 8b" autocomplete="off">
+      </div>
+      <div class="feld">
+        <label for="max">Höchstpunktzahl</label>
+        <div class="zahlfeld">
+          <button type="button" class="rund" id="weniger" aria-label="Einen Punkt weniger">−</button>
+          <input type="text" inputmode="decimal" id="max" value="40" autocomplete="off" aria-describedby="maxHinweis">
+          <button type="button" class="rund" id="mehr" aria-label="Einen Punkt mehr">+</button>
+        </div>
+        <p class="hinweis" id="maxHinweis" hidden></p>
+      </div>
+      <div class="feld">
+        <span id="sysL">Notensystem</span>
+        <div class="wahl" role="group" aria-labelledby="sysL" id="system">
+          <button type="button" data-wert="noten">Noten 1 bis 6</button>
+          <button type="button" data-wert="punkte">Punkte 15 bis 0</button>
+        </div>
+      </div>
+      <div class="feld">
+        <span id="vorL">Grenzen</span>
+        <div class="wahl" role="group" aria-labelledby="vorL" id="vorlage"></div>
+        <p class="hinweis" id="vorlageText"></p>
+      </div>
+      <label class="schalter" id="tendenzZeile"><input type="checkbox" id="tendenz"> Mit Tendenzen (2+, 2, 2−)</label>
+      <div class="feld">
+        <span id="schrL">Punkte vergeben in</span>
+        <div class="wahl" role="group" aria-labelledby="schrL" id="schritt">
+          <button type="button" data-wert="1">ganzen Punkten</button>
+          <button type="button" data-wert="0.5">halben Punkten</button>
+        </div>
+      </div>
+      <div class="feld">
+        <span id="rundL">Grenzen runden</span>
+        <div class="wahl" role="group" aria-labelledby="rundL" id="rundung">
+          <button type="button" data-wert="auf">immer aufrunden</button>
+          <button type="button" data-wert="kfm">normal runden</button>
+        </div>
+        <p class="hinweis">Beispiel: 87,5 % von 30 Punkten sind 26,25. Aufgerundet braucht man 27 Punkte für die 1, normal gerundet 26.</p>
+      </div>
+      <details id="anpassen">
+        <summary>Grenzen selbst einstellen (in %)</summary>
+        <p class="hinweis">Ab wie viel Prozent gibt es die Note? Eine Änderung wird als „Eigene“ Grenzen auf diesem Gerät gespeichert.</p>
+        <div class="grenzen" id="grenzen"></div>
+      </details>
+    </section>
+
+    <!-- Ergebnis -->
+    <div style="display:grid;gap:20px">
+      <section class="karte" aria-label="Notenschlüssel">
+        <div class="druckkopf"><h2 id="druckTitel"></h2><p id="druckInfo"></p></div>
+        <div class="kopf">
+          <h2 class="nicht-drucken" id="ergTitel">Notenschlüssel</h2>
+          <button type="button" class="knopf" id="drucken">Drucken</button>
+        </div>
+        <p class="warnung" id="warnung" hidden></p>
+        <table>
+          <thead><tr><th>Note</th><th>Punkte</th><th style="text-align:right">ab</th></tr></thead>
+          <tbody id="tabelle"></tbody>
+        </table>
+      </section>
+
+      <section class="karte nicht-drucken" aria-label="Note nachschauen">
+        <h2>Note nachschauen</h2>
+        <div class="schnell">
+          <input type="text" inputmode="decimal" id="frage" placeholder="Punkte eingeben" autocomplete="off" aria-label="Erreichte Punkte">
+          <div class="aus klein" id="antwort" aria-live="polite">Note</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="karte" aria-label="Alle Punkte mit Note" id="listeKarte">
+    <div class="kopf">
+      <h2>Alle Punkte auf einen Blick</h2>
+      <label class="schalter nicht-drucken"><input type="checkbox" id="listeDruck" checked> mitdrucken</label>
+    </div>
+    <div class="liste" id="liste"></div>
+  </section>
+
+  <section class="karte" aria-label="Notenspiegel" id="spiegelKarte">
+    <div class="kopf">
+      <h2>Notenspiegel</h2>
+      <label class="schalter nicht-drucken"><input type="checkbox" id="spiegelDruck" checked> mitdrucken</label>
+    </div>
+    <div class="feld bedienung">
+      <label for="punkteListe">Erreichte Punkte aller Arbeiten, ohne Namen</label>
+      <textarea id="punkteListe" inputmode="decimal" placeholder="z. B. 34 28,5 17 40 22 …" autocomplete="off" spellcheck="false"></textarea>
+      <p class="hinweis">Mit Leerzeichen, Strichpunkt oder neuer Zeile trennen. Komma ist das Dezimalzeichen. Diese Punkte werden nicht gespeichert.</p>
+    </div>
+    <div id="spiegelAus" hidden>
+      <div class="spiegel" id="spiegel"></div>
+      <div class="werte" id="werte"></div>
+      <p class="hinweis" id="spiegelFehler" hidden></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'klassenkit-notenschluessel';
+
+  // Vorlagen: Prozent, ab denen die Note erreicht ist (schlechteste Note ab 0 %).
+  var VORLAGEN = {
+    noten: [
+      { id:'50', name:'Ab 50 % ausreichend', text:'Gleichmäßige Stufen über 50 %. 1 ab 87,5 %, 2 ab 75 %, 3 ab 62,5 %, 4 ab 50 %, 5 ab 20 %.', p:[87.5, 75, 62.5, 50, 20] },
+      { id:'45', name:'Ab 45 % ausreichend', text:'1 ab 87 %, 2 ab 73 %, 3 ab 59 %, 4 ab 45 %, 5 ab 18 %.', p:[87, 73, 59, 45, 18] },
+      { id:'ihk', name:'IHK-Schlüssel', text:'Wie bei IHK-Prüfungen: 1 ab 92 %, 2 ab 81 %, 3 ab 67 %, 4 ab 50 %, 5 ab 30 %.', p:[92, 81, 67, 50, 30] }
+    ],
+    punkte: [
+      { id:'abi', name:'Wie im Abitur', text:'15 ab 95 %, dann alle 5 % ein Punkt weniger bis 05 ab 45 %; 04 ab 39 %, 03 ab 33 %, 02 ab 27 %, 01 ab 20 %.',
+        p:[95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 39, 33, 27, 20] }
+    ]
+  };
+  var NAMEN = {
+    noten: ['1', '2', '3', '4', '5', '6'],
+    punkte: ['15', '14', '13', '12', '11', '10', '09', '08', '07', '06', '05', '04', '03', '02', '01', '00']
+  };
+  var WORT = { '1':'sehr gut', '2':'gut', '3':'befriedigend', '4':'ausreichend', '5':'mangelhaft', '6':'ungenügend' };
+
+  var st = { max:40, system:'noten', vorlage:{ noten:'50', punkte:'abi' }, eigene:{ noten:null, punkte:null }, tendenz:false, schritt:1, rundung:'auf', titel:'',
+    listeDruck:true, spiegelDruck:true };
+  try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && typeof g === 'object') Object.keys(st).forEach(function (k) { if (k in g) st[k] = g[k]; }); } catch (e) {}
+  function speichern() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function zahl(s) { s = String(s).trim().replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d+)?$/.test(s)) return NaN; return parseFloat(s); }
+  function fmt(x) { var r = Math.round(x * 100) / 100; return String(r).replace('.', ','); }
+  function fmtP(x) { return fmt(Math.round(x * 10) / 10) + ' %'; }
+
+  function prozente() {
+    var s = st.system, v = st.vorlage[s];
+    if (v === 'eigen' && st.eigene[s]) return st.eigene[s].slice();
+    var t = VORLAGEN[s].filter(function (x) { return x.id === v; })[0] || VORLAGEN[s][0];
+    return t.p.slice();
+  }
+  function runden(x) {
+    var s = st.schritt, q = x / s;
+    return (st.rundung === 'auf' ? Math.ceil(q - 1e-9) : Math.floor(q + 0.5 + 1e-9)) * s;
+  }
+
+  // Liefert die Zeilen von der besten zur schlechtesten Note: { name, haupt, min (Punkte), prozent }
+  function zeilen() {
+    var p = prozente(), namen = NAMEN[st.system], z = [];
+    var mitT = st.tendenz && st.system === 'noten';
+    for (var i = 0; i < namen.length; i++) {
+      var unten = i < p.length ? p[i] : 0, oben = i === 0 ? 100 : p[i - 1];
+      if (mitT && i < namen.length - 1) {
+        var d = (oben - unten) / 3;
+        z.push({ name:namen[i] + '+', haupt:namen[i], prozent:unten + 2 * d });
+        z.push({ name:namen[i], haupt:namen[i], prozent:unten + d });
+        z.push({ name:namen[i] + '−', haupt:namen[i], prozent:unten });
+      } else z.push({ name:namen[i], haupt:namen[i], prozent:unten });
+    }
+    z.forEach(function (r) { r.min = r.prozent <= 0 ? 0 : Math.min(runden(st.max * r.prozent / 100), st.max); });
+    // obere Grenze jeder Zeile
+    for (var k = 0; k < z.length; k++) z[k].bis = k === 0 ? st.max : z[k - 1].min - st.schritt;
+    // Grenze darf nie über der besseren Note liegen
+    for (k = 1; k < z.length; k++) if (z[k].min > z[k - 1].min) z[k].min = z[k - 1].min;
+    for (k = 1; k < z.length; k++) z[k].bis = z[k - 1].min - st.schritt;
+    z.forEach(function (r) { r.leer = r.min > r.bis + 1e-9; });
+    return z;
+  }
+  function noteFuer(pkt, z) { for (var i = 0; i < z.length; i++) if (!z[i].leer && pkt >= z[i].min - 1e-9) return z[i]; return z[z.length - 1]; }
+
+  // ---------- Bedienung aufbauen ----------
+  function wahlSetzen(el, wert) { el.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.wert === String(wert) ? 'true' : 'false'); }); }
+  function vorlagenKnoepfe() {
+    var el = $('vorlage'), s = st.system; el.innerHTML = '';
+    VORLAGEN[s].forEach(function (v) { var b = document.createElement('button'); b.type = 'button'; b.dataset.wert = v.id; b.textContent = v.name; el.appendChild(b); });
+    if (st.eigene[s]) { var b = document.createElement('button'); b.type = 'button'; b.dataset.wert = 'eigen'; b.textContent = 'Eigene'; el.appendChild(b); }
+    if (st.vorlage[s] === 'eigen' && !st.eigene[s]) st.vorlage[s] = VORLAGEN[s][0].id;
+    wahlSetzen(el, st.vorlage[s]);
+    var v = st.vorlage[s] === 'eigen' ? null : VORLAGEN[s].filter(function (x) { return x.id === st.vorlage[s]; })[0];
+    $('vorlageText').textContent = v ? v.text : 'Deine eigenen Grenzen. Einstellen unten bei „Grenzen selbst einstellen“.';
+  }
+  function grenzFelder() {
+    var el = $('grenzen'), p = prozente(), namen = NAMEN[st.system]; el.innerHTML = '';
+    p.forEach(function (wert, i) {
+      var l = document.createElement('label');
+      l.innerHTML = '<span><b></b> ab</span><span class="pz"><input type="text" inputmode="decimal" autocomplete="off"></span>';
+      l.querySelector('b').textContent = st.system === 'noten' ? namen[i] + ' (' + WORT[namen[i]] + ')' : namen[i] + ' Punkte';
+      var inp = l.querySelector('input'); inp.value = fmt(wert); inp.dataset.i = i;
+      inp.setAttribute('aria-label', 'Note ' + namen[i] + ' ab Prozent');
+      el.appendChild(l);
+    });
+  }
+  $('grenzen').addEventListener('input', function (e) {
+    var inp = e.target; if (!inp.dataset || inp.dataset.i == null) return;
+    var w = zahl(inp.value); if (isNaN(w) || w < 0 || w > 100) { inp.style.borderColor = 'var(--schlecht)'; return; }
+    inp.style.borderColor = '';
+    var s = st.system, p = prozente(); p[+inp.dataset.i] = w;
+    st.eigene[s] = p; st.vorlage[s] = 'eigen';
+    vorlagenKnoepfe(); speichern(); zeichnen();
+  });
+
+  $('system').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.system = b.dataset.wert; alles(); });
+  $('vorlage').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.vorlage[st.system] = b.dataset.wert; alles(); });
+  $('schritt').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.schritt = +b.dataset.wert; if (st.schritt === 1) st.max = Math.round(st.max) || 1; $('max').value = fmt(st.max); alles(); });
+  $('rundung').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.rundung = b.dataset.wert; alles(); });
+  $('tendenz').addEventListener('change', function () { st.tendenz = this.checked; alles(); });
+  $('titel').addEventListener('input', function () { st.titel = this.value; speichern(); kopf(); });
+  $('listeDruck').addEventListener('change', function () { st.listeDruck = this.checked; speichern(); druckKlassen(); });
+  $('spiegelDruck').addEventListener('change', function () { st.spiegelDruck = this.checked; speichern(); druckKlassen(); });
+
+  function maxSetzen(w, feldNeu) {
+    var h = $('maxHinweis');
+    if (isNaN(w) || w <= 0) { h.hidden = false; h.textContent = 'Bitte eine Zahl größer als 0 eingeben.'; return; }
+    if (w > 1000) { h.hidden = false; h.textContent = 'Höchstens 1000 Punkte.'; return; }
+    if (Math.abs(w / st.schritt - Math.round(w / st.schritt)) > 1e-9) { h.hidden = false; h.textContent = 'Bei ganzen Punkten bitte eine ganze Zahl eingeben (oder oben „halben Punkten“ wählen).'; return; }
+    h.hidden = true; st.max = w; if (feldNeu) $('max').value = fmt(w); speichern(); zeichnen();
+  }
+  $('max').addEventListener('input', function () { maxSetzen(zahl(this.value), false); });
+  $('max').addEventListener('blur', function () { this.value = fmt(st.max); $('maxHinweis').hidden = true; });
+  $('weniger').addEventListener('click', function () { if (st.max - 1 > 0) maxSetzen(st.max - 1, true); });
+  $('mehr').addEventListener('click', function () { if (st.max + 1 <= 1000) maxSetzen(st.max + 1, true); });
+
+  // ---------- Ausgabe ----------
+  function kopf() {
+    var t = st.titel.trim();
+    $('ergTitel').textContent = t || 'Notenschlüssel';
+    $('druckTitel').textContent = t || 'Notenschlüssel';
+    var info = 'Höchstpunktzahl ' + fmt(st.max);
+    if (t) info = 'Notenschlüssel · ' + info;
+    $('druckInfo').textContent = info;
+  }
+  function druckKlassen() {
+    $('listeKarte').classList.toggle('nicht-drucken', !st.listeDruck);
+    $('spiegelKarte').classList.toggle('nicht-drucken', !st.spiegelDruck || $('spiegelAus').hidden);
+  }
+
+  function zeichnen() {
+    var z = zeilen(), tb = $('tabelle'); tb.innerHTML = '';
+    z.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var tdN = document.createElement('td'); tdN.className = 'note'; tdN.textContent = r.name;
+      if (st.system === 'noten' && r.name === r.haupt) { var sm = document.createElement('small'); sm.textContent = WORT[r.haupt]; tdN.appendChild(sm); }
+      var tdP = document.createElement('td');
+      if (r.leer) { tdP.className = 'leer'; tdP.textContent = 'kommt nicht vor'; }
+      else { tdP.className = 'pkt'; tdP.textContent = r.min === r.bis ? fmt(r.min) : fmt(r.bis) + ' bis ' + fmt(r.min); }
+      var tdR = document.createElement('td'); tdR.className = 'pr'; tdR.textContent = r.prozent > 0 ? fmtP(r.prozent) : '';
+      tr.appendChild(tdN); tr.appendChild(tdP); tr.appendChild(tdR); tb.appendChild(tr);
+    });
+    var leer = z.filter(function (r) { return r.leer; }).length, w = $('warnung');
+    var p = prozente(), falsch = p.some(function (x, i) { return i > 0 && x >= p[i - 1]; });
+    if (falsch) { w.hidden = false; w.textContent = 'Die Grenzen müssen von oben nach unten kleiner werden. Bitte bei „Grenzen selbst einstellen“ prüfen.'; }
+    else if (leer) { w.hidden = false; w.textContent = leer === 1 ? 'Eine Note kommt bei so wenigen Punkten nicht vor. Mehr Punkte oder halbe Punkte helfen.' : leer + ' Noten kommen bei so wenigen Punkten nicht vor. Mehr Punkte oder halbe Punkte helfen.'; }
+    else w.hidden = true;
+
+    // Liste aller Punkte
+    var li = $('liste'), html = [], vorher = null;
+    var anzahl = Math.round(st.max / st.schritt);
+    for (var k = anzahl; k >= 0; k--) {
+      var pkt = k * st.schritt, n = noteFuer(pkt, z).name;
+      html.push('<div' + (vorher !== null && n !== vorher ? ' class="wechsel"' : '') + '><span>' + fmt(pkt) + '</span><b>' + n + '</b></div>');
+      vorher = n;
+    }
+    li.innerHTML = html.join('');
+    kopf(); antwort(); spiegel(); druckKlassen();
+  }
+
+  function antwort() {
+    var a = $('antwort'), v = $('frage').value.trim();
+    if (!v) { a.className = 'aus klein'; a.textContent = 'Note'; return; }
+    var w = zahl(v);
+    if (isNaN(w)) { a.className = 'aus klein'; a.textContent = 'Keine Zahl'; return; }
+    if (w > st.max) { a.className = 'aus klein'; a.textContent = 'Mehr als ' + fmt(st.max); return; }
+    a.className = 'aus'; a.textContent = noteFuer(w, zeilen()).name;
+  }
+  $('frage').addEventListener('input', antwort);
+
+  function spiegel() {
+    var roh = $('punkteListe').value, teile = roh.split(/[\s;]+/).filter(Boolean);
+    var aus = $('spiegelAus');
+    if (!teile.length) { aus.hidden = true; druckKlassen(); return; }
+    var z = zeilen(), zaehl = {}, werte = [], falsch = [];
+    NAMEN[st.system].forEach(function (n) { zaehl[n] = 0; });
+    teile.forEach(function (t) { var w = zahl(t); if (isNaN(w) || w > st.max) falsch.push(t); else werte.push(w); });
+    var summeNote = 0, unter = 0, summePkt = 0;
+    werte.forEach(function (w) {
+      var r = noteFuer(w, z); zaehl[r.haupt]++; summePkt += w;
+      var h = parseInt(r.haupt, 10); summeNote += h;
+      if (st.system === 'noten' ? h >= 5 : h < 5) unter++;
+    });
+    var maxAnz = Math.max.apply(null, Object.keys(zaehl).map(function (k) { return zaehl[k]; }).concat([1]));
+    var sp = $('spiegel'); sp.innerHTML = '';
+    NAMEN[st.system].forEach(function (n) {
+      var d = document.createElement('div'); d.className = 'balken';
+      d.innerHTML = '<b></b><div class="spur"><i></i></div><span></span>';
+      d.querySelector('b').textContent = n;
+      d.querySelector('i').style.width = (zaehl[n] / maxAnz * 100) + '%';
+      d.querySelector('span').textContent = zaehl[n];
+      sp.appendChild(d);
+    });
+    var we = $('werte'); we.innerHTML = '';
+    function wert(t, v) { var s = document.createElement('span'); s.innerHTML = t + ': <b></b>'; s.querySelector('b').textContent = v; we.appendChild(s); }
+    if (werte.length) {
+      wert('Arbeiten', werte.length);
+      wert(st.system === 'noten' ? 'Notenschnitt' : 'Punkteschnitt', (Math.round(summeNote / werte.length * 100) / 100).toFixed(2).replace('.', ','));
+      wert('Ø Punkte', fmt(Math.round(summePkt / werte.length * 10) / 10) + ' von ' + fmt(st.max));
+      wert(st.system === 'noten' ? 'Schlechter als 4' : 'Unter 05 Punkten', unter + ' (' + Math.round(unter / werte.length * 100) + ' %)');
+    }
+    var f = $('spiegelFehler');
+    if (falsch.length) { f.hidden = false; f.textContent = 'Nicht mitgezählt (keine Zahl oder mehr als ' + fmt(st.max) + '): ' + falsch.join(' '); }
+    else f.hidden = true;
+    aus.hidden = false; druckKlassen();
+  }
+  $('punkteListe').addEventListener('input', spiegel);
+
+  $('drucken').addEventListener('click', function () { window.print(); });
+
+  function alles() {
+    wahlSetzen($('system'), st.system); wahlSetzen($('schritt'), st.schritt); wahlSetzen($('rundung'), st.rundung);
+    $('tendenz').checked = st.tendenz; $('tendenzZeile').hidden = st.system !== 'noten';
+    $('listeDruck').checked = st.listeDruck; $('spiegelDruck').checked = st.spiegelDruck;
+    vorlagenKnoepfe(); grenzFelder(); speichern(); zeichnen();
+  }
+  $('max').value = fmt(st.max); $('titel').value = st.titel;
+  alles();
+})();
+</script>
+</body>
+</html>
