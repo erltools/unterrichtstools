@@ -22,7 +22,7 @@
     <li>Keine Verbindungen zu fremden Diensten. Auch die Schrift liegt auf diesem Server.</li>
     <li>Namenslisten, Sitzpläne und Einstellungen bleiben nur auf Ihrem Gerät.</li>
     <li>Nur Wortwolke, Abstimmung und Gruppen einteilen speichern Daten auf dem Server, ohne Namen, und löschen sie nach 24 Stunden.</li>
-    <li>Bei Vokabelfußball können Sie eine Vokabelliste mit einem Code teilen, in der Gameshow (Glücksrad) eigene Aufgaben. Nur dann liegt diese Liste auf dem Server.</li>
+    <li>Bei Vokabelfußball können Sie eine Vokabelliste mit einem Code teilen, in der Gameshow eigene Aufgaben. Nur dann liegt diese Liste auf dem Server.</li>
     <li>Beim Boxplot (Lerneinheit Quartile und Boxplots) können Sie Messwerte mit einem Code sichern. Nur dann liegen diese Zahlen auf dem Server, ohne Namen.</li>
   </ul>
 
@@ -81,7 +81,7 @@
   <h2>6. Vokabellisten und Gameshow-Aufgaben teilen</h2>
   <p>Wenn Sie bei Vokabelfußball auf „Liste teilen“ tippen, wird die Liste auf dem Server gespeichert und Sie erhalten einen fünfstelligen Code. Gespeichert werden nur der Name der Liste, die beiden Sprachen und die Wortpaare. Es werden keine Namen von Personen, keine IP-Adressen und keine Geräte-Kennungen zu der Liste gespeichert. Wer den Code kennt, kann eine Kopie der Liste laden.</p>
   <p>Eine geteilte Liste wird automatisch gelöscht, wenn sie 5 Jahre lang nicht mehr abgerufen wurde. Jeder Abruf startet diese Frist neu. Auf Wunsch wird eine Liste auch sofort gelöscht. Schreiben Sie dazu eine E-Mail mit dem Code an die oben genannte Adresse. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
-  <p>Das Gleiche gilt für eigene Aufgaben in der Gameshow (Glücksrad): Wenn Sie auf „Teilen (Code)“ tippen, werden nur der Name der Show und die Aufgaben mit ihrer Art und Lösung gespeichert, mit derselben Löschfrist von 5 Jahren ohne Abruf.</p>
+  <p>Das Gleiche gilt für eigene Aufgaben in der Gameshow: Wenn Sie auf „Teilen (Code)“ tippen, werden nur der Name der Show und die Aufgaben mit ihrer Art und Lösung gespeichert, mit derselben Löschfrist von 5 Jahren ohne Abruf.</p>
   <p>Zeigen Sie in der Gameshow einen geheimen Begriff per QR-Code auf einem Handy an, steht der Begriff nur im Link selbst (im Teil hinter „#“). Dieser Teil wird vom Browser nicht an den Server geschickt und nirgends gespeichert.</p>
   <p>Bitte schreiben Sie keine Namen oder andere persönliche Angaben in Listen oder Aufgaben, die Sie teilen.</p>
 

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Geheim</title>
+<link rel="stylesheet" href="../../schrift/schrift.css">
+<style>
+/* Handy-Ansicht für den geheimen Begriff der Gameshow. Der Begriff steht im #-Teil des Links:
+   Der Browser schickt ihn nie an den Server, er wird auch nirgends gespeichert. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif; background: #12142a; color: #f4f5ff;
+  display: grid; place-items: center; padding: 20px; -webkit-tap-highlight-color: transparent; }
+.karte { width: min(440px, 100%); background: #1d2045; border: 2px solid rgba(255,255,255,.14); border-radius: 22px; padding: 22px; text-align: center; }
+.art { font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #b4b8dc; }
+.anl { margin: 8px 0 16px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+button.feld { width: 100%; min-height: 160px; border-radius: 18px; border: 3px dashed #fbbf24; background: rgba(0,0,0,.25);
+  color: #f4f5ff; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; padding: 16px; }
+button.feld.offen { border-style: solid; font-size: clamp(30px, 9vw, 44px); color: #fbbf24; overflow-wrap: anywhere; }
+.klein { margin: 12px 0 0; color: #b4b8dc; font-size: 15px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="karte">
+  <div class="art" id="art">Geheim</div>
+  <p class="anl" id="anl">Nicht den anderen zeigen!</p>
+  <button class="feld" type="button" id="feld">Antippen zum Ansehen</button>
+  <p class="klein">Antippen zeigt den Begriff, nochmal antippen verdeckt ihn.</p>
+</div>
+<script>
+(() => {
+  const NAMEN = { summen: ["Summen", "Summe dieses Lied, ohne Worte."], pantomime: ["Pantomime", "Spiel das vor, ohne zu sprechen."],
+    zeichnen: ["Zeichnen", "Zeichne das, ohne Buchstaben und Zahlen."], erklaeren: ["Erklären", "Erkläre das, ohne das Wort zu sagen."],
+    quiz: ["Quiz", "Deine Frage:"], aufzaehlen: ["Aufzählen", "Deine Aufgabe:"], mitmachen: ["Mitmachen", "Deine Aufgabe:"] };
+  let text = "";
+  try {
+    const h = location.hash.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+    const d = JSON.parse(decodeURIComponent(escape(atob(h))));
+    text = String(d.t || "");
+    const n = NAMEN[d.a];
+    if (n) { document.getElementById("art").textContent = n[0]; document.getElementById("anl").textContent = n[1] + " Nicht den anderen zeigen!"; }
+  } catch (e) {}
+  const feld = document.getElementById("feld");
+  if (!text) { feld.textContent = "Kein Begriff gefunden. Bitte den QR-Code noch einmal scannen."; feld.disabled = true; return; }
+  let offen = false;
+  feld.onclick = () => { offen = !offen; feld.classList.toggle("offen", offen); feld.textContent = offen ? text : "Antippen zum Ansehen"; };
+})();
+</script>
+</body>
+</html>
