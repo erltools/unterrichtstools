@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Würfel &amp; Münze</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Würfel & Münze mit Strichliste: 1 bis 3 Würfel oder eine Münze werfen (oder echte Würfe eintragen),
+   jeder Wurf landet sofort in Strichliste, Häufigkeitstabelle und Säulendiagramm.
+   Alles bleibt lokal auf dem Gerät (localStorage „klassenkit-wuerfel“). Animation nur kurz beim Einzelwurf. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --saeule: #60a5fa; --erwart: #fbbf24; --wuerfel: #f8fafc; --auge: #11161c; --wrand: #0b0e12;
+  --muenze: #e9b949; --muenze2: #b8862b; --muenzeText: #5a3d07;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --akzent: #1d4ed8; --saeule: #3b82f6; --erwart: #d97706; --wuerfel: #ffffff; --wrand: #11161c; }
+[hidden] { display: none !important; }
+body {
+  overflow-x: hidden;
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+
+.app {
+  box-sizing: border-box; min-height: 100vh; display: grid; gap: 14px; align-content: start;
+  grid-template-columns: minmax(0, 1fr); grid-template-areas: "kopf" "wurf" "liste";
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px));
+  max-width: 1400px; margin: 0 auto;
+}
+@media (min-aspect-ratio: 5/4) and (min-width: 900px) {
+  .app { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-areas: "kopf kopf" "wurf liste"; }
+  .wurf { position: sticky; top: 12px; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.kopf .platz { width: 92px; flex-shrink: 0; }
+.kopf h1 { margin: 0; font-size: 24px; }
+.kopf .leer { flex: 1; }
+
+.karte > * { min-width: 0; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.wurf { grid-area: wurf; align-self: start; }
+.liste { grid-area: liste; }
+
+.modus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
+.modus button { min-height: 48px; padding: 0 6px; border: 0; border-radius: 10px; background: none; font-weight: 700; font-size: 18px; color: var(--muted); white-space: nowrap; }
+.modus button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+.buehne { display: grid; justify-items: center; gap: 6px; padding: 10px 0 4px; min-height: 190px; align-content: center; }
+.wuerfelreihe { display: flex; gap: clamp(10px, 3vw, 24px); justify-content: center; align-items: center; min-height: 140px; }
+.wuerfelreihe svg { width: clamp(84px, 22vw, 136px); height: auto; display: block; }
+.wuerfelreihe.drei svg { width: clamp(72px, 20vw, 118px); }
+.wuerfelreihe svg.muenze { width: clamp(120px, 30vw, 168px); }
+.w-flaeche { fill: var(--wuerfel); stroke: var(--wrand); stroke-width: 3; }
+.w-auge { fill: var(--auge); }
+.leer-wuerfel .w-flaeche { fill: none; stroke: var(--line); stroke-dasharray: 8 7; }
+.wackeln { animation: wackeln .1s linear infinite alternate; }
+@keyframes wackeln { from { transform: rotate(-7deg) translateY(-3px); } to { transform: rotate(7deg) translateY(2px); } }
+.drehen { animation: drehen .14s linear infinite; }
+@keyframes drehen { 0% { transform: scaleY(1); } 50% { transform: scaleY(.08); } 100% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .wackeln, .drehen { animation: none; } }
+.ergebnis { font-size: clamp(22px, 3.4vw, 30px); font-weight: 700; min-height: 1.3em; text-align: center; }
+.ergebnis .klein { color: var(--muted); font-weight: 400; }
+
+.knoepfe { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.knoepfe button, .eintragen button, .neben button {
+  min-height: 60px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel2); box-shadow: 0 3px 0 var(--line);
+  font-size: 20px; font-weight: 700; padding: 0 8px;
+}
+.knoepfe button:active, .eintragen button:active, .neben button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.knoepfe .los { background: var(--akzent); border-color: var(--akzent); color: #fff; box-shadow: 0 3px 0 color-mix(in srgb, var(--akzent) 60%, #000); font-size: 24px; }
+:root:not([data-thema="hell"]) .knoepfe .los { color: #0b1220; }
+button:disabled { opacity: .45; }
+
+.eintragen { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.eintragen button { min-height: 64px; font-size: 24px; }
+.eintragen.muenze { grid-template-columns: 1fr 1fr; }
+.hinweis { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+
+.neben { display: flex; flex-wrap: wrap; gap: 8px; }
+.neben button { min-height: 48px; font-size: 16px; padding: 0 14px; box-shadow: none; background: var(--panel); }
+.neben .rechts { margin-left: auto; }
+.neben button.achtung { border-color: #ef4444; color: #ef4444; }
+
+.schalter { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 4px; border: 0; background: none; font-size: 17px; font-weight: 700; text-align: left; }
+.schalter .bahn { width: 50px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex-shrink: 0; transition: background .15s; }
+.schalter .bahn::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
+.schalter[aria-pressed="true"] .bahn { background: var(--akzent); }
+.schalter[aria-pressed="true"] .bahn::after { transform: translateX(20px); background: #fff; }
+
+.verlauf { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
+.verlauf > span:first-child { color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin-right: 4px; }
+.verlauf b { min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; background: var(--panel2); font-size: 16px; font-variant-numeric: tabular-nums; }
+.verlauf b:first-of-type { background: var(--fg); color: var(--bg); }
+
+/* Strichliste */
+.liste-kopf { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.liste-kopf h2 { margin: 0; font-size: 22px; }
+.liste-kopf .anzahl { margin-left: auto; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+col.c-erg { width: 3.4em; } col.c-anz { width: 4.4em; } col.c-rel { width: 6.4em; }
+td { overflow: hidden; }
+th { text-align: left; font-size: 14px; color: var(--muted); font-weight: 700; padding: 0 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+td { padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 20px; height: 38px; }
+tr.dicht td { height: 30px; font-size: 18px; padding-top: 2px; padding-bottom: 2px; }
+td.erg { font-weight: 700; white-space: nowrap; text-align: center; }
+td.zahl, th.zahl { text-align: right; white-space: nowrap; }
+
+td.striche svg { display: block; height: 24px; flex-shrink: 0; }
+tr.dicht td.striche svg { height: 20px; }
+td.striche .mehr { color: var(--muted); font-size: 15px; font-weight: 700; margin-left: 6px; }
+.striche-zelle { display: flex; align-items: center; }
+.striche line { stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; }
+tr.neu td { background: color-mix(in srgb, var(--akzent) 22%, transparent); }
+tr.antippbar { cursor: pointer; }
+th button { white-space: normal; max-width: 100%; line-height: 1.15; border: 2px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 2px 8px; font-size: 14px; font-weight: 700; color: var(--fg); min-height: 32px; }
+tfoot td { font-weight: 700; border-bottom: 0; }
+
+.diagramm-kopf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.diagramm-kopf h2 { margin: 0; font-size: 22px; margin-right: auto; }
+.klein-modus { display: inline-flex; background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 3px; }
+.klein-modus button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; font-weight: 700; font-size: 16px; color: var(--muted); }
+.klein-modus button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#diagramm { width: 100%; height: auto; display: block; }
+#diagramm text { fill: var(--muted); font-family: var(--font); }
+#diagramm .achse { stroke: var(--line); stroke-width: 2; }
+#diagramm .gitter { stroke: var(--line); stroke-width: 1; }
+#diagramm .saeule { fill: var(--saeule); }
+#diagramm .saeule.neu { fill: var(--fg); }
+#diagramm .wert { fill: var(--fg); font-weight: 700; }
+#diagramm .erw { stroke: var(--erwart); stroke-width: 3; stroke-dasharray: 7 5; }
+#diagramm .xl { fill: var(--fg); font-weight: 700; }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 15px; color: var(--muted); }
+.legende i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; background: var(--saeule); margin-right: 6px; vertical-align: -1px; }
+.legende i.erw { height: 0; border-top: 3px dashed var(--erwart); border-radius: 0; background: none; width: 22px; vertical-align: 3px; }
+
+@media (max-width: 600px) {
+  .kopf h1 { font-size: 20px; }
+  .kopf .platz { width: 80px; }
+  .kopf .teilen-knopf { font-size: 0; gap: 0; padding: 0 9px; }
+  .verlauf b { min-width: 28px; height: 28px; font-size: 15px; }
+  .karte { padding: 12px; border-radius: 16px; }
+  .modus button { font-size: 16px; }
+  .knoepfe button { font-size: 18px; } .knoepfe .los { font-size: 21px; }
+  td { font-size: 18px; padding: 3px 5px; } th { padding: 0 5px 6px; }
+  .buehne { min-height: 160px; }
+  th .lang { display: none; }
+  col.c-erg { width: 3.4em; } col.c-anz { width: 3.6em; } col.c-rel { width: 5em; }
+  th button { white-space: normal; max-width: 100%; line-height: 1.15; padding: 3px 6px; }
+  .liste-kopf h2, .diagramm-kopf h2 { font-size: 20px; }
+}
+@media (min-width: 601px) { th .kurz { display: none; } }
+@media (max-width: 600px) { th .lang { display: none; } }
+@media (max-width: 400px) { td, tr.dicht td { font-size: 15px; padding-left: 3px; padding-right: 3px; } th { padding-left: 3px; padding-right: 3px; } .karte.liste { padding-left: 10px; padding-right: 10px; } }
+</style>
+
+<a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+<div class="app">
+  <div class="kopf">
+    <span class="platz" aria-hidden="true"></span>
+    <h1>Würfel &amp; Münze</h1>
+    <span class="leer"></span>
+    <button class="teilen-knopf" type="button" data-teilen="Würfel &amp; Münze">Teilen</button>
+  </div>
+
+  <section class="karte wurf" aria-label="Werfen">
+    <div class="modus" role="group" aria-label="Was wird geworfen?" id="modus">
+      <button type="button" data-modus="m" aria-pressed="false">Münze</button>
+      <button type="button" data-modus="w1" aria-pressed="true">1 Würfel</button>
+      <button type="button" data-modus="w2" aria-pressed="false">2 Würfel</button>
+      <button type="button" data-modus="w3" aria-pressed="false">3 Würfel</button>
+    </div>
+
+    <div class="buehne">
+      <div class="wuerfelreihe" id="reihe" aria-hidden="true"></div>
+      <div class="ergebnis" id="ergebnis" aria-live="polite"></div>
+    </div>
+
+    <div class="knoepfe" id="knoepfe">
+      <button type="button" class="los" id="los">Würfeln</button>
+      <button type="button" id="mal10" aria-label="10-mal werfen">10×</button>
+      <button type="button" id="mal100" aria-label="100-mal werfen">100×</button>
+    </div>
+    <div id="eintragBox" hidden>
+      <p class="hinweis" id="eintragHinweis">Echt gewürfelt? Ergebnis antippen.</p>
+      <div class="eintragen" id="eintragen" style="margin-top:8px"></div>
+    </div>
+
+    <div class="neben">
+      <button type="button" class="schalter" id="echt" aria-pressed="false"><span class="bahn"></span><span>Echte Würfe eintragen</span></button>
+    </div>
+    <div class="neben">
+      <button type="button" id="zurueckNehmen" disabled>↶ Rückgängig</button>
+      <button type="button" class="rechts" id="neu">Neu starten</button>
+    </div>
+
+    <div class="verlauf" id="verlauf" hidden></div>
+  </section>
+
+  <section class="karte liste" aria-label="Strichliste und Diagramm">
+    <div class="liste-kopf">
+      <h2>Strichliste</h2>
+      <span class="anzahl" id="gesamt">0 Würfe</span>
+    </div>
+    <table>
+      <colgroup><col class="c-erg"><col><col class="c-anz"><col class="c-rel"></colgroup>
+      <thead><tr>
+        <th id="thErg">Augen</th><th>Strichliste</th><th class="zahl">Anzahl</th>
+        <th class="zahl"><button type="button" id="relArt" title="Darstellung wechseln">%</button></th>
+      </tr></thead>
+      <tbody id="tabelle"></tbody>
+    </table>
+
+    <div class="diagramm-kopf">
+      <h2>Diagramm</h2>
+      <div class="klein-modus" role="group" aria-label="Diagramm zeigt">
+        <button type="button" data-diag="abs" aria-pressed="true">Anzahl</button>
+        <button type="button" data-diag="rel" aria-pressed="false">Anteil</button>
+      </div>
+      <button type="button" class="schalter" id="erwartung" aria-pressed="false"><span class="bahn"></span><span>Erwartung</span></button>
+    </div>
+    <svg id="diagramm" role="img" aria-label="Säulendiagramm der Häufigkeiten"></svg>
+    <div class="legende" id="legende"></div>
+  </section>
+</div>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'klassenkit-wuerfel';
+  var MODI = {
+    m:  { werte: ['Kopf', 'Zahl'], name: 'Münze', kopf: 'Seite', knopf: 'Werfen' },
+    w1: { anzahl: 1, kopf: 'Augen', knopf: 'Würfeln' },
+    w2: { anzahl: 2, kopf: 'Summe', knopf: 'Würfeln' },
+    w3: { anzahl: 3, kopf: 'Summe', knopf: 'Würfeln' }
+  };
+  // Mögliche Ergebnisse und Wahrscheinlichkeiten (Augensumme bei mehreren Würfeln)
+  Object.keys(MODI).forEach(function (k) {
+    var m = MODI[k];
+    if (k === 'm') { m.wk = [0.5, 0.5]; return; }
+    var vert = [1];                                   // Verteilung der Summe, Index = Summe
+    for (var i = 0; i < m.anzahl; i++) {
+      var neu = [];
+      for (var s = 0; s < vert.length; s++) if (vert[s]) for (var a = 1; a <= 6; a++) neu[s + a] = (neu[s + a] || 0) + vert[s];
+      vert = neu;
+    }
+    var gesamt = Math.pow(6, m.anzahl);
+    m.werte = []; m.wk = []; m.moegl = [];
+    for (var z = m.anzahl; z <= 6 * m.anzahl; z++) { m.werte.push(z); m.wk.push(vert[z] / gesamt); m.moegl.push(vert[z]); }
+    m.gesamt = gesamt;
+  });
+
+  var zustand = { modus: 'w1', echt: false, diag: 'abs', erw: false, rel: 'prozent', daten: {} };
+  try { var g = JSON.parse(localStorage.getItem(KEY)); if (g && g.daten) zustand = Object.assign(zustand, g); } catch (e) {}
+  if (!MODI[zustand.modus]) zustand.modus = 'w1';
+  Object.keys(MODI).forEach(function (k) {
+    var d = zustand.daten[k];
+    if (!d || !Array.isArray(d.n) || d.n.length !== MODI[k].werte.length) zustand.daten[k] = { n: MODI[k].werte.map(function () { return 0; }), verlauf: [], letzt: null };
+  });
+  function speichern() { try { localStorage.setItem(KEY, JSON.stringify(zustand)); } catch (e) {} }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reihe = $('reihe'), ergebnisEl = $('ergebnis'), tabelle = $('tabelle'), diagramm = $('diagramm');
+  var rueckgaengig = [];       // je Modus: Liste der zuletzt eingetragenen Würfe (nur diese Sitzung)
+  var hervor = null, rollt = false;
+  function modus() { return MODI[zustand.modus]; }
+  function daten() { return zustand.daten[zustand.modus]; }
+  function zahl(x, st) { return x.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st }); }
+
+  /* ---------- Zeichnen: Würfel und Münze ---------- */
+  var AUGEN = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+    5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
+  function wuerfelSvg(a) {
+    var s = '<svg viewBox="-4 -4 108 108"' + (a ? '' : ' class="leer-wuerfel"') + '><rect class="w-flaeche" x="0" y="0" width="100" height="100" rx="18"/>';
+    if (a) AUGEN[a].forEach(function (p) { s += '<circle class="w-auge" cx="' + p[0] + '" cy="' + p[1] + '" r="9.5"/>'; });
+    return s + '</svg>';
+  }
+  function muenzeSvg(seite) {
+    var s = '<svg class="muenze" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="var(--muenze)" stroke="var(--muenze2)" stroke-width="5"/>' +
+      '<circle cx="60" cy="60" r="44" fill="none" stroke="var(--muenze2)" stroke-width="2.5" stroke-dasharray="2 5"/>';
+    if (seite === 'Zahl') s += '<text x="60" y="78" text-anchor="middle" font-size="52" font-weight="700" fill="var(--muenzeText)" font-family="Atkinson Hyperlegible, sans-serif">1</text>';
+    else if (seite === 'Kopf') s += '<g fill="var(--muenzeText)"><circle cx="60" cy="48" r="15"/><path d="M33 88c2-16 13-24 27-24s25 8 27 24z"/></g>';
+    else s += '<text x="60" y="74" text-anchor="middle" font-size="40" font-weight="700" fill="var(--muenzeText)" font-family="Atkinson Hyperlegible, sans-serif">?</text>';
+    return s + '</svg>';
+  }
+  function bildZeigen(wurf) {                     // wurf: { augen:[..] } oder { seite }
+    var m = modus();
+    reihe.className = 'wuerfelreihe' + (m.anzahl === 3 ? ' drei' : '');
+    if (zustand.modus === 'm') reihe.innerHTML = muenzeSvg(wurf && wurf.seite);
+    else { var h = ''; for (var i = 0; i < m.anzahl; i++) h += wuerfelSvg(wurf && wurf.augen ? wurf.augen[i] : 0); reihe.innerHTML = h; }
+  }
+  function ergebnisText(wurf) {
+    if (!wurf) { ergebnisEl.innerHTML = '<span class="klein">' + (zustand.echt ? 'Ergebnis unten antippen' : (zustand.modus === 'm' ? 'Tippe auf Werfen' : 'Tippe auf Würfeln')) + '</span>'; return; }
+    if (wurf.seite) ergebnisEl.textContent = wurf.seite;
+    else if (wurf.augen.length === 1) ergebnisEl.textContent = wurf.augen[0] + (wurf.augen[0] === 1 ? ' Auge' : ' Augen');
+    else ergebnisEl.innerHTML = '<span class="klein">' + wurf.augen.join(' + ') + ' = </span>' + wurf.summe;
+    if (wurf.anzahl > 1) ergebnisEl.innerHTML += '<div class="klein" style="font-size:.65em">letzter von ' + wurf.anzahl + ' Würfen</div>';
+  }
+
+  /* ---------- Würfe ---------- */
+  function zufall(n) {                            // gleichverteilt 0..n-1, mit crypto wenn möglich
+    if (window.crypto && crypto.getRandomValues) {
+      var b = new Uint32Array(1), grenze = Math.floor(4294967296 / n) * n;
+      do { crypto.getRandomValues(b); } while (b[0] >= grenze);
+      return b[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  function einWurf() {
+    var m = modus();
+    if (zustand.modus === 'm') { var i = zufall(2); return { seite: m.werte[i], index: i }; }
+    var augen = [], s = 0;
+    for (var k = 0; k < m.anzahl; k++) { var a = zufall(6) + 1; augen.push(a); s += a; }
+    return { augen: augen, summe: s, index: s - m.anzahl };
+  }
+  function eintragen(indizes) {
+    var d = daten();
+    indizes.forEach(function (i) { d.n[i]++; d.verlauf.unshift(i); });
+    if (d.verlauf.length > 10) d.verlauf.length = 10;
+    (rueckgaengig[zustand.modus] = rueckgaengig[zustand.modus] || []).push(indizes);
+    hervor = indizes[indizes.length - 1];
+    speichern(); alles();
+  }
+  function werfen(anzahl) {
+    if (rollt) return;
+    if (anzahl === 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      rollt = true; knoepfeSperren(true);
+      var schritte = zustand.modus === 'm' ? 5 : 6, t = 0;
+      reihe.classList.add(zustand.modus === 'm' ? 'drehen' : 'wackeln');
+      ergebnisEl.innerHTML = '&nbsp;';
+      (function tick() {
+        if (t++ < schritte) { bildZeigen(einWurf()); setTimeout(tick, 70); return; }
+        reihe.classList.remove('drehen', 'wackeln');
+        var w = einWurf(); w.anzahl = 1;
+        bildZeigen(w); ergebnisText(w); daten().letzt = w;
+        rollt = false; knoepfeSperren(false);
+        eintragen([w.index]);
+      })();
+      return;
+    }
+    var liste = [], w;
+    for (var i = 0; i < anzahl; i++) { w = einWurf(); liste.push(w.index); }
+    w.anzahl = anzahl; daten().letzt = w;
+    bildZeigen(w); ergebnisText(w);
+    eintragen(liste);
+  }
+  function knoepfeSperren(an) { ['los', 'mal10', 'mal100'].forEach(function (id) { $(id).disabled = an; }); }
+
+  /* ---------- Strichliste ---------- */
+  function stricheSvg(n) {
+    var MAX_STRICHE = maxStriche;
+    var zeig = Math.min(n, MAX_STRICHE), gruppen = Math.ceil(zeig / 5), b = Math.max(gruppen * 34 - 6, 1), s = '';
+    for (var gI = 0; gI < gruppen; gI++) {
+      var x0 = gI * 34 + 3, inGruppe = Math.min(5, zeig - gI * 5);
+      for (var k = 0; k < Math.min(4, inGruppe); k++) s += '<line x1="' + (x0 + k * 7) + '" y1="2" x2="' + (x0 + k * 7) + '" y2="22"/>';
+      if (inGruppe === 5) s += '<line x1="' + (x0 - 3) + '" y1="19" x2="' + (x0 + 24) + '" y2="5"/>';
+    }
+    return '<div class="striche-zelle"><svg class="striche" viewBox="0 0 ' + b + ' 24" preserveAspectRatio="xMinYMid meet" style="width:' + Math.round(b * (modus().werte.length > 11 ? 20 / 24 : 1)) + 'px">' + s + '</svg>' +
+      (n > MAX_STRICHE ? '<span class="mehr">+' + (n - MAX_STRICHE) + '</span>' : '') + '</div>';
+  }
+  function relText(n, N) {
+    if (!N) return '–';
+    if (zustand.rel === 'bruch') return n + '/' + N;
+    if (zustand.rel === 'dezimal') return zahl(n / N, 2);
+    return zahl(100 * n / N, 1) + ' %';
+  }
+  var REL_NAME = { prozent: '%', dezimal: 'Dez.', bruch: 'Bruch' }, REL_LANG = { prozent: 'in %', dezimal: 'als Dezimalzahl', bruch: 'als Bruch' };
+  var maxStriche = 20;
+  function tabelleZeigen() {
+    maxStriche = 20;
+    var m = modus(), d = daten(), N = d.n.reduce(function (a, b) { return a + b; }, 0), dicht = m.werte.length > 11, h = '';
+    m.werte.forEach(function (w, i) {
+      h += '<tr class="' + (dicht ? 'dicht ' : '') + (i === hervor ? 'neu ' : '') + (zustand.echt ? 'antippbar' : '') + '" data-i="' + i + '">' +
+        '<td class="erg">' + w + '</td><td class="striche">' + stricheSvg(d.n[i]) + '</td><td class="zahl">' + d.n[i] + '</td><td class="zahl">' + relText(d.n[i], N) + '</td></tr>';
+    });
+    $('thErg').textContent = m.kopf;
+    $('gesamt').textContent = N === 1 ? '1 Wurf' : zahl(N, 0) + ' Würfe';
+    $('relArt').innerHTML = '<span class="lang">rel. Häufigkeit<br>' + REL_LANG[zustand.rel] + '</span><span class="kurz">rel. H.<br>' + REL_NAME[zustand.rel] + '</span>';
+    tabelle.innerHTML = h;
+    // Feste Spaltenbreiten (table-layout: fixed): die Strichliste bekommt den Rest der Kachel.
+    // So viele Fünferbündel zeigen, wie hineinpassen, den Rest als „+n“.
+    var zelle = tabelle.querySelector('td.striche');
+    if (zelle) {
+      var cs = getComputedStyle(zelle), frei = zelle.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var gruppe = 34 * (dicht ? 20 / 24 : 1), passt = Math.max(1, Math.floor((frei - 44) / gruppe)) * 5;
+      if (passt < maxStriche) {
+        maxStriche = passt;
+        tabelle.querySelectorAll('tr').forEach(function (tr) { tr.children[1].innerHTML = stricheSvg(d.n[+tr.dataset.i]); });
+      }
+    }
+    $('zurueckNehmen').disabled = !(rueckgaengig[zustand.modus] || []).length;
+    return N;
+  }
+
+  /* ---------- Säulendiagramm (SVG) ---------- */
+  function diagrammZeigen(N) {
+    var m = modus(), d = daten(), k = m.werte.length, rel = zustand.diag === 'rel';
+    var B = Math.max(300, Math.min(640, diagramm.clientWidth || 640)), H = B < 500 ? 260 : 300, L = 52, R = 10, O = 26, U = 34, bw = (B - L - R) / k;
+    var werte = d.n.map(function (n) { return rel ? (N ? n / N : 0) : n; });
+    var erw = m.wk.map(function (p) { return rel ? p : p * N; });
+    var max = Math.max.apply(null, werte.concat(zustand.erw ? erw : []));
+    // schöne Skala
+    var oben, schritt;
+    if (rel) { oben = Math.max(0.1, Math.ceil(max * 1.12 * 10) / 10); if (max * 1.12 > 0.5) oben = Math.min(1, Math.ceil(max * 1.12 * 5) / 5); schritt = oben <= 0.2 ? 0.05 : oben <= 0.5 ? 0.1 : 0.2; }
+    else { var roh = Math.max(4, max * 1.12), st = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+      schritt = st.find(function (s) { return roh / s <= 6; }) || 100000; oben = Math.ceil(roh / schritt) * schritt; }
+    var y = function (v) { return O + (H - O - U) * (1 - v / oben); };
+    var s = '';
+    for (var v = 0; v <= oben + 1e-9; v += schritt) {
+      s += '<line class="gitter" x1="' + L + '" x2="' + (B - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
+        '<text x="' + (L - 8) + '" y="' + (y(v) + 5) + '" text-anchor="end" font-size="15">' + (rel ? zahl(v * 100, 0) + ' %' : zahl(v, 0)) + '</text>';
+    }
+    var schrift = Math.min(18, Math.max(11, bw * 0.42));
+    werte.forEach(function (w, i) {
+      var x = L + i * bw, sb = bw * 0.68, sx = x + (bw - sb) / 2, yy = y(w);
+      if (w > 0) s += '<rect class="saeule' + (i === hervor ? ' neu' : '') + '" x="' + sx + '" y="' + yy + '" width="' + sb + '" height="' + (H - U - yy) + '" rx="3"/>';
+      if (N && bw >= 30) s += '<text class="wert" x="' + (x + bw / 2) + '" y="' + (yy - 6) + '" text-anchor="middle" font-size="' + Math.min(15, schrift) + '">' + (rel ? zahl(w * 100, 0) + '%' : d.n[i]) + '</text>';
+      if (zustand.erw && N) { var ey = y(erw[i]); s += '<line class="erw" x1="' + (x + 2) + '" x2="' + (x + bw - 2) + '" y1="' + ey + '" y2="' + ey + '"/>'; }
+      s += '<text class="xl" x="' + (x + bw / 2) + '" y="' + (H - U + 24) + '" text-anchor="middle" font-size="' + schrift + '">' + m.werte[i] + '</text>';
+    });
+    s += '<line class="achse" x1="' + L + '" x2="' + (B - R) + '" y1="' + (H - U) + '" y2="' + (H - U) + '"/>';
+    diagramm.setAttribute('viewBox', '0 0 ' + B + ' ' + H);
+    diagramm.innerHTML = s;
+    var leg = '<span><i></i>' + (rel ? 'Anteil der Würfe (relative Häufigkeit)' : 'Anzahl der Würfe (absolute Häufigkeit)') + '</span>';
+    if (zustand.erw) leg += '<span><i class="erw"></i>' + (rel ? 'Wahrscheinlichkeit' : 'erwartet bei ' + zahl(N, 0) + ' Würfen') + '</span>';
+    $('legende').innerHTML = leg;
+  }
+
+  /* ---------- Rest der Oberfläche ---------- */
+  function eintragKnoepfe() {
+    var m = modus(), box = $('eintragen'), h = '';
+    box.className = 'eintragen' + (zustand.modus === 'm' ? ' muenze' : '');
+    m.werte.forEach(function (w, i) { h += '<button type="button" data-i="' + i + '">' + w + '</button>'; });
+    box.innerHTML = h;
+    $('eintragHinweis').textContent = zustand.modus === 'm' ? 'Echte Münze geworfen? Seite antippen.' :
+      zustand.modus === 'w1' ? 'Echt gewürfelt? Augenzahl antippen.' : 'Echt gewürfelt? Augensumme antippen.';
+  }
+  function verlaufZeigen() {
+    var d = daten(), m = modus(), el = $('verlauf');
+    el.hidden = !d.verlauf.length;
+    el.innerHTML = '<span>Zuletzt</span>' + d.verlauf.map(function (i) { return '<b>' + (zustand.modus === 'm' ? m.werte[i].charAt(0) : m.werte[i]) + '</b>'; }).join('');
+  }
+  function alles() {
+    var N = tabelleZeigen(); diagrammZeigen(N); verlaufZeigen();
+  }
+  function modusSetzen(k) {
+    zustand.modus = k; hervor = null; speichern();
+    document.querySelectorAll('#modus button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.modus === k); });
+    $('los').textContent = modus().knopf;
+    var l = daten().letzt;
+    bildZeigen(l && !zustand.echt ? l : null); ergebnisText(l && !zustand.echt ? l : null);
+    eintragKnoepfe(); alles();
+  }
+  function echtSetzen(an) {
+    zustand.echt = an; speichern();
+    $('echt').setAttribute('aria-pressed', an);
+    $('knoepfe').hidden = an; $('eintragBox').hidden = !an;
+    $('reihe').parentNode.hidden = an;
+    modusSetzen(zustand.modus);
+  }
+
+  document.getElementById('modus').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !rollt) modusSetzen(b.dataset.modus); });
+  $('los').addEventListener('click', function () { werfen(1); });
+  $('mal10').addEventListener('click', function () { werfen(10); });
+  $('mal100').addEventListener('click', function () { werfen(100); });
+  $('eintragen').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) eintragen([+b.dataset.i]); });
+  tabelle.addEventListener('click', function (e) { if (!zustand.echt) return; var tr = e.target.closest('tr'); if (tr) eintragen([+tr.dataset.i]); });
+  $('echt').addEventListener('click', function () { echtSetzen(!zustand.echt); });
+  $('zurueckNehmen').addEventListener('click', function () {
+    var st = rueckgaengig[zustand.modus] || [], letzte = st.pop(); if (!letzte) return;
+    var d = daten();
+    letzte.forEach(function (i) { d.n[i] = Math.max(0, d.n[i] - 1); });
+    d.verlauf.splice(0, Math.min(letzte.length, d.verlauf.length));
+    d.letzt = null; hervor = null; bildZeigen(null); ergebnisText(null);
+    speichern(); alles();
+  });
+  var neuTimer;
+  $('neu').addEventListener('click', function () {
+    var b = this;
+    if (!b.classList.contains('achtung')) {
+      if (!daten().n.some(Boolean)) return;
+      b.classList.add('achtung'); b.textContent = 'Wirklich alles löschen?';
+      clearTimeout(neuTimer); neuTimer = setTimeout(function () { b.classList.remove('achtung'); b.textContent = 'Neu starten'; }, 3500);
+      return;
+    }
+    clearTimeout(neuTimer); b.classList.remove('achtung'); b.textContent = 'Neu starten';
+    zustand.daten[zustand.modus] = { n: modus().werte.map(function () { return 0; }), verlauf: [], letzt: null };
+    rueckgaengig[zustand.modus] = []; hervor = null;
+    speichern(); bildZeigen(null); ergebnisText(null); alles();
+  });
+  $('relArt').addEventListener('click', function () {
+    zustand.rel = { prozent: 'dezimal', dezimal: 'bruch', bruch: 'prozent' }[zustand.rel]; speichern(); alles();
+  });
+  document.querySelectorAll('[data-diag]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      zustand.diag = b.dataset.diag; speichern();
+      document.querySelectorAll('[data-diag]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      alles();
+    });
+  });
+  $('erwartung').addEventListener('click', function () { zustand.erw = !zustand.erw; this.setAttribute('aria-pressed', zustand.erw); speichern(); alles(); });
+
+  document.querySelectorAll('[data-diag]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.diag === zustand.diag); });
+  $('erwartung').setAttribute('aria-pressed', zustand.erw);
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(alles, 150); });
+  echtSetzen(zustand.echt);
+})();
+</script>
