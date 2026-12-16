@@ -36,10 +36,6 @@ function clean($s, int $max): string {
   $s = preg_replace('/\s+/u', ' ', $s) ?? '';
   return mb_substr(trim($s), 0, $max);
 }
-function text_erlaubt(string $s): bool {
-  foreach (preg_split('/[\s,.;:!?„“"()\/|-]+/u', $s) ?: [] as $w) if ($w !== '' && !wort_erlaubt($w)) return false;
-  return true;
-}
 function datei(string $code): string { return DIR . '/' . $code . '.json'; }
 function codeLesen($c): string {
   $c = strtoupper(preg_replace('/[\s\-]/', '', is_scalar($c) ? (string)$c : '') ?? '');

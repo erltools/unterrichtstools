@@ -9,6 +9,7 @@
 
 declare(strict_types=1);
 require __DIR__ . '/../gemeinsam/schutz.php';
+require __DIR__ . '/../gemeinsam/wortfilter.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -58,13 +59,20 @@ switch ($action) {
     foreach (array_slice(is_array($in['paare'] ?? null) ? $in['paare'] : [], 0, MAX_PAARE) as $p) {
       if (!is_array($p)) continue;
       $x = clean($p[0] ?? '', MAX_WORT); $y = clean($p[1] ?? '', MAX_WORT);
-      if ($x !== '' && $y !== '') $paare[] = [$x, $y];
+      if ($x === '' || $y === '') continue;
+      // Geteilte Listen landen auf dem Smartboard anderer Klassen: grobe Wörter werden nicht geteilt.
+      if (!text_erlaubt($x . ' ' . $y)) fail('Die Zeile „' . $x . ' = ' . $y . '“ enthält ein Wort, das hier nicht geteilt werden kann. Bitte ändern. Auf diesem Gerät funktioniert die Liste weiterhin.');
+      $paare[] = [$x, $y];
     }
     if (!$paare) fail('Die Liste ist leer.');
+    $name = clean($in['name'] ?? '', 60); $a = clean($in['a'] ?? '', 20); $b = clean($in['b'] ?? '', 20);
+    if (!text_erlaubt($name)) $name = '';
+    if (!text_erlaubt($a)) $a = '';
+    if (!text_erlaubt($b)) $b = '';
     $liste = [
-      'name' => clean($in['name'] ?? '', 60) ?: 'Geteilte Liste',
-      'a' => clean($in['a'] ?? '', 20) ?: 'Deutsch',
-      'b' => clean($in['b'] ?? '', 20) ?: 'Englisch',
+      'name' => $name ?: 'Geteilte Liste',
+      'a' => $a ?: 'Deutsch',
+      'b' => $b ?: 'Englisch',
       'paare' => $paare,
     ];
     $json = json_encode($liste, JSON_UNESCAPED_UNICODE);
