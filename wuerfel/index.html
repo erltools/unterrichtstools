@@ -23,6 +23,7 @@
 :root[data-thema="hell"] { --akzent: #1d4ed8; --saeule: #3b82f6; --erwart: #d97706; --wuerfel: #ffffff; --wrand: #11161c; }
 [hidden] { display: none !important; }
 body {
+  overflow-x: hidden;
   margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
   -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
@@ -104,13 +105,15 @@ button:disabled { opacity: .45; }
 .liste-kopf { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .liste-kopf h2 { margin: 0; font-size: 22px; }
 .liste-kopf .anzahl { margin-left: auto; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+col.c-erg { width: 3.4em; } col.c-anz { width: 4.4em; } col.c-rel { width: 6.4em; }
+td { overflow: hidden; }
 th { text-align: left; font-size: 14px; color: var(--muted); font-weight: 700; padding: 0 8px 6px; border-bottom: 2px solid var(--line); white-space: nowrap; }
 td { padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 20px; height: 38px; }
 tr.dicht td { height: 30px; font-size: 18px; padding-top: 2px; padding-bottom: 2px; }
-td.erg { font-weight: 700; width: 1%; white-space: nowrap; text-align: center; }
-td.zahl, th.zahl { text-align: right; width: 1%; white-space: nowrap; }
-td.striche { width: 100%; }
+td.erg { font-weight: 700; white-space: nowrap; text-align: center; }
+td.zahl, th.zahl { text-align: right; white-space: nowrap; }
+
 td.striche svg { display: block; height: 24px; flex-shrink: 0; }
 tr.dicht td.striche svg { height: 20px; }
 td.striche .mehr { color: var(--muted); font-size: 15px; font-weight: 700; margin-left: 6px; }
@@ -118,7 +121,7 @@ td.striche .mehr { color: var(--muted); font-size: 15px; font-weight: 700; margi
 .striche line { stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; }
 tr.neu td { background: color-mix(in srgb, var(--akzent) 22%, transparent); }
 tr.antippbar { cursor: pointer; }
-th button { border: 2px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 2px 8px; font-size: 14px; font-weight: 700; color: var(--fg); min-height: 32px; }
+th button { white-space: normal; max-width: 100%; line-height: 1.15; border: 2px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 2px 8px; font-size: 14px; font-weight: 700; color: var(--fg); min-height: 32px; }
 tfoot td { font-weight: 700; border-bottom: 0; }
 
 .diagramm-kopf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
@@ -150,10 +153,12 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   td { font-size: 18px; padding: 3px 5px; } th { padding: 0 5px 6px; }
   .buehne { min-height: 160px; }
   th .lang { display: none; }
-  th button { white-space: normal; max-width: 84px; line-height: 1.15; padding: 3px 6px; }
+  col.c-erg { width: 3.4em; } col.c-anz { width: 3.6em; } col.c-rel { width: 5em; }
+  th button { white-space: normal; max-width: 100%; line-height: 1.15; padding: 3px 6px; }
   .liste-kopf h2, .diagramm-kopf h2 { font-size: 20px; }
 }
 @media (min-width: 601px) { th .kurz { display: none; } }
+@media (max-width: 600px) { th .lang { display: none; } }
 @media (max-width: 400px) { td, tr.dicht td { font-size: 15px; padding-left: 3px; padding-right: 3px; } th { padding-left: 3px; padding-right: 3px; } .karte.liste { padding-left: 10px; padding-right: 10px; } }
 </style>
 
@@ -206,6 +211,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       <span class="anzahl" id="gesamt">0 Würfe</span>
     </div>
     <table>
+      <colgroup><col class="c-erg"><col><col class="c-anz"><col class="c-rel"></colgroup>
       <thead><tr>
         <th id="thErg">Augen</th><th>Strichliste</th><th class="zahl">Anzahl</th>
         <th class="zahl"><button type="button" id="relArt" title="Darstellung wechseln">%</button></th>
@@ -368,10 +374,10 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (zustand.rel === 'dezimal') return zahl(n / N, 2);
     return zahl(100 * n / N, 1) + ' %';
   }
-  var REL_NAME = { prozent: '%', dezimal: 'Dezimal', bruch: 'Bruch' };
-  var maxStriche = 40;
+  var REL_NAME = { prozent: '%', dezimal: 'Dez.', bruch: 'Bruch' }, REL_LANG = { prozent: 'in %', dezimal: 'als Dezimalzahl', bruch: 'als Bruch' };
+  var maxStriche = 20;
   function tabelleZeigen() {
-    maxStriche = 40;
+    maxStriche = 20;
     var m = modus(), d = daten(), N = d.n.reduce(function (a, b) { return a + b; }, 0), dicht = m.werte.length > 11, h = '';
     m.werte.forEach(function (w, i) {
       h += '<tr class="' + (dicht ? 'dicht ' : '') + (i === hervor ? 'neu ' : '') + (zustand.echt ? 'antippbar' : '') + '" data-i="' + i + '">' +
@@ -379,14 +385,18 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     });
     $('thErg').textContent = m.kopf;
     $('gesamt').textContent = N === 1 ? '1 Wurf' : zahl(N, 0) + ' Würfe';
-    $('relArt').innerHTML = '<span class="lang">rel. Häufigkeit: </span><span class="kurz">rel. H. </span>' + REL_NAME[zustand.rel];
+    $('relArt').innerHTML = '<span class="lang">rel. Häufigkeit<br>' + REL_LANG[zustand.rel] + '</span><span class="kurz">rel. H.<br>' + REL_NAME[zustand.rel] + '</span>';
     tabelle.innerHTML = h;
-    // Passt die Tabelle nicht in die Kachel, weniger Striche zeigen (Rest als „+n“)
-    var tab = tabelle.parentNode, karte = tab.parentNode, cs = getComputedStyle(karte);
-    var frei = karte.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    while (tab.offsetWidth > frei + 0.5 && maxStriche > 5) {
-      maxStriche -= 5;
-      tabelle.querySelectorAll('tr').forEach(function (tr) { tr.children[1].innerHTML = stricheSvg(d.n[+tr.dataset.i]); });
+    // Feste Spaltenbreiten (table-layout: fixed): die Strichliste bekommt den Rest der Kachel.
+    // So viele Fünferbündel zeigen, wie hineinpassen, den Rest als „+n“.
+    var zelle = tabelle.querySelector('td.striche');
+    if (zelle) {
+      var cs = getComputedStyle(zelle), frei = zelle.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var gruppe = 34 * (dicht ? 20 / 24 : 1), passt = Math.max(1, Math.floor((frei - 44) / gruppe)) * 5;
+      if (passt < maxStriche) {
+        maxStriche = passt;
+        tabelle.querySelectorAll('tr').forEach(function (tr) { tr.children[1].innerHTML = stricheSvg(d.n[+tr.dataset.i]); });
+      }
     }
     $('zurueckNehmen').disabled = !(rueckgaengig[zustand.modus] || []).length;
     return N;
