@@ -18,7 +18,7 @@ h1 { margin:0; font-size:clamp(32px,6vw,56px); }
 h2 { margin:16px 0 0; font-size:24px; display:flex; align-items:center; gap:12px; }
 h2::after { content:""; flex:1; height:2px; background:var(--line); }
 p { margin:0; color:var(--muted); font-size:18px; line-height:1.5; }
-.grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+.grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr)); }
 a.tool { display:grid; gap:6px; align-content:start; padding:18px 20px; background:var(--panel); border:2px solid var(--line); border-radius:16px;
   color:var(--fg); text-decoration:none; -webkit-tap-highlight-color:transparent; }
 a.tool:focus-visible, a.tool:hover { border-color:var(--fg); }
@@ -39,7 +39,13 @@ footer { display:grid; gap:10px; justify-items:center; padding-top:24px; }
 footer a { color:var(--muted); text-decoration:none; padding:8px 4px; }
 footer a:hover, footer a:focus-visible { color:var(--fg); text-decoration:underline; }
 h1 { padding-right:56px; }
-.dots { display:flex; gap:6px; } .dots i { width:18px; height:18px; border-radius:50%; display:block; }
+/* Kleines Logo jedes Tools (gleiches Bild wie im Tool selbst) vor dem Namen; Kacheln mind. 260 px breit, damit lange Namen nicht an den Stern stoßen */
+.kachel { min-width:0; }
+a.tool { min-width:0; }
+a.tool { grid-template-columns:34px minmax(0,1fr); column-gap:10px; }
+a.tool svg.logo { width:34px; height:34px; display:block; align-self:center; }
+a.tool strong { align-self:center; }
+a.tool p { grid-column:1 / -1; }
 .filter { display:flex; flex-wrap:wrap; gap:10px; }
 .filter button { font:inherit; font-size:18px; min-height:48px; padding:10px 20px; border-radius:999px; cursor:pointer;
   color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-tap-highlight-color:transparent; }
@@ -115,17 +121,17 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Ruhe &amp; Zeit</h2>
   <div class="grid">
     <a class="tool" href="../klassenboard/" data-stichworte="Beamer Tafel Uhr Uhrzeit Aufgabe Arbeitsform Stillarbeit Partnerarbeit Gruppenarbeit Ablauf Hausaufgaben Übersicht" data-fach="alle">
-      <span class="dots"><i style="background:#60a5fa;width:30px;border-radius:5px"></i><i style="background:#22c55e;width:14px;border-radius:5px"></i><i style="background:#facc15;width:14px;border-radius:5px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="8" y="11" width="32" height="22" rx="3" fill="#0f172a" stroke="#cbd5e1" stroke-width="2"/><rect x="12" y="15" width="14" height="6" rx="1.5" fill="#60a5fa"/><rect x="28" y="15" width="8" height="6" rx="1.5" fill="#22c55e"/><rect x="12" y="23" width="24" height="6" rx="1.5" fill="#facc15"/><path d="M18 33l-3 7M30 33l3 7" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/></svg>
       <strong>Klassenboard</strong>
       <p>Uhr, Timer, Aufgabe, Arbeitsform und mehr auf einer Seite für den Beamer.</p>
     </a>
     <a class="tool" href="../ampel/" data-stichworte="Lautstärke laut leise Ruhe Lärm Mikrofon Geräusch Dezibel Aquarium Weltall Safari" data-fach="alle">
-      <span class="dots"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="16" y="5" width="16" height="38" rx="7" fill="#0b0e12" stroke="#cbd5e1" stroke-width="1.5"/><circle cx="24" cy="14" r="4.5" fill="#ef4444"/><circle cx="24" cy="24" r="4.5" fill="#facc15"/><circle cx="24" cy="34" r="4.5" fill="#22c55e"/></svg>
       <strong>Lautstärke-Ampel</strong>
       <p>Zeigt per Mikrofon, ob es in der Klasse zu laut ist.</p>
     </a>
     <a class="tool" href="../timer/" data-stichworte="Uhr Stoppuhr Countdown Zeit Wecker Sanduhr Arbeitszeit Pause Zeitmessung" data-fach="alle">
-      <span class="dots"><i style="background:#22c55e;width:44px;border-radius:9px"></i><i style="background:var(--leer);width:22px;border-radius:9px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="21" y="6" width="6" height="4" rx="1" fill="#cbd5e1"/><circle cx="24" cy="26" r="14" fill="#f3f5f7"/><path d="M24 26V12A14 14 0 0 1 36.1 33z" fill="#22c55e"/><path d="M24 26V16" stroke="#0b0e12" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="26" r="2" fill="#0b0e12"/></svg>
       <strong>Timer</strong>
       <p>Große Uhr für Arbeitsphasen, mit Ton am Ende.</p>
     </a>
@@ -136,22 +142,22 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Zufall &amp; Gruppen</h2>
   <div class="grid">
     <a class="tool" href="../gluecksrad/" data-stichworte="Zufall Los auslosen drehen Namen wer ist dran Schüler auswählen Rad Zufallsgenerator" data-fach="alle">
-      <span class="dots"><i style="background:conic-gradient(#ef4444 0 25%,#3b82f6 0 50%,#facc15 0 75%,#22c55e 0);width:22px;height:22px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M24 26L24.0 11.0A15 15 0 0 1 39.0 26.0z" fill="#ef4444"/><path d="M24 26L39.0 26.0A15 15 0 0 1 24.0 41.0z" fill="#3b82f6"/><path d="M24 26L24.0 41.0A15 15 0 0 1 9.0 26.0z" fill="#facc15"/><path d="M24 26L9.0 26.0A15 15 0 0 1 24.0 11.0z" fill="#22c55e"/><circle cx="24" cy="26" r="3" fill="#f3f5f7"/><path d="M19.5 5h9L24 12z" fill="#f3f5f7" stroke="#0b0e12" stroke-width="1"/></svg>
       <strong>Glücksrad</strong>
       <p>Namen oder Aufgaben ziehen, ganz zufällig.</p>
     </a>
     <a class="tool" href="../gruppen/" data-stichworte="Teams Team Partner einteilen Zufall QR Handy Gruppenarbeit" data-fach="alle">
-      <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><i style="background:#f472b6"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><circle cx="16" cy="14" r="3.8" fill="#60a5fa"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0z" fill="#60a5fa"/><circle cx="32" cy="14" r="3.8" fill="#fbbf24"/><path d="M25.5 24a6.5 6.5 0 0 1 13 0z" fill="#fbbf24"/><circle cx="16" cy="30" r="3.8" fill="#4ade80"/><path d="M9.5 40a6.5 6.5 0 0 1 13 0z" fill="#4ade80"/><circle cx="32" cy="30" r="3.8" fill="#f472b6"/><path d="M25.5 40a6.5 6.5 0 0 1 13 0z" fill="#f472b6"/></svg>
       <strong>Gruppen einteilen</strong>
       <p>Klasse scannt den QR-Code, jedes Handy bekommt zufällig eine Gruppe.</p>
     </a>
     <a class="tool" href="../sitzplan/" data-stichworte="Sitzordnung Sitzplan Würfel Tische Plätze sitzen Zufall Klassenraum" data-fach="alle">
-      <span class="dots"><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#c9b99a;width:20px;border-radius:4px"></i><i style="background:#2a7a5c;width:12px;border-radius:4px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="8" y="11" width="14" height="8" rx="2" fill="#c9b99a"/><rect x="26" y="11" width="14" height="8" rx="2" fill="#c9b99a"/><rect x="8" y="27" width="14" height="8" rx="2" fill="#c9b99a"/><g transform="rotate(12 33 32)"><rect x="26" y="25" width="14" height="14" rx="3" fill="#f3f5f7"/><circle cx="29.5" cy="28.5" r="1.6" fill="#0b0e12"/><circle cx="33" cy="32" r="1.6" fill="#0b0e12"/><circle cx="36.5" cy="35.5" r="1.6" fill="#0b0e12"/></g></svg>
       <strong>Sitzplan-Würfel</strong>
       <p>Tische aufstellen, Sitzordnung würfeln, Streithähne trennen.</p>
     </a>
     <a class="tool" href="../wuerfel/" data-stichworte="Würfel würfeln Münze Kopf Zahl werfen Zufall Wahrscheinlichkeit Strichliste Häufigkeit relative absolute Häufigkeitstabelle Säulendiagramm Augensumme Zufallsexperiment Gesetz der großen Zahlen" data-fach="mathe">
-      <span class="dots"><i style="background:var(--fg);border-radius:5px"></i><i style="background:var(--fg);border-radius:5px"></i><i style="background:#e9b949"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><g transform="rotate(-12 17 21)"><rect x="8" y="12" width="18" height="18" rx="4" fill="#f3f5f7"/><circle cx="12.5" cy="16.5" r="1.8" fill="#0b0e12"/><circle cx="21.5" cy="16.5" r="1.8" fill="#0b0e12"/><circle cx="17" cy="21" r="1.8" fill="#0b0e12"/><circle cx="12.5" cy="25.5" r="1.8" fill="#0b0e12"/><circle cx="21.5" cy="25.5" r="1.8" fill="#0b0e12"/></g><circle cx="32" cy="31" r="9" fill="#e9b949" stroke="#a16207" stroke-width="2"/><circle cx="32" cy="31" r="5" fill="none" stroke="#a16207" stroke-width="1.5"/></svg>
       <strong>Würfel &amp; Münze</strong>
       <p>1 bis 3 Würfel oder eine Münze werfen, mit Strichliste und Diagramm.</p>
     </a>
@@ -162,12 +168,12 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Mitmachen per Handy</h2>
   <div class="grid">
     <a class="tool" href="../abstimmung/" data-stichworte="Umfrage Quiz Voting Meinung Feedback QR Handy ja nein" data-fach="alle">
-      <span class="dots"><i style="background:#4ade80;width:44px;border-radius:5px"></i><i style="background:#60a5fa;width:26px;border-radius:5px"></i><i style="background:#fbbf24;width:12px;border-radius:5px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="10" y="12" width="26" height="6" rx="3" fill="#4ade80"/><rect x="10" y="21" width="17" height="6" rx="3" fill="#60a5fa"/><rect x="10" y="30" width="9" height="6" rx="3" fill="#fbbf24"/></svg>
       <strong>Abstimmung</strong>
       <p>Frage stellen, Klasse stimmt per QR-Code ab, Ergebnis live.</p>
     </a>
     <a class="tool" href="../wortwolke/" data-stichworte="Wordcloud Brainstorming Begriffe Wörter sammeln Ideen QR Handy" data-fach="alle">
-      <span class="dots"><i style="background:#60a5fa"></i><i style="background:#fbbf24;width:12px;height:12px;align-self:end"></i><i style="background:#f472b6;width:14px;height:14px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M14 34a7 7 0 0 1-.5-14A9.5 9.5 0 0 1 31.5 17 8.5 8.5 0 0 1 34 34z" fill="#e2e8f0"/><rect x="15" y="23" width="11" height="3.5" rx="1.5" fill="#2563eb"/><rect x="28" y="23" width="5" height="3.5" rx="1.5" fill="#db2777"/><rect x="18" y="28.5" width="13" height="3.5" rx="1.5" fill="#ea580c"/></svg>
       <strong>Wortwolke</strong>
       <p>Klasse schickt per QR-Code Wörter, die Wolke wächst live.</p>
     </a>
@@ -178,17 +184,17 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Zeigen &amp; Erklären</h2>
   <div class="grid">
     <a class="tool" href="../winkelscheibe/" data-stichworte="Winkel Dreieck Geometrie Grad Geodreieck spitz stumpf rechter gleichschenklig gleichseitig Seiten" data-fach="mathe">
-      <span class="dots"><i style="background:conic-gradient(#60a5fa 0 17%,var(--leer) 0);width:22px;height:22px"></i><i style="background:conic-gradient(#f87171 0 25%,var(--leer) 0);width:22px;height:22px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M11 34h28M11 34L32 13" stroke="#f3f5f7" stroke-width="3" stroke-linecap="round"/><path d="M11 34h14A14 14 0 0 0 20.9 24.1z" fill="#60a5fa" opacity=".85"/><circle cx="11" cy="34" r="3" fill="#f87171"/></svg>
       <strong>Winkelscheibe</strong>
       <p>Winkel und Dreiecke groß zeigen, Schenkel und Ecken mit dem Finger ziehen.</p>
     </a>
     <a class="tool" href="../koerpernetze/" data-stichworte="Würfel Quader Pyramide Netz Würfelnetz Quadernetz Körper Geometrie 3D aufklappen zuklappen Grundfläche Deckfläche Mantelfläche Oberfläche Kanten Ecken Flächen" data-fach="mathe">
-      <span class="dots"><i style="background:#93c5fd;border-radius:3px"></i><i style="background:#86efac;border-radius:3px"></i><i style="background:#fcd34d;border-radius:3px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M12 22h16v16H12z" fill="#93c5fd" stroke="#0b0e12" stroke-width="1.4" stroke-linejoin="round"/><path d="M28 22l7-7v16l-7 7z" fill="#60a5fa" stroke="#0b0e12" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 22l7-7h16l-7 7z" fill="#86efac" stroke="#0b0e12" stroke-width="1.4" stroke-linejoin="round"/><path d="M19 15l-4-9h16l4 9z" fill="#fcd34d" stroke="#0b0e12" stroke-width="1.4" stroke-linejoin="round"/></svg>
       <strong>Körpernetze</strong>
       <p>Würfel, Quader und Pyramide als Netz zeigen und flüssig auf- und zuklappen.</p>
     </a>
     <a class="tool" href="../qr-code/" data-stichworte="QR Link Code scannen Handy URL Adresse" data-fach="alle">
-      <span class="dots"><i style="background:var(--fg);border-radius:3px"></i><i style="background:var(--fg);border-radius:3px;width:9px;height:9px;align-self:end"></i><i style="background:var(--fg);border-radius:3px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/><rect x="11" y="11" width="10" height="10" fill="#0b0e12"/><rect x="13.5" y="13.5" width="5" height="5" fill="#fff"/><rect x="15" y="15" width="2" height="2" fill="#0b0e12"/><rect x="27" y="11" width="10" height="10" fill="#0b0e12"/><rect x="29.5" y="13.5" width="5" height="5" fill="#fff"/><rect x="31" y="15" width="2" height="2" fill="#0b0e12"/><rect x="11" y="27" width="10" height="10" fill="#0b0e12"/><rect x="13.5" y="29.5" width="5" height="5" fill="#fff"/><rect x="15" y="31" width="2" height="2" fill="#0b0e12"/><rect x="27" y="27" width="4" height="4" fill="#0b0e12"/><rect x="33" y="27" width="4" height="4" fill="#0b0e12"/><rect x="30" y="31" width="4" height="3" fill="#0b0e12"/><rect x="27" y="34" width="3" height="3" fill="#0b0e12"/><rect x="34" y="34" width="3" height="3" fill="#0b0e12"/></svg>
       <strong>QR-Code</strong>
       <p>Link oder Text eingeben, QR-Code groß zeigen oder als Bild speichern.</p>
     </a>
@@ -199,7 +205,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Vorbereiten &amp; Bewerten</h2>
   <div class="grid">
     <a class="tool" href="../notenschluessel/" data-stichworte="Notenschlüssel Noten Punkte Bewertung Klassenarbeit Test Klausur Prozent Notengrenzen Notenspiegel Durchschnitt Tendenzen Oberstufe Abitur IHK drucken" data-fach="alle">
-      <span class="dots"><i style="background:#22c55e;width:12px;border-radius:3px"></i><i style="background:#facc15;width:12px;border-radius:3px"></i><i style="background:#fb923c;width:12px;border-radius:3px"></i><i style="background:#ef4444;width:12px;border-radius:3px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="12" y="7" width="24" height="34" rx="3" fill="#f3f5f7"/><rect x="15" y="11" width="5" height="4.5" rx="1" fill="#22c55e"/><path d="M23 13.25h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="18.5" width="5" height="4.5" rx="1" fill="#facc15"/><path d="M23 20.75h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="5" height="4.5" rx="1" fill="#fb923c"/><path d="M23 28.25h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="33.5" width="5" height="4.5" rx="1" fill="#ef4444"/><path d="M23 35.75h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/></svg>
       <strong>Notenschlüssel</strong>
       <p>Punkte rein, Notentabelle raus. Mit Notenspiegel, zum Drucken.</p>
     </a>
@@ -210,37 +216,37 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   <h2>Spiele</h2>
   <div class="grid">
     <a class="tool" href="../gameshow/" data-stichworte="Gameshow Show Glücksrad Rad drehen Quiz Pantomime Summen Zeichnen Erklären Tabu Weihnachten Klassenfest Ferien Teams Preis Finale Joker" data-fach="alle">
-      <span class="dots"><i style="background:conic-gradient(#b0186a 0 25%,#6d28d9 0 50%,#facc15 0 75%,#0e7490 0);width:22px;height:22px"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M24 26L34.6 15.4A15 15 0 0 1 34.6 36.6z" fill="#b0186a"/><path d="M24 26L34.6 36.6A15 15 0 0 1 13.4 36.6z" fill="#6d28d9"/><path d="M24 26L13.4 36.6A15 15 0 0 1 13.4 15.4z" fill="#facc15"/><path d="M24 26L13.4 15.4A15 15 0 0 1 34.6 15.4z" fill="#0e7490"/><path d="M24 19.5l2 4.2 4.6.6-3.4 3.1.9 4.5-4.1-2.3-4.1 2.3.9-4.5-3.4-3.1 4.6-.6z" fill="#fde047" stroke="#0b0e12" stroke-width="1"/><path d="M19.5 5h9L24 12z" fill="#f3f5f7" stroke="#0b0e12" stroke-width="1"/></svg>
       <strong>Gameshow</strong>
       <p>Rad drehen, Aufgabe lösen, Preis holen. Mit Themen, Teams und eigenen Aufgaben.</p>
     </a>
     <a class="tool" href="../mathefussball/" data-stichworte="Kopfrechnen rechnen Einmaleins plus minus mal geteilt Wettkampf Team Fußball" data-fach="mathe">
-      <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M24 4v40" stroke="#fff" stroke-width="1.6" opacity=".7"/><circle cx="24" cy="24" r="10" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/><rect x="12" y="9.5" width="24" height="12" rx="6" fill="#14532d"/><text x="24" y="19" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">2+3</text><circle cx="24" cy="30" r="7" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M24 27l2.8 2-1.1 3.3h-3.4l-1.1-3.3z" fill="#111"/><circle cx="10" cy="24" r="4" fill="#2563eb" stroke="#fff" stroke-width="1.2"/><circle cx="38" cy="24" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/></svg>
       <strong>Mathefußball</strong>
       <p>Zwei Teams rechnen um die Wette, der Ball rollt Richtung Tor.</p>
     </a>
     <a class="tool" href="../vokabelfussball/" data-stichworte="Vokabeln Englisch Französisch Latein Spanisch Wörter übersetzen Wettkampf Team Fußball" data-fach="sprachen">
-      <span class="dots"><i style="background:#2563eb"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#ea580c"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M24 4v40" stroke="#fff" stroke-width="1.6" opacity=".7"/><circle cx="24" cy="24" r="10" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/><rect x="12" y="9.5" width="24" height="12" rx="6" fill="#14532d"/><text x="24" y="19" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">A→B</text><circle cx="24" cy="30" r="7" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M24 27l2.8 2-1.1 3.3h-3.4l-1.1-3.3z" fill="#111"/><circle cx="10" cy="24" r="4" fill="#2563eb" stroke="#fff" stroke-width="1.2"/><circle cx="38" cy="24" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/></svg>
       <strong>Vokabelfußball</strong>
       <p>Zwei Teams übersetzen um die Wette, mit eigenen Vokabellisten.</p>
     </a>
     <a class="tool" href="../vokabelkanone/" data-stichworte="Vokabeln Englisch Französisch Latein Spanisch Wörter übersetzen Kanone schießen" data-fach="sprachen">
-      <span class="dots"><i style="background:#2563eb"></i><i style="background:#ea580c"></i><i style="background:#7c3aed"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><ellipse cx="15" cy="13" rx="7.5" ry="5" fill="#2563eb"/><ellipse cx="31" cy="12" rx="7.5" ry="5" fill="#ea580c"/><ellipse cx="23" cy="22" rx="7.5" ry="5" fill="#7c3aed"/><path d="M24 40l5-12" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M15 42a9 9 0 0 1 18 0z" fill="#cbd5e1"/></svg>
       <strong>Vokabelkanone</strong>
       <p>Wortkugeln mit der richtigen Übersetzung abschießen. Allein oder in Teams.</p>
     </a>
     <a class="tool" href="../winkelputt/" data-stichworte="Winkel schätzen Golf Minigolf Geometrie Grad Bande" data-fach="mathe">
-      <span class="dots"><i style="background:#2e8b47"></i><i style="background:#fff;border:3px solid #111;box-sizing:border-box"></i><i style="background:#facc15"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#2f8f4a"/><path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M22 34a12 12 0 0 0-3.5-8.5" stroke="#facc15" stroke-width="3" fill="none"/><path d="M10 34L30 14" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="34" r="4" fill="#3b82f6" stroke="#0b0d10" stroke-width="1.5"/><path d="M33 26V8l9 3.5-9 3.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="33" cy="27" rx="4" ry="2" fill="#0b0d10"/></svg>
       <strong>Winkel-Golf</strong>
       <p>Winkel schätzen, abschlagen und einlochen. Allein oder in Teams.</p>
     </a>
     <a class="tool" href="../rechenkanone/" data-stichworte="Kopfrechnen rechnen Einmaleins plus minus mal geteilt Kanone schießen" data-fach="mathe">
-      <span class="dots"><i style="background:#2563eb"></i><i style="background:#ea580c"></i><i style="background:#7c3aed"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><circle cx="15" cy="13" r="5.5" fill="#2563eb"/><circle cx="27" cy="11" r="5.5" fill="#ea580c"/><circle cx="36" cy="18" r="5.5" fill="#0d9488"/><circle cx="21" cy="23" r="5.5" fill="#7c3aed"/><path d="M24 40l5-12" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M15 42a9 9 0 0 1 18 0z" fill="#cbd5e1"/></svg>
       <strong>Rechenkanone</strong>
       <p>Aufgabe rechnen, auf die richtige Zahlenkugel tippen, abschießen. Allein oder in Teams.</p>
     </a>
     <a class="tool" href="../netzdetektiv/" data-stichworte="Körpernetze Würfelnetz Quadernetz Pyramide Netz falten zuklappen Ecken Kanten gegenüber Spielwürfel Geometrie Raumvorstellung" data-fach="mathe">
-      <span class="dots"><i style="background:#93c5fd"></i><i style="background:#fbbf24"></i><i style="background:#16a34a"></i></span>
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><g transform="translate(2.4 2.4) scale(.9)"><g fill="#93c5fd" stroke="#0b0e12" stroke-width="1.6" stroke-linejoin="round"><rect x="13" y="3" width="9" height="9"/><rect x="4" y="12" width="9" height="9"/><rect x="13" y="12" width="9" height="9" fill="#fbbf24"/><rect x="22" y="12" width="9" height="9"/><rect x="13" y="21" width="9" height="9"/><rect x="13" y="30" width="9" height="9"/></g><circle cx="33" cy="31" r="8" fill="none" stroke="#f3f5f7" stroke-width="3.2"/><path d="M38.5 36.5l6 6" stroke="#f3f5f7" stroke-width="4" stroke-linecap="round"/></g></svg>
       <strong>Netz-Detektiv</strong>
       <p>Ist das ein Würfelnetz? Welche Ecken treffen sich? Danach klappt das Netz zu. Allein oder in Teams.</p>
     </a>
