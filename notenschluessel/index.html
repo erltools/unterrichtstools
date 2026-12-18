@@ -110,6 +110,10 @@ td.pr { color:var(--muted); font-size:16px; white-space:nowrap; text-align:right
   .balken .spur { border:1px solid #999; }
   .balken .spur i { background:#777; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 }
+/* Logo wie auf der Tool-Übersicht */
+h1.mitlogo { display: flex; align-items: center; gap: .25em; }
+h1.mitlogo .logo { width: 1em; height: 1em; flex: none; }
+@media (max-width: 380px) { h1.mitlogo .logo { display: none; } } /* sehr kleine Handys: Titel soll nicht umbrechen */
 </style>
 </head>
 <body>
@@ -120,7 +124,7 @@ td.pr { color:var(--muted); font-size:16px; white-space:nowrap; text-align:right
 </button>
 <main>
   <div>
-    <h1>Notenschlüssel</h1>
+    <h1 class="mitlogo"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="12" y="7" width="24" height="34" rx="3" fill="#f3f5f7"/><rect x="15" y="11" width="5" height="4.5" rx="1" fill="#22c55e"/><path d="M23 13.25h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="18.5" width="5" height="4.5" rx="1" fill="#facc15"/><path d="M23 20.75h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="5" height="4.5" rx="1" fill="#fb923c"/><path d="M23 28.25h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/><rect x="15" y="33.5" width="5" height="4.5" rx="1" fill="#ef4444"/><path d="M23 35.75h10" stroke="#64748b" stroke-width="2" stroke-linecap="round"/></svg>Notenschlüssel</h1>
     <p class="unter">Höchstpunktzahl eingeben, Grenzen wählen, fertig ist die Tabelle zum Drucken. Alles bleibt auf diesem Gerät.</p>
   </div>
 

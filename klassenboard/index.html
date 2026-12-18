@@ -265,12 +265,16 @@ body.laeuft-timer .x { }
 :root[data-thema="hell"] .kachel.laut-gelb { background: #fef3c7; }
 :root[data-thema="hell"] .kachel.laut-rot { background: #fee2e2; }
 :root[data-thema="hell"] .qr .code { box-shadow: 0 0 0 2px var(--line); }
+/* Logo wie auf der Tool-Übersicht */
+h1.mitlogo { display: flex; align-items: center; gap: .25em; }
+h1.mitlogo .logo { width: 1em; height: 1em; flex: none; }
+@media (max-width: 380px) { h1.mitlogo .logo { display: none; } } /* sehr kleine Handys: Titel soll nicht umbrechen */
 </style>
 </head>
 <body>
 <header class="kopf">
   <a class="zurueck im-fluss" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
-  <h1>Klassenboard</h1>
+  <h1 class="mitlogo"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="8" y="11" width="32" height="22" rx="3" fill="#0f172a" stroke="#cbd5e1" stroke-width="2"/><rect x="12" y="15" width="14" height="6" rx="1.5" fill="#60a5fa"/><rect x="28" y="15" width="8" height="6" rx="1.5" fill="#22c55e"/><rect x="12" y="23" width="24" height="6" rx="1.5" fill="#facc15"/><path d="M18 33l-3 7M30 33l3 7" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/></svg>Klassenboard</h1>
   <div class="rechts">
     <button type="button" class="knopf nur-b breit-nur" id="vorlagenBtn">Vorlagen</button>
     <button type="button" class="knopf breit-nur" id="tonBtn" aria-pressed="true">Ton an</button>
