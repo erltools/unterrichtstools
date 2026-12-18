@@ -96,6 +96,9 @@ button.btn:disabled { opacity: .35; cursor: default; }
 
 /* Rangliste als Tabelle */
 .tabwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.tabwrap + .tabwrap { margin-top: 10px; }
+.nur-schmal { display: none; }
+@media (max-width: 600px) { .nur-breit { display: none; } .nur-schmal { display: block; } }
 table.rang { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 table.rang th { text-align: left; padding: 6px 12px 6px 0; font-size: 15px; color: var(--muted); white-space: nowrap; font-weight: 700; position: sticky; left: 0; background: var(--panel); z-index: 1; }
 table.rang td { text-align: center; min-width: 50px; padding: 8px 6px; border-left: 1px solid var(--line); }
@@ -105,6 +108,7 @@ table.rang td.hl-minmax { color: var(--minmax); background: rgba(96,165,250,.14)
 table.rang td.hl-quartil { color: var(--quartil); background: rgba(192,132,252,.16); }
 table.rang td.hl-median { color: var(--median); background: rgba(248,113,113,.16); }
 table.rang td.hl-tipp { background: rgba(250,204,21,.22); color: var(--gelb); }
+@media (max-width: 520px) { table.rang th { font-size: 13px; padding-right: 6px; } table.rang td { min-width: 30px; padding: 7px 2px; } table.rang tr.wert td { font-size: 17px; } }
 table.rang tr.marker td { font-size: 15px; font-weight: 700; border-left-color: transparent; padding-top: 2px; line-height: 1.2; }
 .c-minmax { color: var(--minmax); } .c-quartil { color: var(--quartil); } .c-median { color: var(--median); }
 
@@ -376,18 +380,33 @@ const mitEinheit = (x, k) => fmt(x) + (k && k.einheit ? ' ' + k.einheit : '');
 
 // ---------- Darstellung der Rangliste ----------
 function ranglisteHtml(a, opt = {}) {
+  // Lange Ranglisten in mehrere Zeilen teilen, damit auf iPad und Handy kein Rangplatz unsichtbar rechts hinausrutscht.
+  // Breite Bildschirme: höchstens 10 pro Zeile, Handy: weniger (per CSS umgeschaltet).
+  // Wie viele Spalten passen aufs Handy? Hängt von der längsten Zahl ab (z. B. „7“, „183“, „12,5“).
+  const n = a.length, zeichen = Math.max(...a.map((v) => fmt(v).length));
+  const handy = Math.max(4, Math.min(7, Math.floor(235 / Math.max(31, zeichen * 10.5 + 6))));
+  if (n <= handy) return rangTeile(a, opt, 1);
+  return `<div class="nur-breit">${rangTeile(a, opt, Math.ceil(n / 10))}</div><div class="nur-schmal">${rangTeile(a, opt, Math.ceil(n / handy))}</div>`;
+}
+function rangTeile(a, opt, zeilen) {
   const hl = opt.hl || {}; const marker = opt.marker || {};
-  let h = '<div class="tabwrap"><table class="rang"><tr class="platz"><th>Rangplatz</th>';
-  a.forEach((_, i) => { h += `<td>${i + 1}</td>`; });
-  h += `</tr><tr class="wert"><th>${esc(opt.titel || 'Wert')}</th>`;
-  a.forEach((v, i) => { h += `<td class="${hl[i + 1] ? 'hl-' + hl[i + 1] : ''}" data-platz="${i + 1}">${fmt(v)}</td>`; });
-  h += '</tr>';
-  if (Object.keys(marker).length) {
-    h += '<tr class="marker"><th></th>';
-    a.forEach((_, i) => { const m = marker[i + 1]; h += `<td class="${m ? 'c-' + m[1] : ''}">${m ? m[0] : ''}</td>`; });
+  const proZeile = Math.ceil(a.length / zeilen);
+  let h = '';
+  for (let start = 0; start < a.length; start += proZeile) {
+    const teil = a.slice(start, start + proZeile);
+    h += '<div class="tabwrap"><table class="rang"><tr class="platz"><th>Rangplatz</th>';
+    teil.forEach((_, j) => { h += `<td>${start + j + 1}</td>`; });
+    h += `</tr><tr class="wert"><th>${esc(opt.titel || 'Wert')}</th>`;
+    teil.forEach((v, j) => { const i = start + j; h += `<td class="${hl[i + 1] ? 'hl-' + hl[i + 1] : ''}" data-platz="${i + 1}">${fmt(v)}</td>`; });
     h += '</tr>';
+    if (Object.keys(marker).length) {
+      h += '<tr class="marker"><th></th>';
+      teil.forEach((_, j) => { const m = marker[start + j + 1]; h += `<td class="${m ? 'c-' + m[1] : ''}">${m ? m[0] : ''}</td>`; });
+      h += '</tr>';
+    }
+    h += '</table></div>';
   }
-  return h + '</table></div>';
+  return h;
 }
 
 // ---------- Struktur der Einheit ----------
@@ -2076,7 +2095,7 @@ function zeigeTipp(html) { const d = document.createElement('div'); d.className 
 function markiereSpalten(plaetze) {
   const d = $('darst'); if (!d) return;
   d.querySelectorAll('td.hl-tipp').forEach((td) => td.classList.remove('hl-tipp'));
-  plaetze.forEach((p) => { const td = d.querySelector(`tr.wert td[data-platz="${p}"]`); if (td) { td.classList.add('hl-tipp'); td.scrollIntoView({ block: 'nearest', inline: 'center' }); } });
+  plaetze.forEach((p) => { d.querySelectorAll(`tr.wert td[data-platz="${p}"]`).forEach((td) => { td.classList.add('hl-tipp'); if (td.offsetParent) td.scrollIntoView({ block: 'nearest', inline: 'center' }); }); });
 }
 function tippGeben() {
   if (lauf.fertig) return;
