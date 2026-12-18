@@ -70,6 +70,9 @@ button.stern[aria-pressed="true"] { color:#facc15; }
 :root[data-thema="hell"] button.stern[aria-pressed="true"] { color:#d97706; }
 button.stern[aria-pressed="true"] svg path { fill:currentColor; }
 [hidden] { display:none !important; }
+h1 { display:flex; align-items:center; gap:.3em; line-height:1.1; }
+h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
+:root[data-thema="hell"] h1 svg.symbol { color:#c2410c; }
 </style>
 </head>
 <body>
@@ -79,7 +82,7 @@ button.stern[aria-pressed="true"] svg path { fill:currentColor; }
   <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
 </button>
 <main>
-  <h1>Tools</h1>
+  <h1>Tools<svg class="symbol" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="20" height="20" rx="5"/><rect x="36" y="8" width="20" height="20" rx="5"/><rect x="8" y="36" width="20" height="20" rx="5"/><rect x="36" y="36" width="20" height="20" rx="5"/></svg></h1>
   <p>Für den Unterricht am Beamer, am Smartboard oder am Handy.</p>
 
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
