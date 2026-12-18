@@ -59,6 +59,9 @@
 .mygroup .t { font-size: clamp(36px, 11vw, 64px); font-weight: 700; line-height: 1.05; margin: 0; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
 .mygroup .small { font-size: 16px; margin: 0; line-height: 1.4; }
 .wait { font-size: 22px; font-weight: 700; line-height: 1.35; margin: 0; }
+/* Logo wie auf der Tool-Übersicht */
+h1.mitlogo { display: flex; align-items: center; gap: .25em; }
+h1.mitlogo .logo { width: 1em; height: 1em; flex: none; }
 </style>
 </head>
 <body>
@@ -67,7 +70,7 @@
 <section id="start" class="pad" hidden>
   <a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
   <div class="card">
-    <h1>Gruppen einteilen</h1>
+    <h1 class="mitlogo"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><circle cx="16" cy="14" r="3.8" fill="#60a5fa"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0z" fill="#60a5fa"/><circle cx="32" cy="14" r="3.8" fill="#fbbf24"/><path d="M25.5 24a6.5 6.5 0 0 1 13 0z" fill="#fbbf24"/><circle cx="16" cy="30" r="3.8" fill="#4ade80"/><path d="M9.5 40a6.5 6.5 0 0 1 13 0z" fill="#4ade80"/><circle cx="32" cy="30" r="3.8" fill="#f472b6"/><path d="M25.5 40a6.5 6.5 0 0 1 13 0z" fill="#f472b6"/></svg>Gruppen einteilen</h1>
     <p class="muted" style="margin:0;font-size:18px;line-height:1.5">Die Klasse scannt den QR-Code, jedes Handy bekommt eine Gruppe. Die Gruppen werden gleich groß, und wer direkt nacheinander scannt, landet in verschiedenen Gruppen. Es werden keine Namen gespeichert. Nach 24 Stunden wird alles gelöscht.</p>
     <div class="two">
       <div>
