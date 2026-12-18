@@ -101,7 +101,8 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .rechnung { font-variant-numeric: tabular-nums; background: var(--panel2); border-radius: 12px; padding: 10px 14px; }
 
 /* Aufgabe */
-.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 520px) { .fortschritt { gap: 5px; } .fortschritt i { width: 14px; height: 14px; } }
 .fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
 .fortschritt i.jetzt { border-color: var(--fg); }
 .fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
@@ -196,6 +197,7 @@ input.zahl.falsch { border-color: var(--err); }
 .tabwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 table.kg { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 100%; }
 table.kg th, table.kg td { padding: 8px 10px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); }
+table.kg.eng thead th { white-space: normal; }
 table.kg thead th { font-size: 18px; color: var(--muted); }
 table.kg tbody th { text-align: left; font-size: 18px; }
 table.kg td { font-size: 21px; font-weight: 700; }
@@ -2306,7 +2308,7 @@ function neuGleichWeit(stufe) {
   if (stufe === 'mittel') {
     const ns = ['P', 'Q', 'R']; const r = rnd(0, 2);
     const werte = ns.map((_, i) => { const a = rnd(25, 60) / 10; if (i === r) return [a, a]; const dd = pick([-1, 1]) * rnd(2, 8) / 10; return [a, r1(a + dd)]; });
-    const tab = `<div class="tabwrap"><table class="kg"><thead><tr><th>Punkt</th><th>Abstand zu A</th><th>Abstand zu B</th></tr></thead><tbody>${ns.map((n, i) => `<tr><th>${n}</th><td>${cm(werte[i][0])}</td><td>${cm(werte[i][1])}</td></tr>`).join('')}</tbody></table></div>`;
+    const tab = `<div class="tabwrap"><table class="kg eng"><thead><tr><th>Punkt</th><th>Abstand zu&nbsp;A</th><th>Abstand zu&nbsp;B</th></tr></thead><tbody>${ns.map((n, i) => `<tr><th>${n}</th><td>${cm(werte[i][0])}</td><td>${cm(werte[i][1])}</td></tr>`).join('')}</tbody></table></div>`;
     const f = pick([(n) => `${n} liegt auf m<sub>AB</sub>.`, (n) => `Der Punkt ${n}.`, (n) => `Nur ${n}.`]);
     return { typ: 'tab', art: 'auswahl', text: pick(['Welcher Punkt liegt auf der Mittelsenkrechten von AB?', 'Einer der Punkte liegt auf m<sub>AB</sub>. Welcher?']), darst: tab,
       optionen: ns.map((n, i) => ({ html: f(n), ok: i === r })), tipps: ['Auf der Mittelsenkrechten ist jeder Punkt von A und B gleich weit entfernt.', 'Suche die Zeile mit zwei gleichen Abständen.'], loesung: `${ns[r]} ist von A und B gleich weit entfernt (${cm(werte[r][0])}).` };

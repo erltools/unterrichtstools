@@ -127,7 +127,8 @@ sub { font-size: .65em; line-height: 0; }
 .bereiche span { border-top: 3px solid var(--line); padding-top: 4px; }
 
 /* Aufgabe */
-.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 520px) { .fortschritt { gap: 5px; } .fortschritt i { width: 14px; height: 14px; } }
 .fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
 .fortschritt i.jetzt { border-color: var(--fg); }
 .fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
