@@ -257,6 +257,8 @@ table.kg thead th { font-size: 18px; color: var(--muted); }
 table.kg tbody th { text-align: left; font-size: 18px; position: sticky; left: 0; background: var(--panel); }
 table.kg td { font-size: 21px; font-weight: 700; }
 table.kg td.luecke { color: var(--gelb); }
+table.kg-hoch thead th { font-size: 17px; color: var(--fg); }
+table.kg-hoch tbody th { font-size: 16px; color: var(--muted); }
 .tipp table.kg tbody th { background: var(--tipp-kopf); }
 .artikel { background: var(--panel2); border-left: 4px solid var(--merk-rand); border-radius: 10px; padding: 12px 16px; display: grid; gap: 4px; font-family: Georgia, "Times New Roman", serif; font-size: 20px; }
 .artikel .marke { font-family: var(--font); }
@@ -384,7 +386,8 @@ function ranglisteHtml(a, opt = {}) {
   // Breite Bildschirme: höchstens 10 pro Zeile, Handy: weniger (per CSS umgeschaltet).
   // Wie viele Spalten passen aufs Handy? Hängt von der längsten Zahl ab (z. B. „7“, „183“, „12,5“).
   const n = a.length, zeichen = Math.max(...a.map((v) => fmt(v).length));
-  const handy = Math.max(4, Math.min(7, Math.floor(235 / Math.max(31, zeichen * 10.5 + 6))));
+  const kopf = Math.max(70, String(opt.titel || 'Rangplatz').length * 7.5 + 8); // Breite der linken Spalte
+  const handy = Math.max(3, Math.min(7, Math.floor((265 - kopf) / Math.max(31, zeichen * 10.5 + 6))));
   if (n <= handy) return rangTeile(a, opt, 1);
   return `<div class="nur-breit">${rangTeile(a, opt, Math.ceil(n / 10))}</div><div class="nur-schmal">${rangTeile(a, opt, Math.ceil(n / handy))}</div>`;
 }
@@ -1323,7 +1326,17 @@ function vgTabelle(zeilen, opt = {}) {
       return leer ? '<td class="luecke">?</td>' : `<td>${fmt(vgWert(z.kw, k))}</td>`;
     }).join('')}</tr>`;
   });
-  return h + '</tbody></table></div>';
+  h += '</tbody></table></div>';
+  // Handy: Tabelle gedreht (Kenngrößen untereinander, Gruppen nebeneinander), damit nichts rechts verschwindet
+  let s = `<div class="tabwrap"><table class="kg kg-hoch"><thead><tr><th></th>${zeilen.map((z) => `<th>${esc(z.kurz)}</th>`).join('')}</tr></thead><tbody>`;
+  sp.forEach(([k, l]) => {
+    s += `<tr><th>${l}</th>${zeilen.map((z, i) => {
+      const leer = ohne.includes(k) || (luecke[i] || []).includes(k);
+      return leer ? '<td class="luecke">?</td>' : `<td>${fmt(vgWert(z.kw, k))}</td>`;
+    }).join('')}</tr>`;
+  });
+  s += '</tbody></table></div>';
+  return `<div class="nur-breit">${h}</div><div class="nur-schmal">${s}</div>`;
 }
 const vgRanglisten = (d) => d.gruppen.map((g) => ranglisteHtml(g.kg.a, { titel: g.kurz })).join('');
 const vgRangTipp = (d) => d.gruppen.map((g) => `<b>${esc(g.kurz)}</b> (<i>n</i> = ${g.kg.n}):<br>${tippZuRangplaetzen(g.kg)}`).join('<br>');
