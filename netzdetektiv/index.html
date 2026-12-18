@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Netz-Detektiv</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Netz-Detektiv: Aufgaben zu Würfel-, Quader- und Pyramidennetzen. Nach jeder Antwort klappt das Netz
+   in 3D zu und zeigt selbst, ob die Antwort stimmt. Eigene kleine 3D-Rechnung auf einem Canvas
+   (wie bei Körpernetze). Gezeichnet wird nur, wenn sich etwas bewegt oder ändert. */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --kante: #0b0e12; --akzent: #60a5fa; --gruen: #16a34a; --gruen-dunkel: #15803d;
+  --gut: #4ade80; --schlecht: #f87171;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --kante: #11161c; --akzent: #1d4ed8; --gut: #15803d; --schlecht: #dc2626; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  height: 100%; box-sizing: border-box; display: grid; gap: 12px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "kopf" "feld" "panel";
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+}
+@media (min-aspect-ratio: 5/4) {
+  .app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "kopf kopf" "feld panel"; }
+}
+.kopf { grid-area: kopf; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.kopf h1 { margin: 0; font-size: 22px; white-space: nowrap; }
+.kopf .stand { color: var(--muted); font-weight: 700; font-size: 18px; white-space: nowrap; }
+.kopf .leer { flex: 1; }
+.punkte { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.punkte span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.punkte span.dran { border-color: var(--fg); }
+.punkte i { width: 14px; height: 14px; border-radius: 50%; display: block; border: 2px solid #0b0d10; }
+.kopf-knopf { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; font-size: 15px; flex-shrink: 0; }
+
+.feld { grid-area: feld; position: relative; min-height: 0; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.drehhinweis { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: var(--muted); font-size: 14px; pointer-events: none; }
+
+.panel { grid-area: panel; display: grid; gap: 12px; align-content: start; min-width: 0; overflow-y: auto; }
+.dran-zeile { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; }
+.dran-zeile i { width: 22px; height: 22px; border-radius: 50%; display: block; border: 3px solid #0b0d10; flex-shrink: 0; }
+.frage { margin: 0; font-size: 21px; line-height: 1.35; font-weight: 700; }
+.frage small { display: block; margin-top: 4px; font-size: 16px; font-weight: 400; color: var(--muted); }
+.antworten { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.antworten.augen { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.antworten button { min-height: 58px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); box-shadow: 0 2px 0 var(--line); font-size: 19px; font-weight: 700; padding: 0 8px; }
+.antworten.augen button { font-size: 26px; padding: 0; }
+.antworten button:active { background: var(--line); }
+.antworten button:disabled { opacity: .4; cursor: default; }
+.antworten .pruefen { grid-column: 1 / -1; border: 0; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; box-shadow: 0 4px 0 var(--gruen-dunkel); font-size: 22px; }
+.antworten .auswahl { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 16px; min-height: 1.3em; }
+.hilfe { min-height: 48px; border-radius: 12px; border: 2px dashed var(--line); background: none; font-size: 17px; font-weight: 700; color: var(--muted); }
+.hilfe[aria-pressed="true"] { border-style: solid; border-color: var(--fg); color: var(--fg); }
+.meldung { margin: 0; font-size: 18px; line-height: 1.45; }
+.meldung b.gut { color: var(--gut); }
+.meldung b.schlecht { color: var(--schlecht); }
+.nachher { display: grid; gap: 10px; grid-template-columns: auto minmax(0, 1fr); }
+.nachher button { min-height: 58px; border-radius: 12px; font-size: 19px; font-weight: 700; padding: 0 14px; }
+.nachher .klapp { border: 2px solid var(--line); background: var(--panel2); }
+.nachher .weiter { border: 0; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; box-shadow: 0 4px 0 var(--gruen-dunkel); font-size: 21px; }
+
+/* Hochformat: Bedienfeld unten, das Netz bleibt möglichst groß */
+@media (max-aspect-ratio: 5/4) {
+  .panel { max-height: 44vh; gap: 10px; }
+  .frage { font-size: 19px; }
+  .antworten button { min-height: 52px; }
+  .nachher button { min-height: 52px; }
+}
+@media (max-width: 600px) {
+  .kopf h1 { display: none; }
+  .kopf { gap: 8px; }
+  .kopf .stand { font-size: 16px; }
+  .punkte span { padding: 2px 8px; font-size: 15px; }
+  .app { gap: 8px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+  .frage { font-size: 17px; }
+  .frage small { font-size: 15px; }
+  .meldung { font-size: 16px; }
+  .antworten.augen { gap: 5px; }
+  .antworten.augen button { font-size: 22px; min-height: 48px; }
+}
+.punkte-klein { display: none; }
+@media (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  .kopf .punkte { display: none; }
+  .dran-zeile .punkte-klein { display: flex; margin-left: auto; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  .frage { font-size: 17px; }
+  .antworten button, .nachher button { min-height: 46px; }
+}
+
+/* Einstellungen und Auswertung */
+.schicht { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 32px; box-sizing: border-box; }
+.karte { width: 100%; max-width: 620px; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; box-sizing: border-box; display: grid; gap: 18px; }
+.karte h2 { margin: 0; font-size: 30px; }
+.titelzeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.titel { display: flex; align-items: center; gap: 12px; font-size: 34px !important; }
+.titel .logo { width: 56px; height: 56px; flex-shrink: 0; }
+.karte p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--muted); }
+.gruppe { display: grid; gap: 8px; }
+.gruppe > span { font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.wahl button { min-height: 52px; min-width: 64px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 19px; font-weight: 700; }
+.wahl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.wahl-info { font-size: 16px !important; }
+.start { min-height: 64px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #22c55e, var(--gruen)); color: #fff; font-size: 24px; font-weight: 700; box-shadow: 0 4px 0 var(--gruen-dunkel); }
+.start:disabled { opacity: .4; cursor: default; }
+.zweit { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); font-size: 18px; font-weight: 700; }
+.teilen-breit { justify-content: center; min-height: 52px; font-size: 17px; white-space: normal !important; text-align: center; line-height: 1.25 !important; padding: 8px 14px !important; }
+.knopfreihe { display: flex; gap: 10px; flex-wrap: wrap; }
+.knopfreihe > * { flex: 1 1 200px; }
+table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; text-align: center; border-bottom: 2px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+.teamname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.teamname i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2px solid #0b0d10; flex-shrink: 0; }
+.sieger { font-size: 24px !important; color: var(--fg) !important; font-weight: 700; }
+@media (max-width: 600px) {
+  .schicht { padding-left: 10px; padding-right: 10px; }
+  .karte { padding: 18px 16px; gap: 16px; }
+  .titel { font-size: 28px !important; }
+  .titel .logo { width: 46px; height: 46px; }
+  .wahl button { min-width: 52px; padding: 0 12px; font-size: 17px; }
+}
+</style>
+
+<div class="app" id="app">
+  <header class="kopf">
+    <a class="zurueck im-fluss" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+    <h1>Netz-Detektiv</h1>
+    <span class="stand" id="stand"></span>
+    <span class="leer"></span>
+    <div class="punkte" id="punkte"></div>
+    <button class="kopf-knopf" id="neuKnopf" type="button">Neu</button>
+  </header>
+  <div class="feld" id="feld">
+    <canvas id="bild" aria-label="Körpernetz"></canvas>
+    <div class="drehhinweis" id="drehhinweis" hidden>Mit dem Finger ziehen, um den Körper zu drehen</div>
+  </div>
+  <section class="panel" id="panel">
+    <div class="dran-zeile" id="dranZeile"><i id="dranFarbe"></i><span id="dranName"></span><span class="punkte punkte-klein" id="punkteKlein"></span></div>
+    <p class="frage" id="frage"></p>
+    <div class="antworten" id="antworten"></div>
+    <button class="hilfe" id="hilfe" type="button" aria-pressed="false" hidden>Hilfe: Netz halb zuklappen</button>
+    <p class="meldung" id="meldung" hidden></p>
+    <div class="nachher" id="nachher" hidden>
+      <button class="klapp" id="klappKnopf" type="button">Aufklappen</button>
+      <button class="weiter" id="weiterKnopf" type="button">Weiter</button>
+    </div>
+  </section>
+</div>
+
+<div class="schicht" id="einstellungen">
+  <div class="karte">
+    <div class="titelzeile">
+      <h2 class="titel"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><g fill="#93c5fd" stroke="#0b0e12" stroke-width="1.6" stroke-linejoin="round"><rect x="13" y="3" width="9" height="9"/><rect x="4" y="12" width="9" height="9"/><rect x="13" y="12" width="9" height="9" fill="#fbbf24"/><rect x="22" y="12" width="9" height="9"/><rect x="13" y="21" width="9" height="9"/><rect x="13" y="30" width="9" height="9"/></g><circle cx="33" cy="31" r="8" fill="none" stroke="#f3f5f7" stroke-width="3.2"/><path d="M38.5 36.5l6 6" stroke="#f3f5f7" stroke-width="4" stroke-linecap="round"/></svg>Netz-Detektiv</h2>
+      <button class="teilen-knopf" type="button" id="teilenKopf">Teilen</button>
+    </div>
+    <p>Schau dir das Netz genau an und beantworte die Frage. Danach klappt das Netz zu und zeigt dir, ob du richtig lagst.</p>
+    <div class="gruppe"><span>Körper</span>
+      <div class="wahl" id="wahlKoerper">
+        <button type="button" data-v="wuerfel">Würfel</button>
+        <button type="button" data-v="quader">Quader</button>
+        <button type="button" data-v="pyramide">Pyramide</button>
+      </div>
+    </div>
+    <div class="gruppe"><span>Schwierigkeit</span>
+      <div class="wahl" id="wahlStufe">
+        <button type="button" data-v="leicht">Leicht</button>
+        <button type="button" data-v="mittel">Mittel</button>
+        <button type="button" data-v="schwer">Schwer</button>
+      </div>
+      <p class="wahl-info" id="stufeInfo"></p>
+    </div>
+    <div class="gruppe"><span>Teams</span>
+      <div class="wahl" id="wahlTeams">
+        <button type="button" data-v="1">1</button>
+        <button type="button" data-v="2">2</button>
+        <button type="button" data-v="3">3</button>
+        <button type="button" data-v="4">4</button>
+      </div>
+      <p class="wahl-info" id="teamsInfo"></p>
+    </div>
+    <div class="gruppe"><span>Aufgaben je Team</span>
+      <div class="wahl" id="wahlRunden">
+        <button type="button" data-v="5">5</button>
+        <button type="button" data-v="10">10</button>
+        <button type="button" data-v="15">15</button>
+      </div>
+    </div>
+    <button class="start" id="startKnopf" type="button">Los geht’s</button>
+    <button class="teilen-knopf teilen-breit" type="button" id="teilenEinst">Mit diesen Einstellungen an die Klasse schicken</button>
+  </div>
+</div>
+
+<div class="schicht" id="auswertung" hidden>
+  <div class="karte">
+    <h2>Auswertung</h2>
+    <p class="sieger" id="sieger"></p>
+    <div id="auswertungTabelle"></div>
+    <p id="auswertungInfo"></p>
+    <div class="knopfreihe">
+      <button class="start" id="nochmalKnopf" type="button">Nochmal mit neuen Aufgaben</button>
+      <button class="zweit" id="einstellKnopf" type="button">Einstellungen</button>
+    </div>
+  </div>
+</div>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var PI = Math.PI;
+
+  /* ===================== Zufall ===================== */
+  function zufall(n) { return Math.floor(Math.random() * n); }
+  function waehle(a) { return a[zufall(a.length)]; }
+  function mischen(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = zufall(i + 1), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+
+  /* ===================== 3D-Rechnung (wie Körpernetze) ===================== */
+  // Matrix als [m00,m01,m02,tx, m10,m11,m12,ty, m20,m21,m22,tz]
+  var EINS = [1,0,0,0, 0,1,0,0, 0,0,1,0];
+  function mal(a, b) {
+    var r = new Array(12);
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) r[i*4+j] = a[i*4]*b[j] + a[i*4+1]*b[4+j] + a[i*4+2]*b[8+j];
+      r[i*4+3] = a[i*4]*b[3] + a[i*4+1]*b[7] + a[i*4+2]*b[11] + a[i*4+3];
+    }
+    return r;
+  }
+  function anwenden(m, p) {
+    var x = p[0], y = p[1], z = p[2] || 0;
+    return [m[0]*x + m[1]*y + m[2]*z + m[3], m[4]*x + m[5]*y + m[6]*z + m[7], m[8]*x + m[9]*y + m[10]*z + m[11]];
+  }
+  function drehung(p, u, w) {
+    var c = Math.cos(w), s = Math.sin(w), x = u[0], y = u[1], t = 1 - c;
+    var R = [t*x*x + c, t*x*y, s*y, 0,
+             t*x*y, t*y*y + c, -s*x, 0,
+             -s*y, s*x, c, 0];
+    var q = anwenden(R, [p[0], p[1], 0]);
+    R[3] = p[0] - q[0]; R[7] = p[1] - q[1]; R[11] = -q[2];
+    return R;
+  }
+  function mitte(poly) { var x = 0, y = 0, z = 0; poly.forEach(function (p) { x += p[0]; y += p[1]; z += p[2] || 0; }); return [x / poly.length, y / poly.length, z / poly.length]; }
+  function schl2(p) { return Math.round(p[0] * 1000) + ',' + Math.round(p[1] * 1000); }
+  function schl3(p) { return Math.round(p[0] * 200) + ',' + Math.round(p[1] * 200) + ',' + Math.round(p[2] * 200); }
+  function abst(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+
+  /* ===================== Netze als Flächenbaum ===================== */
+  // Ein Netz: Flächen (Vielecke in der Ebene z = 0). Jede Fläche außer der Grundfläche hängt mit der
+  // Kante "kante" an ihrer Elternfläche und klappt beim Zuklappen um "knick" nach oben.
+  // soll = so viele Flächen hat der Körper.
+  function fertig(netz) {
+    var F = netz.flaechen;
+    F.forEach(function (f, i) {
+      f.kinder = [];
+      if (f.eltern < 0) { f.achse = null; return; }
+      var p = f.poly[f.kante], q = f.poly[(f.kante + 1) % f.poly.length];
+      var u = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(u[0], u[1]); u = [u[0] / l, u[1] / l];
+      if (anwenden(drehung(p, u, 0.3), mitte(f.poly))[2] < 0) u = [-u[0], -u[1]];
+      f.achse = { p: p, u: u };
+    });
+    F.forEach(function (f, i) { if (f.eltern >= 0) F[f.eltern].kinder.push(i); });
+    var wurzel = F.findIndex(function (f) { return f.eltern < 0; }), reihe = [wurzel];
+    for (var k = 0; k < reihe.length; k++) F[reihe[k]].kinder.forEach(function (c) { reihe.push(c); });
+    netz.reihenfolge = reihe;
+
+    // zugeklappt: Flächen, die aufeinander liegen, und Ecken des Körpers
+    var M = matrizen(netz, 1), lage = {}, eckeNr = {}, ecken3 = [];
+    F.forEach(function (f, fi) {
+      var w = f.poly.map(function (p) { return anwenden(M[fi], p); });
+      var s = schl3(mitte(w));
+      (lage[s] = lage[s] || []).push(fi);
+      f.ecke = w.map(function (p) {
+        var s3 = schl3(p);
+        if (eckeNr[s3] == null) { eckeNr[s3] = ecken3.length; ecken3.push(p); }
+        return eckeNr[s3];
+      });
+    });
+    F.forEach(function (f) { f.doppelt = false; });
+    Object.keys(lage).forEach(function (s) { if (lage[s].length > 1) lage[s].forEach(function (fi) { F[fi].doppelt = true; }); });
+    netz.ok = F.length === netz.soll && !F.some(function (f) { return f.doppelt; });
+
+    // Punkte im Netz (gleiche Stelle in der Ebene = ein Punkt)
+    var punktNr = {}, punkte = [];
+    F.forEach(function (f, fi) {
+      f.punkt = f.poly.map(function (p, i) {
+        var s = schl2(p);
+        if (punktNr[s] == null) { punktNr[s] = punkte.length; punkte.push({ p: p, refs: [], ecke: f.ecke[i] }); }
+        punkte[punktNr[s]].refs.push({ f: fi, i: i });
+        return punktNr[s];
+      });
+    });
+    netz.punkte = punkte;
+    // Schnittkanten (Rand des Netzes): jede Kante, an der keine andere Fläche hängt
+    var kanten = [];
+    F.forEach(function (f, fi) {
+      f.poly.forEach(function (p, i) {
+        var a = f.punkt[i], b = f.punkt[(i + 1) % f.poly.length];
+        var knick = (f.eltern >= 0 && i === f.kante) || f.kinder.some(function (c) {
+          var C = F[c], x = C.punkt[C.kante], y = C.punkt[(C.kante + 1) % C.poly.length];
+          return (x === a && y === b) || (x === b && y === a);
+        });
+        if (knick) return;
+        var e1 = f.ecke[i], e2 = f.ecke[(i + 1) % f.poly.length];
+        kanten.push({ f: fi, i: i, a: a, b: b, koerper: Math.min(e1, e2) + '-' + Math.max(e1, e2) });
+      });
+    });
+    netz.kanten = kanten;
+
+    // Maßstab: flaches Netz als Rechteck, fertiger Körper als Kugel
+    var xs = [], ys = [];
+    F.forEach(function (f) { f.poly.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); }); });
+    netz.box = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+    var alle = []; F.forEach(function (f, fi) { f.poly.forEach(function (p) { alle.push(anwenden(M[fi], p)); }); });
+    var mk = mitte(alle);
+    netz.r1 = Math.max.apply(null, alle.map(function (c) { return Math.hypot(c[0] - mk[0], c[1] - mk[1], c[2] - mk[2]); }));
+    netz.einheit = Math.min.apply(null, F.map(function (f) { var a = f.poly[0], b = f.poly[1]; return abst(a, b); }));
+    return netz;
+  }
+  function matrizen(netz, t) {
+    var M = [], F = netz.flaechen;
+    netz.reihenfolge.forEach(function (fi) {
+      var f = F[fi];
+      M[fi] = f.eltern < 0 ? EINS : mal(M[f.eltern], drehung(f.achse.p, f.achse.u, f.knick * t));
+    });
+    return M;
+  }
+
+  /* ===================== Würfel und Quader aus Kästchen ===================== */
+  // Zellen [x, y] im Kästchenraster (y nach oben). Beim „Abrollen“ wissen wir für jede Fläche,
+  // welche Seite des Körpers sie wird (Normale nach außen) und wie lang ihre Seiten sind.
+  var RICHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function neg(v) { return [-v[0], -v[1], -v[2]]; }
+  function achseVon(v) { return v[0] ? 0 : (v[1] ? 1 : 2); }
+  function nachbarn(z, c) {
+    var set = {}; z.forEach(function (d) { set[d[0] + ',' + d[1]] = true; });
+    return RICHT.filter(function (r) { return set[(c[0] + r[0]) + ',' + (c[1] + r[1])]; }).length;
+  }
+  function rollen(zellen, D, wurzel) {
+    var nr = {}; zellen.forEach(function (c, i) { nr[c[0] + ',' + c[1]] = i; });
+    if (wurzel == null) {
+      var best = -1;
+      zellen.forEach(function (c, i) { var n = nachbarn(zellen, c); if (n > best) { best = n; wurzel = i; } });
+    }
+    var info = [], reihe = [wurzel];
+    info[wurzel] = { n: [0, 0, -1], x: [1, 0, 0], y: [0, 1, 0], eltern: -1 };
+    for (var k = 0; k < reihe.length; k++) {
+      var i = reihe[k], c = zellen[i], I = info[i];
+      RICHT.forEach(function (r, ri) {
+        var j = nr[(c[0] + r[0]) + ',' + (c[1] + r[1])];
+        if (j == null || info[j]) return;
+        var J = { eltern: i, richt: ri };
+        if (ri === 0) { J.n = I.x; J.x = neg(I.n); J.y = I.y; }
+        else if (ri === 1) { J.n = neg(I.x); J.x = I.n; J.y = I.y; }
+        else if (ri === 2) { J.n = I.y; J.y = neg(I.n); J.x = I.x; }
+        else { J.n = neg(I.y); J.y = I.n; J.x = I.x; }
+        info[j] = J; reihe.push(j);
+      });
+    }
+    if (reihe.length !== zellen.length) return null;            // nicht zusammenhängend
+    // Rechtecke legen
+    reihe.forEach(function (i) {
+      var I = info[i], w = D[achseVon(I.x)], h = D[achseVon(I.y)];
+      if (I.eltern < 0) { I.x0 = 0; I.y0 = 0; }
+      else {
+        var E = info[I.eltern];
+        if (I.richt === 0) { I.x0 = E.x0 + E.w; I.y0 = E.y0; }
+        else if (I.richt === 1) { I.x0 = E.x0 - w; I.y0 = E.y0; }
+        else if (I.richt === 2) { I.x0 = E.x0; I.y0 = E.y0 + E.h; }
+        else { I.x0 = E.x0; I.y0 = E.y0 - h; }
+      }
+      I.w = w; I.h = h;
+    });
+    // Rechtecke dürfen sich in der Ebene nicht überdecken
+    for (var a = 0; a < zellen.length; a++) for (var b = a + 1; b < zellen.length; b++) {
+      var A = info[a], B = info[b];
+      if (Math.min(A.x0 + A.w, B.x0 + B.w) - Math.max(A.x0, B.x0) > 1e-6 && Math.min(A.y0 + A.h, B.y0 + B.h) - Math.max(A.y0, B.y0) > 1e-6) return null;
+    }
+    var KANTE = [3, 1, 0, 2];                                    // an welcher eigenen Kante die Fläche hängt
+    var flaechen = zellen.map(function (c, i) {
+      var I = info[i];
+      return {
+        poly: [[I.x0, I.y0], [I.x0 + I.w, I.y0], [I.x0 + I.w, I.y0 + I.h], [I.x0, I.y0 + I.h]],
+        eltern: I.eltern, kante: I.eltern < 0 ? -1 : KANTE[I.richt], knick: PI / 2,
+        normale: I.n, zelle: c
+      };
+    });
+    return { flaechen: flaechen, soll: 6, zellen: zellen, wurzel: wurzel, D: D };
+  }
+  function polyominos(n) {
+    var stufe = [[[0, 0]]];
+    function norm(z) {
+      var mx = Math.min.apply(null, z.map(function (c) { return c[0]; })), my = Math.min.apply(null, z.map(function (c) { return c[1]; }));
+      return z.map(function (c) { return [c[0] - mx, c[1] - my]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    }
+    for (var k = 1; k < n; k++) {
+      var neu = {}, liste = [];
+      stufe.forEach(function (z) {
+        var set = {}; z.forEach(function (c) { set[c[0] + ',' + c[1]] = true; });
+        z.forEach(function (c) {
+          RICHT.forEach(function (r) {
+            var d = [c[0] + r[0], c[1] + r[1]];
+            if (set[d[0] + ',' + d[1]]) return;
+            var z2 = norm(z.concat([d])), s = JSON.stringify(z2);
+            if (!neu[s]) { neu[s] = true; liste.push(z2); }
+          });
+        });
+      });
+      stufe = liste;
+    }
+    return stufe;
+  }
+  function hatBlock(z) {
+    var set = {}; z.forEach(function (c) { set[c[0] + ',' + c[1]] = true; });
+    return z.some(function (c) { return set[(c[0] + 1) + ',' + c[1]] && set[c[0] + ',' + (c[1] + 1)] && set[(c[0] + 1) + ',' + (c[1] + 1)]; });
+  }
+  function laengsteReihe(z) {
+    var set = {}, best = 1; z.forEach(function (c) { set[c[0] + ',' + c[1]] = true; });
+    z.forEach(function (c) {
+      [[1, 0], [0, 1]].forEach(function (r) {
+        var l = 1; while (set[(c[0] + r[0] * l) + ',' + (c[1] + r[1] * l)]) l++;
+        if (l > best) best = l;
+      });
+    });
+    return best;
+  }
+  // Alle Sechslinge ohne 2×2-Block: 11 Würfelnetze (in allen Lagen) und viele Nicht-Netze
+  var SECHS = polyominos(6).filter(function (z) { return !hatBlock(z); }).map(function (z) {
+    var r = rollen(z, [1, 1, 1]);
+    var normalen = {}; r.flaechen.forEach(function (f) { normalen[f.normale.join(',')] = true; });
+    return { z: z, netz: Object.keys(normalen).length === 6, reihe: laengsteReihe(z) };
+  });
+  var WNETZE = SECHS.filter(function (s) { return s.netz; });
+  var WNICHT = SECHS.filter(function (s) { return !s.netz; });
+
+  /* ===================== Pyramiden ===================== */
+  // Grundfläche als regelmäßiges n-Eck (Quadrat oder gleichseitiges Dreieck), Seitenflächen als Dreiecke.
+  // Ein Dreieck hängt an einer Kante der Grundfläche oder an einer schrägen Kante eines anderen Dreiecks.
+  function pyramidenDaten(n) {
+    var s = 4, h = n === 4 ? 3 : s * Math.sqrt(2 / 3);
+    var r = s / (2 * Math.sin(PI / n)), start = -PI / 2 - PI / n, basis = [];
+    for (var i = 0; i < n; i++) basis.push([r * Math.cos(start + 2 * PI * i / n), r * Math.sin(start + 2 * PI * i / n)]);
+    // Knickwinkel aus dem fertigen Körper: Winkel zwischen den Normalen nach außen
+    var sp = [0, 0, h];
+    function normale(a, b) {
+      var A = [a[0], a[1], 0], B = [b[0], b[1], 0];
+      var u = [B[0] - A[0], B[1] - A[1], 0], v = [sp[0] - A[0], sp[1] - A[1], sp[2]];
+      var c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(c[0], c[1], c[2]);
+      c = [c[0] / l, c[1] / l, c[2] / l];
+      if (c[0] * A[0] + c[1] * A[1] < 0) c = neg(c);
+      return c;
+    }
+    var n0 = normale(basis[0], basis[1]), n1 = normale(basis[1], basis[2 % n]);
+    var L = Math.hypot(r, h);                                    // Länge der schrägen Kante
+    return { n: n, s: s, L: L, basis: basis, alpha: Math.acos(-n0[2]), beta: Math.acos(n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) };
+  }
+  var PYR = { 4: pyramidenDaten(4), 3: pyramidenDaten(3) };
+  function dreieckAnGrund(P, k) {
+    var p = P.basis[k], q = P.basis[(k + 1) % P.n];
+    var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, l = Math.hypot(mx, my);
+    var hs = Math.sqrt(P.L * P.L - P.s * P.s / 4);
+    return [q, p, [mx + mx / l * hs, my + my / l * hs]];
+  }
+  // neues Dreieck an der schrägen Kante (Ecke c – Spitze A) eines Dreiecks mit dritter Ecke o
+  function dreieckAnSchraeg(P, c, A, o) {
+    var d = abst(c, A), a = (P.s * P.s - P.L * P.L + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, P.s * P.s - a * a));
+    var ux = (A[0] - c[0]) / d, uy = (A[1] - c[1]) / d, bx = c[0] + ux * a, by = c[1] + uy * a;
+    var k1 = [bx - uy * hh, by + ux * hh], k2 = [bx + uy * hh, by - ux * hh];
+    var neu = abst(k1, o) > abst(k2, o) ? k1 : k2;
+    return [c, neu, A];
+  }
+  // Überdecken sich zwei konvexe Vielecke in der Ebene? (Trennachsen-Test)
+  function ueberdeckt(P1, P2) {
+    var polys = [P1, P2];
+    for (var w = 0; w < 2; w++) {
+      var P = polys[w];
+      for (var i = 0; i < P.length; i++) {
+        var p = P[i], q = P[(i + 1) % P.length], nx = q[1] - p[1], ny = p[0] - q[0], l = Math.hypot(nx, ny); nx /= l; ny /= l;
+        var a = P1.map(function (v) { return v[0] * nx + v[1] * ny; }), b = P2.map(function (v) { return v[0] * nx + v[1] * ny; });
+        if (Math.min(Math.max.apply(null, a), Math.max.apply(null, b)) - Math.max(Math.min.apply(null, a), Math.min.apply(null, b)) < 1e-3) return false;
+      }
+    }
+    return true;
+  }
+  // alle Pyramiden-Anordnungen mit "anzahl" Dreiecken, die sich in der Ebene nicht überdecken
+  function pyramidenAnordnungen(n, anzahl) {
+    var P = PYR[n], fertigListe = [], gesehen = {};
+    var grund = { poly: P.basis, eltern: -1, kante: -1, knick: 0, art: 'grund' };
+    function weiter(fl, frei) {
+      if (fl.length - 1 === anzahl) {
+        var s = fl.map(function (f) { return schl2(mitte(f.poly)); }).sort().join('|');
+        if (!gesehen[s]) { gesehen[s] = true; fertigListe.push(fl); }
+        return;
+      }
+      frei.forEach(function (slot, si) {
+        var poly, kante, knick;
+        if (slot.art === 'grund') { poly = dreieckAnGrund(P, slot.k); kante = 0; knick = P.alpha; }
+        else {
+          var T = fl[slot.f].poly;
+          // schräge Kante 1: T[1]–T[2], schräge Kante 2: T[2]–T[0]; Spitze ist immer T[2]
+          poly = slot.k === 1 ? dreieckAnSchraeg(P, T[1], T[2], T[0]) : dreieckAnSchraeg(P, T[0], T[2], T[1]);
+          kante = 2; knick = P.beta;
+        }
+        if (fl.some(function (f) { return ueberdeckt(f.poly, poly); })) return;
+        var neu = fl.concat([{ poly: poly, eltern: slot.f, kante: kante, knick: knick, art: 'seite' }]);
+        var nf = neu.length - 1;
+        var frei2 = frei.filter(function (x, j) { return j !== si; }).concat([{ art: 'schraeg', f: nf, k: 1 }, { art: 'schraeg', f: nf, k: 2 }]);
+        weiter(neu, frei2);
+      });
+    }
+    var frei = []; for (var k = 0; k < n; k++) frei.push({ art: 'grund', f: 0, k: k });
+    weiter([grund], frei);
+    return fertigListe;
+  }
+  // Achtung: Die Kante, an der ein Dreieck an der Grundfläche hängt, ist poly[0]–poly[1] = q–p.
+  function pyrNetz(n, flaechen) {
+    return fertig({ flaechen: flaechen.map(function (f) { return { poly: f.poly, eltern: f.eltern, kante: f.kante, knick: f.knick, art: f.art }; }), soll: n + 1, art: 'pyramide', n: n });
+  }
+  var PYRPOOL = {};
+  [4, 3].forEach(function (n) {
+    var liste = pyramidenAnordnungen(n, n).map(function (fl) {
+      var N = pyrNetz(n, fl);
+      N.stern = fl.every(function (f) { return f.eltern <= 0; });
+      return N;
+    });
+    PYRPOOL[n] = { netze: liste.filter(function (N) { return N.ok; }), nicht: liste.filter(function (N) { return !N.ok; }) };
+  });
+
+  // Netz drehen und spiegeln (für Pyramiden, die nicht im Kästchenraster liegen)
+  function drehenSpiegeln(N, winkel, spiegel) {
+    var c = Math.cos(winkel), s = Math.sin(winkel);
+    var neu = { flaechen: N.flaechen.map(function (f) {
+      var poly = f.poly.map(function (p) { var x = spiegel ? -p[0] : p[0]; return [x * c - p[1] * s, x * s + p[1] * c]; });
+      return { poly: poly, eltern: f.eltern, kante: f.kante, knick: f.knick, art: f.art, normale: f.normale, zelle: f.zelle };
+    }), soll: N.soll, art: N.art, n: N.n, stern: N.stern };
+    return fertig(neu);
+  }
+
+  /* ===================== Körper bauen ===================== */
+  function wuerfelNetz(z, wurzel) { var r = rollen(z, [3, 3, 3], wurzel); if (!r) return null; r.art = 'wuerfel'; return fertig(r); }
+  function quaderMasse() { var m = mischen([2, 3, 4, 5, 6]).slice(0, 3); return m; }
+  function quaderNetz(z, D, wurzel) { var r = rollen(z, D, wurzel); if (!r) return null; r.art = 'quader'; return fertig(r); }
+  function kastenNetz(koerper, z, D) { return koerper === 'wuerfel' ? wuerfelNetz(z) : quaderNetz(z, D || quaderMasse()); }
+  function blaetter(z) { return z.map(function (c, i) { return i; }).filter(function (i) { return nachbarn(z, z[i]) === 1; }); }
+  function randZellen(z) {   // freie Nachbarzellen, die genau an einer Zelle hängen und keinen 2×2-Block bilden
+    var set = {}, liste = [], ges = {};
+    z.forEach(function (c) { set[c[0] + ',' + c[1]] = true; });
+    z.forEach(function (c) {
+      RICHT.forEach(function (r) {
+        var d = [c[0] + r[0], c[1] + r[1]], s = d[0] + ',' + d[1];
+        if (set[s] || ges[s]) return; ges[s] = true;
+        if (nachbarn(z, d) !== 1 || hatBlock(z.concat([d]))) return;
+        liste.push(d);
+      });
+    });
+    return liste;
+  }
+
+  /* ===================== Aufgaben ===================== */
+  var NAME = { wuerfel: 'Würfel', quader: 'Quader', pyramide: 'Pyramide' };
+  function netzWort(k) { return k === 'wuerfel' ? 'ein Würfelnetz' : (k === 'quader' ? 'ein Quadernetz' : 'ein Pyramidennetz'); }
+  var TYPEN = {
+    wuerfel: { leicht: ['netz', 'ecke', 'gegen'], mittel: ['netz', 'ecke', 'kante', 'gegen'], schwer: ['mehr', 'ecke', 'kante', 'augen', 'fehlt'] },
+    quader: { leicht: ['netz', 'ecke', 'gegen'], mittel: ['netz', 'ecke', 'kante', 'gegen'], schwer: ['masse', 'mehr', 'ecke', 'kante', 'fehlt'] },
+    pyramide: { leicht: ['netz', 'ecke'], mittel: ['netz', 'ecke', 'kante'], schwer: ['mehr', 'ecke', 'kante'] }
+  };
+  var STUFE_INFO = {
+    leicht: 'Einfache Netze, bei den Ecken trifft nur eine Ecke zu. Mit Hilfe-Knopf, der das Netz halb zuklappt.',
+    mittel: 'Alle Netze, gedreht und gespiegelt, dazu Kanten. Ohne Hilfe.',
+    schwer: 'Mehrere Netze auf einmal, Ecken ohne Anzahl, Spielwürfel, fehlende Flächen und beim Quader Maße.'
+  };
+
+  // ein gültiges Netz für die Stufe
+  function gutesNetz(koerper, stufe) {
+    if (koerper === 'pyramide') {
+      var n = waehle([4, 3]), pool = PYRPOOL[n].netze;
+      var N = stufe === 'leicht' ? waehle(pool.filter(function (x) { return x.stern; })) : waehle(stufe === 'mittel' ? pool : pool.filter(function (x) { return !x.stern; }));
+      return drehenSpiegeln(N, stufe === 'leicht' ? zufall(4) * PI / 2 : Math.random() * 2 * PI, stufe !== 'leicht' && Math.random() < 0.5);
+    }
+    var liste = stufe === 'leicht' ? WNETZE.filter(function (s) { return s.reihe >= 4; }) : WNETZE;
+    for (var v = 0; v < 30; v++) { var r = kastenNetz(koerper, waehle(liste).z); if (r) return r; }
+    return null;
+  }
+  // ein Nicht-Netz für die Stufe
+  function schlechtesNetz(koerper, stufe) {
+    if (koerper === 'pyramide') {
+      var n = waehle([4, 3]), P = PYR[n];
+      if (stufe === 'leicht') {
+        var stern = PYRPOOL[n].netze.filter(function (x) { return x.stern; })[0];
+        var fl = stern.flaechen.map(function (f) { return { poly: f.poly, eltern: f.eltern, kante: f.kante, knick: f.knick, art: f.art }; });
+        if (Math.random() < 0.5) fl.splice(1 + zufall(n), 1);           // eine Seitenfläche fehlt
+        else {                                                          // eine Seitenfläche zu viel
+          var ti = 1 + zufall(n), T = fl[ti].poly;
+          var poly = dreieckAnSchraeg(P, T[1], T[2], T[0]);
+          if (fl.some(function (f) { return ueberdeckt(f.poly, poly); })) poly = dreieckAnSchraeg(P, T[0], T[2], T[1]);
+          fl.push({ poly: poly, eltern: ti, kante: 2, knick: P.beta, art: 'seite' });
+        }
+        var N0 = fertig({ flaechen: fl, soll: n + 1, art: 'pyramide', n: n });
+        return drehenSpiegeln(N0, zufall(4) * PI / 2, false);
+      }
+      return drehenSpiegeln(waehle(PYRPOOL[n].nicht), Math.random() * 2 * PI, Math.random() < 0.5);
+    }
+    for (var v = 0; v < 40; v++) {
+      var z;
+      if (stufe === 'leicht') {
+        var art = waehle(['fehlt', 'zuviel', 'reihe', 'reihe']);
+        var gut = waehle(WNETZE.filter(function (s) { return s.reihe >= 4; })).z;
+        if (art === 'fehlt') { var b = blaetter(gut); z = gut.filter(function (c, i) { return i !== waehle(b); }); }
+        else if (art === 'zuviel') z = gut.concat([waehle(randZellen(gut))]);
+        else z = waehle(WNICHT.filter(function (s) { return s.reihe >= 4; })).z;
+      } else z = waehle(WNICHT.filter(function (s) { return s.reihe <= 4; })).z;
+      var r = kastenNetz(koerper, z);
+      if (r && !r.ok) return r;
+    }
+    return null;
+  }
+
+  // Punkte bzw. Kanten, die beim Zuklappen aufeinandertreffen
+  function partnerPunkte(N, pi) {
+    var e = N.punkte[pi].ecke;
+    return N.punkte.map(function (p, i) { return i; }).filter(function (i) { return i !== pi && N.punkte[i].ecke === e; });
+  }
+  function partnerKante(N, ki) {
+    var k = N.kanten[ki];
+    return N.kanten.map(function (x, i) { return i; }).filter(function (i) { return i !== ki && N.kanten[i].koerper === k.koerper; })[0];
+  }
+
+  function erzeugen(typ, koerper, stufe) {
+    var A = { typ: typ, koerper: koerper, stufe: stufe, wahl: [], hilfe: false };
+    var N, i;
+    if (typ === 'netz') {
+      A.ja = Math.random() < 0.5;
+      N = A.ja ? gutesNetz(koerper, stufe) : schlechtesNetz(koerper, stufe);
+      if (!N) return null;
+      A.netze = [N];
+      A.frage = 'Ist das ' + netzWort(koerper) + '?';
+      A.zusatz = 'Stell dir vor, wie du es zusammenfaltest.';
+      return A;
+    }
+    if (typ === 'mehr') {
+      var k = waehle([1, 1, 2, 2, 3]), liste = [];
+      for (i = 0; i < 3; i++) { N = i < k ? gutesNetz(koerper, 'mittel') : schlechtesNetz(koerper, 'mittel'); if (!N) return null; liste.push(N); }
+      A.netze = mischen(liste);
+      A.frage = 'Welche Figuren sind ' + { wuerfel: 'Würfelnetze', quader: 'Quadernetze', pyramide: 'Pyramidennetze' }[koerper] + '?';
+      A.zusatz = 'Tippe alle Netze an.';
+      return A;
+    }
+    if (typ === 'masse') {
+      var D = quaderMasse();
+      N = null;
+      for (var v = 0; v < 20 && !N; v++) N = quaderNetz(waehle(WNETZE).z, D);
+      if (!N) return null;
+      A.ja = Math.random() < 0.5;
+      if (!A.ja) {
+        // ein Randstück bekommt eine falsche Länge (quer zur Knickkante)
+        var bl = N.flaechen.map(function (f, j) { return j; }).filter(function (j) { return N.flaechen[j].eltern >= 0 && N.flaechen[j].kinder.length === 0; });
+        var fi = waehle(bl), f = N.flaechen[fi], quer = f.kante === 1 || f.kante === 3 ? 0 : 1;
+        var alt = Math.abs(f.poly[2][quer] - f.poly[0][quer]);
+        var neuL = waehle([2, 3, 4, 5, 6, 7].filter(function (x) { return x !== alt; }));
+        var p = f.poly.map(function (q) { return q.slice(); });
+        // die Kante gegenüber der Knickkante verschieben
+        var fern = [(f.kante + 2) % 4, (f.kante + 3) % 4];
+        var richtung = (f.kante === 3 || f.kante === 0) ? 1 : -1;     // links/unten angehängt: wächst nach rechts/oben
+        var nah = p[f.kante][quer];
+        fern.forEach(function (j) { p[j][quer] = nah + richtung * neuL; });
+        var x0 = Math.min(p[0][0], p[2][0]), x1 = Math.max(p[0][0], p[2][0]), y0 = Math.min(p[0][1], p[2][1]), y1 = Math.max(p[0][1], p[2][1]);
+        var stoesst = N.flaechen.some(function (g, j) {
+          if (j === fi) return false;
+          var gx0 = Math.min(g.poly[0][0], g.poly[2][0]), gx1 = Math.max(g.poly[0][0], g.poly[2][0]), gy0 = Math.min(g.poly[0][1], g.poly[2][1]), gy1 = Math.max(g.poly[0][1], g.poly[2][1]);
+          return Math.min(x1, gx1) - Math.max(x0, gx0) > 1e-6 && Math.min(y1, gy1) - Math.max(y0, gy0) > 1e-6;
+        });
+        if (stoesst) return null;
+        var fl = N.flaechen.map(function (g, j) { return { poly: j === fi ? p : g.poly, eltern: g.eltern, kante: g.kante, knick: g.knick, normale: g.normale }; });
+        N = fertig({ flaechen: fl, soll: 6, art: 'quader' });
+        A.falsch = { f: fi, soll: alt, ist: neuL };
+      }
+      A.netze = [N];
+      A.masse = true;
+      A.frage = 'Kann man aus diesem Netz einen Quader falten?';
+      A.zusatz = 'Achte auf die Maße (in cm).';
+      return A;
+    }
+    if (typ === 'ecke') {
+      for (var v2 = 0; v2 < 30; v2++) {
+        N = gutesNetz(koerper, stufe); if (!N) continue;
+        var kand = N.punkte.map(function (p, j) { return j; }).filter(function (j) { return partnerPunkte(N, j).length > 0; });
+        var e0 = N.einheit * 1.6;
+        if (stufe === 'leicht') {
+          var eins = kand.filter(function (j) { var pp = partnerPunkte(N, j); return pp.length === 1 && abst(N.punkte[j].p, N.punkte[pp[0]].p) <= e0; });
+          if (koerper === 'pyramide') eins = kand.filter(function (j) { return partnerPunkte(N, j).length <= 3; });
+          if (!eins.length) continue;
+          kand = eins;
+        } else if (stufe === 'schwer') {
+          var weit = kand.filter(function (j) { var pp = partnerPunkte(N, j); return pp.length > 1 || abst(N.punkte[j].p, N.punkte[pp[0]].p) > e0; });
+          if (weit.length) kand = weit;
+        }
+        if (!kand.length) continue;
+        A.punkt = waehle(kand); A.loesung = partnerPunkte(N, A.punkt); A.netze = [N];
+        var anz = A.loesung.length;
+        A.frage = anz === 1 && stufe !== 'schwer' ? 'Welche Ecke trifft beim Zuklappen auf die orange Ecke?' : 'Welche Ecken treffen beim Zuklappen auf die orange Ecke?';
+        A.zusatz = stufe === 'schwer' ? 'Tippe alle passenden Ecken an.' : (anz === 1 ? 'Tippe sie an.' : 'Es sind ' + anz + '. Tippe sie an.');
+        A.mehrfach = stufe === 'schwer' || anz > 1;
+        return A;
+      }
+      return null;
+    }
+    if (typ === 'kante') {
+      for (var v3 = 0; v3 < 30; v3++) {
+        N = gutesNetz(koerper, stufe); if (!N) continue;
+        var ks = N.kanten.map(function (k, j) { return j; }).filter(function (j) {
+          var pj = partnerKante(N, j); if (pj == null) return false;
+          var a = N.kanten[j], b = N.kanten[pj], beruehrt = a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b;
+          return stufe === 'schwer' ? !beruehrt : beruehrt;
+        });
+        if (!ks.length) continue;
+        A.kante = waehle(ks); A.loesung = [partnerKante(N, A.kante)]; A.netze = [N];
+        A.frage = 'Welche Kante trifft beim Zuklappen auf die orange Kante?';
+        A.zusatz = 'Tippe sie an.';
+        return A;
+      }
+      return null;
+    }
+    if (typ === 'gegen') {
+      for (var v4 = 0; v4 < 30; v4++) {
+        N = gutesNetz(koerper, stufe); if (!N) continue;
+        var paare = [];
+        N.flaechen.forEach(function (f, a) {
+          N.flaechen.forEach(function (g, b) {
+            if (a === b || f.normale.join() !== neg(g.normale).join()) return;
+            var dx = g.zelle[0] - f.zelle[0], dy = g.zelle[1] - f.zelle[1];
+            var gerade = (Math.abs(dx) === 2 && dy === 0) || (Math.abs(dy) === 2 && dx === 0);
+            paare.push({ a: a, b: b, gerade: gerade });
+          });
+        });
+        var passt = paare.filter(function (p) { return stufe === 'leicht' ? p.gerade : !p.gerade; });
+        if (!passt.length) continue;
+        var w = waehle(passt);
+        A.flaeche = w.a; A.loesung = [w.b]; A.netze = [N];
+        A.frage = 'Welche Fläche liegt beim fertigen ' + NAME[koerper] + ' der orangen Fläche gegenüber?';
+        A.zusatz = 'Tippe sie an.';
+        return A;
+      }
+      return null;
+    }
+    if (typ === 'augen') {
+      N = gutesNetz('wuerfel', 'mittel'); if (!N) return null;
+      // Spielwürfel: gegenüber immer zusammen 7
+      var achsen = mischen([0, 1, 2]), wert = {};
+      [[1, 6], [2, 5], [3, 4]].forEach(function (paar, j) {
+        var plus = [0, 0, 0]; plus[achsen[j]] = 1;
+        var tausch = Math.random() < 0.5;
+        wert[plus.join()] = tausch ? paar[1] : paar[0]; wert[neg(plus).join()] = tausch ? paar[0] : paar[1];
+      });
+      N.flaechen.forEach(function (f) { f.augen = wert[f.normale.join()]; });
+      // zwei leere Flächen, die nicht gegenüber liegen; nach einer wird gefragt
+      var fl2 = N.flaechen, q, b2;
+      do { q = zufall(6); b2 = zufall(6); } while (q === b2 || fl2[q].augen + fl2[b2].augen === 7);
+      A.leer = [q, b2]; A.flaeche = q; A.antwort = fl2[q].augen; A.netze = [N];
+      A.gegenueber = fl2.findIndex(function (f) { return f.augen === 7 - fl2[q].augen; });
+      A.frage = 'Bei einem Spielwürfel ergeben gegenüberliegende Flächen zusammen immer 7 Augen.';
+      A.zusatz = 'Wie viele Augen gehören auf die Fläche mit dem Fragezeichen?';
+      return A;
+    }
+    if (typ === 'fehlt') {
+      for (var v5 = 0; v5 < 40; v5++) {
+        var z6 = waehle(WNETZE).z, bl2 = blaetter(z6), weg = waehle(bl2);
+        var z5 = z6.filter(function (c, j) { return j !== weg; });
+        var D2 = koerper === 'quader' ? quaderMasse() : [3, 3, 3];
+        var wz = 0, best = -1;
+        z5.forEach(function (c, j) { var nb = nachbarn(z5, c); if (nb > best) { best = nb; wz = j; } });
+        var basisR = rollen(z5, D2, wz); if (!basisR) continue;
+        var kandidaten = randZellen(z5).map(function (c) {
+          var r = rollen(z5.concat([c]), D2, wz); if (!r) return null;
+          var nm = {}; r.flaechen.forEach(function (f) { nm[f.normale.join()] = true; });
+          return { zelle: c, poly: r.flaechen[5].poly, richtig: Object.keys(nm).length === 6, z: z5.concat([c]) };
+        }).filter(Boolean);
+        var richtig = mischen(kandidaten.filter(function (k) { return k.richtig; })), falsch = mischen(kandidaten.filter(function (k) { return !k.richtig; }));
+        if (!richtig.length || falsch.length < 2) continue;
+        var gewaehlt = [richtig[0]];
+        falsch.forEach(function (k) {
+          if (gewaehlt.length >= 4) return;
+          if (gewaehlt.some(function (g) { return ueberdeckt(g.poly, k.poly); })) return;
+          gewaehlt.push(k);
+        });
+        if (gewaehlt.length < 3) continue;
+        var NB = fertig({ flaechen: basisR.flaechen, soll: 6, art: koerper, zellen: z5 });
+        A.netze = [NB]; A.kandidaten = mischen(gewaehlt); A.D = D2; A.wurzel = wz;
+        A.loesung = [A.kandidaten.findIndex(function (k) { return k.richtig; })];
+        A.frage = 'Eine Fläche fehlt. Wo muss sie hin, damit ' + netzWort(koerper) + ' entsteht?';
+        A.zusatz = 'Tippe die richtige Stelle an.';
+        return A;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  /* ===================== Zeichnen ===================== */
+  var canvas = $('bild'), ctx = canvas.getContext('2d');
+  var B = 0, H = 0, dpr = 1;
+  var Z = { t: 0, ziel: 0, drehX: 0, drehY: 0 };      // Klappzustand und Drehung
+  var A = null;                                        // aktuelle Aufgabe
+  var phase = 'aus';                                   // 'frage' | 'loesung' | 'aus'
+  var treffer = [];                                    // zuletzt gezeichnete Lagen für das Antippen
+
+  var FARBEN;
+  function farbenLesen() {
+    var cs = getComputedStyle(document.documentElement), hell = document.documentElement.getAttribute('data-thema') === 'hell';
+    FARBEN = {
+      fg: cs.getPropertyValue('--fg').trim(), bg: cs.getPropertyValue('--panel').trim(), kante: cs.getPropertyValue('--kante').trim(),
+      muted: cs.getPropertyValue('--muted').trim(),
+      neutral: hell ? [191, 219, 254] : [165, 200, 240],
+      mark: [251, 176, 59], wahl: [167, 139, 250], gut: [74, 222, 128], schlecht: [248, 113, 113],
+      markS: '#f59e0b', wahlS: '#7c3aed', gutS: '#16a34a', schlechtS: '#dc2626'
+    };
+  }
+  function rgb(c, l) { return 'rgb(' + c.map(function (x) { return Math.round(Math.min(255, x * (l || 1))); }).join(',') + ')'; }
+  function glatt(t) { return t * t * (3 - 2 * t); }
+  function rad(g) { return g * PI / 180; }
+  var fontName = null;
+  function schriftart() { if (!fontName) fontName = getComputedStyle(document.body).fontFamily; return fontName; }
+  function text(s, x, y, fill, rand, w) { ctx.lineWidth = w; ctx.strokeStyle = rand; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+
+  function groesse() {
+    var r = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    B = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(B * dpr)); canvas.height = Math.max(1, Math.round(H * dpr));
+    planen();
+  }
+
+  // Aufteilung der Zeichenfläche: ein Netz oder drei nebeneinander/untereinander
+  function bereiche(anzahl) {
+    if (anzahl === 1) return [{ x: 0, y: 0, w: B, h: H }];
+    var opts = [[3, 1], [1, 3], [2, 2]], best = null;
+    opts.forEach(function (o) {
+      var w = B / o[0], h = H / o[1], s = Math.min(w, h * 1.2);
+      if (!best || s > best.s) best = { s: s, o: o };
+    });
+    var o = best.o, w = B / o[0], h = H / o[1], liste = [];
+    for (var i = 0; i < anzahl; i++) {
+      var sp = i % o[0], ze = Math.floor(i / o[0]), x = sp * w;
+      if (o[0] === 2 && ze === 1) x = (B - w) / 2;                 // das dritte mittig unten
+      liste.push({ x: x, y: ze * h, w: w, h: h });
+    }
+    return liste;
+  }
+
+  function zeichnen() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, B, H);
+    treffer = [];
+    if (!A || B < 10 || H < 10) return;
+    var R = bereiche(A.netze.length);
+    A.netze.forEach(function (N, ni) { treffer.push(netzZeichnen(N, ni, R[ni])); });
+    if (A.typ === 'mehr') {
+      ctx.font = '700 ' + Math.round(Math.max(18, Math.min(30, Math.min(B, H) / 16))) + 'px ' + schriftart();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      R.forEach(function (r, i) {
+        var gew = A.wahl.indexOf(i) >= 0, farbe = FARBEN.muted, breite = 2;
+        if (phase === 'loesung') {
+          var istNetz = A.netze[i].ok;
+          if (istNetz) { farbe = FARBEN.gutS; breite = 4; }
+          else if (gew) { farbe = FARBEN.schlechtS; breite = 4; }
+        } else if (gew) { farbe = FARBEN.wahlS; breite = 5; }
+        ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.setLineDash(gew ? [] : [6, 6]);
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12, 14) : ctx.rect(r.x + 6, r.y + 6, r.w - 12, r.h - 12); ctx.stroke();
+        ctx.setLineDash([]);
+        var marke = 'ABC'[i];
+        if (phase === 'loesung') marke += (A.netze[i].ok ? ' ✓ Netz' : ' ✗ kein Netz') + (gew ? ' (gewählt)' : '');
+        text(marke, r.x + 16, r.y + 14, phase === 'loesung' ? farbe : FARBEN.fg, FARBEN.bg, 5);
+      });
+    }
+  }
+
+  function netzZeichnen(N, ni, rect) {
+    var F = N.flaechen, t = Z.t, e = glatt(t);
+    var M = matrizen(N, t);
+    var welt = F.map(function (f, fi) { return f.poly.map(function (p) { return anwenden(M[fi], p); }); });
+    var alle = []; welt.forEach(function (w) { w.forEach(function (p) { alle.push(p); }); });
+    if (A.kandidaten && t < 0.02) A.kandidaten.forEach(function (k) { k.poly.forEach(function (p) { alle.push([p[0], p[1], 0]); }); });
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    alle.forEach(function (p) { for (var j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], p[j]); hi[j] = Math.max(hi[j], p[j]); } });
+    var m = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+
+    // Blick: flaches Netz genau von oben, fertiger Körper schräg von vorne
+    // langes Netz quer auf schmalem Bild (oder umgekehrt): eine Vierteldrehung, damit es groß wird
+    var nb = N.box[2] - N.box[0], nh = N.box[3] - N.box[1];
+    var vierte = (nb > nh * 1.15 && rect.h > rect.w * 1.15) || (nh > nb * 1.15 && rect.w > rect.h * 1.15) ? 90 : 0;
+    var gier = rad(vierte - 30 * e + Z.drehX), hoehe = rad(Math.max(-80, Math.min(90, 90 - 58 * e + Z.drehY)));
+    var cg = Math.cos(gier), sg = Math.sin(gier), ch = Math.cos(hoehe), sh = Math.sin(hoehe);
+    var rand = A.typ === 'mehr' ? 0.78 : 0.86;
+    var bw = (hi[0] - lo[0]) || 1, bh = (hi[1] - lo[1]) || 1;
+    if (vierte) { var tmp = bw; bw = bh; bh = tmp; }
+    var obenFrei = A.typ === 'mehr' ? 34 : 0;
+    var s0 = Math.min(rect.w * rand / bw, (rect.h - obenFrei) * rand / bh);
+    var s1 = Math.min(rect.w, rect.h) * 0.4 / N.r1;
+    var mass = s0 + (s1 - s0) * e, D = Math.max(bw, bh) * 3;
+    var cx0 = rect.x + rect.w / 2, cy0 = rect.y + rect.h / 2 + obenFrei / 2;
+    function kamera(p) {
+      var x = p[0] - m[0], y = p[1] - m[1], z = p[2] - m[2];
+      var x1 = x * cg - y * sg, y1 = x * sg + y * cg;
+      return [x1, z * ch + y1 * sh, -y1 * ch + z * sh];
+    }
+    function bild(k) { var f = D / (D - k[2] * e); return [cx0 + k[0] * f * mass, cy0 - k[1] * f * mass, k[2]]; }
+    function proj(p) { return bild(kamera(p)); }
+    var schrift = Math.max(15, Math.min(34, Math.min(rect.w, rect.h) / 20));
+    var scr = welt.map(function (w) { return w.map(proj); });
+
+    var info = F.map(function (f, fi) {
+      var o = kamera(anwenden(M[fi], [0, 0, 0])), n = kamera(anwenden(M[fi], [0, 0, 1]));
+      var nin = [n[0] - o[0], n[1] - o[1], n[2] - o[2]];
+      var tiefe = 0; scr[fi].forEach(function (p) { tiefe += p[2]; }); tiefe /= scr[fi].length;
+      return { fi: fi, tiefe: tiefe, innen: nin[2] > 0, nin: nin };
+    });
+    var zu = t > 0.97;
+    info.forEach(function (I) { I.sichtbar = !zu || !I.innen; });
+    var reihen = info.slice().sort(function (a, b) { return a.tiefe - b.tiefe; });
+    var loes = phase === 'loesung';
+
+    function flaechenFarbe(fi) {
+      var f = F[fi];
+      if (loes && f.doppelt && t > 0.6) return FARBEN.schlecht;
+      if (A.typ === 'gegen') {
+        if (fi === A.flaeche) return FARBEN.mark;
+        if (loes && A.loesung.indexOf(fi) >= 0) return FARBEN.gut;
+        if (A.wahl.indexOf(fi) >= 0) return loes ? FARBEN.schlecht : FARBEN.wahl;
+      }
+      if (A.typ === 'augen' && fi === A.flaeche) return loes ? (A.ergebnis && A.ergebnis.richtig ? FARBEN.gut : FARBEN.schlecht) : FARBEN.mark;
+      if (A.typ === 'fehlt' && loes && fi === F.length - 1 && A.gewaehlt != null) return A.ergebnis.richtig ? FARBEN.gut : FARBEN.schlecht;
+      if (A.typ === 'masse' && loes && A.falsch && fi === A.falsch.f) return FARBEN.schlecht;
+      return FARBEN.neutral;
+    }
+
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    reihen.forEach(function (I) {
+      var f = F[I.fi], s = scr[I.fi];
+      var licht = t > 0.02 ? 0.8 + 0.2 * Math.abs(I.nin[2] * 0.8 + I.nin[1] * 0.45) : 1;
+      if (I.innen && t > 0.02) licht *= 0.85;
+      ctx.beginPath();
+      s.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+      ctx.closePath();
+      ctx.fillStyle = rgb(flaechenFarbe(I.fi), licht); ctx.fill();
+      ctx.strokeStyle = FARBEN.kante; ctx.lineWidth = 2.5; ctx.stroke();
+      if (!I.sichtbar) return;
+      var c = mitteBild(s);
+      // Augen
+      if (f.augen && (A.leer.indexOf(I.fi) < 0 || (loes && I.fi === A.flaeche))) augenZeichnen(f, M[I.fi], proj);
+      if (A.typ === 'augen' && I.fi === A.flaeche && !loes) beschriften('?', c, s, schrift * 1.6);
+    });
+
+    // Maße: an jeder Kante die Länge (Randkanten außen, Knickkanten auf der Linie), nur flach
+    if (A.masse && t < 0.03) {
+      ctx.font = '700 ' + Math.round(schrift * 0.8) + 'px ' + schriftart();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      N.kanten.forEach(function (k) {
+        var s = scr[k.f], p = s[k.i], q = s[(k.i + 1) % s.length], c = mitteBild(s);
+        var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = mx - c[0], dy = my - c[1], l = Math.hypot(dx, dy) || 1;
+        text(zahl(abst(F[k.f].poly[k.i], F[k.f].poly[(k.i + 1) % 4])), mx + dx / l * schrift * 0.6, my + dy / l * schrift * 0.6, FARBEN.fg, FARBEN.bg, 4);
+      });
+      F.forEach(function (f, fi) {
+        if (f.eltern < 0) return;
+        var s = scr[fi], p = s[f.kante], q = s[(f.kante + 1) % 4];
+        text(zahl(abst(f.poly[f.kante], f.poly[(f.kante + 1) % 4])), (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, '#0b0e12', 'rgba(255,255,255,.9)', 5);
+      });
+    }
+
+    // Kanten (Kanten-Aufgabe): Schnittkanten antippbar
+    var kantenBild = [];
+    if (A.typ === 'kante') {
+      N.kanten.forEach(function (k, ki) {
+        var s = scr[k.f], p = s[k.i], q = s[(k.i + 1) % s.length];
+        kantenBild[ki] = [p, q];
+        var farbe = null, breite = Math.max(7, schrift * 0.34);
+        if (ki === A.kante) farbe = FARBEN.markS;
+        else if (loes && A.loesung.indexOf(ki) >= 0) farbe = FARBEN.gutS;
+        else if (A.wahl.indexOf(ki) >= 0) farbe = loes ? FARBEN.schlechtS : FARBEN.wahlS;
+        if (!farbe) return;
+        if (zu && !info[k.f].sichtbar) ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = farbe; ctx.lineWidth = breite;
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+    }
+    // Ecken (Ecken-Aufgabe): alle Punkte antippbar
+    var punktBild = [];
+    if (A.typ === 'ecke') {
+      var r0 = Math.max(6, schrift * 0.26);
+      N.punkte.forEach(function (P, pi) {
+        var ref = P.refs[0], p = scr[ref.f][ref.i];
+        punktBild[pi] = p;
+        var farbe = FARBEN.fg, r = r0 * 0.75, sicht = P.refs.some(function (x) { return info[x.f].sichtbar; });
+        if (pi === A.punkt) { if (t > 0.5) return; farbe = FARBEN.markS; r = r0 * 1.25; }
+        else if (loes && A.loesung.indexOf(pi) >= 0) { farbe = FARBEN.gutS; r = r0 * 1.15; }
+        else if (A.wahl.indexOf(pi) >= 0) { farbe = loes ? FARBEN.schlechtS : FARBEN.wahlS; r = r0 * 1.15; }
+        else if (loes) return;                                      // in der Auflösung nur die wichtigen Punkte
+        ctx.globalAlpha = zu && !sicht ? 0.4 : 1;
+        ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+        ctx.strokeStyle = FARBEN.bg; ctx.lineWidth = 2.5; ctx.stroke();
+        if (loes && A.wahl.indexOf(pi) >= 0 && A.loesung.indexOf(pi) < 0) {        // falsch getippt: Kreuz
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; var d = r * 0.5;
+          ctx.beginPath(); ctx.moveTo(p[0] - d, p[1] - d); ctx.lineTo(p[0] + d, p[1] + d); ctx.moveTo(p[0] + d, p[1] - d); ctx.lineTo(p[0] - d, p[1] + d); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      });
+      if (t > 0.5) {                                                // orange Ecke als Ring um den Treffpunkt
+        var pm = punktBild[A.punkt];
+        ctx.strokeStyle = FARBEN.markS; ctx.lineWidth = Math.max(4, r0 * 0.5);
+        ctx.beginPath(); ctx.arc(pm[0], pm[1], r0 * 1.9, 0, 7); ctx.stroke();
+      }
+    }
+    // Fehlende Fläche: mögliche Stellen gestrichelt (nur flach)
+    var kandBild = [];
+    if (A.kandidaten && t < 0.02) {
+      A.kandidaten.forEach(function (k, ki) {
+        var s = k.poly.map(function (p) { return proj([p[0], p[1], 0]); });
+        kandBild[ki] = s;
+        var gew = A.wahl.indexOf(ki) >= 0, farbe = FARBEN.muted, fuell = null;
+        if (loes && A.loesung.indexOf(ki) >= 0) { farbe = FARBEN.gutS; fuell = 'rgba(74,222,128,.25)'; }
+        else if (gew) { farbe = loes ? FARBEN.schlechtS : FARBEN.wahlS; fuell = loes ? 'rgba(248,113,113,.3)' : 'rgba(167,139,250,.45)'; }
+        ctx.beginPath(); s.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+        if (fuell) { ctx.fillStyle = fuell; ctx.fill(); }
+        ctx.setLineDash([8, 7]); ctx.strokeStyle = farbe; ctx.lineWidth = gew ? 4 : 2.5; ctx.stroke(); ctx.setLineDash([]);
+        beschriften('?', mitteBild(s), s, schrift * 1.1, farbe);
+      });
+    }
+    return { flaechen: scr, reihen: reihen, punkte: punktBild, kanten: kantenBild, kand: kandBild, rect: rect };
+
+    function augenZeichnen(f, Mf, proj) {
+      var L = { 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
+        5: [[.27, .27], [.73, .27], [.5, .5], [.27, .73], [.73, .73]], 6: [[.27, .25], [.73, .25], [.27, .5], [.73, .5], [.27, .75], [.73, .75]] }[f.augen];
+      var p0 = f.poly[0], p1 = f.poly[1], p3 = f.poly[3];
+      ctx.fillStyle = '#11161c';
+      L.forEach(function (uv) {
+        ctx.beginPath();
+        for (var k = 0; k <= 10; k++) {
+          var w = k / 10 * 2 * PI, u = uv[0] + 0.085 * Math.cos(w), v = uv[1] + 0.085 * Math.sin(w);
+          var p = [p0[0] + u * (p1[0] - p0[0]) + v * (p3[0] - p0[0]), p0[1] + u * (p1[1] - p0[1]) + v * (p3[1] - p0[1])];
+          var q = proj(anwenden(Mf, p));
+          if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
+        }
+        ctx.fill();
+      });
+    }
+  }
+  function mitteBild(s) { var x = 0, y = 0; s.forEach(function (p) { x += p[0] / s.length; y += p[1] / s.length; }); return [x, y]; }
+  function beschriften(str, c, s, gr, farbe) {
+    var xs = s.map(function (p) { return p[0]; }), bw = Math.max.apply(null, xs) - Math.min.apply(null, xs);
+    ctx.font = '700 ' + Math.round(gr) + 'px ' + schriftart();
+    var tw = ctx.measureText(str).width;
+    if (tw > bw * 0.9) { gr *= bw * 0.9 / tw; ctx.font = '700 ' + Math.round(gr) + 'px ' + schriftart(); }
+    if (gr < 8) return;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    text(str, c[0], c[1], farbe || '#0b0e12', 'rgba(255,255,255,.75)', 3);
+  }
+  function zahl(x) { var r = Math.round(x * 10) / 10; return String(r).replace('.', ','); }
+
+  /* ===================== Bewegung ===================== */
+  var geplant = false, letzte = 0;
+  function planen() { if (!geplant) { geplant = true; requestAnimationFrame(schritt); } }
+  function schritt(jetzt) {
+    geplant = false;
+    var dt = letzte ? Math.min(0.05, (jetzt - letzte) / 1000) : 0.016;
+    if (Z.t !== Z.ziel) {
+      var tempo = 1 / 1.8;
+      Z.t = Z.ziel > Z.t ? Math.min(Z.ziel, Z.t + dt * tempo) : Math.max(Z.ziel, Z.t - dt * tempo);
+      letzte = jetzt; planen();
+    } else letzte = 0;
+    zeichnen();
+  }
+  function klappen(ziel) { Z.ziel = ziel; letzte = 0; planen(); }
+
+  /* ===================== Antippen und Drehen ===================== */
+  function inPoly(x, y, s) {
+    var drin = false;
+    for (var i = 0, j = s.length - 1; i < s.length; j = i++) {
+      if ((s[i][1] > y) !== (s[j][1] > y) && x < (s[j][0] - s[i][0]) * (y - s[i][1]) / (s[j][1] - s[i][1]) + s[i][0]) drin = !drin;
+    }
+    return drin;
+  }
+  function abstStrecke(x, y, p, q) {
+    var dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy;
+    var u = l ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / l)) : 0;
+    return Math.hypot(x - p[0] - u * dx, y - p[1] - u * dy);
+  }
+  function antippen(x, y) {
+    if (phase !== 'frage' || !A || !treffer.length) return;
+    var T = treffer[0], gef = -1, best;
+    if (A.typ === 'mehr') {
+      treffer.forEach(function (T2, i) { var r = T2.rect; if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) gef = i; });
+      if (gef >= 0) umschalten(gef, true);
+      return;
+    }
+    if (A.typ === 'ecke') {
+      best = Math.max(26, Math.min(B, H) / 22);
+      T.punkte.forEach(function (p, i) { if (!p || i === A.punkt) return; var d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; gef = i; } });
+      if (gef >= 0) umschalten(gef, A.mehrfach);
+      return;
+    }
+    if (A.typ === 'kante') {
+      best = Math.max(22, Math.min(B, H) / 26);
+      T.kanten.forEach(function (k, i) { if (!k || i === A.kante) return; var d = abstStrecke(x, y, k[0], k[1]); if (d < best) { best = d; gef = i; } });
+      if (gef >= 0) umschalten(gef, false);
+      return;
+    }
+    if (A.typ === 'gegen') {
+      for (var r = T.reihen.length - 1; r >= 0; r--) { var fi = T.reihen[r].fi; if (inPoly(x, y, T.flaechen[fi])) { gef = fi; break; } }
+      if (gef >= 0 && gef !== A.flaeche) umschalten(gef, false);
+      return;
+    }
+    if (A.typ === 'fehlt') {
+      T.kand.forEach(function (s, i) { if (s && inPoly(x, y, s)) gef = i; });
+      if (gef >= 0) umschalten(gef, false);
+    }
+  }
+  function umschalten(i, mehrfach) {
+    var j = A.wahl.indexOf(i);
+    if (j >= 0) A.wahl.splice(j, 1);
+    else if (mehrfach) A.wahl.push(i);
+    else A.wahl = [i];
+    auswahlZeigen(); planen();
+  }
+  var zug = null;
+  canvas.addEventListener('pointerdown', function (ev) {
+    var r = canvas.getBoundingClientRect();
+    zug = { x: ev.clientX, y: ev.clientY, dx: Z.drehX, dy: Z.drehY, lx: ev.clientX - r.left, ly: ev.clientY - r.top, bewegt: false };
+    try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (!zug) return;
+    if (Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) > 10) zug.bewegt = true;
+    if (phase === 'loesung' && zug.bewegt && Z.t > 0.5) {
+      Z.drehX = zug.dx + (ev.clientX - zug.x) * 0.45;
+      Z.drehY = Math.max(-140, Math.min(60, zug.dy + (ev.clientY - zug.y) * 0.35));
+      planen();
+    }
+  });
+  canvas.addEventListener('pointerup', function () { if (zug && !zug.bewegt) antippen(zug.lx, zug.ly); zug = null; });
+  canvas.addEventListener('pointercancel', function () { zug = null; });
+
+  /* ===================== Spielablauf ===================== */
+  var TEAMFARBEN = [{ name: 'Blau', f: '#3b82f6' }, { name: 'Orange', f: '#f97316' }, { name: 'Pink', f: '#ec4899' }, { name: 'Gelb', f: '#facc15' }];
+  var einst = { koerper: ['wuerfel', 'quader'], stufe: 'leicht', teams: 2, runden: 5 };
+  (function ausLink() {
+    var q = new URLSearchParams(location.search);
+    if (q.get('k')) {
+      var k = q.get('k').split(',').filter(function (x) { return TYPEN[x]; });
+      if (k.length) einst.koerper = k;
+    }
+    if (STUFE_INFO[q.get('s')]) einst.stufe = q.get('s');
+    if (['5', '10', '15'].indexOf(q.get('r')) >= 0) einst.runden = +q.get('r');
+    if (q.get('k') || q.get('s')) einst.teams = 1;                  // geteilter Link: allein spielen
+  })();
+  var spiel = null;
+
+  function wahlSetzen(id, wert, mehrfach) {
+    $(id).querySelectorAll('button').forEach(function (b) {
+      var v = b.dataset.v;
+      b.setAttribute('aria-pressed', mehrfach ? String(wert.indexOf(v) >= 0) : String(v === String(wert)));
+    });
+  }
+  function einstZeigen() {
+    wahlSetzen('wahlKoerper', einst.koerper, true);
+    wahlSetzen('wahlStufe', einst.stufe);
+    wahlSetzen('wahlTeams', einst.teams);
+    wahlSetzen('wahlRunden', einst.runden);
+    $('stufeInfo').textContent = STUFE_INFO[einst.stufe];
+    $('teamsInfo').textContent = einst.teams === 1 ? 'Allein spielen, z. B. auf dem eigenen Handy oder Tablet.' : 'Die Teams sind abwechselnd dran, jedes mit einer eigenen Aufgabe.';
+    $('startKnopf').disabled = einst.koerper.length === 0;
+    $('teilenEinst').disabled = einst.koerper.length === 0;
+  }
+  $('wahlKoerper').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var i = einst.koerper.indexOf(b.dataset.v);
+    if (i >= 0) einst.koerper.splice(i, 1); else einst.koerper.push(b.dataset.v);
+    einstZeigen();
+  });
+  [['wahlStufe', 'stufe', false], ['wahlTeams', 'teams', true], ['wahlRunden', 'runden', true]].forEach(function (w) {
+    $(w[0]).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      einst[w[1]] = w[2] ? +b.dataset.v : b.dataset.v;
+      einstZeigen();
+    });
+  });
+  function teilen() {
+    var ks = ['wuerfel', 'quader', 'pyramide'].filter(function (k) { return einst.koerper.indexOf(k) >= 0; });
+    var url = location.href.split('#')[0].split('?')[0] + '?k=' + ks.join(',') + '&s=' + einst.stufe + (einst.runden !== 5 ? '&r=' + einst.runden : '');
+    var namen = ks.map(function (k) { return NAME[k]; });
+    var liste = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] : namen[0];
+    var stufe = einst.stufe.charAt(0).toUpperCase() + einst.stufe.slice(1);
+    teilenZeigen('Netz-Detektiv', url, 'Scannen und allein auf dem eigenen Gerät spielen: ' + liste + ', ' + stufe + '. Die Einstellungen lassen sich dort noch ändern.');
+  }
+  $('teilenEinst').onclick = teilen;
+  $('teilenKopf').onclick = function () { teilenZeigen('Netz-Detektiv'); };
+
+  function starten() {
+    var teams = [];
+    for (var i = 0; i < einst.teams; i++) teams.push({ name: einst.teams === 1 ? 'Du' : 'Team ' + TEAMFARBEN[i].name, farbe: TEAMFARBEN[i].f, punkte: 0, richtig: 0 });
+    spiel = { teams: teams, runde: 1, dran: 0, letzterTyp: null, letzteTypen: {} };
+    $('einstellungen').hidden = true; $('auswertung').hidden = true;
+    neueAufgabe();
+  }
+  $('startKnopf').onclick = starten;
+  $('nochmalKnopf').onclick = starten;
+  $('einstellKnopf').onclick = function () { $('auswertung').hidden = true; $('einstellungen').hidden = false; einstZeigen(); };
+  $('neuKnopf').onclick = function () { phase = 'aus'; $('einstellungen').hidden = false; einstZeigen(); };
+
+  function neueAufgabe() {
+    var koerper = waehle(einst.koerper), typen = TYPEN[koerper][einst.stufe];
+    var moeglich = typen.filter(function (t) { return t !== spiel.letzterTyp; });
+    var neu = null;
+    for (var v = 0; v < 20 && !neu; v++) neu = erzeugen(waehle(moeglich.length ? moeglich : typen), koerper, einst.stufe);
+    if (!neu) neu = erzeugen('netz', koerper, einst.stufe);
+    A = neu; spiel.letzterTyp = A.typ;
+    A.leer = A.leer || [];
+    Z.t = 0; Z.ziel = 0; Z.drehX = 0; Z.drehY = 0;
+    phase = 'frage';
+    panelZeigen();
+    planen();
+  }
+
+  function kopfZeigen() {
+    var anz = einst.runden;
+    $('stand').textContent = 'Aufgabe ' + Math.min(spiel.runde, anz) + ' von ' + anz;
+    ['punkte', 'punkteKlein'].forEach(function (id) {
+      var box = $(id); box.innerHTML = '';
+      if (spiel.teams.length === 1 && id === 'punkteKlein') return;
+      spiel.teams.forEach(function (tm, i) {
+        var sp = document.createElement('span'); if (i === spiel.dran && spiel.teams.length > 1) sp.className = 'dran';
+        var dot = document.createElement('i'); dot.style.background = tm.farbe; sp.appendChild(dot);
+        sp.appendChild(document.createTextNode(tm.punkte + (id === 'punkte' ? ' P.' : '')));
+        box.appendChild(sp);
+      });
+    });
+    var tm = spiel.teams[spiel.dran];
+    $('dranZeile').hidden = spiel.teams.length === 1;
+    $('dranFarbe').style.background = tm.farbe;
+    $('dranName').textContent = tm.name + ' ist dran';
+  }
+
+  function panelZeigen() {
+    kopfZeigen();
+    $('frage').innerHTML = '';
+    $('frage').appendChild(document.createTextNode(A.frage));
+    var sm = document.createElement('small'); sm.textContent = A.zusatz; $('frage').appendChild(sm);
+    var box = $('antworten'); box.innerHTML = ''; box.className = 'antworten'; box.hidden = false;
+    function knopf(txt, fn, cls) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; box.appendChild(b); return b; }
+    if (A.typ === 'netz') { knopf('Ja, ist ein Netz', function () { pruefen(true); }); knopf('Nein, kein Netz', function () { pruefen(false); }); }
+    else if (A.typ === 'masse') { knopf('Ja, das passt', function () { pruefen(true); }); knopf('Nein, passt nicht', function () { pruefen(false); }); }
+    else if (A.typ === 'augen') {
+      box.className = 'antworten augen';
+      for (var i = 1; i <= 6; i++) (function (z) { knopf(String(z), function () { pruefen(z); }); })(i);
+    } else {
+      var aus = document.createElement('p'); aus.className = 'auswahl'; aus.id = 'auswahl'; box.appendChild(aus);
+      knopf('Prüfen', function () { pruefen(); }, 'pruefen').id = 'pruefKnopf';
+    }
+    $('hilfe').hidden = A.stufe !== 'leicht';
+    $('hilfe').setAttribute('aria-pressed', 'false');
+    $('hilfe').textContent = 'Hilfe: Netz halb zuklappen';
+    $('meldung').hidden = true; $('nachher').hidden = true; $('drehhinweis').hidden = true;
+    auswahlZeigen();
+  }
+  function auswahlZeigen() {
+    var aus = $('auswahl'), pk = $('pruefKnopf');
+    if (!aus || !pk) return;
+    var n = A.wahl.length;
+    if (A.typ === 'mehr') aus.textContent = n ? 'Ausgewählt: ' + A.wahl.map(function (i) { return 'ABC'[i]; }).sort().join(', ') : 'Noch nichts ausgewählt. Wenn du keins für ein Netz hältst, einfach „Prüfen“.';
+    else aus.textContent = n ? (n === 1 ? '1 ausgewählt' : n + ' ausgewählt') + '. Nochmal tippen nimmt die Auswahl zurück.' : 'Tippe im Bild.';
+    pk.disabled = A.typ !== 'mehr' && n === 0;
+  }
+  $('hilfe').onclick = function () {
+    if (phase !== 'frage') return;
+    var an = $('hilfe').getAttribute('aria-pressed') !== 'true';
+    $('hilfe').setAttribute('aria-pressed', String(an));
+    $('hilfe').textContent = an ? 'Netz wieder aufklappen' : 'Hilfe: Netz halb zuklappen';
+    if (an) A.hilfe = true;
+    klappen(an ? 0.5 : 0);
+  };
+
+  function liste(arr) { return arr.length > 1 ? arr.slice(0, -1).join(', ') + ' und ' + arr[arr.length - 1] : arr[0]; }
+  function pruefen(antwort) {
+    if (phase !== 'frage') return;
+    var richtig = false, txt = '', N = A.netze[0];
+    if (A.typ === 'netz') {
+      richtig = antwort === N.ok;
+      if (N.ok) txt = 'Das ist ' + netzWort(A.koerper) + '. ' + (richtig ? 'Beim Zuklappen passt jede Fläche an ihren Platz.' : 'Du hast „Nein“ gewählt. Schau zu: Beim Zuklappen passt jede Fläche an ihren Platz.');
+      else {
+        var grund = N.flaechen.length < N.soll ? 'Es fehlt eine Fläche, der Körper bleibt offen.'
+          : (N.flaechen.length > N.soll ? 'Es ist eine Fläche zu viel. Zwei Flächen landen übereinander (rot).' : 'Zwei Flächen landen beim Zuklappen übereinander (rot), dafür bleibt eine Seite offen.');
+        txt = (richtig ? 'Das ist kein Netz. ' : 'Du hast „Ja“ gewählt, aber das ist kein Netz. ') + grund;
+      }
+    } else if (A.typ === 'masse') {
+      richtig = antwort === A.ja;
+      if (A.ja) txt = (richtig ? '' : 'Du hast „Nein“ gewählt, aber ') + 'die Maße passen: Kanten, die aufeinandertreffen, sind gleich lang.';
+      else txt = (richtig ? 'Die Maße passen nicht. ' : 'Du hast „Ja“ gewählt, aber die Maße passen nicht. ') + 'Die rote Fläche ist ' + A.falsch.ist + ' cm statt ' + A.falsch.soll + ' cm lang. Sie passt beim Zuklappen nicht an ihre Nachbarflächen.';
+    } else if (A.typ === 'mehr') {
+      var netze = A.netze.map(function (n, i) { return n.ok ? i : -1; }).filter(function (i) { return i >= 0; });
+      var gew = A.wahl.slice().sort();
+      richtig = gew.join() === netze.join();
+      var nn = netze.map(function (i) { return 'ABC'[i]; });
+      txt = (netze.length === 1 ? 'Nur ' + nn[0] + ' ist ein Netz.' : liste(nn) + ' sind Netze.');
+      if (!richtig) {
+        var zuviel = gew.filter(function (i) { return netze.indexOf(i) < 0; }).map(function (i) { return 'ABC'[i]; });
+        var fehlt = netze.filter(function (i) { return gew.indexOf(i) < 0; }).map(function (i) { return 'ABC'[i]; });
+        txt += (zuviel.length ? ' ' + liste(zuviel) + (zuviel.length > 1 ? ' sind' : ' ist') + ' kein Netz, du hast ' + (zuviel.length > 1 ? 'sie' : 'es') + ' aber gewählt.' : '') +
+               (fehlt.length ? ' ' + liste(fehlt) + ' hast du nicht gewählt.' : '');
+      }
+    } else if (A.typ === 'augen') {
+      richtig = antwort === A.antwort;
+      var geg = A.netze[0].flaechen[A.gegenueber].augen;
+      txt = (richtig ? '' : 'Du hast ' + antwort + ' gewählt. ') + 'Gegenüber liegt die ' + geg + ', also 7 − ' + geg + ' = ' + A.antwort + '.';
+    } else {
+      var w = A.wahl.slice().sort(function (a, b) { return a - b; }), l = A.loesung.slice().sort(function (a, b) { return a - b; });
+      richtig = w.join() === l.join();
+      var falschGew = w.filter(function (i) { return l.indexOf(i) < 0; }).length, fehlend = l.filter(function (i) { return w.indexOf(i) < 0; }).length;
+      if (A.typ === 'ecke') {
+        if (richtig) txt = l.length === 1 ? 'Genau diese Ecke trifft auf die orange Ecke.' : 'Genau diese ' + l.length + ' Ecken treffen auf die orange Ecke.';
+        else txt = (falschGew ? (falschGew === 1 ? 'Die rote Ecke trifft nicht' : 'Die ' + falschGew + ' roten Ecken treffen nicht') + ' auf die orange Ecke. ' : '') +
+          (fehlend ? (l.length === 1 ? 'Richtig ist die grüne Ecke.' : 'Richtig sind die ' + l.length + ' grünen Ecken' + (falschGew ? '' : ', ' + fehlend + ' davon hast du nicht getippt') + '.') : '');
+      } else if (A.typ === 'kante') {
+        txt = richtig ? 'Genau diese Kante trifft auf die orange Kante.' : 'Die rote Kante trifft nicht auf die orange Kante. Richtig ist die grüne Kante.';
+      } else if (A.typ === 'gegen') {
+        txt = richtig ? 'Genau, diese Fläche liegt gegenüber.' : 'Die rote Fläche liegt nicht gegenüber, sie grenzt an die orange Fläche. Gegenüber liegt die grüne Fläche.';
+      } else if (A.typ === 'fehlt') {
+        txt = richtig ? 'Genau, dort fehlt die Fläche.' : 'An der Stelle, die du gewählt hast, landet die Fläche auf einer anderen Fläche (rot). Richtig ist die grüne Stelle.';
+        // Netz mit der gewählten Fläche bauen und zuklappen
+        var k = A.kandidaten[A.wahl[0]];
+        var r = rollen(k.z, A.D, A.wurzel);
+        if (r) { r.art = A.koerper; A.netze = [fertig(r)]; A.gewaehlt = A.wahl[0]; }
+      }
+    }
+    var tm = spiel.teams[spiel.dran];
+    var p = richtig ? (A.hilfe ? 1 : 2) : 0;
+    tm.punkte += p; if (richtig) tm.richtig++;
+    A.ergebnis = { richtig: richtig };
+    phase = 'loesung';
+    var m = $('meldung'); m.hidden = false; m.innerHTML = '';
+    var kopf = document.createElement('b'); kopf.className = richtig ? 'gut' : 'schlecht';
+    kopf.textContent = richtig ? (p === 2 ? 'Richtig! +2 Punkte. ' : 'Richtig! +1 Punkt (mit Hilfe). ') : 'Leider falsch. ';
+    m.appendChild(kopf); m.appendChild(document.createTextNode(txt));
+    $('antworten').hidden = true; $('hilfe').hidden = true;
+    $('nachher').hidden = false;
+    var letzte = spiel.runde >= einst.runden && spiel.dran === spiel.teams.length - 1;
+    $('weiterKnopf').textContent = letzte ? 'Zur Auswertung' : (spiel.teams.length > 1 ? 'Weiter: ' + spiel.teams[(spiel.dran + 1) % spiel.teams.length].name : 'Nächste Aufgabe');
+    $('klappKnopf').textContent = 'Aufklappen';
+    kopfZeigen();
+    planen();
+    setTimeout(function () { if (phase === 'loesung') { klappen(1); $('drehhinweis').hidden = false; } }, A.typ === 'fehlt' || A.typ === 'mehr' ? 900 : 500);
+  }
+  $('klappKnopf').onclick = function () {
+    var zu = Z.ziel < 0.5;
+    klappen(zu ? 1 : 0);
+    $('klappKnopf').textContent = zu ? 'Aufklappen' : 'Zuklappen';
+    if (!zu) { Z.drehX = 0; Z.drehY = 0; }
+  };
+  $('weiterKnopf').onclick = function () {
+    spiel.dran++;
+    if (spiel.dran >= spiel.teams.length) { spiel.dran = 0; spiel.runde++; }
+    if (spiel.runde > einst.runden) auswerten(); else neueAufgabe();
+  };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function auswerten() {
+    phase = 'aus';
+    var T = spiel.teams, max = einst.runden * 2;
+    var h = '<table><tr><th>' + (T.length > 1 ? 'Team' : '') + '</th><th>Richtig</th><th>Punkte</th></tr>';
+    T.forEach(function (t) { h += '<tr><td><span class="teamname"><i style="background:' + t.farbe + '"></i>' + esc(t.name) + '</span></td><td>' + t.richtig + ' von ' + einst.runden + '</td><td>' + t.punkte + '</td></tr>'; });
+    $('auswertungTabelle').innerHTML = h + '</table>';
+    var info = 'Richtig ohne Hilfe gibt 2 Punkte, mit Hilfe 1 Punkt. Höchstens ' + max + ' Punkte.';
+    if (T.length > 1) {
+      var best = Math.max.apply(null, T.map(function (t) { return t.punkte; }));
+      var sieger = T.filter(function (t) { return t.punkte === best; });
+      $('sieger').textContent = sieger.length > 1 ? 'Unentschieden: ' + liste(sieger.map(function (t) { return t.name; })) : sieger[0].name + ' gewinnt!';
+    } else {
+      var schl = 'klassenkit-netzdetektiv-rekord', rek = {};
+      try { rek = JSON.parse(localStorage.getItem(schl) || '{}'); } catch (e) {}
+      var key = einst.stufe + '-' + einst.runden + '-' + einst.koerper.slice().sort().join(',');
+      var alt = rek[key];
+      $('sieger').textContent = T[0].punkte + ' von ' + max + ' Punkten';
+      if (alt == null || T[0].punkte > alt) { rek[key] = T[0].punkte; try { localStorage.setItem(schl, JSON.stringify(rek)); } catch (e) {} if (alt != null) info += ' Neuer Rekord! Vorher: ' + alt + '.'; }
+      else info += ' Dein Rekord mit diesen Einstellungen: ' + alt + ' Punkte.';
+    }
+    $('auswertungInfo').textContent = info;
+    $('auswertung').hidden = false;
+  }
+
+  document.addEventListener('themawechsel', function () { farbenLesen(); planen(); });
+  farbenLesen();
+  einstZeigen();
+  if (window.ResizeObserver) new ResizeObserver(groesse).observe(canvas); else window.addEventListener('resize', groesse);
+  groesse();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontName = null; planen(); });
+  window.__nd = { zeige: function (t, k, s) { var X = null; while (!X) X = erzeugen(t, k, s); A = X; A.leer = A.leer || []; Z.t = Z.ziel = 0; Z.drehX = Z.drehY = 0; phase = 'frage'; panelZeigen(); planen(); }, klappen: klappen, erzeugen: erzeugen, SECHS: SECHS, WNETZE: WNETZE, PYRPOOL: PYRPOOL, A: function () { return A; }, Z: Z, pruefen: pruefen, starten: starten, einst: einst, treffer: function () { return treffer; }, antippen: antippen, partnerPunkte: partnerPunkte };
+})();
+</script>
