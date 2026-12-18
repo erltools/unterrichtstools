@@ -58,6 +58,7 @@ body.verdeckt .row .num, body.verdeckt .row .fill { visibility: hidden; }
 /* Logo wie auf der Tool-Übersicht */
 h1.mitlogo { display: flex; align-items: center; gap: .25em; }
 h1.mitlogo .logo { width: 1em; height: 1em; flex: none; }
+@media (max-width: 840px) { h1.mitlogo { margin-top: 24px; } } /* Handy: Logo nicht unter den Zurück-Knopf schieben */
 @media (max-width: 380px) { h1.mitlogo .logo { display: none; } } /* sehr kleine Handys: Titel soll nicht umbrechen */
 </style>
 </head>
