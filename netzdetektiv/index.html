@@ -157,7 +157,7 @@ th:first-child, td:first-child { text-align: left; }
     <div class="dran-zeile" id="dranZeile"><i id="dranFarbe"></i><span id="dranName"></span><span class="punkte punkte-klein" id="punkteKlein"></span></div>
     <p class="frage" id="frage"></p>
     <div class="antworten" id="antworten"></div>
-    <button class="hilfe" id="hilfe" type="button" aria-pressed="false" hidden>Hilfe: Netz halb zuklappen</button>
+    <button class="hilfe" id="hilfe" type="button" aria-pressed="false" hidden>Hilfe: nur die Seitenwände hochklappen</button>
     <p class="meldung" id="meldung" hidden></p>
     <div class="nachher" id="nachher" hidden>
       <button class="klapp" id="klappKnopf" type="button">Aufklappen</button>
@@ -336,11 +336,12 @@ th:first-child, td:first-child { text-align: left; }
     netz.einheit = Math.min.apply(null, F.map(function (f) { var a = f.poly[0], b = f.poly[1]; return abst(a, b); }));
     return netz;
   }
-  function matrizen(netz, t) {
+  // teil = nur die Flächen hochklappen, die direkt an der Grundfläche hängen (Hilfe)
+  function matrizen(netz, t, teil) {
     var M = [], F = netz.flaechen;
     netz.reihenfolge.forEach(function (fi) {
-      var f = F[fi];
-      M[fi] = f.eltern < 0 ? EINS : mal(M[f.eltern], drehung(f.achse.p, f.achse.u, f.knick * t));
+      var f = F[fi], w = teil && f.eltern >= 0 && F[f.eltern].eltern >= 0 ? 0 : t;
+      M[fi] = f.eltern < 0 ? EINS : mal(M[f.eltern], drehung(f.achse.p, f.achse.u, f.knick * w));
     });
     return M;
   }
@@ -584,7 +585,7 @@ th:first-child, td:first-child { text-align: left; }
     pyramide: { leicht: ['netz', 'ecke'], mittel: ['netz', 'ecke', 'kante'], schwer: ['mehr', 'ecke', 'kante'] }
   };
   var STUFE_INFO = {
-    leicht: 'Einfache Netze, bei den Ecken trifft nur eine Ecke zu. Mit Hilfe-Knopf, der das Netz halb zuklappt.',
+    leicht: 'Einfache Netze, bei den Ecken trifft nur eine Ecke zu. Mit Hilfe-Knopf: Die Seitenwände klappen hoch, den Rest denkst du dir.',
     mittel: 'Alle Netze, gedreht und gespiegelt, dazu Kanten. Ohne Hilfe.',
     schwer: 'Mehrere Netze auf einmal, Ecken ohne Anzahl, Spielwürfel, fehlende Flächen und beim Quader Maße.'
   };
@@ -894,7 +895,8 @@ th:first-child, td:first-child { text-align: left; }
 
   function netzZeichnen(N, ni, rect) {
     var F = N.flaechen, t = Z.t, e = glatt(t);
-    var M = matrizen(N, t);
+    var teil = phase === 'frage' && A.hilfeAn;
+    var M = matrizen(N, t, teil);
     var welt = F.map(function (f, fi) { return f.poly.map(function (p) { return anwenden(M[fi], p); }); });
     var alle = []; welt.forEach(function (w) { w.forEach(function (p) { alle.push(p); }); });
     if (A.kandidaten && t < 0.02) A.kandidaten.forEach(function (k) { k.poly.forEach(function (p) { alle.push([p[0], p[1], 0]); }); });
@@ -915,13 +917,20 @@ th:first-child, td:first-child { text-align: left; }
     var s0 = Math.min(rect.w * rand / bw, (rect.h - obenFrei) * rand / bh);
     var s1 = Math.min(rect.w, rect.h) * 0.4 / N.r1;
     var mass = s0 + (s1 - s0) * e, D = Math.max(bw, bh) * 3;
-    var cx0 = rect.x + rect.w / 2, cy0 = rect.y + rect.h / 2 + obenFrei / 2;
+    var cx0 = rect.x + rect.w / 2, cy0 = rect.y + rect.h / 2 + obenFrei / 2, ox = 0, oy = 0;
     function kamera(p) {
       var x = p[0] - m[0], y = p[1] - m[1], z = p[2] - m[2];
       var x1 = x * cg - y * sg, y1 = x * sg + y * cg;
       return [x1, z * ch + y1 * sh, -y1 * ch + z * sh];
     }
-    function bild(k) { var f = D / (D - k[2] * e); return [cx0 + k[0] * f * mass, cy0 - k[1] * f * mass, k[2]]; }
+    function bild(k) { var f = D / (D - k[2] * e); return [cx0 + (k[0] * f - ox) * mass, cy0 - (k[1] * f - oy) * mass, k[2]]; }
+    if (teil) {                                                     // Hilfe: halb gebauten Körper ins Bild einpassen
+      var kx = [], ky = [];
+      alle.forEach(function (p) { var k = kamera(p), f = D / (D - k[2] * e); kx.push(k[0] * f); ky.push(k[1] * f); });
+      var x0 = Math.min.apply(null, kx), x1 = Math.max.apply(null, kx), y0 = Math.min.apply(null, ky), y1 = Math.max.apply(null, ky);
+      var mHilfe = Math.min(rect.w * 0.86 / ((x1 - x0) || 1), rect.h * 0.86 / ((y1 - y0) || 1));
+      mass = mass + (mHilfe - mass) * e; ox = (x0 + x1) / 2 * e; oy = (y0 + y1) / 2 * e;
+    }
     function proj(p) { return bild(kamera(p)); }
     var schrift = Math.max(15, Math.min(34, Math.min(rect.w, rect.h) / 20));
     var scr = welt.map(function (w) { return w.map(proj); });
@@ -932,7 +941,7 @@ th:first-child, td:first-child { text-align: left; }
       var tiefe = 0; scr[fi].forEach(function (p) { tiefe += p[2]; }); tiefe /= scr[fi].length;
       return { fi: fi, tiefe: tiefe, innen: nin[2] > 0, nin: nin };
     });
-    var zu = t > 0.97;
+    var zu = t > 0.97 && !teil;
     info.forEach(function (I) { I.sichtbar = !zu || !I.innen; });
     var reihen = info.slice().sort(function (a, b) { return a.tiefe - b.tiefe; });
     var loes = phase === 'loesung';
@@ -1009,7 +1018,7 @@ th:first-child, td:first-child { text-align: left; }
         var ref = P.refs[0], p = scr[ref.f][ref.i];
         punktBild[pi] = p;
         var farbe = FARBEN.fg, r = r0 * 0.75, sicht = P.refs.some(function (x) { return info[x.f].sichtbar; });
-        if (pi === A.punkt) { if (t > 0.5) return; farbe = FARBEN.markS; r = r0 * 1.25; }
+        if (pi === A.punkt) { if (t > 0.5 && phase === 'loesung') return; farbe = FARBEN.markS; r = r0 * 1.25; }
         else if (loes && A.loesung.indexOf(pi) >= 0) { farbe = FARBEN.gutS; r = r0 * 1.15; }
         else if (A.wahl.indexOf(pi) >= 0) { farbe = loes ? FARBEN.schlechtS : FARBEN.wahlS; r = r0 * 1.15; }
         else if (loes) return;                                      // in der Auflösung nur die wichtigen Punkte
@@ -1022,7 +1031,7 @@ th:first-child, td:first-child { text-align: left; }
         }
         ctx.globalAlpha = 1;
       });
-      if (t > 0.5) {                                                // orange Ecke als Ring um den Treffpunkt
+      if (t > 0.5 && phase === 'loesung') {                         // orange Ecke als Ring um den Treffpunkt
         var pm = punktBild[A.punkt];
         ctx.strokeStyle = FARBEN.markS; ctx.lineWidth = Math.max(4, r0 * 0.5);
         ctx.beginPath(); ctx.arc(pm[0], pm[1], r0 * 1.9, 0, 7); ctx.stroke();
@@ -1148,7 +1157,7 @@ th:first-child, td:first-child { text-align: left; }
   canvas.addEventListener('pointermove', function (ev) {
     if (!zug) return;
     if (Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) > 10) zug.bewegt = true;
-    if (phase === 'loesung' && zug.bewegt && Z.t > 0.5) {
+    if ((phase === 'loesung' || (phase === 'frage' && A && A.hilfeAn)) && zug.bewegt && Z.t > 0.5) {
       Z.drehX = zug.dx + (ev.clientX - zug.x) * 0.45;
       Z.drehY = Math.max(-140, Math.min(60, zug.dy + (ev.clientY - zug.y) * 0.35));
       planen();
@@ -1275,7 +1284,7 @@ th:first-child, td:first-child { text-align: left; }
     }
     $('hilfe').hidden = A.stufe !== 'leicht';
     $('hilfe').setAttribute('aria-pressed', 'false');
-    $('hilfe').textContent = 'Hilfe: Netz halb zuklappen';
+    $('hilfe').textContent = HILFE_AN;
     $('meldung').hidden = true; $('nachher').hidden = true; $('drehhinweis').hidden = true;
     auswahlZeigen();
   }
@@ -1287,13 +1296,17 @@ th:first-child, td:first-child { text-align: left; }
     else aus.textContent = n ? (n === 1 ? '1 ausgewählt' : n + ' ausgewählt') + '. Nochmal tippen nimmt die Auswahl zurück.' : 'Tippe im Bild.';
     pk.disabled = A.typ !== 'mehr' && n === 0;
   }
+  var HILFE_AN = 'Hilfe: nur die Seitenwände hochklappen';
   $('hilfe').onclick = function () {
     if (phase !== 'frage') return;
     var an = $('hilfe').getAttribute('aria-pressed') !== 'true';
     $('hilfe').setAttribute('aria-pressed', String(an));
-    $('hilfe').textContent = an ? 'Netz wieder aufklappen' : 'Hilfe: Netz halb zuklappen';
+    $('hilfe').textContent = an ? 'Wieder flach hinlegen' : HILFE_AN;
     if (an) A.hilfe = true;
-    klappen(an ? 0.5 : 0);
+    A.hilfeAn = an;
+    $('drehhinweis').hidden = !an;
+    if (!an) { Z.drehX = 0; Z.drehY = 0; }
+    klappen(an ? 1 : 0);
   };
 
   function liste(arr) { return arr.length > 1 ? arr.slice(0, -1).join(', ') + ' und ' + arr[arr.length - 1] : arr[0]; }
@@ -1352,6 +1365,7 @@ th:first-child, td:first-child { text-align: left; }
     var p = richtig ? (A.hilfe ? 1 : 2) : 0;
     tm.punkte += p; if (richtig) tm.richtig++;
     A.ergebnis = { richtig: richtig };
+    if (A.hilfeAn) { A.hilfeAn = false; Z.t = Z.ziel = 0; Z.drehX = Z.drehY = 0; }
     phase = 'loesung';
     var m = $('meldung'); m.hidden = false; m.innerHTML = '';
     var kopf = document.createElement('b'); kopf.className = richtig ? 'gut' : 'schlecht';
