@@ -73,6 +73,9 @@ details.unterliste > .unter { margin-top:10px; }
 .suche input:focus { outline:none; border-color:var(--fg); }
 .keintreffer { display:grid; gap:10px; padding:20px; border:2px dashed var(--line); border-radius:16px; text-align:center; }
 .keintreffer a { color:var(--fg); }
+h1 { display:flex; align-items:center; gap:.3em; line-height:1.1; }
+h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#60a5fa; }
+:root[data-thema="hell"] h1 svg.symbol { color:#2563eb; }
 </style>
 </head>
 <body>
@@ -82,7 +85,7 @@ details.unterliste > .unter { margin-top:10px; }
   <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
 </button>
 <main>
-  <h1>Lerneinheiten</h1>
+  <h1>Lerneinheiten<svg class="symbol" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M32 16c-6-5-15-6-24-5v38c9-1 18 0 24 5 6-5 15-6 24-5V11c-9-1-18 0-24 5z"/><path d="M32 16v38"/><path d="M15 22c4 0 8 .6 11 2M15 30c4 0 8 .6 11 2M38 24c3-1.4 7-2 11-2M38 32c3-1.4 7-2 11-2"/></svg></h1>
   <p>Zum Üben mit Handy oder Tablet. Fach wählen, Klasse antippen, Thema auswählen.</p>
 
   <div class="faecher" role="group" aria-label="Lerneinheiten nach Fach zeigen">
