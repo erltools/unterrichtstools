@@ -109,7 +109,8 @@ details.verstehen .blk { vertical-align: middle; margin: 2px 0; }
 .zwei { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 
 /* Aufgabe */
-.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 520px) { .fortschritt { gap: 5px; } .fortschritt i { width: 14px; height: 14px; } }
 .fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
 .fortschritt i.jetzt { border-color: var(--fg); }
 .fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
@@ -222,6 +223,7 @@ svg.widerstand .tippbar { cursor: pointer; }
 .palette .farbknopf { min-width: 104px; justify-content: flex-start; }
 .farbtab td:first-child { text-align: left; white-space: nowrap; }
 .farbtab { font-size: 17px; }
+@media (max-width: 520px) { .farbtab { font-size: 15px; } table.farbtab th, table.farbtab td { padding: 4px 3px; } .farbtab .punkt { margin-right: 4px; } }
 </style>
 </head>
 <body>
@@ -927,7 +929,7 @@ function widerstandSvg(ringe, opt = {}) {
     ${ringe.map(ring).join('')}</svg>`;
 }
 const ringNamen = (r) => `<ol class="ringliste">${r.map((f, i) => `<li><span class="punkt" style="background:${FARBE[f].c}"></span>${i + 1}. Ring: <b>${f}</b></li>`).join('')}</ol>`;
-const farbTabelle = () => `<details class="spicken"><summary>Farbcode-Tabelle</summary><div style="overflow-x:auto"><table class="tabelle farbtab"><tr><th>Farbe</th><th>Ziffer</th><th>Multiplikator</th><th>Toleranz</th></tr>${FARBEN.map((f) => `<tr><td><span class="punkt" style="background:${f.c}"></span>${f.n}</td><td>${f.z !== undefined ? f.z : '–'}</td><td>${f.z !== undefined ? '· ' + MULTI(f.z) : '–'}</td><td>${f.t ? '± ' + fmt(f.t) + ' %' : '–'}</td></tr>`).join('')}</table></div></details>`;
+const farbTabelle = () => `<details class="spicken"><summary>Farbcode-Tabelle</summary><div style="overflow-x:auto"><table class="tabelle farbtab"><tr><th>Farbe</th><th>Ziffer</th><th>Multi&shy;plikator</th><th>Tole&shy;ranz</th></tr>${FARBEN.map((f) => `<tr><td><span class="punkt" style="background:${f.c}"></span>${f.n}</td><td>${f.z !== undefined ? f.z : '–'}</td><td>${f.z !== undefined ? '· ' + MULTI(f.z) : '–'}</td><td>${f.t ? '± ' + fmt(f.t) + ' %' : '–'}</td></tr>`).join('')}</table></div></details>`;
 
 // Zufälliger Normwert: Exponent je nach Stufe
 const NORM = [[1, 0], [1, 2], [1, 5], [2, 2], [2, 7], [3, 3], [3, 9], [4, 7], [5, 6], [6, 8], [8, 2], [1, 8], [6, 2], [7, 5], [9, 1], [4, 3], [5, 1], [2, 4]];
@@ -1014,7 +1016,7 @@ const MERK_FARB = `<dl class="begriffe">
   <div><dt>4. Ring</dt><dd>Die <b>Toleranz</b>, die größte erlaubte Abweichung. Gold = ± 5 %: Bei 1000 Ω sind 950 Ω bis 1050 Ω erlaubt.</dd></div>
 </dl>
 <div class="plan-box">${widerstandSvg(['braun', 'schwarz', 'rot', 'gold'], { nummern: true, alt: 'Beispiel: braun, schwarz, rot, gold' })}<p class="klein">Beispiel: braun 1, schwarz 0, rot · 100, gold ± 5 % → 1000 Ω ± 5 %</p></div>
-<table class="tabelle farbtab"><tr><th>Farbe</th><th>Ziffer</th><th>Multiplikator</th><th>Toleranz</th></tr>${FARBEN.map((f) => `<tr><td><span class="punkt" style="background:${f.c}"></span>${f.n}</td><td>${f.z !== undefined ? f.z : '–'}</td><td>${f.z !== undefined ? '· ' + MULTI(f.z) : '–'}</td><td>${f.t ? '± ' + fmt(f.t) + ' %' : '–'}</td></tr>`).join('')}</table>`;
+<table class="tabelle farbtab"><tr><th>Farbe</th><th>Ziffer</th><th>Multi&shy;plikator</th><th>Tole&shy;ranz</th></tr>${FARBEN.map((f) => `<tr><td><span class="punkt" style="background:${f.c}"></span>${f.n}</td><td>${f.z !== undefined ? f.z : '–'}</td><td>${f.z !== undefined ? '· ' + MULTI(f.z) : '–'}</td><td>${f.t ? '± ' + fmt(f.t) + ' %' : '–'}</td></tr>`).join('')}</table>`;
 
 // Widerstand zum Einfärben: Ring antippen, dann Farbe wählen. Gibt {ringe, zeichnen} zurück.
 function ringeMontieren(el, ringe, beimAendern, opt = {}) {

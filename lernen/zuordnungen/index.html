@@ -99,7 +99,8 @@ button.btn:disabled { opacity: .35; cursor: default; }
 .rechnung { font-variant-numeric: tabular-nums; background: var(--panel2); border-radius: 12px; padding: 10px 14px; }
 
 /* Aufgabe */
-.fortschritt { display: flex; gap: 8px; align-items: center; }
+.fortschritt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 520px) { .fortschritt { gap: 5px; } .fortschritt i { width: 14px; height: 14px; } }
 .fortschritt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: block; }
 .fortschritt i.jetzt { border-color: var(--fg); }
 .fortschritt i.ok { background: var(--ok); border-color: var(--ok); }
@@ -371,6 +372,14 @@ table.kg.tk { min-width: 0; margin: 0 auto; }
 table.kg.tk th { background: var(--panel2); color: var(--muted); font-size: 15px; border: 1px solid var(--line); }
 table.kg.tk td { border: 1px solid var(--line); font-size: 18px; font-family: ui-monospace, Menlo, monospace; }
 @media (max-width: 520px) { .wt th, .wt td { font-size: .85em; } .wt th { padding-left: 6px; padding-right: 6px; } }
+table.kg.wt.hoch { margin: 0; }
+table.kg.wt.hoch thead th { background: var(--panel2); color: var(--fg); font-size: 15px; white-space: normal; min-width: 0; vertical-align: bottom; }
+table.kg.wt.hoch td { min-width: 3.4em; }
+table.kg.wt.hoch thead th { -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+table.kg.wt.hoch input.zahl { width: 3.8em; }
+table.kg.wt.hoch th.bogenkopf, table.kg.wt.hoch td.bogenr { border: none; background: none; min-width: 3.4em; padding: 0; position: relative; }
+table.kg.wt.hoch td.bogenr span { position: absolute; left: 4px; top: 50%; height: 100%; display: flex; align-items: center; padding-left: 8px; font-size: 15px; color: var(--ok); border: 2px solid var(--ok); border-left: none; border-radius: 0 14px 14px 0; white-space: nowrap; box-sizing: border-box; }
+@media (max-width: 520px) { table.kg.tk th, table.kg.tk td { padding: 5px 4px; font-size: 13px; } }
 @media (max-width: 520px) { .geo.diag svg text.t-klein, .geo.diag svg text.t-achse { font-size: 21px; } }
 .btn.wahl .mini:has(table.mt) { width: auto; }
 .btn.wahl .mini table.mt th, .btn.wahl .mini table.mt td { padding: 3px 5px; }
@@ -568,7 +577,17 @@ function linPts(m, b, x0, x1, o = {}) {
 // ---------- Wertetabelle ----------
 // zeilen: [{name, zellen:[...]}]; eine Zelle ist Zahl/Text, '?' (Lücke ohne Eingabe) oder {f: i} (Eingabefeld i)
 const tfeld = (i) => `<input class="zahl tz" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false"><span class="loes" id="l${i}"></span>`;
+// Handy (schmal): Tabelle gedreht, Größen nebeneinander und Werte untereinander, damit nichts rechts verschwindet
+const wtHoch = () => window.matchMedia('(max-width: 600px)').matches;
+function wTabHoch(zeilen, bogen) {
+  const zelle = (c) => (c && typeof c === 'object' && 'f' in c ? `<td class="eing">${tfeld(c.f)}</td>` : c === '?' ? '<td class="luecke">■</td>' : `<td>${typeof c === 'number' ? zf(c) : c}</td>`);
+  const n = zeilen[0].zellen.length, mitB = bogen && bogen.some((t) => t);
+  let h = `<div class="tabwrap"><table class="kg wt hoch"><thead><tr>${zeilen.map((z) => `<th>${z.name}</th>`).join('')}${mitB ? '<th class="bogenkopf"></th>' : ''}</tr></thead><tbody>`;
+  for (let j = 0; j < n; j++) h += `<tr>${zeilen.map((z) => zelle(z.zellen[j])).join('')}${mitB ? `<td class="bogenr">${j < n - 1 && bogen[j] ? `<span>${bogen[j]}</span>` : ''}</td>` : ''}</tr>`;
+  return h + '</tbody></table></div>';
+}
 function wTab(zeilen, o = {}) {
+  if (wtHoch()) return wTabHoch(zeilen, o.boegen);
   const zelle = (c) => (c && typeof c === 'object' && 'f' in c ? `<td class="eing">${tfeld(c.f)}</td>` : c === '?' ? '<td class="luecke">■</td>' : `<td>${typeof c === 'number' ? zf(c) : c}</td>`);
   const boegen = o.boegen ? `<tr class="boegen"><th></th>${o.boegen.map((t, i) => (i < o.boegen.length ? `<td colspan="1" class="bogen">${t}</td>` : '')).join('')}<td></td></tr>` : '';
   return `<div class="tabwrap"><table class="kg wt">${o.boegen ? `<thead>${boegen}</thead>` : ''}<tbody>${zeilen.map((z, i) => `<tr${i === 0 ? ' class="kopf"' : ''}><th>${z.name}</th>${z.zellen.map(zelle).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -576,6 +595,7 @@ function wTab(zeilen, o = {}) {
 // Bögen „+2“ zwischen den Spalten (wie im Merkkasten)
 function bogenTab(zeilen, plus) {
   const n = zeilen[0].zellen.length;
+  if (wtHoch()) return wTabHoch(zeilen, Array.from({ length: n - 1 }, () => plus));
   const zelle = (c) => (c && typeof c === 'object' && 'f' in c ? `<td class="eing">${tfeld(c.f)}</td>` : c === '?' ? '<td class="luecke">■</td>' : `<td>${typeof c === 'number' ? zf(c) : c}</td>`);
   const kopf = `<tr class="boegen"><th></th>${Array.from({ length: n }, (_, i) => `<td>${i < n - 1 ? `<span class="bogen">${plus}</span>` : ''}</td>`).join('')}</tr>`;
   return `<div class="tabwrap"><table class="kg wt mitbogen"><tbody>${kopf}${zeilen.map((z) => `<tr><th>${z.name}</th>${z.zellen.map(zelle).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -678,7 +698,7 @@ function neuTabelle(stufe) {
     return {
       typ: s.id, art: 'tabfelder', text: `${situText(s, w)} Ergänze die Wertetabelle.`,
       tab: bogenTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen }], aenderung(w.m)), felder,
-      tipps: [`Von Spalte zu Spalte ändert sich der Wert immer um <b>${aenderung(w.m)}</b>.`, `${zf(ys[1])} ${aenderung(w.m)} = ${zf(ys[2])}, dann wieder ${aenderung(w.m)} …`],
+      tipps: [`Von ${wtHoch() ? 'Zeile zu Zeile' : 'Spalte zu Spalte'} ändert sich der Wert immer um <b>${aenderung(w.m)}</b>.`, `${zf(ys[1])} ${aenderung(w.m)} = ${zf(ys[2])}, dann wieder ${aenderung(w.m)} …`],
       loesung: `${ys.map(zf).join(' → ')}<br>Jeder Schritt: ${aenderung(w.m)} ${s.y[1]}.`
     };
   }
@@ -730,7 +750,7 @@ function neuTabelle(stufe) {
   return {
     typ: 'sx-' + s.id, art: 'tabfelder', text: `${situText(s, w)} Ergänze die Wertetabelle.`,
     tab: wTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen: [ys[0], { f: 0 }, { f: 1 }, { f: 2 }, { f: 3 }] }]), felder,
-    tipps: [`Die Spalten springen. Rechne: Startwert + ${s.pro === 'Kilometer' ? 'Kilometer' : 'Anzahl'} · ${zf(w.m)}.`, `Zum Beispiel bei ${xs[3]}: ${zf(w.b)} + ${xs[3]} · ${zf(w.m)} = ${zf(ys[3])}.`],
+    tipps: [`${wtHoch() ? 'Die Zeilen' : 'Die Spalten'} springen. Rechne: Startwert + ${s.pro === 'Kilometer' ? 'Kilometer' : 'Anzahl'} · ${zf(w.m)}.`, `Zum Beispiel bei ${xs[3]}: ${zf(w.b)} + ${xs[3]} · ${zf(w.m)} = ${zf(ys[3])}.`],
     loesung: xs.slice(1).map((x, i) => `${x}: ${zf(w.b)} + ${x} · ${zf(w.m)} = <b>${zf(ys[i + 1])}</b>`).join('<br>')
   };
 }
@@ -1491,7 +1511,7 @@ function neuVergleich(stufe) {
   if (stufe === 'leicht') return {
     typ: V.kurz, art: 'felder', text: `${V.was} Lies in der Tabelle oder am Graphen ab.`, darst: kasten + wTab([{ name: gr(V.x), zellen: xs }, { name: 'A: Preis in €', zellen: xs.map(pa) }, { name: 'B: Preis in €', zellen: xs.map(pb) }]) + graph,
     felder: [{ label: `Bei wie vielen ${V.kurz} sind beide gleich teuer?`, ans: V.k }, { label: 'Was kosten beide dann in €?', ans: pa(V.k) }],
-    tipps: ['Suche die Spalte, in der bei A und B derselbe Preis steht. Am Graphen ist das der Schnittpunkt.', `Schau in die Spalte ${V.k}.`], loesung: loes
+    tipps: [`Suche die ${wtHoch() ? 'Zeile' : 'Spalte'}, in der bei A und B derselbe Preis steht. Am Graphen ist das der Schnittpunkt.`, `Schau in die ${wtHoch() ? 'Zeile' : 'Spalte'} ${V.k}.`], loesung: loes
   };
   if (stufe === 'mittel') {
     let k = 0; const felder = [];
