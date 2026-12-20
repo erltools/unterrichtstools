@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Belastung &amp; Feedback</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/runde.css?v=3">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Belastung & Feedback (Sport): Lehrkraft-Ansicht (ohne ?r=), Schüler-Ansicht (?r=CODE), Plakat (?plakat).
+   Grundaussehen: ../gemeinsam/runde.css. Gedacht für iPads im Querformat in der Sporthalle: alles groß. */
+:root { --accent:#fb923c; --accent-dim:#3a2210; --flaeche:#0b0e12; --spur:#262d36; --chip:#2c333d; --gut:#22c55e; --teils:#facc15; --schlecht:#ef4444; }
+:root[data-thema="hell"] { --accent:#ea580c; --accent-dim:#ffedd5; --flaeche:#ffffff; --spur:#e5e9ee; --chip:#1e293b; }
+:root[data-thema="hell"] button.primary { color:#fff; }
+h1.mitlogo { display:flex; align-items:center; gap:.25em; }
+h1.mitlogo .logo { width:1em; height:1em; flex:none; }
+@media (max-width: 840px) { h1.mitlogo { margin-top:24px; } }
+@media (max-width: 380px) { h1.mitlogo .logo { display:none; } }
+.seg button[aria-pressed=true] { color:var(--fg); }
+.zeile { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.feld { display:grid; gap:6px; flex:1 1 180px; }
+.feld input { font-size:24px; text-transform:uppercase; letter-spacing:.08em; }
+.hinweis { margin:0; font-size:16px; line-height:1.45; color:var(--muted); }
+.chip { display:inline-grid; place-items:center; min-width:1.9em; height:1.9em; padding:0 .3em; border-radius:.45em; background:var(--chip); color:#fff; font-weight:700; line-height:1; }
+
+/* ---------- OMNI-Skala (Schüler, Plakat, Lehrkraft-Detail) ---------- */
+.skala { position:relative; display:grid; grid-template-columns:repeat(11, minmax(0,1fr)); grid-template-rows:auto 1fr; gap:0 6px; }
+.skala .rahmen { grid-column:7 / 9; grid-row:1 / 3; border:4px solid var(--fg); border-radius:16px; margin:0 -5px -5px; pointer-events:none; z-index:2;
+  display:flex; justify-content:center; align-items:flex-start; }
+.skala .rahmen span { background:var(--fg); color:var(--bg); font-weight:700; font-size:clamp(12px, 1.5vw, 17px); padding:3px 8px 5px; border-radius:0 0 10px 10px; white-space:nowrap; }
+.skala .stufe { grid-row:2; margin-top:clamp(28px, 3.6vw, 36px); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px;
+  padding:10px 2px 12px; border-radius:12px; border:3px solid transparent; color:#0b1220; min-width:0; min-height:0; text-align:center; }
+.skala button.stufe { cursor:pointer; font:inherit; }
+#stHaupt .skala { min-height:max(340px, calc(100vh - 300px)); min-height:max(340px, calc(100dvh - 300px)); }
+#stHaupt .skala .stufe { justify-content:center; }
+#stHaupt .skala .wort { min-height:3.5em; }
+#stHaupt .skala .stufe svg { width:min(100%, 80px); }
+.skala .stufe svg { width:min(100%, 64px); height:auto; flex:none; }
+.skala .zahl { font-size:clamp(28px, 4.2vw, 46px); font-weight:700; line-height:1; }
+.skala .wort { font-size:clamp(12px, 1.45vw, 16px); font-weight:700; line-height:1.15; hyphens:auto; overflow-wrap:anywhere; }
+.skala .stufe[aria-pressed=true] { border-color:var(--fg); box-shadow:0 0 0 4px var(--bg), 0 0 0 7px var(--fg); z-index:3; }
+@media (max-aspect-ratio: 1/1) {
+  /* Hochkant (Handy): Skala von oben (10) nach unten (0) */
+  .skala { grid-template-columns:1fr; grid-template-rows:none; gap:6px; }
+  .skala .rahmen { grid-column:1; grid-row:4 / 6; margin:-5px -5px; justify-content:flex-end; align-items:center; }
+  .skala .rahmen span { border-radius:10px 0 0 10px; padding:6px 8px; }
+  .skala .stufe { grid-row:auto; margin-top:0; flex-direction:row; gap:14px; padding:6px 12px; text-align:left; }
+  .skala .stufe svg { width:44px; }
+  .skala .zahl { width:1.5em; text-align:center; font-size:30px; }
+  .skala .wort { font-size:17px; }
+}
+
+/* ---------- Lehrkraft: Übersicht ---------- */
+#live { height:100%; display:flex; flex-direction:column; padding-block:10px; gap:10px; }
+#live .top { flex-wrap:wrap; }
+.modi { display:flex; gap:8px; flex:1; min-width:0; }
+.modi button { flex:1 1 0; font-size:clamp(17px, 2.1vw, 24px); padding:10px 12px; }
+.modi button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-dim); }
+.top .rund { min-width:56px; font-size:20px; padding:10px 14px; }
+.verbunden { display:flex; align-items:center; gap:clamp(8px, 1.6vw, 18px); flex-wrap:wrap; font-size:clamp(18px, 2.4vw, 26px); font-weight:700; }
+.verbunden .g { display:inline-flex; align-items:center; gap:8px; }
+.punkt { width:.75em; height:.75em; border-radius:50%; border:3px solid var(--muted); flex:none; }
+.punkt.an { background:var(--gut); border-color:var(--gut); }
+.verbunden .txt { color:var(--muted); font-size:.8em; margin-left:auto; }
+.haupt { flex:1; min-height:0; display:flex; flex-direction:column; gap:10px; background:var(--flaeche); border:2px solid var(--line); border-radius:16px; padding:clamp(10px, 1.8vw, 22px); overflow-y:auto; }
+.kopf { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.kopf .titel { flex:1; font-size:clamp(18px, 2.4vw, 26px); font-weight:700; color:var(--muted); }
+.kopf button { font-size:18px; }
+
+/* Modus 1: eine Zeile je Gruppe */
+.zeilen { flex:1; display:flex; flex-direction:column; gap:clamp(6px, 1.2vh, 14px); min-height:0; }
+.gz { flex:1 1 0; max-height:130px; min-height:64px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:clamp(10px, 1.8vw, 22px);
+  width:100%; text-align:left; border:2px solid var(--line); background:var(--panel); border-radius:14px; padding:6px clamp(10px, 1.6vw, 18px); }
+.gz .chip { font-size:clamp(26px, 4.4vh, 40px); }
+.spur { position:relative; height:clamp(26px, 5vh, 46px); background:var(--spur); border-radius:10px; overflow:hidden; }
+.spur .ziel { position:absolute; top:0; bottom:0; left:60%; width:10%; background:repeating-linear-gradient(135deg, rgba(148,163,184,.35) 0 8px, transparent 8px 16px); border-left:3px solid var(--fg); border-right:3px solid var(--fg); }
+.spur .fill { position:absolute; left:0; top:0; bottom:0; border-radius:10px; }
+.spur .striche { position:absolute; inset:0; display:flex; }
+.spur .striche i { flex:1; border-right:1px solid rgba(127,127,127,.25); }
+.gz .wert { width:clamp(120px, 20vw, 220px); text-align:right; font-variant-numeric:tabular-nums; line-height:1.05; }
+.gz .wert b { display:block; font-size:clamp(32px, 7vh, 62px); }
+.gz .wert small { display:block; font-size:clamp(14px, 2vh, 18px); color:var(--muted); font-weight:700; white-space:nowrap; }
+.gz.leer .wert b { color:var(--muted); }
+.legende { display:grid; grid-template-columns:auto 1fr auto; gap:clamp(10px, 1.8vw, 22px); padding:0 clamp(12px, 1.8vw, 20px); font-size:15px; color:var(--muted); font-weight:700; }
+.legende .chip { visibility:hidden; height:0; font-size:clamp(26px, 4.4vh, 40px); }
+.legende .mitte { position:relative; height:1.3em; }
+.legende .mitte span { position:absolute; top:0; white-space:nowrap; }
+.legende .mitte span:nth-child(2) { left:50%; transform:translateX(-50%); } .legende .mitte span:nth-child(3) { right:0; }
+.legende .platz { width:clamp(120px, 20vw, 220px); }
+
+/* Modus 2: Tabelle Gruppen × Kriterien */
+.fbt { display:grid; gap:8px; align-items:stretch; }
+.fbt .kh { font-size:clamp(12px, 1.4vw, 15px); line-height:1.2; color:var(--muted); font-weight:700; display:flex; align-items:flex-end; gap:4px; }
+.fbt .kh b { color:var(--fg); font-size:1.5em; }
+.fbt .gzf { display:contents; }
+.fbt .zelle, .fbt .gk { border-radius:10px; min-height:clamp(48px, 8vh, 84px); }
+.fbt .gk { display:flex; align-items:center; gap:8px; font-weight:700; font-size:clamp(16px, 2vw, 20px); color:var(--muted); border:2px solid var(--line); background:var(--panel); padding:4px 10px; text-align:left; }
+.fbt .gk .chip { font-size:clamp(24px, 4vh, 36px); }
+.stapel { display:flex; height:100%; border-radius:10px; overflow:hidden; background:var(--spur); }
+.stapel span { display:grid; place-items:center; color:#0b1220; font-weight:700; font-size:clamp(18px, 3.4vh, 30px); min-width:0; }
+.stapel .s2 { background:var(--gut); } .stapel .s1 { background:var(--teils); } .stapel .s0 { background:var(--schlecht); }
+.tipps { grid-column:1 / -1; margin:-2px 0 6px; display:grid; gap:4px; font-size:clamp(16px, 2vw, 20px); }
+.tipps p { margin:0; padding:6px 12px; border-left:5px solid var(--accent); background:var(--panel); border-radius:6px; }
+.tipps .von { color:var(--muted); font-weight:700; margin-right:6px; }
+
+/* Detail- und Einstellungs-Blatt */
+.blatt { position:fixed; inset:0; z-index:12; background:rgba(8,10,13,.7); display:flex; overflow-y:auto; padding:max(16px, env(safe-area-inset-top,0px)) 16px 16px; }
+:root[data-thema="hell"] .blatt { background:rgba(17,22,28,.45); }
+.blatt .inhalt { margin:auto; width:min(900px, 100%); background:var(--bg); border:2px solid var(--line); border-radius:18px; padding:clamp(14px, 2.4vw, 28px); display:grid; gap:16px; }
+.blatt h2 { margin:0; font-size:clamp(24px, 3.4vw, 36px); display:flex; align-items:center; gap:12px; }
+.blatt h3 { margin:6px 0 0; font-size:20px; }
+.blatt h2 button { font-size:18px; }
+.histo { display:grid; grid-template-columns:repeat(11, 1fr); gap:6px; align-items:end; height:min(40vh, 300px); }
+.histo .sp { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:4px; font-weight:700; }
+.histo .sp i { width:100%; border-radius:8px 8px 0 0; min-height:3px; }
+.histo .sp .n { font-size:22px; }
+.histo .sp .x { font-size:18px; color:var(--muted); }
+.krit { display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:center; font-size:19px; }
+.krit .zahlen { display:flex; gap:8px; font-weight:700; }
+.krit .zahlen span { padding:4px 10px; border-radius:8px; color:#0b1220; min-width:3.2em; text-align:center; }
+.kritliste { display:grid; gap:8px; }
+.kritliste .opt { display:flex; gap:8px; align-items:center; }
+.kritliste .opt b { width:28px; text-align:center; }
+.kritliste input[type=text] { font-size:19px; padding:10px 12px; }
+.kritliste .x { min-width:48px; padding:0; font-size:22px; }
+
+/* ---------- Schüler ---------- */
+#student { min-height:100%; padding-block:12px; display:flex; flex-direction:column; gap:12px; }
+#student .card { margin:auto; max-width:560px; }
+.stkopf { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.stkopf .chip { font-size:30px; }
+.stkopf h2 { margin:0; flex:1; min-width:0; font-size:clamp(24px, 3.6vw, 38px); line-height:1.1; }
+.stkopf button { font-size:16px; min-height:44px; padding:8px 12px; }
+.gwahl { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:14px; }
+.gwahl button { font-size:44px; min-height:120px; border-width:3px; display:grid; place-items:center; gap:4px; }
+.gwahl button small { font-size:16px; color:var(--muted); }
+.gwahl button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-dim); }
+.st-info { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:20px; font-weight:700; }
+.st-info .ok { flex:1; }
+.toast { font-size:clamp(22px, 3vw, 30px); font-weight:700; color:#0b1220; background:var(--gut); border-radius:14px; padding:12px 18px; text-align:center; }
+.warte { text-align:center; font-size:22px; }
+/* Bestätigen (nach Tipp auf die Skala) */
+.bestaetigen { display:grid; grid-template-columns:auto 1fr; gap:clamp(14px, 3vw, 36px); align-items:center; }
+.wahlbild { display:grid; justify-items:center; gap:6px; border-radius:18px; padding:16px 22px; color:#0b1220; font-weight:700; }
+.wahlbild svg { width:110px; height:auto; }
+.wahlbild .zahl { font-size:64px; line-height:1; }
+.wahlbild .wort { font-size:20px; text-align:center; }
+.puls { display:grid; gap:10px; }
+.pulsanzeige { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; font-size:22px; font-weight:700; }
+.pulsanzeige .eingabe { min-width:3.2em; text-align:center; font-size:42px; border:3px solid var(--line); border-radius:12px; padding:2px 10px; background:var(--panel); }
+.pulsanzeige .bpm { color:var(--accent); }
+.tasten { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; max-width:520px; }
+.tasten button { font-size:28px; min-height:58px; padding:0; }
+@media (max-aspect-ratio: 1/1) { .bestaetigen { grid-template-columns:1fr; } .tasten { grid-template-columns:repeat(4, 1fr); } }
+.knopfreihe { display:flex; gap:10px; flex-wrap:wrap; }
+.knopfreihe button { flex:1 1 200px; font-size:22px; min-height:64px; }
+/* Bewerten */
+.kriterium { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:10px 0; border-bottom:2px solid var(--line); }
+.kriterium .t { font-size:clamp(19px, 2.4vw, 24px); font-weight:700; line-height:1.2; }
+.daumen { display:flex; gap:8px; }
+.daumen button { width:clamp(78px, 10vw, 104px); min-height:72px; padding:4px; display:grid; place-items:center; gap:0; font-size:15px; border-width:3px; }
+.daumen button .d { font-size:32px; line-height:1.1; display:inline-block; }
+.daumen button .d.quer { transform:rotate(90deg); }
+.daumen button[aria-pressed=true][data-w="2"] { background:var(--gut); border-color:var(--gut); color:#0b1220; }
+.daumen button[aria-pressed=true][data-w="1"] { background:var(--teils); border-color:var(--teils); color:#0b1220; }
+.daumen button[aria-pressed=true][data-w="0"] { background:var(--schlecht); border-color:var(--schlecht); color:#0b1220; }
+@media (max-width: 620px) { .kriterium { grid-template-columns:1fr; } .daumen button { flex:1; width:auto; } }
+.tippfeld { display:grid; gap:6px; }
+.tippfeld input { font-size:20px; text-transform:none; letter-spacing:0; }
+.demo-leiste { position:sticky; top:0; z-index:5; background:var(--accent); color:#0b1220; font-weight:700; border-radius:12px; padding:8px 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.demo-leiste button { min-height:40px; padding:6px 12px; font-size:16px; background:#fff; color:#0b1220; border-color:#fff; }
+
+/* ---------- Plakat ---------- */
+#plakat { min-height:100%; background:#e5e7eb; padding:16px; display:grid; gap:14px; justify-items:center; align-content:start; }
+.plakat-leiste { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; width:100%; }
+.plakat-leiste button { background:#fff; color:#11161c; border-color:#c4ccd5; }
+.plakat-leiste .zurueck { position:static; color:#4b5563; opacity:1; }
+.poster { --u: min(calc((100vw - 40px) / 277), calc((100vh - 110px) / 190)); width:calc(var(--u) * 277); height:calc(var(--u) * 190);
+  background:#fff; color:#11161c; border-radius:calc(var(--u) * 2); padding:calc(var(--u) * 9) calc(var(--u) * 9) calc(var(--u) * 7); display:flex; flex-direction:column; gap:calc(var(--u) * 5);
+  box-shadow:0 4px 20px rgba(0,0,0,.15); -webkit-print-color-adjust:exact; print-color-adjust:exact; font-family:var(--font); overflow:hidden; }
+.poster h1 { font-size:calc(var(--u) * 15); margin:0; line-height:1; color:#11161c; }
+.poster .unter { font-size:calc(var(--u) * 6); margin:0; color:#374151; font-weight:700; }
+.poster .skala { flex:1; gap:0 calc(var(--u) * 2.2); --bg:#fff; --fg:#11161c; }
+.poster .skala .rahmen { border-width:calc(var(--u) * 1.4); border-radius:calc(var(--u) * 4); margin:0 calc(var(--u) * -1.6) calc(var(--u) * -1.6); }
+.poster .skala .rahmen span { font-size:calc(var(--u) * 5); padding:calc(var(--u) * .6) calc(var(--u) * 3) calc(var(--u) * 1.2); border-radius:0 0 calc(var(--u) * 3) calc(var(--u) * 3); }
+.poster .skala .stufe { justify-content:center; margin-top:calc(var(--u) * 9); border:0; border-radius:calc(var(--u) * 3); padding:calc(var(--u) * 4) calc(var(--u) * 1) calc(var(--u) * 3); gap:calc(var(--u) * 2.5); }
+.poster .skala .stufe svg { width:90%; }
+.poster .skala .zahl { font-size:calc(var(--u) * 15); }
+.poster .skala .wort { font-size:calc(var(--u) * 4.6); hyphens:manual; min-height:3.6em; }
+.poster .fuss { display:flex; justify-content:space-between; gap:calc(var(--u) * 6); font-size:calc(var(--u) * 5.4); font-weight:700; color:#374151; }
+.poster .fuss b { color:#11161c; }
+.poster .fuss span:last-child { white-space:nowrap; }
+@media (max-aspect-ratio: 1/1) { .poster .skala { grid-template-columns:repeat(11, minmax(0,1fr)); grid-template-rows:auto 1fr; gap:0 calc(var(--u) * 2.2); }
+  .poster .skala .rahmen { grid-column:7 / 9; grid-row:1 / 3; justify-content:center; align-items:flex-start; }
+  .poster .skala .stufe { grid-row:2; flex-direction:column; text-align:center; padding:calc(var(--u) * 4) calc(var(--u) * 1) calc(var(--u) * 3); }
+  .poster .skala .zahl { width:auto; } }
+
+/* Druck: nur Plakat bzw. QR-Aushang */
+#druckQr { display:none; }
+@media print {
+  body { background:#fff !important; }
+  body > *:not(#plakat):not(#druckQr) { display:none !important; }
+  body.druck-qr > #plakat { display:none !important; }
+  body.druck-qr #druckQr { display:flex !important; }
+  #plakat { padding:0; background:#fff; display:block; }
+  .plakat-leiste { display:none !important; }
+  .poster { --u: var(--druck-u, 1mm); box-shadow:none; border-radius:0; margin:0 auto; break-inside:avoid; }
+}
+#druckQr { flex-direction:column; align-items:center; gap:8mm; text-align:center; color:#000; font-family:var(--font); padding-top:10mm; }
+#druckQr h1 { font-size:20mm; margin:0; } #druckQr .q { width:120mm; } #druckQr .q svg { width:100%; height:auto; display:block; }
+#druckQr p { margin:0; font-size:8mm; } #druckQr .gross { font-size:30mm; font-weight:700; letter-spacing:.1em; }
+</style>
+<style id="seitenformat">@page { size: A4 landscape; margin: 10mm; }</style>
+</head>
+<body>
+
+<!-- Lehrkraft: Start -->
+<section id="start" class="pad" hidden>
+  <a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+  <div class="card">
+    <h1 class="mitlogo"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><path d="M11 30a13 13 0 0 1 6.5-11.3" fill="none" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/><path d="M20.5 17.4a13 13 0 0 1 7 0" fill="none" stroke="#facc15" stroke-width="5" stroke-linecap="round"/><path d="M30.5 18.7A13 13 0 0 1 37 30" fill="none" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/><path d="M24 31l7-10" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="31" r="3.2" fill="#fff"/></svg>Belastung &amp; Feedback</h1>
+    <p class="muted" style="margin:0;font-size:18px;line-height:1.5">Für den Sportunterricht mit einem iPad pro Gruppe. Die Gruppen schätzen ein, wie anstrengend es war (OMNI-Skala 0 bis 10), und bewerten die Workouts der anderen Gruppen. Keine Namen, nur Gruppennummern. Nach der Stunde wird alles gelöscht.</p>
+    <div>
+      <span class="lbl">Wie viele Gruppen?</span>
+      <div class="seg" id="anzahlWahl"></div>
+    </div>
+    <div>
+      <span class="lbl">Code für die iPads</span>
+      <div class="seg" id="codeArt">
+        <button type="button" data-art="neu" aria-pressed="true">Jede Stunde neu</button>
+        <button type="button" data-art="raum" aria-pressed="false">Fester Raumcode</button>
+      </div>
+    </div>
+    <div id="raumFelder" hidden style="display:grid;gap:10px">
+      <div class="zeile">
+        <label class="feld"><span class="lbl" style="margin:0">Raumcode</span><input type="text" id="raumIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. SP8A"></label>
+        <label class="feld"><span class="lbl" style="margin:0">PIN</span><input type="text" id="pinIn" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4–6 Ziffern"></label>
+      </div>
+      <p class="hinweis">4 bis 8 Buchstaben oder Ziffern, mindestens ein Buchstabe. Den QR-Code dazu kannst du ausdrucken, er gilt jede Stunde. Jeder Start leert die Runde. Mit der PIN startest du den Raum auch von einem anderen iPad aus, also gut merken.</p>
+    </div>
+    <button type="button" class="primary go" id="startBtn">Stunde starten</button>
+    <button type="button" id="resumeBtn" hidden>Laufende Stunde fortsetzen</button>
+    <p class="err" id="startErr"></p>
+    <div class="zeile">
+      <button type="button" id="plakatBtn">Plakat der Skala drucken</button>
+    </div>
+    <p class="muted" style="margin:0;font-size:17px">Schüler-iPad? <a href="?s" class="akzent-link" style="font-weight:700">Hier den Code eingeben</a></p>
+    <div class="note" id="demoNote" hidden>Vorschau-Modus: Hier läuft kein Server. Du kannst in der laufenden Stunde Testdaten einfügen und dir die Schüler-Ansicht auf diesem Gerät ansehen.</div>
+  </div>
+</section>
+
+<!-- Lehrkraft: Übersicht -->
+<section id="live" class="pad" hidden>
+  <div class="top">
+    <a class="zurueck im-fluss" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+    <div class="modi" role="group" aria-label="Modus">
+      <button type="button" data-modus="omni" aria-pressed="true">1 · Wie anstrengend?</button>
+      <button type="button" data-modus="feedback" aria-pressed="false">2 · Workout bewerten</button>
+    </div>
+    <button type="button" class="rund" id="qrBtn" aria-label="QR-Code zeigen">QR</button>
+    <button type="button" class="rund" id="einstBtn" aria-label="Einstellungen">⚙</button>
+  </div>
+  <div class="demo-leiste" id="demoLeiste" hidden>
+    Vorschau ohne Server:
+    <button type="button" id="demoDaten">Testdaten einfügen</button>
+    <button type="button" id="demoSchueler">Schüler-iPad ansehen</button>
+  </div>
+  <div class="verbunden" id="verbunden"></div>
+  <div class="haupt" id="haupt"></div>
+</section>
+
+<!-- Großer QR-Code -->
+<div class="overlay" id="overlay" hidden>
+  <div class="bigq">
+    <div class="bigqr" id="qrBig"></div>
+    <div class="bigtext">
+      <p>Scannt den QR-Code mit dem Gruppen-iPad</p>
+      <div class="muted" style="font-size:20px">oder öffnet <span id="urlBig" style="color:var(--fg);word-break:break-all"></span> und gebt den Code ein:</div>
+      <div class="code" id="codeBig"></div>
+      <button type="button" class="primary" id="closeOverlay" style="font-size:22px;margin-top:8px">Zur Übersicht</button>
+      <button type="button" id="druckQrBtn" hidden>QR-Code für die Halle drucken</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail (Tipp auf eine Gruppe) -->
+<div class="blatt" id="detail" hidden><div class="inhalt" id="detailInhalt"></div></div>
+
+<!-- Einstellungen -->
+<div class="blatt" id="einst" hidden>
+  <div class="inhalt">
+    <h2>Einstellungen <button type="button" class="quiet schliessen" id="einstZu" style="margin-left:auto">Fertig</button></h2>
+    <div><span class="lbl">Gruppen</span><div class="seg" id="einstGruppen"></div></div>
+    <div><span class="lbl">1 · Wie anstrengend?</span>
+      <div class="seg" id="einstEinzeln">
+        <button type="button" data-v="1">Ein Wert pro Person</button>
+        <button type="button" data-v="0">Ein Wert pro Gruppe</button>
+      </div>
+      <p class="hinweis" style="margin-top:6px">Beim Umstellen werden die Werte der laufenden Runde geleert.</p>
+    </div>
+    <div><span class="lbl">Puls eingeben</span>
+      <div class="seg" id="einstPuls">
+        <button type="button" data-v="0">Aus</button>
+        <button type="button" data-v="1">An (Schläge in 15 s)</button>
+      </div>
+    </div>
+    <div style="display:grid;gap:8px"><span class="lbl" style="margin:0">2 · Kriterien zum Bewerten</span>
+      <div class="kritliste" id="kritListe"></div>
+      <div class="zeile">
+        <button type="button" id="kritPlus">+ Kriterium</button>
+        <button type="button" class="quiet" id="kritVorgabe">Vorgabe</button>
+        <button type="button" class="primary" id="kritSpeichern">Kriterien übernehmen</button>
+      </div>
+      <p class="hinweis" id="kritHinweis">Geänderte Kriterien leeren die bisherigen Bewertungen.</p>
+    </div>
+    <div class="zeile">
+      <button type="button" id="fbLeerenBtn">Bewertungen leeren</button>
+      <button type="button" id="plakatBtn2">Plakat der Skala</button>
+    </div>
+    <div class="zeile">
+      <button type="button" class="danger" id="endeBtn">Stunde beenden und alles löschen</button>
+    </div>
+    <p class="err" id="einstErr"></p>
+  </div>
+</div>
+
+<!-- Schüler -->
+<section id="student" class="pad" hidden>
+  <div class="demo-leiste" id="stDemo" hidden>Vorschau: so sieht es auf einem Gruppen-iPad aus. <button type="button" id="stDemoZurueck">‹ Zur Lehrkraft-Ansicht</button></div>
+  <div class="card" id="stCode" hidden style="display:grid;gap:16px">
+    <h1>Belastung &amp; Feedback</h1>
+    <label class="lbl" for="codeIn">Code von der Lehrkraft</label>
+    <input type="text" id="codeIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. 4821 oder SP8A" style="font-size:34px;text-align:center;letter-spacing:.15em;text-transform:uppercase">
+    <button type="button" class="primary big" id="codeGo">Weiter</button>
+    <p class="err" id="codeErr"></p>
+  </div>
+  <div id="stWarte" class="card warte" hidden><p>Raum <b id="stWarteCode"></b></p><p class="muted">Die Lehrkraft hat die Stunde noch nicht gestartet. Gleich geht es los …</p></div>
+  <div id="stGruppe" hidden style="display:grid;gap:18px;margin:auto;width:min(860px,100%)">
+    <h2 style="margin:0;font-size:clamp(28px,4vw,44px);text-align:center">Welche Gruppe seid ihr?</h2>
+    <div class="gwahl" id="gwahl"></div>
+    <p class="hinweis" style="text-align:center">Das iPad merkt sich die Gruppe bis zur nächsten Stunde.</p>
+  </div>
+  <div id="stHaupt" hidden style="display:grid;gap:14px"></div>
+  <p class="err" id="stErr"></p>
+</section>
+
+<!-- Plakat -->
+<section id="plakat" hidden>
+  <div class="plakat-leiste">
+    <a class="zurueck" id="plakatZurueck" href="./">‹ Zurück</a>
+    <button type="button" data-format="A4">Drucken A4 quer</button>
+    <button type="button" data-format="A3">Drucken A3 quer</button>
+  </div>
+  <div class="poster">
+    <h1>Wie anstrengend ist es?</h1>
+    <p class="unter">Schätze deine Belastung ein: 0 = gar nicht anstrengend, 10 = so anstrengend wie nur möglich.</p>
+    <div class="skala" id="plakatSkala"></div>
+    <div class="fuss"><span><b>Ziel im Training: 6 bis 7</b>, anstrengend, aber du schaffst es durchzuhalten.</span><span>Puls: 15 Sekunden zählen × 4</span></div>
+  </div>
+</section>
+
+<!-- Druck: QR-Code für die Hallenwand -->
+<div id="druckQr" aria-hidden="true">
+  <h1>Belastung &amp; Feedback</h1>
+  <div class="q" id="druckQrBild"></div>
+  <p>Mit dem Gruppen-iPad scannen oder öffnen:</p>
+  <p><b id="druckQrUrl"></b></p>
+  <p class="gross" id="druckQrCode"></p>
+</div>
+
+<script src="../gemeinsam/qrcode.js?v=2"></script>
+<script src="../gemeinsam/runde.js?v=2"></script>
+<script>
+(function () {
+'use strict';
+const T_POLL_MS = 2500;     // Lehrkraft: Übersicht aktualisieren
+const ST_POLL_MS = 3000;    // Schüler: Moduswechsel, neue Runde
+const DA_MS = 15000;        // Schüler: Lebenszeichen (grüner Punkt)
+const ONLINE_SEK = 40;
+const MAX_KRIT = 8;
+const VORGABE_KRITERIEN = ['Ganzer Körper trainiert (Arme, Rumpf, Beine)', 'Leichte und schwere Variante angeboten',
+  'Sicher ausgeführt', 'Verständlich angeleitet', 'Passendes Aufwärmen'];
+const WORTE = { 0: 'extrem leicht', 2: 'leicht', 4: 'etwas anstrengend', 6: 'anstrengend', 8: 'sehr anstrengend', 10: 'extrem anstrengend' };
+const WORTE_PLAKAT = { 0: 'extrem leicht', 2: 'leicht', 4: 'etwas an\u00adstren\u00adgend', 6: 'an\u00adstren\u00adgend', 8: 'sehr an\u00adstren\u00adgend', 10: 'extrem an\u00adstren\u00adgend' };
+const BEWERTUNG = [{ w: 2, d: '👍', t: 'gut', k: '' }, { w: 1, d: '👍', t: 'teils', k: 'quer' }, { w: 0, d: '👎', t: 'noch nicht', k: '' }];
+const $ = (id) => document.getElementById(id);
+const { store, qrSvg, studentUrl, shortUrl } = Runde;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const zahl = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const schnitt = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const wortZu = (v) => WORTE[v] || (WORTE[v - 1] + ' bis ' + WORTE[v + 1]);
+
+/* ---------------- OMNI-Skala: Farben und Gesichter ---------------- */
+function farbe(v) { return 'hsl(' + Math.round(130 - v * 13) + ', 72%, ' + (v <= 5 ? 48 + v : 53) + '%)'; }
+function gesicht(v) {
+  const k = (5 - v) * 1.7;                    // Krümmung des Munds: lächeln (0) bis verzogen (10)
+  const augen = v >= 9
+    ? '<path d="M15 20l5 3-5 3M33 20l-5 3 5 3" fill="none" stroke="#0b1220" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    : '<circle cx="17" cy="21" r="2.8" fill="#0b1220"/><circle cx="31" cy="21" r="2.8" fill="#0b1220"/>';
+  const tropfen = v >= 7 ? '<path d="M40 9c2 3 3 4.6 3 6a3 3 0 0 1-6 0c0-1.4 1-3 3-6z" fill="#38bdf8" stroke="#0b1220" stroke-width="1.2"/>' : '';
+  return '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#fff" fill-opacity=".55" stroke="#0b1220" stroke-width="2.6"/>' + augen +
+    '<path d="M14 ' + (32 - k * .35) + 'Q24 ' + (32 + k) + ' 34 ' + (32 - k * .35) + '" fill="none" stroke="#0b1220" stroke-width="3" stroke-linecap="round"/>' + tropfen + '</svg>';
+}
+// Baut die Skala. opts: { knoepfe: true -> Buttons mit onPick(v), auswahl: Wert, worte: Liste }
+function skalaBauen(box, opts) {
+  opts = opts || {};
+  box.textContent = '';
+  const worte = opts.worte || WORTE;
+  const rahmen = el('div', 'rahmen'); rahmen.appendChild(el('span', '', 'Trainingsbereich'));
+  box.appendChild(rahmen);
+  for (let v = 0; v <= 10; v++) {
+    const s = el(opts.knoepfe ? 'button' : 'div', 'stufe');
+    if (opts.knoepfe) { s.type = 'button'; s.setAttribute('aria-pressed', opts.auswahl === v ? 'true' : 'false'); s.addEventListener('click', () => opts.onPick(v)); }
+    s.style.background = farbe(v);
+    s.style.gridColumn = String(v + 1);
+    s.dataset.v = v;
+    s.insertAdjacentHTML('beforeend', gesicht(v));
+    s.appendChild(el('span', 'zahl', String(v)));
+    const w = el('span', 'wort'); w.innerHTML = worte[v] || '&nbsp;'; s.appendChild(w);
+    s.setAttribute('aria-label', v + (WORTE[v] ? ', ' + WORTE[v] : ''));
+    box.appendChild(s);
+  }
+  hochkant(box);
+}
+// Hochkant: 10 oben, 0 unten (Spalten werden zu Zeilen)
+function hochkant(box) {
+  const hoch = matchMedia('(max-aspect-ratio: 1/1)').matches && !box.closest('.poster');
+  box.querySelectorAll('.stufe').forEach((s) => {
+    const v = +s.dataset.v;
+    s.style.gridColumn = hoch ? '1' : String(v + 1);
+    s.style.gridRow = hoch ? String(11 - v) : '';
+  });
+}
+window.addEventListener('resize', () => document.querySelectorAll('.skala').forEach(hochkant));
+
+/* ---------------- Vorschau ohne Server: gleiche Schnittstelle im Speicher ---------------- */
+const demoRunden = {};
+function demoCall(action, d) {
+  const fail = (m) => { throw new Error(m); };
+  const code = String(d.r || '').toUpperCase();
+  const r = demoRunden[code];
+  if (action !== 'create' && !r) fail('Diese Runde gibt es nicht (mehr).');
+  const meinG = (g) => { g = +g; if (!(g >= 1 && g <= r.gruppen)) fail('Diese Gruppe gibt es nicht.'); return String(g); };
+  switch (action) {
+    case 'create': {
+      const c = d.raum ? String(d.raum).toUpperCase() : String(1000 + Math.floor(Math.random() * 9000));
+      demoRunden[c] = { id: Math.random().toString(16).slice(2, 10), version: 1, gruppen: +d.gruppen || 5, modus: d.modus === 'feedback' ? 'feedback' : 'omni',
+        einzeln: d.einzeln !== false, puls: !!d.puls, kriterien: (d.kriterien || VORGABE_KRITERIEN).slice(), omniRunde: 1, omni: {}, verlauf: [], fb: {}, geraete: {} };
+      return { ok: true, code: c, key: 'demo', id: demoRunden[c].id };
+    }
+    case 'get': {
+      if (d.v !== undefined && +d.v === r.version && d.id === r.id) return { ok: true, changed: false };
+      const v = { ok: true, changed: true, id: r.id, version: r.version, raum: !/^\d{4}$/.test(code), gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls, kriterien: r.kriterien.slice(), omniRunde: r.omniRunde };
+      const g = +d.g;
+      if (g >= 1 && g <= r.gruppen) { const l = r.omni[g] || []; v.meins = { anzahl: l.length, wert: !r.einzeln && l.length ? { w: l[0].w, p: l[0].p } : null, fb: JSON.parse(JSON.stringify(r.fb[g] || {})) }; }
+      return v;
+    }
+    case 'da': r.geraete[d.device] = { g: +meinG(d.g), t: Date.now() / 1000 }; return { ok: true };
+    case 'omni': {
+      const g = meinG(d.g);
+      if (r.modus !== 'omni') fail('Gerade wird nicht die Belastung abgefragt.');
+      if (+d.runde !== r.omniRunde) fail('Es hat eine neue Runde begonnen. Bitte noch einmal eintragen.');
+      const e = { w: +d.w, p: +d.p || 0, d: d.device };
+      r.omni[g] = r.einzeln ? (r.omni[g] || []).concat([e]) : [e];
+      r.version++; return { ok: true, anzahl: r.omni[g].length };
+    }
+    case 'omniWeg': {
+      const g = meinG(d.g), l = r.omni[g] || [];
+      for (let i = l.length - 1; i >= 0; i--) if (l[i].d === d.device) { l.splice(i, 1); r.version++; break; }
+      return { ok: true, anzahl: l.length };
+    }
+    case 'fb': {
+      const g = meinG(d.g), f = meinG(d.fuer);
+      if (r.modus !== 'feedback') fail('Gerade wird nicht bewertet.');
+      if (f === g) fail('Die eigene Gruppe könnt ihr nicht bewerten.');
+      if (!Array.isArray(d.werte) || d.werte.length !== r.kriterien.length) fail('Die Lehrkraft hat die Kriterien geändert. Bitte noch einmal bewerten.');
+      (r.fb[g] = r.fb[g] || {})[f] = { w: d.werte.map(Number), t: String(d.tipp || '').trim().slice(0, 100) };
+      r.version++; return { ok: true };
+    }
+    case 'lehrer': {
+      const online = {}, jetzt = Date.now() / 1000;
+      Object.values(r.geraete).forEach((x) => { if (jetzt - x.t <= ONLINE_SEK) online[x.g] = (online[x.g] || 0) + 1; });
+      const omni = {}; Object.keys(r.omni).forEach((g) => { omni[g] = r.omni[g].map((e) => ({ w: e.w, p: e.p })); });
+      return JSON.parse(JSON.stringify({ ok: true, code, raum: !/^\d{4}$/.test(code), id: r.id, version: r.version, gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls,
+        kriterien: r.kriterien, omniRunde: r.omniRunde, omni, verlauf: r.verlauf, fb: r.fb, online }));
+    }
+    case 'set': {
+      if (d.modus !== undefined) r.modus = d.modus === 'feedback' ? 'feedback' : 'omni';
+      if (d.puls !== undefined) r.puls = !!d.puls;
+      if (d.einzeln !== undefined && !!d.einzeln !== r.einzeln) { r.einzeln = !!d.einzeln; r.omni = {}; }
+      if (d.gruppen !== undefined) {
+        r.gruppen = +d.gruppen;
+        Object.keys(r.omni).forEach((g) => { if (+g > r.gruppen) delete r.omni[g]; });
+        Object.keys(r.fb).forEach((g) => { if (+g > r.gruppen) delete r.fb[g]; else Object.keys(r.fb[g]).forEach((f) => { if (+f > r.gruppen) delete r.fb[g][f]; }); });
+      }
+      if (d.kriterien !== undefined && JSON.stringify(d.kriterien) !== JSON.stringify(r.kriterien)) { r.kriterien = d.kriterien.slice(); r.fb = {}; }
+      r.version++; return { ok: true };
+    }
+    case 'omniNeu': {
+      const s = {}; Object.keys(r.omni).forEach((g) => { if (r.omni[g].length) s[g] = Math.round(schnitt(r.omni[g].map((e) => e.w)) * 10) / 10; });
+      if (Object.keys(s).length) r.verlauf.push({ runde: r.omniRunde, schnitt: s });
+      r.omni = {}; r.omniRunde++; r.version++; return { ok: true };
+    }
+    case 'fbLeeren': r.fb = {}; r.version++; return { ok: true };
+    case 'ende': delete demoRunden[code]; return { ok: true };
+  }
+  fail('Unbekannte Aktion.');
+}
+function demoTestdaten(code) {
+  const r = demoRunden[code]; if (!r) return;
+  const jetzt = Date.now() / 1000;
+  for (let g = 1; g <= r.gruppen; g++) {
+    if (g !== r.gruppen) r.geraete['sim' + g] = { g, t: jetzt + 3600 };    // letzte Gruppe bleibt „nicht verbunden“
+    if (r.modus === 'omni' && g !== r.gruppen) {
+      const basis = 3 + Math.floor(Math.random() * 5), n = r.einzeln ? 3 + Math.floor(Math.random() * 3) : 1;
+      r.omni[g] = Array.from({ length: n }, () => ({ w: Math.max(0, Math.min(10, basis + Math.floor(Math.random() * 3) - 1)), p: r.puls ? 100 + Math.floor(Math.random() * 16) * 4 : 0, d: 'sim' }));
+    }
+    if (r.modus === 'feedback') {
+      const tipps = ['Mehr für die Beine einbauen', 'Erklärt langsamer', '', 'Super Musik!', '', 'Leichte Variante fehlt bei den Liegestützen'];
+      for (let f = 1; f <= r.gruppen; f++) {
+        if (f === g || Math.random() < .35) continue;
+        (r.fb[g] = r.fb[g] || {})[f] = { w: r.kriterien.map(() => [2, 2, 2, 1, 1, 0][Math.floor(Math.random() * 6)]), t: tipps[Math.floor(Math.random() * tipps.length)] };
+      }
+    }
+  }
+  r.version++;
+}
+const net = Runde.verbindung('api.php', demoCall);
+const call = net.call;
+let demo = false;
+
+function showOnly(id) { ['start', 'live', 'student', 'plakat'].forEach((s) => { $(s).hidden = s !== id; }); }
+
+/* ---------------- Plakat ---------------- */
+let plakatZurueck = null;
+function plakatZeigen(zurueck) {
+  plakatZurueck = zurueck || null;
+  showOnly('plakat');
+  document.documentElement.style.background = '#e5e7eb';
+  skalaBauen($('plakatSkala'), { worte: WORTE_PLAKAT });
+}
+$('plakatZurueck').addEventListener('click', (e) => {
+  if (!plakatZurueck) return;      // eigener Aufruf (?plakat): normaler Link zurück
+  e.preventDefault();
+  document.documentElement.style.background = '';
+  plakatZurueck();
+});
+document.querySelectorAll('[data-format]').forEach((b) => b.addEventListener('click', () => {
+  const a3 = b.dataset.format === 'A3';
+  $('seitenformat').textContent = '@page { size: ' + (a3 ? 'A3' : 'A4') + ' landscape; margin: 10mm; }';
+  // Druckbereich: A4 quer 277 × 190 mm, A3 quer 400 × 277 mm (Faktor 1,414)
+  document.querySelector('.poster').style.setProperty('--druck-u', a3 ? '1.414mm' : '1mm');
+  window.print();
+}));
+
+/* ---------------- Lehrkraft ---------------- */
+let round = null;       // { code, key }
+let data = null;        // letzter Stand vom Server
+let pollTimer = null, polling = false;
+let tippsAn = false;
+let detailOffen = null; // { art: 'gruppe'|'verteilung'|'fb', g }
+let gruppenWahl = store.get('bf-gruppen') || 5;
+let kriterienEntwurf = null;
+
+function anzahlKnoepfe(box, aktiv, onPick) {
+  box.textContent = '';
+  for (let n = 2; n <= 6; n++) {
+    const b = el('button', '', String(n)); b.type = 'button'; b.style.minWidth = '64px'; b.style.fontSize = '22px';
+    b.setAttribute('aria-pressed', n === aktiv ? 'true' : 'false');
+    b.addEventListener('click', () => onPick(n));
+    box.appendChild(b);
+  }
+}
+
+function initTeacher() {
+  showOnly('start');
+  $('demoNote').hidden = !demo;
+  const zeichneAnzahl = () => anzahlKnoepfe($('anzahlWahl'), gruppenWahl, (n) => { gruppenWahl = n; store.set('bf-gruppen', n); zeichneAnzahl(); });
+  zeichneAnzahl();
+  const raum = store.get('bf-raum');
+  let art = raum ? 'raum' : 'neu';
+  const zeigeArt = () => {
+    [...$('codeArt').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.art === art ? 'true' : 'false'));
+    $('raumFelder').hidden = art !== 'raum';
+    $('startBtn').textContent = art === 'raum' && $('raumIn').value.trim() ? 'Stunde in Raum ' + $('raumIn').value.trim().toUpperCase() + ' starten' : 'Stunde starten';
+  };
+  if (raum) { $('raumIn').value = raum.code; $('pinIn').value = raum.pin; }
+  $('codeArt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; art = b.dataset.art; zeigeArt(); if (art === 'raum' && !$('raumIn').value) $('raumIn').focus(); });
+  $('raumIn').addEventListener('input', () => { $('raumIn').value = $('raumIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); zeigeArt(); });
+  $('pinIn').addEventListener('input', () => { $('pinIn').value = $('pinIn').value.replace(/\D/g, ''); });
+  zeigeArt();
+
+  $('startBtn').addEventListener('click', async () => {
+    $('startErr').textContent = '';
+    const daten = { gruppen: gruppenWahl, modus: 'omni', einzeln: store.get('bf-einzeln') !== false, puls: !!store.get('bf-puls'),
+      kriterien: store.get('bf-kriterien') || VORGABE_KRITERIEN };
+    if (art === 'raum') {
+      const c = $('raumIn').value.trim().toUpperCase(), p = $('pinIn').value.trim();
+      if (!/^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8}$/.test(c)) { $('startErr').textContent = 'Der Raumcode hat 4 bis 8 Zeichen und mindestens einen Buchstaben.'; return; }
+      if (!/^\d{4,6}$/.test(p)) { $('startErr').textContent = 'Die PIN hat 4 bis 6 Ziffern.'; return; }
+      daten.raum = c; daten.pin = p;
+    }
+    $('startBtn').disabled = true;
+    try {
+      const old = store.get('bf-teacher');
+      if (old && !demo && old.code !== daten.raum) call('ende', { r: old.code, key: old.key }).catch(() => {});
+      const res = await call('create', daten);
+      round = { code: res.code, key: res.key };
+      if (!demo) store.set('bf-teacher', round);
+      if (daten.raum) store.set('bf-raum', { code: daten.raum, pin: daten.pin });
+      enterLive(true);
+    } catch (e) { $('startErr').textContent = e.message; }
+    $('startBtn').disabled = false;
+  });
+
+  const saved = !demo && store.get('bf-teacher');
+  if (saved) {
+    call('lehrer', { r: saved.code, key: saved.key }).then(() => {
+      $('resumeBtn').hidden = false;
+      $('resumeBtn').textContent = 'Laufende Stunde fortsetzen (Code ' + saved.code + ')';
+    }).catch(() => store.del('bf-teacher'));
+  }
+  $('resumeBtn').addEventListener('click', () => { round = saved; enterLive(false); });
+  $('plakatBtn').addEventListener('click', () => plakatZeigen(() => showOnly('start')));
+
+  // Übersicht
+  document.querySelector('.modi').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !data || data.modus === b.dataset.modus) return;
+    setzen({ modus: b.dataset.modus });
+  });
+  $('qrBtn').addEventListener('click', () => { $('overlay').hidden = false; });
+  $('closeOverlay').addEventListener('click', () => { $('overlay').hidden = true; });
+  $('druckQrBtn').addEventListener('click', () => {
+    document.body.classList.add('druck-qr');
+    window.print();
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('druck-qr'));
+  $('einstBtn').addEventListener('click', einstOeffnen);
+  $('einstZu').addEventListener('click', () => { $('einst').hidden = true; });
+  $('einst').addEventListener('click', (e) => { if (e.target === $('einst')) $('einst').hidden = true; });
+  $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) detailZu(); });
+  $('einstEinzeln').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('bf-einzeln', b.dataset.v === '1'); setzen({ einzeln: b.dataset.v === '1' }); });
+  $('einstPuls').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('bf-puls', b.dataset.v === '1'); setzen({ puls: b.dataset.v === '1' }); });
+  $('kritPlus').addEventListener('click', () => { kriterienEntwurf = kritAuslesen(); if (kriterienEntwurf.length < MAX_KRIT) kriterienEntwurf.push(''); kritZeichnen(); const i = $('kritListe').querySelectorAll('input'); i[i.length - 1].focus(); });
+  $('kritVorgabe').addEventListener('click', () => { kriterienEntwurf = VORGABE_KRITERIEN.slice(); kritZeichnen(); });
+  $('kritSpeichern').addEventListener('click', async () => {
+    const k = kritAuslesen().map((t) => t.trim()).filter(Boolean);
+    if (!k.length) { $('einstErr').textContent = 'Bitte mindestens ein Kriterium eintragen.'; return; }
+    store.set('bf-kriterien', k);
+    await setzen({ kriterien: k });
+    kriterienEntwurf = null; kritZeichnen();
+    $('kritHinweis').textContent = 'Übernommen. Die Gruppen-iPads zeigen die neuen Kriterien.';
+  });
+  $('fbLeerenBtn').addEventListener('click', async () => {
+    const b = $('fbLeerenBtn');
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alle Bewertungen leeren?'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Bewertungen leeren'; }, 4000); return; }
+    b.dataset.sicher = ''; b.textContent = 'Bewertungen leeren';
+    try { await call('fbLeeren', { r: round.code, key: round.key }); poll(); } catch (e) { $('einstErr').textContent = e.message; }
+  });
+  $('plakatBtn2').addEventListener('click', () => { $('einst').hidden = true; stopPoll(); plakatZeigen(() => { showOnly('live'); startPoll(); }); });
+  $('endeBtn').addEventListener('click', async () => {
+    const b = $('endeBtn');
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich? Alle Werte und Bewertungen werden gelöscht.'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Stunde beenden und alles löschen'; }, 4000); return; }
+    try { await call('ende', { r: round.code, key: round.key }); } catch (e) { /* schon weg */ }
+    location.reload();
+  });
+  $('demoDaten').addEventListener('click', () => { demoTestdaten(round.code); poll(); });
+  $('demoSchueler').addEventListener('click', () => { stopPoll(); initStudent(round.code); });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopPoll();
+    else if (round && !$('live').hidden) { startPoll(); Runde.wachHalten(); }
+  });
+}
+
+async function setzen(werte) {
+  try { await call('set', Object.assign({ r: round.code, key: round.key }, werte)); await poll(); }
+  catch (e) { $('einstErr').textContent = e.message; }
+}
+
+function enterLive(showBig) {
+  showOnly('live');
+  const svg = qrSvg(studentUrl(round.code));
+  $('qrBig').innerHTML = svg; $('druckQrBild').innerHTML = svg;
+  $('codeBig').textContent = round.code; $('druckQrCode').textContent = round.code;
+  $('urlBig').textContent = shortUrl(); $('druckQrUrl').textContent = shortUrl();
+  $('druckQrBtn').hidden = /^\d{4}$/.test(round.code);
+  $('demoLeiste').hidden = !demo;
+  $('overlay').hidden = !showBig;
+  data = null; $('haupt').textContent = '';
+  startPoll(); Runde.wachHalten();
+}
+function startPoll() { stopPoll(); poll(); pollTimer = setInterval(poll, T_POLL_MS); }
+function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+async function poll() {
+  if (!round || polling) return;
+  polling = true;
+  try {
+    const res = await call('lehrer', { r: round.code, key: round.key });
+    const alt = data ? JSON.stringify(data) : '';
+    data = res;
+    if (JSON.stringify(res) !== alt) zeichnen();
+    else zeichneVerbunden();
+  } catch (e) {
+    if (e.status === 404) { stopPoll(); store.del('bf-teacher'); $('haupt').textContent = 'Diese Stunde ist abgelaufen. Bitte neu starten.'; }
+    else if (e.status === 403) { stopPoll(); store.del('bf-teacher'); $('haupt').textContent = 'Die Stunde wurde auf einem anderen iPad neu gestartet.'; }
+  }
+  polling = false;
+}
+
+function zeichnen() {
+  if (!data) return;
+  document.querySelectorAll('.modi button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.modus === data.modus ? 'true' : 'false'));
+  zeichneVerbunden();
+  if (data.modus === 'omni') zeichneOmni(); else zeichneFb();
+  if (!$('einst').hidden) einstZeichnen();
+  if (detailOffen) detailZeichnen();
+}
+function zeichneVerbunden() {
+  const box = $('verbunden'); box.textContent = '';
+  let n = 0;
+  for (let g = 1; g <= data.gruppen; g++) {
+    const an = !!(data.online && data.online[g]);
+    if (an) n++;
+    const s = el('span', 'g'); s.appendChild(el('span', 'punkt' + (an ? ' an' : '')));
+    s.appendChild(el('span', '', 'Gruppe ' + g));
+    s.setAttribute('aria-label', 'Gruppe ' + g + (an ? ' verbunden' : ' nicht verbunden'));
+    box.appendChild(s);
+  }
+  box.appendChild(el('span', 'txt', n + ' von ' + data.gruppen + ' verbunden'));
+}
+function werteVon(g) { return ((data.omni && data.omni[g]) || []); }
+
+function zeichneOmni() {
+  const h = $('haupt'); h.textContent = '';
+  const kopf = el('div', 'kopf');
+  kopf.appendChild(el('span', 'titel', 'Runde ' + data.omniRunde + ' · ' + (data.einzeln ? 'Werte pro Person' : 'ein Wert pro Gruppe') + ' · Ziel 6–7'));
+  const vb = el('button', '', 'Verteilung'); vb.type = 'button'; vb.addEventListener('click', () => detailAuf({ art: 'verteilung' }));
+  const nb = el('button', 'primary', 'Neue Runde'); nb.type = 'button';
+  nb.addEventListener('click', async () => {
+    try { await call('omniNeu', { r: round.code, key: round.key }); poll(); } catch (e) { nb.textContent = e.message; }
+  });
+  kopf.append(vb, nb);
+  h.appendChild(kopf);
+  const zeilen = el('div', 'zeilen');
+  for (let g = 1; g <= data.gruppen; g++) {
+    const w = werteVon(g), s = schnitt(w.map((e) => e.w)), p = schnitt(w.filter((e) => e.p > 0).map((e) => e.p));
+    const z = el('button', 'gz' + (s === null ? ' leer' : '')); z.type = 'button';
+    z.appendChild(el('span', 'chip', String(g)));
+    const spur = el('div', 'spur');
+    const striche = el('div', 'striche'); for (let i = 0; i < 10; i++) striche.appendChild(el('i')); spur.appendChild(striche);
+    if (s !== null) { const f = el('div', 'fill'); f.style.width = Math.max(2, s * 10) + '%'; f.style.background = farbe(Math.round(s)); spur.appendChild(f); }
+    spur.appendChild(el('div', 'ziel'));   // Zielbereich über dem Balken, bleibt sichtbar
+    z.appendChild(spur);
+    const wert = el('span', 'wert');
+    wert.appendChild(el('b', '', s === null ? '–' : (data.einzeln ? 'Ø ' + zahl(s) : String(w[0].w))));
+    const info = [];
+    if (data.einzeln) info.push(w.length === 1 ? '1 Wert' : w.length + ' Werte');
+    if (p !== null) info.push('♥ ' + Math.round(p) + '/min');
+    wert.appendChild(el('small', '', info.join(' · ') || ' '));
+    z.appendChild(wert);
+    z.setAttribute('aria-label', 'Gruppe ' + g + ': ' + (s === null ? 'noch keine Werte' : 'Durchschnitt ' + zahl(s)) + '. Antippen für Details.');
+    z.addEventListener('click', () => detailAuf({ art: 'gruppe', g }));
+    zeilen.appendChild(z);
+  }
+  h.appendChild(zeilen);
+  const leg = el('div', 'legende'), mitte = el('div', 'mitte');
+  ['0 extrem leicht', '5', '10 extrem anstrengend'].forEach((t) => mitte.appendChild(el('span', '', t)));
+  leg.append(el('span', 'chip', '0'), mitte, el('span', 'platz'));
+  h.appendChild(leg);
+}
+
+function fbZaehlen(fuer) {
+  // Zählt je Kriterium, wie oft gut/teils/noch nicht für Gruppe fuer vergeben wurde.
+  const k = data.kriterien.length, z = Array.from({ length: k }, () => [0, 0, 0]), tipps = [], von = [];
+  Object.keys(data.fb || {}).forEach((g) => {
+    const b = data.fb[g] && data.fb[g][fuer];
+    if (!b) return;
+    von.push(+g);
+    b.w.forEach((x, i) => { if (i < k) z[i][x]++; });
+    if (b.t) tipps.push({ g: +g, t: b.t });
+  });
+  von.sort((a, b) => a - b); tipps.sort((a, b) => a.g - b.g);
+  return { z, tipps, von };
+}
+function stapel(c) {
+  const s = el('div', 'stapel'), n = c[0] + c[1] + c[2];
+  if (!n) return s;
+  [2, 1, 0].forEach((w) => { if (!c[w]) return; const t = el('span', 's' + w, String(c[w])); t.style.flex = String(c[w]); s.appendChild(t); });
+  return s;
+}
+function zeichneFb() {
+  const h = $('haupt'); h.textContent = '';
+  const kopf = el('div', 'kopf');
+  kopf.appendChild(el('span', 'titel', 'Grün gut · Gelb teils · Rot noch nicht · Zahl = Anzahl Gruppen'));
+  const tb = el('button', '', tippsAn ? 'Tipps ausblenden' : 'Tipps zeigen'); tb.type = 'button';
+  tb.addEventListener('click', () => { tippsAn = !tippsAn; zeichneFb(); });
+  kopf.appendChild(tb);
+  h.appendChild(kopf);
+  const k = data.kriterien.length;
+  const t = el('div', 'fbt');
+  t.style.gridTemplateColumns = 'minmax(110px, auto) repeat(' + k + ', minmax(0, 1fr))';
+  t.appendChild(el('div', 'kh', ''));
+  data.kriterien.forEach((txt, i) => { const kh = el('div', 'kh'); kh.appendChild(el('b', '', String(i + 1))); kh.appendChild(el('span', '', txt)); t.appendChild(kh); });
+  for (let g = 1; g <= data.gruppen; g++) {
+    const { z, tipps, von } = fbZaehlen(g);
+    const gk = el('button', 'gk'); gk.type = 'button';
+    gk.appendChild(el('span', 'chip', String(g)));
+    gk.appendChild(el('span', '', von.length === 1 ? '1 Bew.' : von.length + ' Bew.'));
+    gk.setAttribute('aria-label', 'Gruppe ' + g + ', ' + von.length + ' Bewertungen. Antippen für Details.');
+    gk.addEventListener('click', () => detailAuf({ art: 'fb', g }));
+    t.appendChild(gk);
+    z.forEach((c) => { const zelle = el('div', 'zelle'); zelle.appendChild(stapel(c)); zelle.addEventListener('click', () => detailAuf({ art: 'fb', g })); t.appendChild(zelle); });
+    if (tippsAn && tipps.length) {
+      const tp = el('div', 'tipps');
+      tipps.forEach((x) => { const p = el('p'); p.appendChild(el('span', 'von', 'Gruppe ' + x.g + ':')); p.appendChild(document.createTextNode(x.t)); tp.appendChild(p); });
+      t.appendChild(tp);
+    }
+  }
+  h.appendChild(t);
+}
+
+/* Detail-Blatt */
+function detailAuf(d) { detailOffen = d; $('detail').hidden = false; detailZeichnen(); }
+function detailZu() { detailOffen = null; $('detail').hidden = true; }
+function histogramm(werte) {
+  const n = Array(11).fill(0); werte.forEach((v) => n[v]++);
+  const max = Math.max(1, ...n);
+  const h = el('div', 'histo');
+  n.forEach((c, v) => {
+    const sp = el('div', 'sp');
+    sp.appendChild(el('span', 'n', c ? String(c) : ''));
+    const b = el('i'); b.style.height = (c / max * 100) + '%'; b.style.background = farbe(v); if (!c) b.style.opacity = '.25';
+    sp.appendChild(b); sp.appendChild(el('span', 'x', String(v)));
+    h.appendChild(sp);
+  });
+  return h;
+}
+function detailZeichnen() {
+  const box = $('detailInhalt'); box.textContent = '';
+  const d = detailOffen;
+  const h2 = el('h2');
+  const zu = el('button', 'quiet', 'Schließen'); zu.type = 'button'; zu.style.marginLeft = 'auto'; zu.addEventListener('click', detailZu);
+  if (d.art === 'verteilung') {
+    const alle = []; for (let g = 1; g <= data.gruppen; g++) werteVon(g).forEach((e) => alle.push(e.w));
+    h2.appendChild(el('span', '', 'Verteilung aller Werte · Runde ' + data.omniRunde)); h2.appendChild(zu); box.appendChild(h2);
+    box.appendChild(el('p', 'hinweis', alle.length ? alle.length + ' Werte · Durchschnitt der Klasse ' + zahl(schnitt(alle)) : 'Noch keine Werte.'));
+    box.appendChild(histogramm(alle));
+  } else if (d.art === 'gruppe') {
+    const w = werteVon(d.g);
+    h2.appendChild(el('span', 'chip', String(d.g))); h2.appendChild(el('span', '', 'Belastung · Runde ' + data.omniRunde)); h2.appendChild(zu); box.appendChild(h2);
+    const s = schnitt(w.map((e) => e.w));
+    box.appendChild(el('p', 'hinweis', w.length ? (data.einzeln ? w.length + ' Werte · Durchschnitt ' + zahl(s) : 'Gruppenwert ' + w[0].w + ' (' + wortZu(w[0].w) + ')') : 'Noch keine Werte.'));
+    box.appendChild(histogramm(w.map((e) => e.w)));
+    const pulse = w.filter((e) => e.p > 0).map((e) => e.p);
+    if (pulse.length) { box.appendChild(el('h3', '', 'Puls (Schläge pro Minute)')); box.appendChild(el('p', '', pulse.join(' · ') + '   (Ø ' + Math.round(schnitt(pulse)) + ')')); }
+    const fr = data.verlauf.filter((x) => x.schnitt && x.schnitt[d.g] !== undefined);
+    if (fr.length) { box.appendChild(el('h3', '', 'Frühere Runden')); box.appendChild(el('p', '', fr.map((x) => 'Runde ' + x.runde + ': Ø ' + zahl(x.schnitt[d.g])).join(' · '))); }
+  } else {
+    const { z, tipps, von } = fbZaehlen(d.g);
+    h2.appendChild(el('span', 'chip', String(d.g))); h2.appendChild(el('span', '', 'Workout von Gruppe ' + d.g)); h2.appendChild(zu); box.appendChild(h2);
+    box.appendChild(el('p', 'hinweis', von.length ? 'Bewertet von Gruppe ' + von.join(', ') + '.' : 'Noch keine Bewertung.'));
+    const k = el('div', 'krit');
+    data.kriterien.forEach((txt, i) => {
+      k.appendChild(el('span', '', (i + 1) + '. ' + txt));
+      const zs = el('span', 'zahlen');
+      [[2, '👍', 'var(--gut)'], [1, '✋', 'var(--teils)'], [0, '👎', 'var(--schlecht)']].forEach(([w, sym, f]) => { const s = el('span', '', sym + ' ' + z[i][w]); s.style.background = f; zs.appendChild(s); });
+      k.appendChild(zs);
+    });
+    box.appendChild(k);
+    box.appendChild(el('h3', '', 'Tipps'));
+    if (!tipps.length) box.appendChild(el('p', 'hinweis', 'Noch keine Tipps.'));
+    tipps.forEach((x) => { const p = el('div', 'tipps'); const q = el('p'); q.appendChild(el('span', 'von', 'Gruppe ' + x.g + ':')); q.appendChild(document.createTextNode(x.t)); p.appendChild(q); box.appendChild(p); });
+  }
+}
+
+/* Einstellungen */
+function einstOeffnen() { kriterienEntwurf = null; $('einstErr').textContent = ''; $('kritHinweis').textContent = 'Geänderte Kriterien leeren die bisherigen Bewertungen.'; $('einst').hidden = false; einstZeichnen(); kritZeichnen(); }
+function einstZeichnen() {
+  if (!data) return;
+  anzahlKnoepfe($('einstGruppen'), data.gruppen, (n) => { gruppenWahl = n; store.set('bf-gruppen', n); setzen({ gruppen: n }); });
+  [...$('einstEinzeln').children].forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === data.einzeln ? 'true' : 'false'));
+  [...$('einstPuls').children].forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === data.puls ? 'true' : 'false'));
+}
+function kritAuslesen() { return [...$('kritListe').querySelectorAll('input')].map((i) => i.value); }
+function kritZeichnen() {
+  const liste = kriterienEntwurf || (data ? data.kriterien : VORGABE_KRITERIEN);
+  const box = $('kritListe'); box.textContent = '';
+  liste.forEach((t, i) => {
+    const o = el('div', 'opt'); o.appendChild(el('b', '', (i + 1) + '.'));
+    const inp = el('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = t; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Kriterium ' + (i + 1));
+    inp.addEventListener('input', () => { kriterienEntwurf = kritAuslesen(); });
+    const x = el('button', 'x quiet', '×'); x.type = 'button'; x.disabled = liste.length <= 1; x.setAttribute('aria-label', 'Kriterium ' + (i + 1) + ' entfernen');
+    x.addEventListener('click', () => { kriterienEntwurf = kritAuslesen(); kriterienEntwurf.splice(i, 1); kritZeichnen(); });
+    o.append(inp, x); box.appendChild(o);
+  });
+  $('kritPlus').hidden = liste.length >= MAX_KRIT;
+}
+
+/* ---------------- Schüler ---------------- */
+let stLaeuft = false;
+function initStudent(code) {
+  showOnly('student');
+  $('stDemo').hidden = !demo;
+  ['stCode', 'stWarte', 'stGruppe', 'stHaupt'].forEach((id) => { $(id).hidden = true; });
+  const zeige = (id) => ['stCode', 'stWarte', 'stGruppe', 'stHaupt'].forEach((x) => { $(x).hidden = x !== id; });
+  const askCode = (msg) => {
+    zeige('stCode');
+    $('codeErr').textContent = msg || '';
+    if (code) $('codeIn').value = code;
+  };
+  if (!stLaeuft) {
+    const go = () => {
+      const c = $('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!/^(\d{4}|(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8})$/.test(c)) { $('codeErr').textContent = 'Bitte den Code von der Lehrkraft eingeben (4 Ziffern oder Raumcode).'; return; }
+      location.search = '?r=' + c;
+    };
+    $('codeGo').addEventListener('click', go);
+    $('codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  }
+  if (!code) return askCode();
+  stLaeuft = true;
+
+  const dev = demo ? 'demo-ipad' : Runde.deviceId('bf-dev');
+  let st = null, ver = 0, gruppe = 0, sending = false;
+  let omniAuswahl = null, puls = '', gespeichert = '', bisherRunde = 0, bisherModus = '';
+  let fbFuer = 0, fbWerte = [], fbTipp = '', fbMeldung = '';
+  let t1 = null, t2 = null;
+
+  const gespeicherteGruppe = () => { const s = store.get('bf-gruppe'); return s && s.code === code && s.id === (st && st.id) ? s.g : 0; };
+
+  function gruppeWaehlen() {
+    zeige('stGruppe');
+    const box = $('gwahl'); box.textContent = '';
+    for (let g = 1; g <= st.gruppen; g++) {
+      const b = el('button'); b.type = 'button';
+      b.appendChild(el('span', '', String(g))); b.appendChild(el('small', '', 'Gruppe'));
+      b.setAttribute('aria-pressed', g === gruppe ? 'true' : 'false');
+      b.setAttribute('aria-label', 'Gruppe ' + g);
+      b.addEventListener('click', () => {
+        gruppe = g; store.set('bf-gruppe', { code, id: st.id, g });
+        omniAuswahl = null; fbFuer = 0; gespeichert = '';
+        lebenszeichen(); load(true);
+      });
+      box.appendChild(b);
+    }
+  }
+
+  function kopfzeile(titel) {
+    const k = el('div', 'stkopf');
+    k.appendChild(el('span', 'chip', String(gruppe)));
+    k.appendChild(el('h2', '', titel));
+    const w = el('button', 'quiet', 'Gruppe ändern'); w.type = 'button';
+    w.addEventListener('click', () => { gruppeWaehlen(); });
+    k.appendChild(w);
+    return k;
+  }
+
+  function zeigen() {
+    if (!gruppe) return gruppeWaehlen();
+    zeige('stHaupt');
+    if (st.modus !== bisherModus) { bisherModus = st.modus; omniAuswahl = null; fbFuer = 0; gespeichert = ''; fbMeldung = ''; }
+    if (st.omniRunde !== bisherRunde) { if (bisherRunde) { omniAuswahl = null; gespeichert = 'Runde ' + st.omniRunde + ' beginnt. Tragt neu ein!'; } bisherRunde = st.omniRunde; }
+    if (st.modus === 'omni') zeigeOmni(); else zeigeFb();
+  }
+
+  /* Modus 1 */
+  function zeigeOmni() {
+    const box = $('stHaupt'); box.textContent = '';
+    box.appendChild(kopfzeile('Wie anstrengend war es?'));
+    if (omniAuswahl !== null) return zeigeBestaetigen(box);
+    const m = st.meins || { anzahl: 0, wert: null };
+    const sk = el('div', 'skala');
+    skalaBauen(sk, { knoepfe: true, auswahl: !st.einzeln && m.wert ? m.wert.w : null, onPick: (v) => { omniAuswahl = v; puls = ''; gespeichert = ''; zeigeOmni(); } });
+    box.appendChild(sk);
+    if (gespeichert) box.appendChild(el('div', 'toast', gespeichert));
+    const info = el('div', 'st-info');
+    if (st.einzeln) {
+      info.appendChild(el('span', 'ok', 'Runde ' + st.omniRunde + ' · Gruppe ' + gruppe + ': ' + (m.anzahl === 1 ? '1 Wert' : m.anzahl + ' Werte') + ' eingetragen. Jede Person tippt ihren Wert an.'));
+      if (m.anzahl) {
+        const weg = el('button', 'quiet', 'Letzten Wert löschen'); weg.type = 'button';
+        weg.addEventListener('click', async () => {
+          if (sending) return; sending = true;
+          try { await call('omniWeg', { r: code, device: dev, g: gruppe, runde: st.omniRunde }); gespeichert = ''; } catch (e) { $('stErr').textContent = e.message; }
+          sending = false; load(true);
+        });
+        info.appendChild(weg);
+      }
+    } else {
+      info.appendChild(el('span', 'ok', m.wert ? 'Euer Gruppenwert: ' + m.wert.w + ' (' + wortZu(m.wert.w) + ')' + (m.wert.p ? ' · ♥ ' + m.wert.p + '/min' : '') + '. Ändern: neu antippen.' : 'Runde ' + st.omniRunde + ': Einigt euch auf einen Wert und tippt ihn an.'));
+    }
+    box.appendChild(info);
+  }
+  function zeigeBestaetigen(box) {
+    const v = omniAuswahl;
+    const b = el('div', 'bestaetigen');
+    const bild = el('div', 'wahlbild'); bild.style.background = farbe(v);
+    bild.insertAdjacentHTML('beforeend', gesicht(v));
+    bild.appendChild(el('span', 'zahl', String(v)));
+    bild.appendChild(el('span', 'wort', wortZu(v)));
+    b.appendChild(bild);
+    const rechts = el('div', 'puls');
+    if (st.puls) {
+      rechts.appendChild(el('span', 'lbl', 'Puls: Schläge in 15 Sekunden (freiwillig)'));
+      const anz = el('div', 'pulsanzeige');
+      anz.appendChild(el('span', 'eingabe', puls || ' '));
+      const n = +puls;
+      anz.appendChild(el('span', '', '× 4 ='));
+      anz.appendChild(el('span', 'bpm', n ? (n * 4) + ' Schläge pro Minute' : '…'));
+      rechts.appendChild(anz);
+      const tasten = el('div', 'tasten');
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'].forEach((t) => {
+        const k = el('button', '', t); k.type = 'button';
+        if (t === '⌫') k.setAttribute('aria-label', 'Löschen');
+        k.addEventListener('click', () => { puls = t === '⌫' ? puls.slice(0, -1) : (puls + t).replace(/^0+/, '').slice(0, 2); zeigeOmni(); });
+        tasten.appendChild(k);
+      });
+      rechts.appendChild(tasten);
+      if (n && (n * 4 < 40 || n * 4 > 240)) rechts.appendChild(el('p', 'err', 'Das kann nicht stimmen. Bitte noch einmal zählen.'));
+    } else {
+      rechts.appendChild(el('p', '', 'Stimmt das?'));
+      rechts.firstChild.style.cssText = 'margin:0;font-size:26px;font-weight:700';
+    }
+    b.appendChild(rechts);
+    box.appendChild(b);
+    const reihe = el('div', 'knopfreihe');
+    const zur = el('button', '', '‹ Anderer Wert'); zur.type = 'button'; zur.addEventListener('click', () => { omniAuswahl = null; zeigeOmni(); });
+    const ok = el('button', 'primary', 'Speichern'); ok.type = 'button';
+    const n = +puls;
+    ok.disabled = !!(n && (n * 4 < 40 || n * 4 > 240));
+    ok.addEventListener('click', async () => {
+      if (sending) return; sending = true; ok.disabled = true; $('stErr').textContent = '';
+      try {
+        const res = await call('omni', { r: code, device: dev, g: gruppe, w: v, p: n ? n * 4 : 0, runde: st.omniRunde });
+        omniAuswahl = null; puls = '';
+        gespeichert = st.einzeln ? 'Gespeichert ✓  Nächste Person!' : 'Gespeichert ✓';
+        if (st.meins) st.meins.anzahl = res.anzahl;
+      } catch (e) { $('stErr').textContent = e.message; if (e.status === 409) omniAuswahl = null; }
+      sending = false; load(true);
+    });
+    reihe.append(zur, ok);
+    box.appendChild(reihe);
+  }
+
+  /* Modus 2 */
+  function zeigeFb() {
+    const box = $('stHaupt'); box.textContent = '';
+    const meine = (st.meins && st.meins.fb) || {};
+    if (!fbFuer) {
+      box.appendChild(kopfzeile('Wir bewerten Gruppe …'));
+      if (fbMeldung) box.appendChild(el('div', 'toast', fbMeldung));
+      const w = el('div', 'gwahl');
+      for (let g = 1; g <= st.gruppen; g++) {
+        if (g === gruppe) continue;
+        const b = el('button'); b.type = 'button';
+        b.appendChild(el('span', '', String(g)));
+        b.appendChild(el('small', '', meine[g] ? '✓ bewertet' : 'Gruppe'));
+        b.setAttribute('aria-label', 'Gruppe ' + g + (meine[g] ? ', schon bewertet' : ''));
+        b.addEventListener('click', () => {
+          fbFuer = g; fbMeldung = '';
+          const alt = meine[g];
+          fbWerte = alt && alt.w.length === st.kriterien.length ? alt.w.slice() : st.kriterien.map(() => -1);
+          fbTipp = alt ? alt.t : '';
+          zeigeFb();
+        });
+        w.appendChild(b);
+      }
+      box.appendChild(w);
+      box.appendChild(el('p', 'hinweis', 'Ihr könnt mehrere Gruppen bewerten. Eine Bewertung lässt sich ändern, solange die Lehrkraft nicht neu startet.'));
+      return;
+    }
+    box.appendChild(kopfzeile('Wir bewerten Gruppe ' + fbFuer));
+    st.kriterien.forEach((txt, i) => {
+      const r = el('div', 'kriterium');
+      r.appendChild(el('span', 't', (i + 1) + '. ' + txt));
+      const d = el('div', 'daumen'); d.setAttribute('role', 'group'); d.setAttribute('aria-label', txt);
+      BEWERTUNG.forEach((x) => {
+        const b = el('button'); b.type = 'button'; b.dataset.w = x.w;
+        b.appendChild(el('span', 'd' + (x.k ? ' ' + x.k : ''), x.d)); b.appendChild(el('span', '', x.t));
+        b.setAttribute('aria-pressed', fbWerte[i] === x.w ? 'true' : 'false');
+        b.setAttribute('aria-label', x.t);
+        b.addEventListener('click', () => { fbWerte[i] = x.w; d.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', y === b ? 'true' : 'false')); fertig(); });
+        d.appendChild(b);
+      });
+      r.appendChild(d); box.appendChild(r);
+    });
+    const tf = el('label', 'tippfeld');
+    tf.appendChild(el('span', 'lbl', 'Tipp für Gruppe ' + fbFuer + ' (freiwillig, höchstens 100 Zeichen)'));
+    const inp = el('input'); inp.type = 'text'; inp.maxLength = 100; inp.value = fbTipp; inp.autocomplete = 'off'; inp.placeholder = 'z. B. Mehr Übungen für die Beine';
+    inp.addEventListener('input', () => { fbTipp = inp.value; });
+    tf.appendChild(inp); box.appendChild(tf);
+    const reihe = el('div', 'knopfreihe');
+    const zur = el('button', '', '‹ Andere Gruppe'); zur.type = 'button'; zur.addEventListener('click', () => { fbFuer = 0; zeigeFb(); });
+    const ok = el('button', 'primary', 'Bewertung abschicken'); ok.type = 'button';
+    const fertig = () => { const offen = fbWerte.filter((x) => x < 0).length; ok.disabled = offen > 0; ok.textContent = offen ? 'Noch ' + offen + ' Kriteri' + (offen === 1 ? 'um' : 'en') + ' bewerten' : 'Bewertung abschicken'; };
+    fertig();
+    ok.addEventListener('click', async () => {
+      if (sending) return; sending = true; ok.disabled = true; $('stErr').textContent = '';
+      try {
+        await call('fb', { r: code, device: dev, g: gruppe, fuer: fbFuer, werte: fbWerte, tipp: fbTipp.trim() });
+        fbMeldung = 'Danke! Bewertung für Gruppe ' + fbFuer + ' gespeichert ✓'; fbFuer = 0;
+      } catch (e) { $('stErr').textContent = e.message; fertig(); }
+      sending = false; load(true);
+    });
+    reihe.append(zur, ok); box.appendChild(reihe);
+  }
+
+  async function load(force) {
+    if (sending) return;
+    try {
+      const q = { r: code, g: gruppe || 0 };
+      if (!force && st) { q.v = ver; q.id = st.id; }
+      const res = await call('get', q, 'GET');
+      if (res.wartet) { st = null; $('stWarteCode').textContent = code; zeige('stWarte'); return; }
+      if (res.changed === false) return;
+      const neueStunde = !st || st.id !== res.id;
+      const nurDaten = st && !neueStunde && st.modus === res.modus && st.omniRunde === res.omniRunde && JSON.stringify(st.kriterien) === JSON.stringify(res.kriterien)
+        && st.gruppen === res.gruppen && st.einzeln === res.einzeln && st.puls === res.puls;
+      st = res; ver = res.version; $('stErr').textContent = '';
+      if (neueStunde) { gruppe = gespeicherteGruppe(); bisherRunde = 0; bisherModus = ''; if (gruppe) { if (gruppe > st.gruppen) gruppe = 0; else { lebenszeichen(); return load(true); } } }
+      if (gruppe > st.gruppen) gruppe = 0;
+      // Während jemand gerade auswählt oder tippt, die Ansicht nicht neu aufbauen (nur bei echten Änderungen).
+      if (nurDaten && (omniAuswahl !== null || fbFuer) && !$('stHaupt').hidden) return;
+      if (!$('stGruppe').hidden && gruppe === 0 && nurDaten) return;
+      zeigen();
+    } catch (e) {
+      if (e.status === 404 && /[A-Z]/.test(code)) { st = null; $('stWarteCode').textContent = code; zeige('stWarte'); }
+      else if (e.status === 404 || !st) { stop(); askCode(e.message); }
+      else $('stErr').textContent = e.message;
+    }
+  }
+  function lebenszeichen() { if (gruppe && st) call('da', { r: code, device: dev, g: gruppe }).catch(() => {}); }
+  const start = () => { stop(); t1 = setInterval(() => load(false), ST_POLL_MS); t2 = setInterval(lebenszeichen, DA_MS); };
+  const stop = () => { if (t1) clearInterval(t1); if (t2) clearInterval(t2); t1 = t2 = null; };
+  document.addEventListener('visibilitychange', () => { if ($('student').hidden) return; if (document.hidden) stop(); else { load(true); lebenszeichen(); start(); } });
+  $('stDemoZurueck').onclick = () => { stop(); showOnly('live'); startPoll(); };
+  load(true); start();
+}
+
+/* ---------------- Start ---------------- */
+(async function boot() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('plakat')) { plakatZeigen(); $('plakatZurueck').href = './'; return; }
+  demo = !(await net.pruefen());
+  if (params.has('r') || params.has('s')) initStudent((params.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
+  else initTeacher();
+})();
+})();
+</script>
+</body>
+</html>

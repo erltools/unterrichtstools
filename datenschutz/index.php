@@ -21,7 +21,7 @@
     <li>Keine Anmeldung, keine Cookies, kein Tracking, keine Werbung.</li>
     <li>Keine Verbindungen zu fremden Diensten. Auch die Schrift liegt auf diesem Server.</li>
     <li>Namenslisten, Sitzpläne und Einstellungen bleiben nur auf Ihrem Gerät.</li>
-    <li>Nur Wortwolke, Abstimmung und Gruppen einteilen speichern Daten auf dem Server, ohne Namen, und löschen sie nach 24 Stunden.</li>
+    <li>Nur Wortwolke, Abstimmung, Gruppen einteilen und Belastung &amp; Feedback speichern Daten auf dem Server, ohne Namen, und löschen sie nach 24 Stunden.</li>
     <li>Bei Vokabelfußball können Sie eine Vokabelliste mit einem Code teilen, in der Gameshow eigene Aufgaben. Nur dann liegt diese Liste auf dem Server.</li>
     <li>Beim Boxplot (Lerneinheit Quartile und Boxplots) können Sie Messwerte mit einem Code sichern. Nur dann liegen diese Zahlen auf dem Server, ohne Namen.</li>
   </ul>
@@ -46,7 +46,7 @@
   </ul>
   <p>Diese Angaben sind nötig, um die Seite auszuliefern und den Betrieb sicher zu halten, etwa um Angriffe zu erkennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Protokolle werden nach <mark>7 Tagen</mark> automatisch gelöscht und nicht mit anderen Daten zusammengeführt.</p>
 
-  <p>Zum Schutz vor Missbrauch (zum Beispiel, damit niemand mit einem Programm Runden-Codes durchprobiert oder den Speicher füllt) zählt der Server bei Wortwolke, Abstimmung, Gruppen einteilen, beim Teilen von Vokabellisten und Gameshow-Aufgaben, beim Sichern von Messwerten (Boxplot) und beim Feedback-Formular kurz mit, wie viele Anfragen aus einem Netz kommen. Dafür wird nicht die IP-Adresse gespeichert, sondern nur ein Prüfwert, der mit einem geheimen Zufallswert aus ihr gebildet wird. Der Zufallswert wird täglich neu erzeugt, danach lässt sich der Prüfwert keiner Adresse mehr zuordnen. Die Zähler werden spätestens nach einem Tag gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
+  <p>Zum Schutz vor Missbrauch (zum Beispiel, damit niemand mit einem Programm Runden-Codes durchprobiert oder den Speicher füllt) zählt der Server bei Wortwolke, Abstimmung, Gruppen einteilen, Belastung &amp; Feedback, beim Teilen von Vokabellisten und Gameshow-Aufgaben, beim Sichern von Messwerten (Boxplot) und beim Feedback-Formular kurz mit, wie viele Anfragen aus einem Netz kommen. Dafür wird nicht die IP-Adresse gespeichert, sondern nur ein Prüfwert, der mit einem geheimen Zufallswert aus ihr gebildet wird. Der Zufallswert wird täglich neu erzeugt, danach lässt sich der Prüfwert keiner Adresse mehr zuordnen. Die Zähler werden spätestens nach einem Tag gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
 
   <h2>3. Speicherung auf Ihrem Gerät</h2>
   <p>Einige Werkzeuge merken sich Einstellungen und Listen im lokalen Speicher Ihres Browsers (localStorage), zum Beispiel:</p>
@@ -57,7 +57,8 @@
     <li>Sitzplan-Würfel: Klassen, Namen und Sitzpläne</li>
     <li>Mathefußball: Spielstand und Einstellungen</li>
     <li>Vokabelfußball: Spielstand, Einstellungen und eigene Vokabellisten</li>
-    <li>Wortwolke, Abstimmung und Gruppen einteilen: laufende Runde und eine zufällige Geräte-Kennung (siehe Abschnitt 5)</li>
+    <li>Wortwolke, Abstimmung, Gruppen einteilen und Belastung &amp; Feedback: laufende Runde und eine zufällige Geräte-Kennung (siehe Abschnitt 5)</li>
+    <li>Belastung &amp; Feedback: gewählte Gruppennummer, Einstellungen, eigene Kriterien und – falls genutzt – der feste Raumcode mit PIN auf dem Gerät der Lehrkraft</li>
     <li>Gruppen einteilen: zuletzt gewählte Anzahl, Plätze und Gruppennamen</li>
     <li>Boxplot – Von der Urliste bis zum Boxplot: eingetippte Messwerte, Bezeichnung und Einheit</li>
   </ul>
@@ -66,17 +67,19 @@
   <h2>4. Mikrofon (Lautstärke-Ampel)</h2>
   <p>Die Lautstärke-Ampel nutzt das Mikrofon nur, wenn Sie es im Browser erlauben. Der Ton wird ausschließlich im Browser ausgewertet, um die Lautstärke zu messen. Es wird nichts aufgenommen, gespeichert oder übertragen. Die Erlaubnis können Sie in den Browser-Einstellungen jederzeit zurücknehmen.</p>
 
-  <h2>5. Wortwolke, Abstimmung und Gruppen einteilen</h2>
+  <h2>5. Wortwolke, Abstimmung, Gruppen einteilen und Belastung &amp; Feedback</h2>
   <p>Damit die Klasse von eigenen Geräten mitmachen kann, werden bei diesen Werkzeugen Daten auf dem Server gespeichert:</p>
   <ul>
     <li>die Frage und die Antwortmöglichkeiten der Lehrkraft</li>
     <li>die abgeschickten Wörter bzw. Stimmen</li>
     <li>bei Gruppen einteilen: Anzahl und Namen der Gruppen, Zahl der Plätze und der bereits vergebenen Plätze sowie die Nummer der Gruppe, die ein Gerät bekommen hat</li>
-    <li>ein vierstelliger Runden-Code</li>
+    <li>bei Belastung &amp; Feedback: die Einstellungen und Kriterien der Lehrkraft, die angetippten Belastungswerte (0 bis 10) und Pulswerte je Gruppennummer, die Bewertungen der Workouts (gut / teils / noch nicht) und kurze Tipps an andere Gruppen</li>
+    <li>ein vierstelliger Runden-Code bzw. ein fester Raumcode der Lehrkraft</li>
     <li>pro Gerät ein Prüfwert, der aus einer zufälligen Kennung gebildet wird. Er dient nur dazu, die Zahl der Eingaben pro Gerät zu begrenzen bzw. einem Gerät bei erneutem Aufruf dieselbe Gruppe zu zeigen, und lässt keinen Rückschluss auf Person oder Gerät zu.</li>
   </ul>
   <p>Namen und IP-Adressen werden in den Runden nicht gespeichert. Grobe Beleidigungen in der Wortwolke werden von einem Wortfilter aussortiert und nicht gespeichert. Jede Runde wird nach 24 Stunden automatisch gelöscht, auf Wunsch der Lehrkraft auch sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
-  <p>Bitte geben Sie in diesen Werkzeugen keine Namen oder andere persönliche Angaben ein, auch nicht als Gruppennamen.</p>
+  <p>Bei Belastung &amp; Feedback kann die Lehrkraft einen festen Raumcode wählen (z. B. für einen ausgedruckten QR-Code). Dafür bleibt auf dem Server nur der Code mit einem verschlüsselten Prüfwert der PIN gespeichert, ohne Werte oder Bewertungen. Er wird gelöscht, wenn er ein Jahr lang nicht benutzt wurde. Die Werte einer Stunde werden beim nächsten Start, mit „Stunde beenden“ oder spätestens nach 24 Stunden gelöscht.</p>
+  <p>Bitte geben Sie in diesen Werkzeugen keine Namen oder andere persönliche Angaben ein, auch nicht als Gruppennamen, Kriterien oder Tipps.</p>
 
   <h2>6. Vokabellisten und Gameshow-Aufgaben teilen</h2>
   <p>Wenn Sie bei Vokabelfußball auf „Liste teilen“ tippen, wird die Liste auf dem Server gespeichert und Sie erhalten einen fünfstelligen Code. Gespeichert werden nur der Name der Liste, die beiden Sprachen und die Wortpaare. Es werden keine Namen von Personen, keine IP-Adressen und keine Geräte-Kennungen zu der Liste gespeichert. Wer den Code kennt, kann eine Kopie der Liste laden.</p>
