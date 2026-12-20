@@ -22,8 +22,6 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
 @media (max-width: 380px) { h1.mitlogo .logo { display:none; } }
 .seg button[aria-pressed=true] { color:var(--fg); }
 .zeile { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-.feld { display:grid; gap:6px; flex:1 1 180px; }
-.feld input { font-size:24px; text-transform:uppercase; letter-spacing:.08em; }
 .hinweis { margin:0; font-size:16px; line-height:1.45; color:var(--muted); }
 .chip { display:inline-grid; place-items:center; min-width:1.9em; height:1.9em; padding:0 .3em; border-radius:.45em; background:var(--chip); color:#fff; font-weight:700; line-height:1; }
 
@@ -142,7 +140,6 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
 .st-info { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:20px; font-weight:700; }
 .st-info .ok { flex:1; }
 .toast { font-size:clamp(22px, 3vw, 30px); font-weight:700; color:#0b1220; background:var(--gut); border-radius:14px; padding:12px 18px; text-align:center; }
-.warte { text-align:center; font-size:22px; }
 /* Bestätigen (nach Tipp auf die Skala) */
 .bestaetigen { display:grid; grid-template-columns:auto 1fr; gap:clamp(14px, 3vw, 36px); align-items:center; }
 .wahlbild { display:grid; justify-items:center; gap:6px; border-radius:18px; padding:16px 22px; color:#0b1220; font-weight:700; }
@@ -199,20 +196,14 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
   .poster .skala .stufe { grid-row:2; flex-direction:column; text-align:center; padding:calc(var(--u) * 4) calc(var(--u) * 1) calc(var(--u) * 3); }
   .poster .skala .zahl { width:auto; } }
 
-/* Druck: nur Plakat bzw. QR-Aushang */
-#druckQr { display:none; }
+/* Druck: nur das Plakat */
 @media print {
   body { background:#fff !important; }
-  body > *:not(#plakat):not(#druckQr) { display:none !important; }
-  body.druck-qr > #plakat { display:none !important; }
-  body.druck-qr #druckQr { display:flex !important; }
+  body > *:not(#plakat) { display:none !important; }
   #plakat { padding:0; background:#fff; display:block; }
   .plakat-leiste { display:none !important; }
   .poster { --u: var(--druck-u, 1mm); box-shadow:none; border-radius:0; margin:0 auto; break-inside:avoid; }
 }
-#druckQr { flex-direction:column; align-items:center; gap:8mm; text-align:center; color:#000; font-family:var(--font); padding-top:10mm; }
-#druckQr h1 { font-size:20mm; margin:0; } #druckQr .q { width:120mm; } #druckQr .q svg { width:100%; height:auto; display:block; }
-#druckQr p { margin:0; font-size:8mm; } #druckQr .gross { font-size:30mm; font-weight:700; letter-spacing:.1em; }
 </style>
 <style id="seitenformat">@page { size: A4 landscape; margin: 10mm; }</style>
 </head>
@@ -227,20 +218,6 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
     <div>
       <span class="lbl">Wie viele Gruppen?</span>
       <div class="seg" id="anzahlWahl"></div>
-    </div>
-    <div>
-      <span class="lbl">Code für die iPads</span>
-      <div class="seg" id="codeArt">
-        <button type="button" data-art="neu" aria-pressed="true">Jede Stunde neu</button>
-        <button type="button" data-art="raum" aria-pressed="false">Fester Raumcode</button>
-      </div>
-    </div>
-    <div id="raumFelder" hidden style="display:grid;gap:10px">
-      <div class="zeile">
-        <label class="feld"><span class="lbl" style="margin:0">Raumcode</span><input type="text" id="raumIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. SP8A"></label>
-        <label class="feld"><span class="lbl" style="margin:0">PIN</span><input type="text" id="pinIn" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4–6 Ziffern"></label>
-      </div>
-      <p class="hinweis">4 bis 8 Buchstaben oder Ziffern, mindestens ein Buchstabe. Den QR-Code dazu kannst du ausdrucken, er gilt jede Stunde. Jeder Start leert die Runde. Mit der PIN startest du den Raum auch von einem anderen iPad aus, also gut merken.</p>
     </div>
     <button type="button" class="primary go" id="startBtn">Stunde starten</button>
     <button type="button" id="resumeBtn" hidden>Laufende Stunde fortsetzen</button>
@@ -282,7 +259,6 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
       <div class="muted" style="font-size:20px">oder öffnet <span id="urlBig" style="color:var(--fg);word-break:break-all"></span> und gebt den Code ein:</div>
       <div class="code" id="codeBig"></div>
       <button type="button" class="primary" id="closeOverlay" style="font-size:22px;margin-top:8px">Zur Übersicht</button>
-      <button type="button" id="druckQrBtn" hidden>QR-Code für die Halle drucken</button>
     </div>
   </div>
 </div>
@@ -334,11 +310,10 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
   <div class="card" id="stCode" hidden style="display:grid;gap:16px">
     <h1>Belastung &amp; Feedback</h1>
     <label class="lbl" for="codeIn">Code von der Lehrkraft</label>
-    <input type="text" id="codeIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. 4821 oder SP8A" style="font-size:34px;text-align:center;letter-spacing:.15em;text-transform:uppercase">
+    <input type="text" id="codeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000">
     <button type="button" class="primary big" id="codeGo">Weiter</button>
     <p class="err" id="codeErr"></p>
   </div>
-  <div id="stWarte" class="card warte" hidden><p>Raum <b id="stWarteCode"></b></p><p class="muted">Die Lehrkraft hat die Stunde noch nicht gestartet. Gleich geht es los …</p></div>
   <div id="stGruppe" hidden style="display:grid;gap:18px;margin:auto;width:min(860px,100%)">
     <h2 style="margin:0;font-size:clamp(28px,4vw,44px);text-align:center">Welche Gruppe seid ihr?</h2>
     <div class="gwahl" id="gwahl"></div>
@@ -362,15 +337,6 @@ h1.mitlogo .logo { width:1em; height:1em; flex:none; }
     <div class="fuss"><span><b>Ziel im Training: 6 bis 7</b>, anstrengend, aber du schaffst es durchzuhalten.</span><span>Puls: 15 Sekunden zählen × 4</span></div>
   </div>
 </section>
-
-<!-- Druck: QR-Code für die Hallenwand -->
-<div id="druckQr" aria-hidden="true">
-  <h1>Belastung &amp; Feedback</h1>
-  <div class="q" id="druckQrBild"></div>
-  <p>Mit dem Gruppen-iPad scannen oder öffnen:</p>
-  <p><b id="druckQrUrl"></b></p>
-  <p class="gross" id="druckQrCode"></p>
-</div>
 
 <script src="../gemeinsam/qrcode.js?v=2"></script>
 <script src="../gemeinsam/runde.js?v=2"></script>
@@ -447,14 +413,14 @@ function demoCall(action, d) {
   const meinG = (g) => { g = +g; if (!(g >= 1 && g <= r.gruppen)) fail('Diese Gruppe gibt es nicht.'); return String(g); };
   switch (action) {
     case 'create': {
-      const c = d.raum ? String(d.raum).toUpperCase() : String(1000 + Math.floor(Math.random() * 9000));
+      const c = String(1000 + Math.floor(Math.random() * 9000));
       demoRunden[c] = { id: Math.random().toString(16).slice(2, 10), version: 1, gruppen: +d.gruppen || 5, modus: d.modus === 'feedback' ? 'feedback' : 'omni',
         einzeln: d.einzeln !== false, puls: !!d.puls, kriterien: (d.kriterien || VORGABE_KRITERIEN).slice(), omniRunde: 1, omni: {}, verlauf: [], fb: {}, geraete: {} };
       return { ok: true, code: c, key: 'demo', id: demoRunden[c].id };
     }
     case 'get': {
       if (d.v !== undefined && +d.v === r.version && d.id === r.id) return { ok: true, changed: false };
-      const v = { ok: true, changed: true, id: r.id, version: r.version, raum: !/^\d{4}$/.test(code), gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls, kriterien: r.kriterien.slice(), omniRunde: r.omniRunde };
+      const v = { ok: true, changed: true, id: r.id, version: r.version, gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls, kriterien: r.kriterien.slice(), omniRunde: r.omniRunde };
       const g = +d.g;
       if (g >= 1 && g <= r.gruppen) { const l = r.omni[g] || []; v.meins = { anzahl: l.length, wert: !r.einzeln && l.length ? { w: l[0].w, p: l[0].p } : null, fb: JSON.parse(JSON.stringify(r.fb[g] || {})) }; }
       return v;
@@ -485,7 +451,7 @@ function demoCall(action, d) {
       const online = {}, jetzt = Date.now() / 1000;
       Object.values(r.geraete).forEach((x) => { if (jetzt - x.t <= ONLINE_SEK) online[x.g] = (online[x.g] || 0) + 1; });
       const omni = {}; Object.keys(r.omni).forEach((g) => { omni[g] = r.omni[g].map((e) => ({ w: e.w, p: e.p })); });
-      return JSON.parse(JSON.stringify({ ok: true, code, raum: !/^\d{4}$/.test(code), id: r.id, version: r.version, gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls,
+      return JSON.parse(JSON.stringify({ ok: true, code, id: r.id, version: r.version, gruppen: r.gruppen, modus: r.modus, einzeln: r.einzeln, puls: r.puls,
         kriterien: r.kriterien, omniRunde: r.omniRunde, omni, verlauf: r.verlauf, fb: r.fb, online }));
     }
     case 'set': {
@@ -581,37 +547,18 @@ function initTeacher() {
   $('demoNote').hidden = !demo;
   const zeichneAnzahl = () => anzahlKnoepfe($('anzahlWahl'), gruppenWahl, (n) => { gruppenWahl = n; store.set('bf-gruppen', n); zeichneAnzahl(); });
   zeichneAnzahl();
-  const raum = store.get('bf-raum');
-  let art = raum ? 'raum' : 'neu';
-  const zeigeArt = () => {
-    [...$('codeArt').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.art === art ? 'true' : 'false'));
-    $('raumFelder').hidden = art !== 'raum';
-    $('startBtn').textContent = art === 'raum' && $('raumIn').value.trim() ? 'Stunde in Raum ' + $('raumIn').value.trim().toUpperCase() + ' starten' : 'Stunde starten';
-  };
-  if (raum) { $('raumIn').value = raum.code; $('pinIn').value = raum.pin; }
-  $('codeArt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; art = b.dataset.art; zeigeArt(); if (art === 'raum' && !$('raumIn').value) $('raumIn').focus(); });
-  $('raumIn').addEventListener('input', () => { $('raumIn').value = $('raumIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); zeigeArt(); });
-  $('pinIn').addEventListener('input', () => { $('pinIn').value = $('pinIn').value.replace(/\D/g, ''); });
-  zeigeArt();
 
   $('startBtn').addEventListener('click', async () => {
     $('startErr').textContent = '';
     const daten = { gruppen: gruppenWahl, modus: 'omni', einzeln: store.get('bf-einzeln') !== false, puls: !!store.get('bf-puls'),
       kriterien: store.get('bf-kriterien') || VORGABE_KRITERIEN };
-    if (art === 'raum') {
-      const c = $('raumIn').value.trim().toUpperCase(), p = $('pinIn').value.trim();
-      if (!/^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8}$/.test(c)) { $('startErr').textContent = 'Der Raumcode hat 4 bis 8 Zeichen und mindestens einen Buchstaben.'; return; }
-      if (!/^\d{4,6}$/.test(p)) { $('startErr').textContent = 'Die PIN hat 4 bis 6 Ziffern.'; return; }
-      daten.raum = c; daten.pin = p;
-    }
     $('startBtn').disabled = true;
     try {
       const old = store.get('bf-teacher');
-      if (old && !demo && old.code !== daten.raum) call('ende', { r: old.code, key: old.key }).catch(() => {});
+      if (old && !demo) call('ende', { r: old.code, key: old.key }).catch(() => {});
       const res = await call('create', daten);
       round = { code: res.code, key: res.key };
       if (!demo) store.set('bf-teacher', round);
-      if (daten.raum) store.set('bf-raum', { code: daten.raum, pin: daten.pin });
       enterLive(true);
     } catch (e) { $('startErr').textContent = e.message; }
     $('startBtn').disabled = false;
@@ -634,11 +581,6 @@ function initTeacher() {
   });
   $('qrBtn').addEventListener('click', () => { $('overlay').hidden = false; });
   $('closeOverlay').addEventListener('click', () => { $('overlay').hidden = true; });
-  $('druckQrBtn').addEventListener('click', () => {
-    document.body.classList.add('druck-qr');
-    window.print();
-  });
-  window.addEventListener('afterprint', () => document.body.classList.remove('druck-qr'));
   $('einstBtn').addEventListener('click', einstOeffnen);
   $('einstZu').addEventListener('click', () => { $('einst').hidden = true; });
   $('einst').addEventListener('click', (e) => { if (e.target === $('einst')) $('einst').hidden = true; });
@@ -685,10 +627,9 @@ async function setzen(werte) {
 function enterLive(showBig) {
   showOnly('live');
   const svg = qrSvg(studentUrl(round.code));
-  $('qrBig').innerHTML = svg; $('druckQrBild').innerHTML = svg;
-  $('codeBig').textContent = round.code; $('druckQrCode').textContent = round.code;
-  $('urlBig').textContent = shortUrl(); $('druckQrUrl').textContent = shortUrl();
-  $('druckQrBtn').hidden = /^\d{4}$/.test(round.code);
+  $('qrBig').innerHTML = svg;
+  $('codeBig').textContent = round.code;
+  $('urlBig').textContent = shortUrl();
   $('demoLeiste').hidden = !demo;
   $('overlay').hidden = !showBig;
   data = null; $('haupt').textContent = '';
@@ -906,8 +847,8 @@ let stLaeuft = false;
 function initStudent(code) {
   showOnly('student');
   $('stDemo').hidden = !demo;
-  ['stCode', 'stWarte', 'stGruppe', 'stHaupt'].forEach((id) => { $(id).hidden = true; });
-  const zeige = (id) => ['stCode', 'stWarte', 'stGruppe', 'stHaupt'].forEach((x) => { $(x).hidden = x !== id; });
+  ['stCode', 'stGruppe', 'stHaupt'].forEach((id) => { $(id).hidden = true; });
+  const zeige = (id) => ['stCode', 'stGruppe', 'stHaupt'].forEach((x) => { $(x).hidden = x !== id; });
   const askCode = (msg) => {
     zeige('stCode');
     $('codeErr').textContent = msg || '';
@@ -915,8 +856,8 @@ function initStudent(code) {
   };
   if (!stLaeuft) {
     const go = () => {
-      const c = $('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!/^(\d{4}|(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8})$/.test(c)) { $('codeErr').textContent = 'Bitte den Code von der Lehrkraft eingeben (4 Ziffern oder Raumcode).'; return; }
+      const c = $('codeIn').value.replace(/\D/g, '');
+      if (c.length !== 4) { $('codeErr').textContent = 'Der Code hat 4 Ziffern.'; return; }
       location.search = '?r=' + c;
     };
     $('codeGo').addEventListener('click', go);
@@ -1115,7 +1056,6 @@ function initStudent(code) {
       const q = { r: code, g: gruppe || 0 };
       if (!force && st) { q.v = ver; q.id = st.id; }
       const res = await call('get', q, 'GET');
-      if (res.wartet) { st = null; $('stWarteCode').textContent = code; zeige('stWarte'); return; }
       if (res.changed === false) return;
       const neueStunde = !st || st.id !== res.id;
       const nurDaten = st && !neueStunde && st.modus === res.modus && st.omniRunde === res.omniRunde && JSON.stringify(st.kriterien) === JSON.stringify(res.kriterien)
@@ -1128,8 +1068,7 @@ function initStudent(code) {
       if (!$('stGruppe').hidden && gruppe === 0 && nurDaten) return;
       zeigen();
     } catch (e) {
-      if (e.status === 404 && /[A-Z]/.test(code)) { st = null; $('stWarteCode').textContent = code; zeige('stWarte'); }
-      else if (e.status === 404 || !st) { stop(); askCode(e.message); }
+      if (e.status === 404 || !st) { stop(); askCode(e.message); }
       else $('stErr').textContent = e.message;
     }
   }
@@ -1146,7 +1085,7 @@ function initStudent(code) {
   const params = new URLSearchParams(location.search);
   if (params.has('plakat')) { plakatZeigen(); $('plakatZurueck').href = './'; return; }
   demo = !(await net.pruefen());
-  if (params.has('r') || params.has('s')) initStudent((params.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
+  if (params.has('r') || params.has('s')) initStudent((params.get('r') || '').replace(/\D/g, '').slice(0, 4));
   else initTeacher();
 })();
 })();

@@ -58,7 +58,7 @@
     <li>Mathefußball: Spielstand und Einstellungen</li>
     <li>Vokabelfußball: Spielstand, Einstellungen und eigene Vokabellisten</li>
     <li>Wortwolke, Abstimmung, Gruppen einteilen und Belastung &amp; Feedback: laufende Runde und eine zufällige Geräte-Kennung (siehe Abschnitt 5)</li>
-    <li>Belastung &amp; Feedback: gewählte Gruppennummer, Einstellungen, eigene Kriterien und – falls genutzt – der feste Raumcode mit PIN auf dem Gerät der Lehrkraft</li>
+    <li>Belastung &amp; Feedback: gewählte Gruppennummer, Einstellungen und eigene Kriterien</li>
     <li>Gruppen einteilen: zuletzt gewählte Anzahl, Plätze und Gruppennamen</li>
     <li>Boxplot – Von der Urliste bis zum Boxplot: eingetippte Messwerte, Bezeichnung und Einheit</li>
   </ul>
@@ -74,11 +74,10 @@
     <li>die abgeschickten Wörter bzw. Stimmen</li>
     <li>bei Gruppen einteilen: Anzahl und Namen der Gruppen, Zahl der Plätze und der bereits vergebenen Plätze sowie die Nummer der Gruppe, die ein Gerät bekommen hat</li>
     <li>bei Belastung &amp; Feedback: die Einstellungen und Kriterien der Lehrkraft, die angetippten Belastungswerte (0 bis 10) und Pulswerte je Gruppennummer, die Bewertungen der Workouts (gut / teils / noch nicht) und kurze Tipps an andere Gruppen</li>
-    <li>ein vierstelliger Runden-Code bzw. ein fester Raumcode der Lehrkraft</li>
+    <li>ein vierstelliger Runden-Code</li>
     <li>pro Gerät ein Prüfwert, der aus einer zufälligen Kennung gebildet wird. Er dient nur dazu, die Zahl der Eingaben pro Gerät zu begrenzen bzw. einem Gerät bei erneutem Aufruf dieselbe Gruppe zu zeigen, und lässt keinen Rückschluss auf Person oder Gerät zu.</li>
   </ul>
   <p>Namen und IP-Adressen werden in den Runden nicht gespeichert. Grobe Beleidigungen in der Wortwolke werden von einem Wortfilter aussortiert und nicht gespeichert. Jede Runde wird nach 24 Stunden automatisch gelöscht, auf Wunsch der Lehrkraft auch sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist die Bereitstellung der gewünschten Funktion.</p>
-  <p>Bei Belastung &amp; Feedback kann die Lehrkraft einen festen Raumcode wählen (z. B. für einen ausgedruckten QR-Code). Dafür bleibt auf dem Server nur der Code mit einem verschlüsselten Prüfwert der PIN gespeichert, ohne Werte oder Bewertungen. Er wird gelöscht, wenn er ein Jahr lang nicht benutzt wurde. Die Werte einer Stunde werden beim nächsten Start, mit „Stunde beenden“ oder spätestens nach 24 Stunden gelöscht.</p>
   <p>Bitte geben Sie in diesen Werkzeugen keine Namen oder andere persönliche Angaben ein, auch nicht als Gruppennamen, Kriterien oder Tipps.</p>
 
   <h2>6. Vokabellisten und Gameshow-Aufgaben teilen</h2>

@@ -11,7 +11,7 @@ Vorschau ohne Server-Funktionen: https://erltools.github.io/unterrichtstools/
 | Wortwolke | `wortwolke/` (braucht PHP, speichert nur Wörter, löscht nach 24 h) |
 | Abstimmung | `abstimmung/` (braucht PHP, speichert nur Stimmen je Antwort, löscht nach 24 h) |
 | Gruppen einteilen | `gruppen/` (braucht PHP, speichert nur Zahlen und Gruppennamen, löscht nach 24 h) |
-| Belastung & Feedback (Sport) | `belastung/` (braucht PHP, OMNI-Skala + Workout-Bewertung je Gruppe, löscht nach 24 h; fester Raumcode mit PIN in `belastung/daten/raeume/`, Plakat unter `?plakat`) |
+| Belastung & Feedback (Sport) | `belastung/` (braucht PHP, OMNI-Skala + Workout-Bewertung je Gruppe, löscht nach 24 h, Plakat unter `?plakat`) |
 | Timer | `timer/` |
 | Glücksrad + Gameshow | `gluecksrad/`, `gluecksrad/gameshow/` (Listen lokal; eigene Gameshow-Aufgaben optional per Code teilen: `gluecksrad/gameshow/api.php`) |
 | Mathefußball | `mathefussball/` |

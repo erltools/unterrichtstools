@@ -2,13 +2,10 @@
 // Belastung & Feedback (Sport): Schnittstelle ohne Datenbank.
 // Pro Stunde eine JSON-Datei in ./daten/: Einstellungen, Belastungswerte (OMNI-Skala, optional Puls) und
 // Bewertungen der Workouts je Gruppe. Keine Namen, keine IP-Adressen; Geräte nur als Hash pro Runde.
-// Runden werden nach 24 Stunden gelöscht, mit „Stunde beenden“ oder „Neue Stunde“ sofort.
-// Fester Raumcode (z. B. SP8A): In ./daten/raeume/ steht nur, dass es den Code gibt, mit einem Hash der Lehrer-PIN.
-// Er wird gelöscht, wenn er ein Jahr lang nicht benutzt wurde. Gemeinsamer Teil: ../gemeinsam/runden.php
+// Runden werden nach 24 Stunden gelöscht, mit „Stunde beenden“ oder „Neue Stunde“ sofort. Gemeinsamer Teil: ../gemeinsam/runden.php
 
 declare(strict_types=1);
 const DIR = __DIR__ . '/daten';
-const RAUM_DIR = DIR . '/raeume';
 require __DIR__ . '/../gemeinsam/runden.php';
 require __DIR__ . '/../gemeinsam/wortfilter.php';
 
@@ -20,17 +17,7 @@ const MAX_WERTE_GRUPPE = 40;     // Belastungswerte pro Gruppe und Zirkelrunde
 const MAX_VERLAUF = 30;          // gemerkte Zirkelrunden (nur Durchschnitte)
 const MAX_GERAETE = 60;
 const ONLINE_SEK = 40;           // so lange gilt ein iPad nach dem letzten Lebenszeichen als verbunden
-const RAUM_MAX_ALTER = 365 * 86400;
-const MAX_RAEUME = 3000;
-const PIN_FEHL_MAX = 10;         // falsche PINs pro Raum und Stunde
 
-function code_ok($c): string {
-  $c = strtoupper(trim(is_scalar($c) ? (string)$c : ''));
-  if (!preg_match('/^(\d{4}|(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,8})$/', $c)) fail('Code ungültig.');
-  return $c;
-}
-function ist_raum(string $c): bool { return !preg_match('/^\d{4}$/', $c); }
-function raum_datei(string $c): string { return RAUM_DIR . '/' . $c . '.json'; }
 
 function standard_kriterien(): array {
   return ['Ganzer Körper trainiert (Arme, Rumpf, Beine)', 'Leichte und schwere Variante angeboten',
@@ -67,7 +54,7 @@ function neue_daten(array $in): array {
 
 // Was jedes Schüler-iPad sehen darf (keine Tipps anderer Gruppen).
 function publicView(array $d, array $in, string $code): array {
-  $v = ['ok' => true, 'id' => $d['id'], 'version' => $d['version'], 'raum' => ist_raum($code), 'gruppen' => $d['gruppen'],
+  $v = ['ok' => true, 'id' => $d['id'], 'version' => $d['version'], 'gruppen' => $d['gruppen'],
         'modus' => $d['modus'], 'einzeln' => $d['einzeln'], 'puls' => $d['puls'], 'kriterien' => $d['kriterien'],
         'omniRunde' => $d['omniRunde']];
   $g = (int)feld($in, 'g', '0');
@@ -88,7 +75,7 @@ function lehrerView(array $d, string $code): array {
   }
   $omni = [];
   foreach ((array)$d['omni'] as $g => $liste) $omni[(string)$g] = array_map(fn($e) => ['w' => $e['w'], 'p' => $e['p']], $liste);
-  return ['ok' => true, 'code' => $code, 'raum' => ist_raum($code), 'id' => $d['id'], 'version' => $d['version'],
+  return ['ok' => true, 'code' => $code, 'id' => $d['id'], 'version' => $d['version'],
           'gruppen' => $d['gruppen'], 'modus' => $d['modus'], 'einzeln' => $d['einzeln'], 'puls' => $d['puls'],
           'kriterien' => $d['kriterien'], 'omniRunde' => $d['omniRunde'], 'omni' => (object)$omni,
           'verlauf' => $d['verlauf'], 'fb' => $d['fb'], 'online' => (object)$online];
@@ -103,57 +90,6 @@ function schnitt_je_gruppe(array $d): array {
   return $s;
 }
 
-function raeume_aufraeumen(): void {
-  foreach (glob(RAUM_DIR . '/*.json') ?: [] as $f) {
-    $t = @filemtime($f);
-    if ($t !== false && time() - $t > RAUM_MAX_ALTER) @unlink($f);
-  }
-}
-
-// Fester Raumcode: Code prüfen bzw. neu anlegen, dann eine frische Runde unter diesem Code starten.
-function raum_starten(string $code, string $pin, array $daten): string {
-  if (!preg_match('/^\d{4,6}$/', $pin)) fail('Die PIN hat 4 bis 6 Ziffern.');
-  if (!text_erlaubt(strtolower($code))) fail('Bitte einen anderen Raumcode wählen.');
-  if (!is_dir(RAUM_DIR)) @mkdir(RAUM_DIR, 0750, true);
-  bremse('falsch', MAX_FALSCH_10MIN, 600, 'Zu viele falsche Versuche. Bitte in 10 Minuten noch einmal versuchen.', false);
-  $pfad = raum_datei($code);
-  $neu = !is_file($pfad);
-  if ($neu) {
-    bremse('runde', MAX_NEU_PRO_STUNDE, 3600, 'Aus diesem Netz wurden gerade sehr viele Runden gestartet. Bitte später noch einmal versuchen.');
-    if (random_int(1, 20) === 1) raeume_aufraeumen();
-    if (count(glob(RAUM_DIR . '/*.json') ?: []) >= MAX_RAEUME) fail('Gerade können keine neuen Raumcodes angelegt werden.', 503);
-  }
-  $h = fopen($pfad, 'c+');
-  if (!$h) fail('Speicherfehler.', 500);
-  flock($h, LOCK_EX);
-  $raum = json_decode(stream_get_contents($h) ?: '', true);
-  if (is_array($raum) && isset($raum['pin'])) {
-    $fehl = array_values(array_filter($raum['fehl'] ?? [], fn($t) => is_int($t) && $t > time() - 3600));
-    if (count($fehl) >= PIN_FEHL_MAX) { flock($h, LOCK_UN); fclose($h); fail('Zu viele falsche PINs für diesen Raumcode. Bitte in einer Stunde noch einmal versuchen.', 429); }
-    if (!password_verify($pin, $raum['pin'])) {
-      $fehl[] = time(); $raum['fehl'] = $fehl;
-      ftruncate($h, 0); rewind($h); fwrite($h, json_encode($raum)); fflush($h);
-      flock($h, LOCK_UN); fclose($h);
-      bremse_zaehlen('falsch', 600);
-      fail('Diesen Raumcode gibt es schon, und die PIN passt nicht. Falls er nicht dir gehört: bitte einen anderen Code wählen.', 403);
-    }
-    $raum['fehl'] = [];
-  } else {
-    $raum = ['pin' => password_hash($pin, PASSWORD_DEFAULT), 'fehl' => []];
-  }
-  ftruncate($h, 0); rewind($h); fwrite($h, json_encode($raum)); fflush($h);
-  flock($h, LOCK_UN); fclose($h);
-  @touch($pfad);
-
-  // Alte Runde unter diesem Code ist damit weg.
-  cleanup();
-  if (count(glob(DIR . '/*.json') ?: []) >= MAX_ROUNDS) fail('Gerade sind zu viele Runden offen. Bitte später erneut versuchen.', 503);
-  $key = bin2hex(random_bytes(16));
-  $data = ['created' => time(), 'open' => true, 'version' => 1, 'keyHash' => hash('sha256', $key)] + $daten;
-  if (file_put_contents(file_for($code), json_encode($data, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) fail('Speicherfehler.', 500);
-  return $key;
-}
-
 $in = eingabe();
 $action = feld($in, 'action');
 if ($action === 'ping') out(['ok' => true]);
@@ -161,21 +97,12 @@ if ($action === 'ping') out(['ok' => true]);
 switch ($action) {
   case 'create': {
     $daten = neue_daten($in);
-    $raum = feld($in, 'raum');
-    if ($raum !== '') {
-      $code = code_ok($raum);
-      if (!ist_raum($code)) fail('Der Raumcode braucht mindestens einen Buchstaben.');
-      $key = raum_starten($code, feld($in, 'pin'), $daten);
-    } else {
-      [$code, $key] = neueRunde($daten);
-    }
+    [$code, $key] = neueRunde($daten);
     out(['ok' => true, 'code' => $code, 'key' => $key, 'id' => $daten['id']]);
   }
 
   case 'get': {
-    $code = code_ok($in['r'] ?? '');
-    // Fester Raum, aber gerade keine Stunde gestartet: warten, ohne als falscher Code zu zählen.
-    if (ist_raum($code) && !is_file(file_for($code)) && is_file(raum_datei($code))) out(['ok' => true, 'wartet' => true]);
+    $code = validCode($in['r'] ?? '');
     [$d] = withRound($code, null, false);
     if (isset($in['v'], $in['id']) && (int)$in['v'] === $d['version'] && feld($in, 'id') === $d['id'])
       out(['ok' => true, 'changed' => false, 'version' => $d['version']]);
@@ -184,8 +111,7 @@ switch ($action) {
 
   case 'da': {
     // Lebenszeichen eines Schüler-iPads: zeigt der Lehrkraft den grünen Punkt der Gruppe.
-    $code = code_ok($in['r'] ?? '');
-    if (ist_raum($code) && !is_file(file_for($code)) && is_file(raum_datei($code))) out(['ok' => true, 'wartet' => true]);
+    $code = validCode($in['r'] ?? '');
     $dev = deviceHash($code, $in['device'] ?? '');
     withRound($code, function (array &$d) use ($in, $dev) {
       $g = (int)gruppe_ok($d, $in['g'] ?? 0);
@@ -199,7 +125,7 @@ switch ($action) {
   }
 
   case 'omni': {
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     eingabe_bremsen();
     $dev = deviceHash($code, $in['device'] ?? '');
     [, $anzahl] = withRound($code, function (array &$d) use ($in, $dev) {
@@ -228,7 +154,7 @@ switch ($action) {
 
   case 'omniWeg': {
     // Letzten Wert dieses iPads in der laufenden Zirkelrunde zurücknehmen (vertippt).
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     $dev = deviceHash($code, $in['device'] ?? '');
     [, $anzahl] = withRound($code, function (array &$d) use ($in, $dev) {
       $g = gruppe_ok($d, $in['g'] ?? 0);
@@ -246,7 +172,7 @@ switch ($action) {
   }
 
   case 'fb': {
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     eingabe_bremsen();
     withRound($code, function (array &$d) use ($in) {
       $g = gruppe_ok($d, $in['g'] ?? 0);
@@ -275,14 +201,14 @@ switch ($action) {
 
   // ---------- nur Lehrkraft (mit Schlüssel) ----------
   case 'lehrer': {
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     [$d] = withRound($code, null, false);
     checkKey($d, feld($in, 'key'));
     out(lehrerView($d, $code));
   }
 
   case 'set': {
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) {
       checkKey($d, feld($in, 'key'));
       if (isset($in['modus'])) $d['modus'] = feld($in, 'modus') === 'feedback' ? 'feedback' : 'omni';
@@ -317,7 +243,7 @@ switch ($action) {
 
   case 'omniNeu': {
     // Nächste Zirkelrunde: Durchschnitte merken, Werte leeren.
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) {
       checkKey($d, feld($in, 'key'));
       $s = schnitt_je_gruppe($d);
@@ -333,7 +259,7 @@ switch ($action) {
   }
 
   case 'fbLeeren': {
-    $code = code_ok($in['r'] ?? '');
+    $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) {
       checkKey($d, feld($in, 'key'));
       $d['fb'] = new stdClass();
@@ -343,8 +269,8 @@ switch ($action) {
   }
 
   case 'ende': {
-    // Stunde beenden: alle Werte und Bewertungen sofort löschen (ein fester Raumcode bleibt reserviert).
-    $code = code_ok($in['r'] ?? '');
+    // Stunde beenden: alle Werte und Bewertungen sofort löschen.
+    $code = validCode($in['r'] ?? '');
     withRound($code, function (array &$d) use ($in) { checkKey($d, feld($in, 'key')); }, false);
     @unlink(file_for($code));
     out(['ok' => true]);
