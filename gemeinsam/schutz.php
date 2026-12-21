@@ -124,6 +124,28 @@ function bremse_zaehlen(string $art, int $sekunden): void {
   flock($h, LOCK_UN); fclose($h);
 }
 
+// Höchstens $max Vorgänge der Art $art in $sekunden für ALLE zusammen (nicht pro Netz).
+// Schützt den Speicher, falls jemand die Grenzen pro Netz mit sehr vielen Adressen umgeht:
+// Dann ist im schlimmsten Fall für einen Tag Schluss, statt dass der Speicher dauerhaft voll ist.
+function bremse_gesamt(string $art, int $max, int $sekunden, string $meldung): void {
+  $h = @fopen(SCHUTZ_DIR . '/' . preg_replace('/[^a-z0-9]/', '', $art) . '-alle.json', 'c+');
+  if (!$h) return;
+  flock($h, LOCK_EX);
+  $zeiten = json_decode(stream_get_contents($h) ?: '[]', true);
+  $grenze = time() - $sekunden;
+  $zeiten = array_values(array_filter(is_array($zeiten) ? $zeiten : [], fn($t) => is_int($t) && $t > $grenze));
+  $voll = count($zeiten) >= $max;
+  if (!$voll) $zeiten[] = time();
+  ftruncate($h, 0); rewind($h); fwrite($h, json_encode($zeiten)); fflush($h);
+  flock($h, LOCK_UN); fclose($h);
+  if ($voll) {
+    http_response_code(429);
+    header('Retry-After: 3600');
+    echo json_encode(['ok' => false, 'error' => $meldung], JSON_UNESCAPED_UNICODE);
+    exit;
+  }
+}
+
 function schutz_aufraeumen(): void {
   foreach (glob(SCHUTZ_DIR . '/*.json') ?: [] as $f) {
     $t = @filemtime($f);
