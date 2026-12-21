@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../../gemeinsam/thema.css">
 <script src="../../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/bewegung.css">
+<script src="../../gemeinsam/bewegung.js"></script>
 <style>
 /* Lerneinheit Informatik Klasse 5: Geheime Botschaften (Codes und Verschlüsselung).
    Eigene Texte und Aufgaben. Das Biberdorf ist eine Idee aus dem Unterricht von Sergej.
@@ -1883,11 +1885,9 @@ function zeigeErgebnis(kap) {
     <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
   </section>
   <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
-  const r = $('eReset'); let sicher = false;
-  r.onclick = () => {
-    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
+  Bewegung.halten($('eReset'), () => {
     delete stand[kap]; sichern(); zeigeErgebnis(kap);
-  };
+  });
 }
 
 // ---------- QR-Code ----------

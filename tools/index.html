@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 :root { --bg:#0f1216; --panel:#1a1f26; --line:#2c333d; --fg:#f3f5f7; --muted:#9aa4b1; --lern:#1d3a5c; --lern-rand:#3b82f6; --lern-text:#c7d6e8; --leer:#2c333d; --haken:#60a5fa; color-scheme:dark; }
 :root[data-thema="hell"] { --lern:#e3eefc; --lern-rand:#2563eb; --lern-text:#1e3a5f; --leer:#c4ccd5; --haken:#2563eb; }
@@ -62,6 +64,18 @@ h2.bereich::after { height:3px; }
   color:var(--fg); background:var(--panel); border:2px solid var(--line); -webkit-appearance:none; appearance:none; }
 .suche input::placeholder { color:var(--muted); opacity:1; }
 .suche input:focus { outline:none; border-color:var(--fg); }
+.suche input { padding-right:60px; }
+.suche input::-webkit-search-cancel-button { -webkit-appearance:none; }
+.suche button.zu { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:44px; height:44px; border:0; border-radius:10px; cursor:pointer;
+  background:none; color:var(--muted); font:inherit; font-size:26px; line-height:1; -webkit-tap-highlight-color:transparent; }
+.suche button.zu:hover, .suche button.zu:focus-visible { color:var(--fg); }
+.suche button.zu:focus-visible { outline:3px solid var(--fg); }
+/* Suchfeld klappt genau aus der Lupe heraus auf (Position setzt das Skript) */
+.suche.oeffnet { animation:suche-auf .3s cubic-bezier(.3,.7,.2,1); }
+@keyframes suche-auf { from { clip-path:inset(0 var(--rechts,80%) 0 var(--links,0px) round 999px); } to { clip-path:inset(0 0 0 0 round 14px); } }
+.filter button.lupe { display:inline-flex; align-items:center; gap:8px; padding-left:16px; }
+.filter button.lupe svg { width:22px; height:22px; flex:none; }
+@media (prefers-reduced-motion: reduce) { .suche.oeffnet { animation:none; } }
 .keintreffer { display:grid; gap:10px; padding:20px; border:2px dashed var(--line); border-radius:16px; text-align:center; }
 .keintreffer a { color:var(--fg); }
 /* Favoriten: Stern oben rechts an jeder Kachel, nur lokal gespeichert */
@@ -69,12 +83,21 @@ h2.bereich::after { height:3px; }
 .kachel a.tool strong { padding-right:30px; }
 button.stern { position:absolute; top:6px; right:6px; width:48px; height:48px; display:grid; place-items:center; padding:0; cursor:pointer;
   background:none; border:0; border-radius:12px; color:var(--muted); -webkit-tap-highlight-color:transparent; }
-button.stern svg { width:26px; height:26px; }
+button.stern svg { width:28px; height:28px; overflow:visible; }
 button.stern:hover, button.stern:focus-visible { color:var(--fg); }
 button.stern:focus-visible { outline:3px solid var(--fg); outline-offset:-4px; }
 button.stern[aria-pressed="true"] { color:#facc15; }
 :root[data-thema="hell"] button.stern[aria-pressed="true"] { color:#d97706; }
-button.stern[aria-pressed="true"] svg path { fill:currentColor; }
+/* Stern läuft beim Merken wie mit Flüssigkeit voll (Pegel steigt, Welle wandert kurz) und hüpft einmal; beim Abwählen läuft er leer */
+button.stern .pegel { transform:translateY(22px); transition:transform .55s cubic-bezier(.3,.7,.2,1); }
+button.stern[aria-pressed="true"] .pegel { transform:translateY(-3px); }
+button.stern .welle { fill:#facc15; }
+:root[data-thema="hell"] button.stern .welle { fill:#d97706; }
+button.stern.fuellt .welle { animation:stern-welle .55s linear 1; }
+@keyframes stern-welle { from { transform:translateX(0); } to { transform:translateX(12px); } }
+button.stern.fuellt svg { animation:stern-hupf .35s ease-out .3s 1 both; }
+@keyframes stern-hupf { 50% { transform:scale(1.18); } 100% { transform:scale(1); } }
+@media (prefers-reduced-motion: reduce) { button.stern .pegel { transition:none; } button.stern.fuellt .welle, button.stern.fuellt svg { animation:none; } }
 [hidden] { display:none !important; }
 h1 { display:flex; align-items:center; gap:.3em; line-height:1.1; }
 h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
@@ -93,16 +116,19 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
 
   <!-- Filter nach Fach: Jedes Tool trägt data-fach ("alle" = für jedes Fach, sonst das Fach).
        Kommt ein Tool für ein neues Fach dazu (z. B. Erdkunde, Informatik, Physik), hier einen Knopf mit data-filter="<fach>" ergänzen. -->
-  <div class="filter" role="group" aria-label="Tools nach Fach zeigen">
+  <div class="filter" data-gleiter role="group" aria-label="Tools nach Fach zeigen">
     <button type="button" data-filter="" aria-pressed="true">Alle</button>
     <button type="button" data-filter="alle" aria-pressed="false">Für jedes Fach</button>
     <button type="button" data-filter="mathe" aria-pressed="false">Mathe</button>
     <button type="button" data-filter="sprachen" aria-pressed="false">Sprachen</button>
+    <!-- Suche: Lupe klappt zum Suchfeld auf (Feld steht darunter in .suche) -->
+    <button type="button" class="lupe" id="lupe" aria-expanded="false" aria-controls="sucheBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Suchen</button>
   </div>
 
-  <div class="suche" role="search">
+  <div class="suche" id="sucheBox" role="search" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
     <input type="search" id="suche" placeholder="Tool suchen, z. B. Würfel, Winkel, Uhr" aria-label="Tool suchen" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <button type="button" class="zu" id="sucheZu" aria-label="Suche schließen">✕</button>
   </div>
 
   <!-- Favoriten: wird per Skript aus den markierten Kacheln gefüllt (Stern), nur lokal auf dem Gerät. -->
@@ -261,7 +287,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
 // Startseite: Suche, Favoriten und Filter nach Fach. Favoriten und Fach-Wahl bleiben nur auf diesem Gerät.
 (function () {
   var KEY = 'klassenkit-startfilter', FAV = 'klassenkit-favoriten';
-  var knoepfe = document.querySelectorAll('.filter button');
+  var knoepfe = document.querySelectorAll('.filter button[data-filter]');
   var suche = document.getElementById('suche');
   var favBereich = document.getElementById('favoriten');
   var favGrid = favBereich.querySelector('.grid');
@@ -270,7 +296,14 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   var favs = [];
   try { favs = JSON.parse(localStorage.getItem(FAV)) || []; } catch (e) {}
 
-  var STERN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>';
+  // Stern mit „Flüssigkeit“: Welle im Sternumriss (clipPath), die per CSS hochsteigt. Jede Kopie braucht eine eigene clipPath-id.
+  var STERNFORM = 'M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z', sternNr = 0;
+  function sternSvg() {
+    var id = 'sternform' + (++sternNr);
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="' + id + '"><path d="' + STERNFORM + '"/></clipPath></defs>' +
+      '<g clip-path="url(#' + id + ')"><g class="pegel"><path class="welle" d="M-12 3q3-2.2 6 0t6 0 6 0 6 0 6 0 6 0 6 0V30H-12z"/></g></g>' +
+      '<path d="' + STERNFORM + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  }
 
   // Für die Suche: klein, ohne Umlaute, damit "wurfel", "würfel" und "wuerfel" gleich sind
   function norm(t) {
@@ -281,7 +314,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   // Jede Kachel bekommt einen Stern-Knopf (neben dem Link, nicht darin)
   function sternKnopf(href, titel) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'stern'; b.dataset.href = href; b.innerHTML = STERN;
+    b.type = 'button'; b.className = 'stern'; b.dataset.href = href; b.innerHTML = sternSvg();
     b.setAttribute('aria-label', titel + ' als Favorit merken');
     b.addEventListener('click', function () { umschalten(href); });
     return b;
@@ -305,6 +338,12 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
     if (i >= 0) favs.splice(i, 1); else favs.push(href);
     try { localStorage.setItem(FAV, JSON.stringify(favs)); } catch (e) {}
     favZeichnen(); zeigen();
+    if (i < 0) {
+      var k = kachelVon(href), b = k && k.querySelector('button.stern');
+      if (b) { b.classList.remove('fuellt'); void b.offsetWidth; b.classList.add('fuellt'); }
+      var neu = favGrid.lastElementChild;
+      if (neu && window.Bewegung) Bewegung.einblenden(neu);
+    }
   }
   function favZeichnen() {
     favGrid.textContent = '';
@@ -336,6 +375,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
         var an = suchend
           ? woerter.every(function (w) { return k.dataset.text.indexOf(w) >= 0; })
           : (!filter || k.dataset.fach === filter);
+        if (an && k.hidden && !suchend && window.Bewegung) Bewegung.einblenden(k);
         k.hidden = !an; if (an) sichtbar++;
       });
       g.hidden = sichtbar === 0;
@@ -355,8 +395,30 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   });
   suche.addEventListener('input', zeigen);
   suche.addEventListener('search', zeigen);
+  // Suche aufklappen: Fach-Reihe weg, Feld öffnet sich aus der Lupe heraus. Fokus direkt im Tipp, sonst zeigt das iPad keine Tastatur.
+  var lupe = document.getElementById('lupe'), sucheBox = document.getElementById('sucheBox');
+  var filterBox = document.querySelector('.filter'), sucheZu = document.getElementById('sucheZu');
+  function sucheAuf(sofort) {
+    var zr = filterBox.getBoundingClientRect(), lr = lupe.getBoundingClientRect();
+    sucheBox.style.setProperty('--links', Math.max(0, lr.left - zr.left) + 'px');
+    sucheBox.style.setProperty('--rechts', Math.max(0, zr.right - lr.right) + 'px');
+    filterBox.hidden = true; sucheBox.hidden = false;
+    lupe.setAttribute('aria-expanded', 'true');
+    sucheBox.classList.remove('oeffnet');
+    if (!sofort) { void sucheBox.offsetWidth; sucheBox.classList.add('oeffnet'); suche.focus(); }
+  }
+  function sucheWeg() {
+    suche.value = '';
+    sucheBox.hidden = true; sucheBox.classList.remove('oeffnet'); filterBox.hidden = false;
+    lupe.setAttribute('aria-expanded', 'false');
+    zeigen();
+  }
+  lupe.addEventListener('click', function () { sucheAuf(false); });
+  sucheZu.addEventListener('click', function () { sucheWeg(); lupe.focus(); });
+  // Leeres Feld schließt sich beim Wegtippen (z. B. „Fertig“ auf der iPad-Tastatur)
+  suche.addEventListener('blur', function () { setTimeout(function () { if (!suche.value && !sucheBox.hidden && document.activeElement !== sucheZu) sucheWeg(); }, 150); });
   suche.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { suche.value = ''; zeigen(); }
+    if (e.key === 'Escape') { sucheWeg(); lupe.focus(); return; }
     if (e.key === 'Enter') suche.blur(); // Tastatur auf dem iPad einklappen
   });
 
@@ -364,6 +426,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#fbbf24; }
   try { gemerkt = localStorage.getItem(KEY); } catch (e) {}
   if (gemerkt && document.querySelector('.filter button[data-filter="' + gemerkt + '"]')) filter = gemerkt;
   favZeichnen(); zeigen();
+  if (suche.value) { sucheAuf(true); zeigen(); } // Safari füllt das Feld beim Zurückgehen manchmal wieder
 })();
 </script>
 </body>

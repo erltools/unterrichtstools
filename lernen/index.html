@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Übersicht der Lerneinheiten: Fach → Klasse (zum Aufklappen) → Kapitel.
    Neue Einheit: unter dem passenden Fach ein details.klasse mit Kapitel-Karten (div.kapitel) ergänzen,
@@ -88,7 +90,7 @@ h1 svg.symbol { width:1.1em; height:1.1em; flex:none; color:#60a5fa; }
   <h1>Lerneinheiten<svg class="symbol" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M32 16c-6-5-15-6-24-5v38c9-1 18 0 24 5 6-5 15-6 24-5V11c-9-1-18 0-24 5z"/><path d="M32 16v38"/><path d="M15 22c4 0 8 .6 11 2M15 30c4 0 8 .6 11 2M38 24c3-1.4 7-2 11-2M38 32c3-1.4 7-2 11-2"/></svg></h1>
   <p>Zum Üben mit Handy oder Tablet. Fach wählen, Klasse antippen, Thema auswählen.</p>
 
-  <div class="faecher" role="group" aria-label="Lerneinheiten nach Fach zeigen">
+  <div class="faecher" data-gleiter role="group" aria-label="Lerneinheiten nach Fach zeigen">
     <button type="button" data-fach="" aria-pressed="true">Alle</button>
     <button type="button" data-fach="mathe" aria-pressed="false">Mathematik</button>
     <button type="button" data-fach="informatik" aria-pressed="false">Informatik</button>
