@@ -62,8 +62,8 @@ switch ($action) {
     foreach (array_slice(is_array($in['aufgaben'] ?? null) ? $in['aufgaben'] : [], 0, MAX_AUFGABEN) as $a) {
       if (!is_array($a)) continue;
       $art = is_scalar($a[0] ?? null) ? (string)$a[0] : '';
-      // Feste Arten oder eigene Art „e:Name“ (Name aus Buchstaben, Leerzeichen, Bindestrich, höchstens 20 Zeichen)
-      $eigen = preg_match('/^e:[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß \-]{0,19}$/u', $art) === 1;
+      // Feste Arten oder eigene Art „e:Name“ / „g:Name“ (geheim); Name aus Buchstaben, Ziffern, Leerzeichen, - ! ? ., höchstens 20 Zeichen
+      $eigen = preg_match('/^[eg]:[\p{L}\p{N}][\p{L}\p{N} \-!?.]{0,19}$/u', $art) === 1;
       if (!$eigen && !in_array($art, ARTEN, true)) continue;
       if ($eigen && !text_erlaubt(substr($art, 2))) fail('Eine Aufgabenart enthält ein Wort, das hier nicht geteilt werden kann. Bitte ändern.');
       $text = clean($a[1] ?? '', MAX_TEXT); $loesung = clean($a[2] ?? '', MAX_LOESUNG);

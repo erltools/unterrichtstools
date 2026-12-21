@@ -119,6 +119,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .chips button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--s-fg); background: var(--s-eingabe); border-color: var(--s-akzent); }
 .chips button:disabled { opacity: .35; }
 .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.eigart { border: 2px solid var(--s-panel-rand); border-radius: 14px; padding: 12px; margin-top: 12px; }
+.eigart .kopfzeile { display: flex; gap: 8px; align-items: center; }
+.eigart .kopfzeile input { flex: 1; min-width: 0; font-weight: 700; }
+.eigart textarea { min-height: 130px; margin-top: 8px; }
+.eigart small { display: block; margin-top: 6px; color: var(--s-muted); font-size: 14px; }
 label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; min-height: 40px; cursor: pointer; padding: 4px 0; line-height: 1.3; }
 label.check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--s-akzent); }
 label.check small { display: block; color: var(--s-muted); font-size: 14px; }
@@ -348,8 +353,7 @@ Summen: Alle meine Entchen
 Aufzählen: Nenne 5 Gemüsesorten.
 Mitmachen: Alle stehen auf und strecken sich."></textarea>
         <p class="hinweis">Eine Aufgabe pro Zeile. Vorne steht die Art: <code>Quiz:</code> <code>Summen:</code> <code>Pantomime:</code> <code>Zeichnen:</code> <code>Erklären:</code> <code>Aufzählen:</code> <code>Mitmachen:</code>. Bei Quiz steht hinter dem Fragezeichen ein <code>=</code> und dann die Lösung, z. B. <code>Quiz: Was ist 7 · 8? = 56</code>.</p>
-        <p class="hinweis"><b>Eigene Art erfinden:</b> Schreib einfach ein neues Wort vor den Doppelpunkt, z. B. <code>Wer bin ich: Ich habe einen Rüssel. = Elefant</code>. Die Art bekommt ein eigenes Feld auf dem Rad, die Lösung hinter dem <code>=</code> kann man aufdecken.</p>
-        <p class="hinweis" id="eigeneZahl"></p>
+                <p class="hinweis" id="eigeneZahl"></p>
         <label class="check"><input type="checkbox" id="mischen"><span>Eigene Aufgaben auch in die anderen Themen mischen</span></label>
         <div class="zeile">
           <button class="knopf klein" type="button" id="teilenBtn">Teilen (Code)</button>
@@ -363,6 +367,13 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
           <button class="knopf klein" type="button" id="kopierBtn">Link kopieren</button>
         </div>
         <p class="hinweis">Eigene Aufgaben bleiben auf diesem Gerät. Nur wenn du auf „Teilen“ tippst, werden sie mit einem Code auf dem Server gespeichert. Bitte keine Namen von Personen.</p>
+      </div>
+
+      <div class="block" id="eigArtBlock">
+        <h2>Eigene Aufgabenarten</h2>
+        <p class="hinweis" style="margin-top:0">Erfinde eine eigene Art, z. B. „Wer bin ich?“ oder „Reimen“. Sie bekommt ein eigenes Feld auf dem Rad und kommt in jedem Thema vor. Pro Zeile eine Aufgabe, eine Lösung zum Aufdecken steht hinter <code>=</code>.</p>
+        <div id="eigArtListe"></div>
+        <button class="knopf klein" type="button" id="eigArtNeu" style="margin-top:12px">+ Neue Aufgabenart</button>
       </div>
     </div>
   </div>
@@ -491,10 +502,32 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   const ART = Object.fromEntries(ARTEN.map(a => [a.id, a]));
   // Eigene Arten: jedes neue Wort vor dem Doppelpunkt wird eine Art mit der id "e:Name".
   const EIGEN_ICON = SVG('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/>');
-  const istEigeneArt = id => typeof id === "string" && /^e:[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß \-]{0,19}$/.test(id);
+  // id: "e:Name" (offen) oder "g:Name" (geheim wie Pantomime). Name: 1–20 Zeichen, Buchstaben, Ziffern, Leerzeichen, - ! ? .
+  const ART_NAME = /^[\p{L}\p{N}][\p{L}\p{N} \-!?.]{0,19}$/u;
+  const istEigeneArt = id => typeof id === "string" && /^[eg]:/.test(id) && ART_NAME.test(id.slice(2));
+  const artName = n => String(n || "").replace(/[^\p{L}\p{N} \-!?.]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20);
   function artInfo(id) {
     if (ART[id]) return ART[id];
-    return { id, name: String(id).slice(2), zeit: 60, geheim: false, anl: "Los geht’s!" };
+    const geheim = String(id).startsWith("g:");
+    return { id, name: String(id).slice(2), zeit: 60, geheim,
+      anl: geheim ? "Der Begriff ist geheim. Nur wer dran ist, schaut ihn an." : "Los geht’s!" };
+  }
+  // Eigene Aufgabenarten aus den Einstellungen: [{ id, aufgaben: [{art,text,loesung}] }], gleiche Namen zusammen
+  function eigeneArten() {
+    const out = {};
+    (st.eigeneArten || []).forEach(e => {
+      const name = artName(e.name); if (!name || !ART_NAME.test(name)) return;
+      const id = (e.geheim ? "g:" : "e:") + name;
+      const ziel = out[id] = out[id] || [];
+      String(e.text || "").split("\n").forEach(z => {
+        z = z.trim(); if (!z) return;
+        let loesung = "";
+        const gl = z.match(/^(.+?)\s*=\s*(.+)$/);
+        if (gl && gl[2].trim() !== "?") { z = gl[1].trim(); loesung = gl[2].trim(); }
+        ziel.push({ art: id, text: z.slice(0, 200), loesung: loesung.slice(0, 120) });
+      });
+    });
+    return out;
   }
   const icon = id => ICON[id] || EIGEN_ICON;
   const SONDER = {
@@ -535,7 +568,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   // ---------- Zustand ----------
   const STANDARD = {
     thema: "weihnachten", titel: {}, preis: {}, anzahl: 12, aus: [], teams: 0,
-    joker: true, glueck: true, pause: false, preisWann: "jedes", eigene: "", mischen: false, ton: true, spiel: null
+    joker: true, glueck: true, pause: false, preisWann: "jedes", eigene: "", eigeneArten: [], mischen: false, ton: true, spiel: null
   };
   let st = JSON.parse(JSON.stringify(STANDARD));
   try {
@@ -545,6 +578,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   // Früher wurde die Liste der angeschalteten Arten gespeichert („arten“), jetzt die der abgeschalteten („aus“).
   if (Array.isArray(st.arten)) { if (!Array.isArray(st.aus) || !st.aus.length) st.aus = ARTEN.map(a => a.id).filter(id => !st.arten.includes(id)); delete st.arten; }
   if (!Array.isArray(st.aus)) st.aus = [];
+  if (!Array.isArray(st.eigeneArten)) st.eigeneArten = [];
   if (!THEMEN[st.thema]) st.thema = "weihnachten";
   st.anzahl = Math.max(4, Math.min(35, +st.anzahl || 12));
   const speichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -570,21 +604,12 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     "aufzählen": "aufzaehlen", aufzaehlen: "aufzaehlen", nennen: "aufzaehlen", mitmachen: "mitmachen", aktion: "mitmachen"
   };
   function leseEigene(text) {
-    const liste = [], namen = {};
+    const liste = [];
     String(text || "").split("\n").forEach(z => {
       z = z.trim(); if (!z) return;
       let art = null;
-      const m = z.match(/^([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß \-]{0,19})\s*:\s*(.+)$/);
-      if (m) {
-        const wort = m[1].trim().replace(/\s+/g, " "), klein = wort.toLowerCase();
-        if (ART_WORTE[klein]) art = ART_WORTE[klein];
-        else {
-          // neue, eigene Art; gleiche Wörter (groß/klein egal) landen in derselben Art
-          if (!namen[klein]) namen[klein] = "e:" + wort.charAt(0).toUpperCase() + wort.slice(1);
-          art = namen[klein];
-        }
-        z = m[2].trim();
-      }
+      const m = z.match(/^([A-Za-zÄÖÜäöüß]+)\s*:\s*(.+)$/);
+      if (m && ART_WORTE[m[1].toLowerCase()]) { art = ART_WORTE[m[1].toLowerCase()]; z = m[2].trim(); }
       // Quiz: „Frage? = Lösung“ (früher auch „Frage | Lösung“)
       let loesung = "";
       if (!art || art === "quiz") {
@@ -592,11 +617,6 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
         const teil = z.split("|");
         if (gl) { z = gl[1].trim(); loesung = gl[2].trim(); art = "quiz"; }
         else if (teil.length > 1) { loesung = teil.slice(1).join("|").trim(); z = teil[0].trim(); art = "quiz"; }
-      }
-      // Eigene Arten: „Text = Lösung“ (Lösung zum Aufdecken)
-      if (art && !ART[art]) {
-        const gl = z.match(/^(.+?)\s*=\s*(.+)$/);
-        if (gl && gl[2].trim() !== "?") { z = gl[1].trim(); loesung = gl[2].trim(); }
       }
       if (!art) art = "mitmachen";
       if (z) liste.push({ art, text: z.slice(0, 200), loesung: loesung.slice(0, 120) });
@@ -618,6 +638,8 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
       }));
     }
     if (themaId === "eigene" || st.mischen) leseEigene(st.eigene).forEach(a => (p[a.art] = p[a.art] || []).push(a));
+    // Eigene Aufgabenarten gibt es in jedem Thema (abschaltbar über ihren Schalter)
+    Object.entries(eigeneArten()).forEach(([id, l]) => { if (l.length) p[id] = (p[id] || []).concat(l); });
     return p;
   }
 
@@ -681,6 +703,8 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
       };
       ar.appendChild(b);
     });
+    const neu = document.createElement("button"); neu.type = "button"; neu.textContent = "+ Eigene Art";
+    neu.onclick = () => neueEigeneArt(); ar.appendChild(neu);
     $("teamsSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.n === st.teams));
     $("sJoker").checked = st.joker; $("sGlueck").checked = st.glueck; $("sPause").checked = st.pause;
     $("preisWann").value = st.preisWann;
@@ -693,6 +717,39 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     $("weiterBtn").hidden = !(st.spiel && st.spiel.thema === st.thema && offene().length);
     $("resetBtn").hidden = !st.spiel;
   }
+  // ---------- Eigene Aufgabenarten ----------
+  let eaT = null;
+  function zeigeEigeneArten() {
+    const liste = $("eigArtListe"); liste.innerHTML = "";
+    st.eigeneArten.forEach((e, i) => {
+      const d = document.createElement("div"); d.className = "eigart";
+      d.innerHTML = `<div class="kopfzeile"><input type="text" maxlength="20" placeholder="Name der Art, z. B. Wer bin ich?" aria-label="Name der Aufgabenart" autocomplete="off">
+        <button class="knopf klein" type="button">Löschen</button></div>
+        <textarea spellcheck="false" aria-label="Aufgaben dieser Art, eine pro Zeile" placeholder="Ich habe einen Rüssel. = Elefant&#10;Ich bin gelb und krumm. = Banane"></textarea>
+        <label class="check"><input type="checkbox"><span>Geheim <small>Wie bei Pantomime: Die Aufgabe ist verdeckt, nur wer dran ist, schaut sie an.</small></span></label>
+        <small></small>`;
+      const [name, loesch] = d.querySelectorAll(".kopfzeile > *"), text = d.querySelector("textarea"), geheim = d.querySelector("input[type=checkbox]"), info = d.querySelector(":scope > small");
+      name.value = e.name || ""; text.value = e.text || ""; geheim.checked = !!e.geheim;
+      const zahl = () => { const n = String(e.text || "").split("\n").filter(z => z.trim()).length; info.textContent = !artName(e.name) ? "Gib der Art noch einen Namen." : `${n} Aufgabe${n === 1 ? "" : "n"}`; };
+      const geaendert = () => { speichern(); zahl(); clearTimeout(eaT); eaT = setTimeout(zeigeEinst, 400); };
+      name.oninput = () => { e.name = name.value; geaendert(); };
+      text.oninput = () => { e.text = text.value; geaendert(); };
+      geheim.onchange = () => { e.geheim = geheim.checked; geaendert(); };
+      let scharf = null;
+      loesch.onclick = () => {
+        if (!scharf && (e.text || "").trim()) { loesch.textContent = "Wirklich?"; scharf = setTimeout(() => { scharf = null; loesch.textContent = "Löschen"; }, 3000); return; }
+        clearTimeout(scharf); st.eigeneArten.splice(i, 1); speichern(); zeigeEigeneArten(); zeigeEinst();
+      };
+      zahl(); liste.appendChild(d);
+    });
+  }
+  function neueEigeneArt() {
+    st.eigeneArten.push({ name: "", text: "", geheim: false }); speichern(); zeigeEigeneArten();
+    const felder = $("eigArtListe").querySelectorAll(".eigart"), letzt = felder[felder.length - 1];
+    letzt.scrollIntoView({ behavior: "smooth", block: "center" }); letzt.querySelector("input").focus({ preventScroll: true });
+  }
+  $("eigArtNeu").onclick = neueEigeneArt;
+
   function zeigeEigeneZahl() {
     const l = leseEigene(st.eigene);
     if (!l.length) { $("eigeneZahl").textContent = "Noch keine eigenen Aufgaben."; return; }
@@ -727,7 +784,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     return h ? location.href.split("#")[0].split("?")[0] : "https://klassenkit.de/gameshow/";
   }
   $("teilenBtn").onclick = async () => {
-    const l = leseEigene(st.eigene);
+    const l = leseEigene(st.eigene).concat(...Object.values(eigeneArten()));
     if (!l.length) { meldung("Trag zuerst eigene Aufgaben ein.", false); return; }
     $("teilenBtn").disabled = true;
     try {
@@ -751,12 +808,19 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     try {
       const j = await api({ action: "laden", code }, true);
       const l = (j.sammlung.aufgaben || []).filter(a => Array.isArray(a) && (ART[a[0]] || istEigeneArt(a[0]))).map(a => ({ art: a[0], text: String(a[1] || ""), loesung: String(a[2] || "") }));
-      vorher = st.eigene;
-      st.eigene = eigeneAlsText(l); st.thema = "eigene";
+      vorher = { eigene: st.eigene, arten: JSON.parse(JSON.stringify(st.eigeneArten)) };
+      const normal = l.filter(a => ART[a.art]), gruppen = {};
+      l.filter(a => !ART[a.art]).forEach(a => (gruppen[a.art] = gruppen[a.art] || []).push(a.text + (a.loesung ? " = " + a.loesung : "")));
+      Object.entries(gruppen).forEach(([id, zeilen]) => {
+        const name = id.slice(2), alt = st.eigeneArten.find(e => artName(e.name).toLowerCase() === name.toLowerCase());
+        const neu = { name, text: zeilen.join("\n"), geheim: id.startsWith("g:") };
+        if (alt) Object.assign(alt, neu); else st.eigeneArten.push(neu);
+      });
+      st.eigene = eigeneAlsText(normal); st.thema = "eigene"; zeigeEigeneArten();
       if (j.sammlung.name && j.sammlung.name !== "Eigene Aufgaben") st.titel.eigene = j.sammlung.name;
       st.aus = [];
       speichern(); $("eigeneIn").value = st.eigene; zeigeEinst();
-      $("rueckBtn").hidden = !vorher;
+      $("rueckBtn").hidden = !(vorher.eigene || vorher.arten.length);
       meldung(`${l.length} Aufgaben geladen${j.sammlung.name ? " („" + j.sammlung.name + "“)" : ""}.`, true);
       $("eigeneBlock").scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (e) { meldung(e.message, false); }
@@ -764,7 +828,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   }
   $("ladenBtn").onclick = () => ladeCode($("codeIn").value);
   $("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") ladeCode($("codeIn").value); });
-  $("rueckBtn").onclick = () => { if (vorher === null) return; st.eigene = vorher; vorher = null; speichern(); $("eigeneIn").value = st.eigene; zeigeEinst(); $("rueckBtn").hidden = true; meldung("Deine vorherigen Aufgaben sind zurück.", true); };
+  $("rueckBtn").onclick = () => { if (vorher === null) return; st.eigene = vorher.eigene; st.eigeneArten = vorher.arten; vorher = null; zeigeEigeneArten(); speichern(); $("eigeneIn").value = st.eigene; zeigeEinst(); $("rueckBtn").hidden = true; meldung("Deine vorherigen Aufgaben sind zurück.", true); };
 
   // ---------- Spiel anlegen ----------
   function neuesSpiel() {
@@ -805,7 +869,11 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
     // Ohne eigene Arten wie bisher; mit eigenen Arten nur die Arten im Spiel zählen, damit sich keine Farben doppeln
     const im = spielArten(), eigen = im.filter(id => !ART[id]);
     const reihe = eigen.length ? ARTEN.map(a => a.id).filter(id => im.includes(id)).concat(eigen) : ARTEN.map(a => a.id);
-    return thema().farben[reihe.indexOf(f.art) % thema().farben.length];
+    const fb = thema().farben, i = reihe.indexOf(f.art);
+    if (i < fb.length) return fb[i];
+    // Mehr Arten als Farben: dieselbe Farbe etwas dunkler, damit Nachbarn unterscheidbar bleiben
+    const h = fb[i % fb.length], d = x => Math.round(parseInt(h.substr(x, 2), 16) * 0.62).toString(16).padStart(2, "0");
+    return "#" + d(1) + d(3) + d(5);
   }
   function passText(text, maxB, groesse) {
     ctx.font = `700 ${groesse}px ${getComputedStyle(document.body).fontFamily}`;
@@ -1188,7 +1256,7 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
 
   // Start: laufendes Spiel fortsetzen, sonst Einstellungen. ?code=XXXXX lädt geteilte Aufgaben.
   const code = new URLSearchParams(location.search).get("code");
-  zeigeEinst();
+  zeigeEigeneArten(); zeigeEinst();
   if (code) { history.replaceState(null, "", location.pathname); $("codeIn").value = code; ladeCode(code); }
   else if (st.spiel && st.spiel.thema === st.thema && offene().length && st.spiel.felder.some(f => f.status)) zuShow();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$("show").hidden && !dreht) male(); });
