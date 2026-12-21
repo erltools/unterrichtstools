@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../../gemeinsam/thema.css">
 <script src="../../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/bewegung.css">
+<script src="../../gemeinsam/bewegung.js"></script>
 <style>
 /* Lerneinheit Klasse 8: Vierecke.
    Aufbau wie im Schulbuch (4.1 bis 4.3). Alle Aufgaben werden zufällig erzeugt, alle Zeichnungen sind SVG.
@@ -2610,11 +2612,9 @@ function zeigeAbschlussErgebnis() {
     <div class="e-legende">🙂 kann ich gut · 😐 etwas · 🙁 nicht gut</div>
   </section>
   <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Abschluss löschen</button></div>`;
-  const r = $('eReset'); let sicher = false;
-  r.onclick = () => {
-    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Abschluss löschen'; r.classList.remove('primaer'); }, 4000); return; }
+  Bewegung.halten($('eReset'), () => {
     delete stand.abschluss; sichern(); zeigeAbschlussErgebnis();
-  };
+  });
 }
 
 // ---------- Kapitel ----------
@@ -3009,11 +3009,9 @@ function zeigeErgebnis(kap) {
     <div class="e-legende">L = leicht, M = mittel, S = schwer, ✓ = geschafft</div>
   </section>
   <div class="knopfreihe" style="justify-content:center"><button class="btn klein" type="button" id="eReset">Fortschritt löschen</button></div>`;
-  const r = $('eReset'); let sicher = false;
-  r.onclick = () => {
-    if (!sicher) { sicher = true; r.textContent = 'Wirklich löschen? Nochmal tippen'; r.classList.add('primaer'); setTimeout(() => { sicher = false; r.textContent = 'Fortschritt löschen'; r.classList.remove('primaer'); }, 4000); return; }
+  Bewegung.halten($('eReset'), () => {
     delete stand[kap]; sichern(); zeigeErgebnis(kap);
-  };
+  });
 }
 // ---------- QR-Code ----------
 let qrLink = '', qrName = '';

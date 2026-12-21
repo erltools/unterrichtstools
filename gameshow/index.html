@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Gameshow: Rad mit Aufgabenfeldern. Das Rad wird nur bei Änderungen auf ein Canvas gemalt und beim Drehen
    per CSS-Transform gedreht. Hintergründe sind statisch (keine Dauer-Animation), damit es beim Spiegeln flüssig bleibt. */
@@ -1126,13 +1128,10 @@ Mitmachen: Alle stehen auf und strecken sich."></textarea>
   function zuEinst() { $("show").hidden = true; $("einst").hidden = false; zeigeEinst(); }
   $("startBtn").onclick = () => { neuesSpiel(); rot = 0; zuShow(); };
   $("weiterBtn").onclick = zuShow;
-  // Spiel zurücksetzen: alle Felder wieder offen, neu gemischt, Punkte auf 0 (mit zweitem Tippen bestätigen)
-  let resetScharf = null;
-  $("resetBtn").onclick = () => {
-    if (!resetScharf) { $("resetBtn").textContent = "Wirklich zurücksetzen?"; resetScharf = setTimeout(() => { resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen"; }, 3000); return; }
-    clearTimeout(resetScharf); resetScharf = null; $("resetBtn").textContent = "Spiel zurücksetzen";
+  // Spiel zurücksetzen: alle Felder wieder offen, neu gemischt, Punkte auf 0 (gedrückt halten, siehe gemeinsam/bewegung.js)
+  Bewegung.halten($("resetBtn"), () => {
     neuesSpiel(); rot = 0; zeigeEinst(); toast("Spiel zurückgesetzt: neu gemischt, alle Felder offen, Punkte auf 0.");
-  };
+  });
   $("einstBtn").onclick = zuEinst;
   let neuScharf = null;
   $("neuBtn").onclick = () => {

@@ -1,0 +1,32 @@
+/* Kleine, sparsame Animationen für alle Seiten (siehe bewegung.js). Einbinden (direkt nach thema.js):
+   <link rel="stylesheet" href="../gemeinsam/bewegung.css">  plus  <script src="../gemeinsam/bewegung.js"></script>
+   Bewegt werden nur transform und opacity (flüssig auch beim Spiegeln per AirPlay). Bei „Bewegung reduzieren“ bleibt alles ruhig. */
+
+/* ---------- Gedrückt halten: Knopf füllt sich, erst dann wird ausgelöst ---------- */
+button.halten { position:relative; overflow:hidden; isolation:isolate; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+button.halten .halten-fuellung { position:absolute; inset:0; z-index:-1; background:currentColor; opacity:.22; transform:scaleX(0); transform-origin:left center; pointer-events:none; }
+button.halten.laeuft .halten-fuellung { transform:scaleX(1); transition:transform var(--haltezeit,1200ms) linear; }
+button.halten.zurueck .halten-fuellung { transition:transform .25s ease-out; }
+button.halten.fertig { animation:halten-knick .22s ease-out; }
+@keyframes halten-knick { 40% { transform:scale(.95); } 100% { transform:scale(1); } }
+
+/* ---------- Fach-Knöpfe: dunkle Markierung gleitet zum gewählten Fach ---------- */
+[data-gleiter] { position:relative; isolation:isolate; }
+/* Doppeltes [data-gleiter], damit diese Regeln die Knopf-Farben der Seite überschreiben, egal wo die Datei eingebunden ist */
+[data-gleiter][data-gleiter] > button { position:relative; background:none; border-color:transparent; transition:color .2s; }
+[data-gleiter][data-gleiter] > button::before { content:""; position:absolute; inset:-2px; z-index:-2; border-radius:inherit; background:var(--panel); border:2px solid var(--line); }
+[data-gleiter][data-gleiter] > button:hover::before { border-color:var(--muted); }
+[data-gleiter][data-gleiter] > button:hover { border-color:transparent; }
+[data-gleiter][data-gleiter] > button[aria-pressed="true"] { background:none; border-color:transparent; color:var(--bg); }
+[data-gleiter] > .gleiter { position:absolute; left:0; top:0; z-index:-1; border-radius:999px; background:var(--fg); pointer-events:none; opacity:0;
+  transition:transform .28s cubic-bezier(.3,.7,.2,1), width .28s cubic-bezier(.3,.7,.2,1), opacity .15s; }
+[data-gleiter].sofort > .gleiter { transition:none; }
+
+/* Kacheln, die durch einen Filter wieder auftauchen, blenden kurz ein */
+.einblenden { animation:bewegung-rein .22s ease-out; }
+@keyframes bewegung-rein { from { opacity:0; transform:translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  button.halten.fertig, .einblenden { animation:none; }
+  [data-gleiter] > .gleiter, [data-gleiter] > button { transition:none; }
+}

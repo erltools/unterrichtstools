@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../gemeinsam/runde.css?v=3">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Gruppen einteilen: Lehrkraft-Ansicht (ohne ?r=) und Schüler-Ansicht (mit ?r=CODE). Grundaussehen: ../gemeinsam/runde.css */
 :root { --accent:#fbbf24; --accent-dim:#33270b; }
@@ -341,8 +343,8 @@ function initTeacher() {
       peek(res.mine); poll(true);
     } catch (e) { toastErr(e); }
   });
-  $('newBtn').addEventListener('click', () => {
-    if (!confirm('Neue Einteilung starten? Die jetzige Runde wird gelöscht, die Handys verlieren ihre Gruppe.')) return;
+  // Neu starten löscht die Runde (die Handys verlieren ihre Gruppe): gedrückt halten statt Nachfrage-Fenster
+  Bewegung.halten($('newBtn'), () => {
     if (!demo) store.del('gr-teacher');
     if (round) call('delete', { r: round.code, key: round.key }).catch(() => {});
     stopPoll();

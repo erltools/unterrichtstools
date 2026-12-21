@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Wie Mathefußball, nur mit Vokabeln: Kopfzeile mit Spielstand, großes Spielfeld, daneben (quer) bzw. darunter (hoch) das Wort.
    Dunkel und kontrastreich für Beamer. Bewegt wird nur der Ball (transform), sonst keine Animationen.
@@ -713,7 +715,7 @@ zehn = dix`) }
     $("eName").value = l ? (kopie ? l.name + " (Kopie)" : l.name) : "";
     $("eA").value = l ? l.a : "Deutsch"; $("eB").value = l ? l.b : "Englisch";
     $("eText").value = l ? l.paare.map((p) => p.join(" = ")).join("\n") : "";
-    $("eLoeschen").hidden = !bearbeite; delete $("eLoeschen").dataset.sicher; $("eLoeschen").textContent = "Liste löschen";
+    $("eLoeschen").hidden = !bearbeite;
     editorInfo();
     $("editor").hidden = false;
   }
@@ -736,14 +738,12 @@ zehn = dix`) }
     st.wtopf = []; st.wliste = null;
     $("editor").hidden = true; aendern(() => {});
   };
-  $("eLoeschen").onclick = () => {
+  Bewegung.halten($("eLoeschen"), () => {
     if (!bearbeite) return;
-    const btn = $("eLoeschen");
-    if (!btn.dataset.sicher) { btn.dataset.sicher = "1"; btn.textContent = "Wirklich löschen?"; return; }
     st.eigene = st.eigene.filter((x) => x.id !== bearbeite);
     if (st.cfg.liste === bearbeite) st.cfg.liste = BEISPIELE[1].id;
     $("editor").hidden = true; aendern(() => {});
-  };
+  });
 
   // ---- Teilen per Code (nur Name, Sprachen und Wortpaare gehen an den Server) ----
   const API = "api.php";

@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../gemeinsam/thema.css">
 <link rel="stylesheet" href="../gemeinsam/teilen.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Vokabelkanone (Geschwister der Rechenkanone): Oben steht ein Wort, die Kugeln tragen Übersetzungen.
    Wer die Kugel mit der richtigen Übersetzung antippt, schießt sie ab, und ihre Nachbarn platzen mit.
@@ -417,7 +419,7 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     $('eName').value = l ? (kopie ? l.name + ' (Kopie)' : l.name) : '';
     $('eA').value = l ? l.a : 'Deutsch'; $('eB').value = l ? l.b : 'Englisch';
     $('eText').value = l ? l.paare.map(function (p) { return p.join(' = '); }).join('\n') : '';
-    $('eLoeschen').hidden = !bearbeite; delete $('eLoeschen').dataset.sicher; $('eLoeschen').textContent = 'Liste löschen';
+    $('eLoeschen').hidden = !bearbeite;
     editorInfo();
     $('editor').hidden = false;
   }
@@ -442,15 +444,13 @@ input.codefeld { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-t
     eigeneSchreiben(eigene);
     $('editor').hidden = true; listenMeldung = ''; einstZeigen();
   };
-  $('eLoeschen').onclick = function () {
+  Bewegung.halten($('eLoeschen'), function () {
     if (!bearbeite) return;
-    var btn = $('eLoeschen');
-    if (!btn.dataset.sicher) { btn.dataset.sicher = '1'; btn.textContent = 'Wirklich löschen?'; return; }
     eigene = eigeneLesen().filter(function (x) { return x.id !== bearbeite; });
     eigeneSchreiben(eigene);
     if (einst.liste === bearbeite) einst.liste = BEISPIELE[1].id;
     $('editor').hidden = true; einstZeigen();
-  };
+  });
 
   // ---------- Listen per Code (gleicher Server wie Vokabelfußball; nur Name, Sprachen und Wortpaare) ----------
   function api(daten) {

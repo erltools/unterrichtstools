@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="../schrift/schrift.css">
 <link rel="stylesheet" href="../gemeinsam/zurueck.css">
 <script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
 <style>
 /* Layout: Steuerung links (iPad quer) bzw. oben (iPad hoch), rechts der Klassenraum mit Tafel als festem Bezugspunkt. */
 :root{
@@ -191,10 +193,6 @@ h1.mitlogo .logo { width: 1em; height: 1em; flex: none; }
 
     <section class="card">
       <button id="resetClass" type="button" class="ghost danger">Diese Klasse löschen</button>
-      <div id="confirmBox" hidden class="row">
-        <button id="confirmDel" type="button" class="danger" style="border-color:var(--warn)">Ja, löschen</button>
-        <button id="cancelDel" type="button">Abbrechen</button>
-      </div>
     </section>
   </aside>
 
@@ -551,13 +549,12 @@ $('dPlus').onclick=()=>{const c=C(),d=curDesk();if(!d||d.n>=6)return;d.n++;fitIn
 $('dMinus').onclick=()=>{const c=C(),d=curDesk();if(!d||d.n<=1)return;d.n--;c.custom=true;cleanup(c);save();renderCounts();renderPlan()};
 $('dDel').onclick=()=>{const c=C();c.desks=c.desks.filter(x=>x.id!==selDesk);selDesk=null;c.custom=true;cleanup(c);save();renderCounts();renderPlan()};
 
-$('resetClass').onclick=()=>{$('confirmBox').hidden=false;$('resetClass').hidden=true};
-$('cancelDel').onclick=()=>{$('confirmBox').hidden=true;$('resetClass').hidden=false};
-$('confirmDel').onclick=()=>{
+// Klasse löschen: gedrückt halten (gemeinsam/bewegung.js) statt Nachfrage
+Bewegung.halten($('resetClass'),()=>{
   delete S.classes[S.current];
   if(!Object.keys(S.classes).length){const id=uid();S.classes[id]=newClass('Neue Klasse',false)}
-  S.current=Object.keys(S.classes)[0];$('confirmBox').hidden=true;$('resetClass').hidden=false;selected=null;selDesk=null;save();renderAll();
-};
+  S.current=Object.keys(S.classes)[0];selected=null;selDesk=null;save();renderAll();
+});
 
 if(window.ResizeObserver){let raf=0;new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>fitSeats())}).observe($('room'))}
 window.addEventListener('resize',()=>{if(document.body.classList.contains('present'))fitSeats()});
