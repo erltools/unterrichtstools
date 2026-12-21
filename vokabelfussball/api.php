@@ -2,6 +2,7 @@
 // Vokabelfußball: Vokabellisten per Code teilen. Ohne Datenbank.
 // Jede geteilte Liste ist eine JSON-Datei in ./listen/ (nur Name, Sprachen und Wortpaare; keine Namen von Personen, keine IP-Adressen).
 // Eine Liste wird gelöscht, wenn sie 5 Jahre lang nicht abgerufen wurde. Jeder Abruf setzt die Frist neu.
+// Wurde sie nach dem Teilen nie abgerufen (niemand hat den Code eingegeben), wird sie schon nach 90 Tagen gelöscht.
 //
 // Aktionen:
 //   POST {action:"teilen", name, a, b, paare:[[links, rechts], ...]}  -> {ok, code}
@@ -25,6 +26,8 @@ const ZEICHEN = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // ohne 0/O und 1/I, 32 Zeic
 const LAENGE = 5;
 const MAX_TEILEN_PRO_STUNDE = 30;    // neue geteilte Listen pro Netz und Stunde (siehe gemeinsam/schutz.php)
 const MAX_TEILEN_PRO_TAG = 100;
+const MAX_TEILEN_GESAMT_TAG = 300;   // neue geteilte für ALLE zusammen pro Tag (gegen Fluten mit vielen Adressen)
+const MAX_ALTER_NIE_ABGERUFEN = 90 * 86400; // nie abgerufen: nach 90 Tagen löschen
 const MAX_FALSCH_10MIN = 60;         // falsche Codes pro Netz in 10 Minuten (gegen Durchprobieren)
 
 function out(array $d, int $status = 200): void { http_response_code($status); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
@@ -40,10 +43,20 @@ function codeLesen($c): string {
   if (!preg_match('/^[' . ZEICHEN . ']{' . LAENGE . '}$/', $c)) fail('Diesen Code gibt es nicht. Bitte noch einmal prüfen.', 404);
   return $c;
 }
+// Nie abgerufen = in der Datei steht "abgerufen":false (ältere Dateien ohne dieses Feld gelten als abgerufen).
+function nie_abgerufen(string $f): bool {
+  $h = @fopen($f, 'r');
+  if (!$h) return false;
+  $anfang = (string)fread($h, 24);
+  fclose($h);
+  return str_starts_with($anfang, '{"abgerufen":false');
+}
 function aufraeumen(): void {
   foreach (array_merge(glob(DIR . '/*.json') ?: [], glob(DIR . '/index-*') ?: []) as $f) {
     $t = filemtime($f);
-    if ($t !== false && time() - $t > MAX_ALTER) @unlink($f);
+    if ($t === false) continue;
+    $alter = time() - $t;
+    if ($alter > MAX_ALTER || ($alter > MAX_ALTER_NIE_ABGERUFEN && str_ends_with($f, '.json') && nie_abgerufen($f))) @unlink($f);
   }
 }
 
@@ -88,6 +101,7 @@ switch ($action) {
     $voll = 'Von diesem Netz wurden gerade sehr viele Listen geteilt. Bitte später noch einmal versuchen. Ihre Listen auf diesem Gerät funktionieren weiterhin.';
     bremse('teilenstunde', MAX_TEILEN_PRO_STUNDE, 3600, $voll);
     bremse('teilentag', MAX_TEILEN_PRO_TAG, 86400, $voll);
+    bremse_gesamt('teilen', MAX_TEILEN_GESAMT_TAG, 86400, 'Heute wurden auf klassenkit.de schon sehr viele Listen geteilt. Bitte morgen noch einmal versuchen. Ihre Listen auf diesem Gerät funktionieren weiterhin.');
     aufraeumen();
     $dateien = glob(DIR . '/*.json') ?: [];
     $gesamt = strlen($json);
@@ -99,7 +113,8 @@ switch ($action) {
       for ($i = 0; $i < LAENGE; $i++) $code .= ZEICHEN[random_int(0, strlen(ZEICHEN) - 1)];
       if (++$versuche > 20) fail('Speicherfehler.', 500);
     } while (is_file(datei($code)));
-    if (file_put_contents(datei($code), $json, LOCK_EX) === false) fail('Speicherfehler.', 500);
+    // Merker "abgerufen" steht vorne, damit aufraeumen() ihn ohne die ganze Datei lesen findet.
+    if (file_put_contents(datei($code), json_encode(['abgerufen' => false] + $liste, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) fail('Speicherfehler.', 500);
     @file_put_contents($index, $code, LOCK_EX);
     out(['ok' => true, 'code' => $code]);
   }
@@ -113,6 +128,12 @@ switch ($action) {
       fail('Diesen Code gibt es nicht. Bitte noch einmal prüfen.', 404);
     }
     $liste = json_decode((string)file_get_contents($f), true);
+    if (is_array($liste) && ($liste['abgerufen'] ?? true) === false) {
+      // Erster Abruf: ab jetzt gilt die normale Frist von 5 Jahren.
+      unset($liste['abgerufen']);
+      @file_put_contents($f, json_encode($liste, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+    if (is_array($liste)) unset($liste['abgerufen']);
     if (!is_array($liste)) fail('Diese Liste ist beschädigt.', 500);
     @touch($f); // Frist neu starten
     out(['ok' => true, 'code' => $code, 'liste' => $liste]);
