@@ -16,6 +16,7 @@ Vorschau ohne Server-Funktionen: https://erltools.github.io/unterrichtstools/
 | Mathefußball | `mathefussball/` |
 | Winkel-Golf | `winkelputt/` (Winkel eingeben und einlochen, Bahnen werden zufällig erzeugt, läuft komplett im Browser) |
 | Vokabelfußball | `vokabelfussball/` (Listen lokal im Browser; geteilte Listen per 5-stelligem Code in `vokabelfussball/listen/`, braucht PHP, Löschung nach 5 Jahren ohne Abruf) |
+| Tipptempo | `tipptempo/` (leichte Wörter abtippen, Bestwerte nur lokal im Browser) |
 | Sitzplan-Würfel | `sitzplan/` (Klassen und Pläne nur lokal im Browser) |
 | Lerneinheit Quartile und Boxplots (Mathe Kl. 8) | `lernen/quartile-boxplots/` (Aufgaben zufällig erzeugt, Fortschritt nur lokal im Browser) |
 

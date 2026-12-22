@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tipptempo</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<link rel="stylesheet" href="../gemeinsam/teilen.css">
+<script src="../gemeinsam/thema.js"></script>
+<link rel="stylesheet" href="../gemeinsam/bewegung.css">
+<script src="../gemeinsam/bewegung.js"></script>
+<style>
+/* Tipptempo: leichte Wörter abtippen, die Zeit startet beim ersten Buchstaben.
+   Gezählt werden richtige Wörter, Anschläge pro Minute und Genauigkeit.
+   Eine Runde dauert immer eine Minute. Highscores (beste 5 je Wörter-Art) und Einstellung bleiben nur auf dem Gerät (localStorage „klassenkit-tipptempo“). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #60a5fa; --akzent-text: #0b1220; --gut: #4ade80; --falsch: #f87171; --marke: #26384f;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --akzent: #1d4ed8; --akzent-text: #ffffff; --gut: #15803d; --falsch: #c81e1e; --marke: #dbe8fd; }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); overflow-x: hidden;
+  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.4;
+  padding: calc(64px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+main { max-width: 900px; margin: 0 auto; }
+h1, h2, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.karte { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: clamp(16px, 4vw, 28px); display: grid; gap: 22px; min-width: 0; }
+.karte > * { min-width: 0; }
+
+/* Start */
+.titel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.titel h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.1; display: flex; align-items: center; gap: .3em; margin-right: auto; }
+.titel h1 svg { width: 1em; height: 1em; flex: none; }
+.wahl { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
+.wahl legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.wahl > div { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wahl button { min-height: 56px; padding: 8px 10px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel2); font-weight: 700; line-height: 1.2; }
+.wahl button small { display: block; font-weight: 400; font-size: 15px; color: var(--muted); margin-top: 2px; }
+.wahl button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.wahl button[aria-pressed="true"] small { color: inherit; }
+.los { min-height: 64px; padding: 0 28px; border: 0; border-radius: 16px; background: var(--akzent); color: var(--akzent-text); font-size: 24px; font-weight: 700; }
+.neben { min-height: 56px; padding: 0 20px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel2); font-weight: 700; }
+button:disabled { opacity: .5; cursor: default; }
+.leise { color: var(--muted); }
+
+/* Tippen: alles steht oben, damit Wörter und Feld über der Bildschirmtastatur sichtbar bleiben */
+body.spielt { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+body.spielt .zurueck, body.spielt .thema { display: none; }
+#spiel { display: grid; gap: 10px; }
+.leiste { display: flex; align-items: center; gap: 16px; font-variant-numeric: tabular-nums; }
+.leiste .zeit { font-size: 30px; font-weight: 700; line-height: 1; min-width: 2.6em; }
+.leiste .zahl { color: var(--muted); margin-right: auto; }
+.leiste button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line); background: none; color: var(--muted); font-size: 16px; font-weight: 700; }
+.balken { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.balken i { display: block; height: 100%; background: var(--akzent); transform-origin: left; }
+.fenster { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 8px 12px; }
+.woerter { --zeile: 1.6em; position: relative; height: calc(3 * var(--zeile)); overflow: hidden; font-size: clamp(24px, 5vw, 38px); line-height: var(--zeile); -webkit-user-select: none; user-select: none; }
+.woerter span { display: inline-block; padding: 0 .16em; margin-right: .18em; border-radius: .2em; line-height: 1.35; white-space: pre; }
+.woerter .jetzt { background: var(--marke); }
+.woerter .ok { color: var(--gut); }
+.woerter .nein { color: var(--falsch); text-decoration: line-through; text-decoration-thickness: 2px; }
+.woerter b { font-weight: 400; }
+.woerter b.r { color: var(--gut); }
+.woerter b.f { color: var(--falsch); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .12em; }
+.woerter b.dran { box-shadow: inset 0 -3px 0 var(--akzent); }
+#feld {
+  width: 100%; min-height: 60px; padding: 6px 16px; border-radius: 16px; border: 3px solid var(--akzent); background: var(--panel); color: var(--fg);
+  font: inherit; font-size: clamp(24px, 5vw, 34px); -webkit-appearance: none; appearance: none;
+}
+#feld:focus { outline: none; }
+#feld.fehler { border-color: var(--falsch); }
+#feld::placeholder { color: var(--muted); opacity: 1; font-size: 20px; }
+#hinweis { min-height: 1.4em; font-size: 16px; color: var(--muted); }
+
+/* Ergebnis */
+.haupt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.haupt div { background: var(--panel2); border-radius: 14px; padding: 14px 8px; text-align: center; min-width: 0; }
+.haupt strong { display: block; font-size: clamp(26px, 8vw, 64px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.haupt span { font-size: clamp(14px, 3.6vw, 18px); line-height: 1.25; display: block; }
+.best { font-size: 20px; font-weight: 700; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 12px; }
+.knoepfe .los { flex: 1 1 200px; }
+.knoepfe .neben { flex: 1 1 160px; min-height: 64px; }
+#fehler h2, #score h2 { font-size: 20px; margin-bottom: 8px; }
+#score small { font-weight: 400; font-size: 16px; color: var(--muted); margin-left: 6px; }
+#score table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#score th { font-size: clamp(12px, 3.4vw, 15px); color: var(--muted); }
+#score th, #score td { padding: 6px 4px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+#score th:first-child, #score td:first-child { text-align: left; padding-left: 8px; }
+#score th:last-child, #score td:last-child { padding-right: 8px; }
+#score td:nth-child(2) { font-weight: 700; }
+#score tr.neu td { background: var(--marke); font-weight: 700; }
+.klein { font-size: 16px; }
+@media (max-width: 359px) {
+  .haupt { gap: 8px; } .haupt div { padding: 12px 4px; } .haupt strong { font-size: 24px; } .haupt span { font-size: 13px; }
+  #score table { font-size: 16px; } #score th, #score td { padding-left: 3px; padding-right: 3px; }
+  #score th:nth-child(5), #score td:nth-child(5) { display: none; }
+}
+#fehler ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px 24px; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+#fehler li { border-bottom: 1px solid var(--line); padding-bottom: 8px; overflow-wrap: anywhere; }
+#fehler li b { color: var(--gut); } #fehler li i { font-style: normal; color: var(--falsch); }
+</style>
+</head>
+<body>
+<a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+</button>
+<main>
+  <section class="karte" id="start">
+    <div class="titel">
+      <h1><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1e293b"/><rect x="7" y="19" width="34" height="19" rx="3.5" fill="#f3f5f7"/><g fill="#1e293b"><rect x="10.5" y="22.5" width="4" height="4" rx="1"/><rect x="16.5" y="22.5" width="4" height="4" rx="1"/><rect x="28.5" y="22.5" width="4" height="4" rx="1"/><rect x="34" y="22.5" width="4" height="4" rx="1"/><rect x="10.5" y="30" width="4" height="4" rx="1"/><rect x="34" y="30" width="4" height="4" rx="1"/></g><rect x="22.5" y="22.5" width="4" height="4" rx="1" fill="#60a5fa"/><rect x="16.5" y="30" width="15.5" height="4" rx="1" fill="#facc15"/><path d="M13 13h9M27 13h5" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/></svg>Tipptempo</h1>
+      <button class="teilen-knopf" id="teilen" type="button" data-teilen="Tipptempo">Teilen</button>
+    </div>
+    <p>Wie viel schaffst du in einer Minute? Tippe die Wörter ab und drücke nach jedem Wort die Leertaste.</p>
+    <fieldset class="wahl"><legend>Wörter</legend>
+      <div id="wahlStufe">
+        <button type="button" data-wert="klein">Nur klein<small>rot, mit, laufen</small></button>
+        <button type="button" data-wert="gross">Groß und klein<small>Hund, Tür, spielen</small></button>
+      </div>
+    </fieldset>
+    <button type="button" class="los" id="los">Los geht’s</button>
+    <p class="leise" id="startBest"></p>
+  </section>
+
+  <section id="spiel" aria-label="Tippen" hidden>
+    <div class="leiste">
+      <span class="zeit" id="zeit" role="timer"></span>
+      <span class="zahl" id="zaehler"></span>
+      <button type="button" id="abbruch">Abbrechen</button>
+    </div>
+    <div class="balken" aria-hidden="true"><i id="balken"></i></div>
+    <div class="fenster"><div class="woerter" id="woerter"></div></div>
+    <input id="feld" type="text" aria-label="Hier tippen" placeholder="Hier tippen" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="next">
+    <p id="hinweis" role="status"></p>
+  </section>
+
+  <section class="karte" id="ergebnis" hidden>
+    <h1 id="ergTitel" tabindex="-1" style="font-size:clamp(26px,5vw,36px);outline:none">Zeit ist um!</h1>
+    <div class="haupt">
+      <div><strong id="eWoerter"></strong><span id="eWoerterText"></span></div>
+      <div><strong id="eAnschlag"></strong><span>Anschläge pro Minute</span></div>
+      <div><strong id="eGenau"></strong><span>Genauigkeit</span></div>
+    </div>
+    <p class="best" id="eBest"></p>
+    <div id="score">
+      <h2>Highscore <small id="scoreArt"></small></h2>
+      <table>
+        <thead><tr><th>Platz</th><th>Anschläge</th><th>Wörter</th><th>Genau</th><th>Datum</th></tr></thead>
+        <tbody id="scoreListe"></tbody>
+      </table>
+    </div>
+    <div id="fehler"><h2>Diese Wörter waren falsch</h2><ul id="fehlerListe"></ul><p class="leise" id="fehlerMehr" style="margin-top:8px"></p></div>
+    <div class="knoepfe">
+      <button type="button" class="los" id="nochmal">Nochmal</button>
+      <button type="button" class="neben" id="aendern">Wörter ändern</button>
+    </div>
+    <p class="leise klein">Ein Anschlag ist ein Buchstabe oder ein Leerzeichen. Für das Tempo zählen nur richtige Wörter. Die Genauigkeit sinkt auch bei Tippfehlern, die du verbessert hast. Der Highscore bleibt nur auf diesem Gerät.</p>
+  </section>
+</main>
+
+<script src="../gemeinsam/qrcode.js"></script>
+<script src="../gemeinsam/teilen.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* ---------- Wörter: kurz und aus dem Alltag ---------- */
+  // Nur Wörter, die man wirklich kleinschreibt, ohne Umlaute und ß
+  var KLEIN = ('ich du er sie es wir ihr und oder aber mit von bei zu im am auf aus in an um ab so da wo wie was wer wann hier dort nun dann ' +
+    'ja nein nicht nur noch schon sehr mehr viel alle immer nie oft bald heute morgen gestern jetzt gern links rechts oben unten vor nach ' +
+    'mein dein sein ein eine der die das den dem kein jeder ' +
+    'rot blau gelb rosa braun bunt hell dunkel alt neu jung gut toll nett lieb laut leise schnell langsam warm kalt nass trocken ' +
+    'lang kurz rund klein dick hart weich leicht schwer voll leer satt wach klug lustig ruhig frisch rein fest ' +
+    'gehen laufen rennen sitzen stehen liegen lesen malen rechnen singen tanzen lachen weinen spielen lernen fragen sagen reden rufen ' +
+    'essen trinken kochen backen kaufen holen geben nehmen haben sein werden wollen sollen machen bauen helfen suchen finden sehen ' +
+    'schlafen baden fahren fliegen warten zeigen bringen tragen werfen fangen schreiben tippen denken lieben ' +
+    'eins zwei drei vier sechs sieben acht neun zehn elf').split(' ');
+  var GROSS = ('Hund Katze Maus Pferd Vogel Fisch Hase Ente Igel Biene Affe Tiger ' +
+    'Haus Tür Dach Bett Tisch Stuhl Lampe Uhr Bild Garten Baum Blume Blatt Wald Wiese See Berg Weg ' +
+    'Brot Apfel Birne Käse Milch Wasser Tee Saft Kuchen Ei Salz Suppe Nudeln Pizza Eis ' +
+    'Mama Papa Oma Opa Bruder Freund Kind Junge Baby Name ' +
+    'Schule Klasse Heft Buch Stift Tafel Pause Lehrer Aufgabe Zahl Wort Satz Tasche Blatt ' +
+    'Sonne Mond Stern Regen Schnee Wind Tag Nacht Morgen Abend Woche Jahr Sommer Winter ' +
+    'Ball Tor Spiel Rad Auto Bus Zug Schiff Straße Stadt Handy Musik Film Geld ' +
+    'Hand Fuß Kopf Auge Nase Mund Ohr Bauch Arm Bein Hose Jacke Schuh Mütze Hemd').split(' ');
+  var MIT_UMLAUT = 'grün weiß schön für über groß süß müde fünf hören öffnen können heißen früh'.split(' ');
+  function einmalig(a) { return a.filter(function (w, i) { return a.indexOf(w) === i; }); }
+  var LISTEN = { klein: einmalig(KLEIN), gross: einmalig(GROSS.concat(KLEIN.filter(function (w, i) { return i % 3 === 0; }), MIT_UMLAUT)) };
+  var STUFENNAME = { klein: 'Nur klein', gross: 'Groß und klein' };
+  var DAUER = 60;      // Sekunden
+  var PLAETZE = 5;     // so viele Highscores je Wörter-Art
+
+  var KEY = 'klassenkit-tipptempo';
+  var $ = function (id) { return document.getElementById(id); };
+  var wahl = { stufe: 'klein' }, scores = { klein: [], gross: [] };
+  try {
+    var g = JSON.parse(localStorage.getItem(KEY)) || {};
+    if (LISTEN[g.stufe]) wahl.stufe = g.stufe;
+    Object.keys(scores).forEach(function (k) {
+      if (g.scores && Array.isArray(g.scores[k])) scores[k] = g.scores[k].filter(function (x) { return x && x.tempo > 0; }).slice(0, PLAETZE);
+    });
+  } catch (e) {}
+  // Geteilter Link bringt die Wörter-Art mit: ?w=gross
+  var p = new URLSearchParams(location.search);
+  if (LISTEN[p.get('w')]) wahl.stufe = p.get('w');
+  function speichern() { try { localStorage.setItem(KEY, JSON.stringify({ stufe: wahl.stufe, scores: scores })); } catch (e) {} }
+
+  /* ---------- Startkarte ---------- */
+  function startZeichnen() {
+    document.querySelectorAll('#wahlStufe button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.wert === wahl.stufe)); });
+    var b = scores[wahl.stufe][0];
+    $('startBest').textContent = b ? 'Highscore auf diesem Gerät: ' + b.tempo + ' Anschläge pro Minute' : 'Die Zeit startet erst, wenn du den ersten Buchstaben tippst.';
+    $('teilen').dataset.teilenLink = location.pathname + '?w=' + wahl.stufe;
+  }
+  $('wahlStufe').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { wahl.stufe = b.dataset.wert; speichern(); startZeichnen(); } });
+
+  function ansicht(name) {
+    ['start', 'spiel', 'ergebnis'].forEach(function (id) { $(id).hidden = id !== name; });
+    document.body.classList.toggle('spielt', name === 'spiel');
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Runde ---------- */
+  var feld = $('feld'), box = $('woerter');
+  var r = null;   // laufende Runde
+  var beutel = [];
+  function mischen(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function naechstesWort(vorher) {
+    if (!beutel.length) {
+      beutel = mischen(LISTEN[wahl.stufe].slice());
+      if (beutel[beutel.length - 1] === vorher) beutel.reverse();
+    }
+    return beutel.pop();
+  }
+  function nachlegen(n) {
+    for (var i = 0; i < n; i++) {
+      var w = naechstesWort(r.woerter[r.woerter.length - 1]), s = document.createElement('span');
+      s.textContent = w; r.woerter.push(w); r.spans.push(s);
+      box.appendChild(s); box.appendChild(document.createTextNode(' '));   // Leerzeichen: hier darf umbrochen werden
+    }
+  }
+  function starten() {
+    beutel = [];
+    r = { woerter: [], spans: [], nr: 0, wert: '', richtig: 0, zeichen: 0, anschlaege: 0, treffer: 0, falsch: [], ende: 0, uhr: null };
+    box.textContent = ''; nachlegen(80);
+    feld.value = ''; feld.disabled = false; feld.className = '';
+    hinweis('Die Zeit startet beim ersten Buchstaben.');
+    zeitZeigen(DAUER * 1000); zaehlerZeigen();
+    ansicht('spiel');
+    wortZeichnen(); box.scrollTop = 0;
+    feld.focus({ preventScroll: true });   // direkt im Tippen auf den Knopf, sonst öffnet das iPad keine Tastatur
+  }
+  function hinweis(t) { $('hinweis').textContent = t; }
+  function zaehlerZeigen() { $('zaehler').textContent = r.richtig + (r.richtig === 1 ? ' Wort' : ' Wörter'); }
+  function zeitZeigen(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), t = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+    if ($('zeit').textContent !== t) {
+      $('zeit').textContent = t;
+      $('balken').style.transform = 'scaleX(' + s / DAUER + ')';
+    }
+  }
+  function wortZeichnen() {
+    var s = r.spans[r.nr], w = r.woerter[r.nr], v = r.wert, h = document.createDocumentFragment();
+    s.className = 'jetzt'; s.textContent = '';
+    for (var i = 0; i < w.length; i++) {
+      var b = document.createElement('b');
+      b.textContent = w[i];
+      if (i < v.length) b.className = v[i] === w[i] ? 'r' : 'f';
+      else if (i === v.length) b.className = 'dran';
+      h.appendChild(b);
+    }
+    s.appendChild(h);
+    feld.classList.toggle('fehler', w.slice(0, v.length) !== v);
+  }
+  function rollen() {   // aktuelles Wort bleibt in der zweiten Zeile
+    var zeile = box.clientHeight / 3, nr = Math.floor(r.spans[r.nr].offsetTop / zeile);
+    box.scrollTop = Math.max(0, nr - 1) * zeile;
+  }
+  function wortFertig() {
+    var w = r.woerter[r.nr], v = r.wert, ok = v === w, s = r.spans[r.nr];
+    r.anschlaege++;                                   // die Leertaste zählt mit
+    if (ok) { r.richtig++; r.zeichen += w.length + 1; r.treffer++; }
+    else r.falsch.push([w, v]);
+    s.textContent = w; s.className = ok ? 'ok' : 'nein';
+    r.nr++; r.wert = ''; feld.value = '';
+    if (r.woerter.length - r.nr < 40) nachlegen(40);
+    zaehlerZeigen(); wortZeichnen(); rollen();
+  }
+  feld.addEventListener('input', function () {
+    if (!r) return;
+    var v = feld.value.normalize('NFC'), alt = r.wert;
+    if (/\s/.test(v)) {                               // Leertaste: es zählt, was vorher selbst getippt wurde (keine Autokorrektur)
+      if (alt) wortFertig(); else feld.value = '';
+      return;
+    }
+    if (v.length > alt.length + 1) {                  // Wortvorschlag, Wischen oder Einfügen
+      feld.value = alt; hinweis('Bitte jeden Buchstaben einzeln tippen.');
+      return;
+    }
+    if (v.length > alt.length) {
+      if (!r.ende) uhrStarten();
+      r.anschlaege++;
+      if (v[v.length - 1] === r.woerter[r.nr][v.length - 1]) r.treffer++;
+    }
+    r.wert = v; wortZeichnen();
+  });
+  feld.addEventListener('keydown', function (e) {
+    if (!r) return;
+    if (e.key === 'Enter') { e.preventDefault(); if (r.wert) wortFertig(); }   // Eingabetaste geht auch als „weiter“
+    else if (e.key === 'Escape') abbrechen();
+  });
+  ['paste', 'drop'].forEach(function (t) { feld.addEventListener(t, function (e) { e.preventDefault(); }); });
+  $('spiel').addEventListener('click', function (e) { if (r && !e.target.closest('button')) feld.focus({ preventScroll: true }); });
+
+  function uhrStarten() {
+    r.ende = Date.now() + DAUER * 1000;
+    hinweis('Nach jedem Wort die Leertaste drücken.');
+    r.uhr = setInterval(function () {
+      var rest = r.ende - Date.now();
+      zeitZeigen(rest);
+      if (rest <= 0) fertig();
+    }, 100);
+  }
+  function abbrechen() {
+    if (r) clearInterval(r.uhr);
+    r = null; feld.blur(); startZeichnen(); ansicht('start');
+  }
+  $('abbruch').addEventListener('click', abbrechen);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && r && r.ende) { abbrechen(); $('startBest').textContent = 'Der Test wurde abgebrochen, weil du die Seite verlassen hast.'; }
+  });
+  window.addEventListener('resize', function () { if (r) rollen(); });
+
+  /* ---------- Ergebnis ---------- */
+  var sperre = 0;   // kurz nach dem Ende gehen Tasten und Tipper ins Leere, weil die meisten noch weitertippen
+  document.addEventListener('keydown', function (e) { if (Date.now() < sperre) e.preventDefault(); }, true);
+  function fertig() {
+    var x = r; clearInterval(x.uhr); r = null;
+    var w = x.woerter[x.nr];
+    if (x.wert && w.slice(0, x.wert.length) === x.wert) x.zeichen += x.wert.length;   // angefangenes, bisher richtiges Wort
+    feld.disabled = true; feld.blur();
+    var tempo = Math.round(x.zeichen * 60 / DAUER), genau = x.anschlaege ? Math.floor(100 * x.treffer / x.anschlaege) : 0;
+    $('eWoerter').textContent = x.richtig;
+    $('eWoerterText').textContent = (x.richtig === 1 ? 'richtiges Wort' : 'richtige Wörter') ;
+    $('eAnschlag').textContent = tempo;
+    $('eGenau').textContent = genau + '\u00a0%';
+    // Highscore: nach Tempo, bei Gleichstand nach Genauigkeit; danach steht der ältere Eintrag vorn
+    var s = scores[wahl.stufe], neu = { tempo: tempo, woerter: x.richtig, genau: genau, datum: Date.now() }, platz = -1;
+    if (tempo > 0) {
+      s.push(neu);
+      s.sort(function (a, b) { return b.tempo - a.tempo || b.genau - a.genau || a.datum - b.datum; });
+      s.splice(PLAETZE);
+      platz = s.indexOf(neu); speichern();
+    }
+    $('eBest').textContent = !tempo ? 'Noch kein richtiges Wort. Versuch es ruhig langsamer.'
+      : platz === 0 ? (s.length > 1 ? 'Neuer Highscore!' : 'Dein erster Highscore. Schaffst du noch mehr?')
+      : platz > 0 ? 'Geschafft: Platz ' + (platz + 1) + '!'
+      : 'Diesmal nicht unter den besten ' + PLAETZE + '. Für den letzten Platz brauchst du mehr als ' + s[s.length - 1].tempo + ' Anschläge pro Minute.';
+    tabelleZeichnen(s, neu);
+    var liste = $('fehlerListe'); liste.textContent = '';
+    x.falsch.slice(0, 12).forEach(function (f) {
+      var li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('i');
+      b.textContent = f[0]; i.textContent = f[1].slice(0, 24);
+      li.append(b, ', getippt: ', i); liste.appendChild(li);
+    });
+    $('fehler').hidden = !x.falsch.length;
+    $('fehlerMehr').textContent = x.falsch.length > 12 ? 'und ' + (x.falsch.length - 12) + ' weitere' : '';
+    sperre = Date.now() + 1200;
+    $('nochmal').disabled = $('aendern').disabled = true;
+    setTimeout(function () { $('nochmal').disabled = $('aendern').disabled = false; }, 1200);
+    ansicht('ergebnis');
+    $('ergTitel').focus({ preventScroll: true });
+  }
+  function tabelleZeichnen(s, neu) {
+    var tb = $('scoreListe'); tb.textContent = '';
+    $('scoreArt').textContent = STUFENNAME[wahl.stufe];
+    s.forEach(function (x, i) {
+      var tr = document.createElement('tr'), d = new Date(x.datum);
+      if (x === neu) tr.className = 'neu';
+      [i + 1 + '.', x.tempo, x.woerter, x.genau + '\u00a0%', x === neu ? 'jetzt' : d.getDate() + '.' + (d.getMonth() + 1) + '.'].forEach(function (t) {
+        var td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    $('score').hidden = !s.length;
+  }
+  $('los').addEventListener('click', starten);
+  $('nochmal').addEventListener('click', starten);
+  $('aendern').addEventListener('click', function () { startZeichnen(); ansicht('start'); });
+  startZeichnen();
+})();
+</script>
+</body>
+</html>
