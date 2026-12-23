@@ -41,6 +41,7 @@ body {
 main { max-width: 980px; margin: 0 auto; display: grid; gap: 20px; }
 main > *, .karte > *, .merk > *, #tipps > *, .tipp, .loesung > * { min-width: 0; }
 .tipp table.rang th { background: var(--tipp-kopf); }
+.loes-bild table.rang th { background: var(--panel2); }
 h1 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
 h2 { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; }
 h3 { margin: 0; font-size: 21px; }
@@ -149,6 +150,8 @@ input.zahl {
 input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
 input.zahl.falsch { border-color: var(--err); }
 .feld .loes { font-size: 15px; color: var(--gelb); }
+.loes-bild { display: grid; gap: 8px; margin-top: 10px; background: var(--panel2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.loes-bild p { margin: 0; }
 .tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
 .meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
 .meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
@@ -265,7 +268,7 @@ table.kg-hoch tbody th { font-size: 16px; color: var(--muted); }
 .tipp table.kg tbody th { background: var(--tipp-kopf); }
 .artikel { background: var(--panel2); border-left: 4px solid var(--merk-rand); border-radius: 10px; padding: 12px 16px; display: grid; gap: 4px; font-family: Georgia, "Times New Roman", serif; font-size: 20px; }
 .artikel .marke { font-family: var(--font); }
-.btn.wahl span { display: block; }
+.btn.wahl > span:not(.var):not(.med) { display: block; }
 .fitwahl { display: grid; gap: 8px; }
 .fitwahl .btn { justify-content: flex-start; text-align: left; }
 .fitwahl .btn .fw-haken { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--line); color: transparent; margin-right: 6px; flex: none; }
@@ -415,6 +418,79 @@ function rangTeile(a, opt, zeilen) {
   return h;
 }
 
+// ---------- Lösung als Bild ----------
+// Rangliste, in der die gesuchten Kenngrößen farbig markiert und beschriftet sind
+function rangBild(kg, keys = KEYS, opt = {}) {
+  const hl = {}, marker = {};
+  const setze = (platz, name, farbe) => { if (!hl[platz] || farbe !== 'minmax') hl[platz] = farbe; marker[platz] = marker[platz] ? [marker[platz][0] + '<br>' + name, farbe] : [name, farbe]; };
+  keys.forEach((k) => {
+    if (k === 'min') setze(1, XMIN, 'minmax');
+    else if (k === 'max') setze(kg.n, XMAX, 'minmax');
+    else { kg[k].plaetze.forEach((p) => { hl[p] = FARBE[k]; }); setze(kg[k].plaetze[0], KURZ[k], FARBE[k]); }
+  });
+  const mitte = keys.filter((k) => kg[k] && kg[k].ganz);
+  return ranglisteHtml(kg.a, { hl, marker, titel: opt.titel }) + (mitte.length ? `<p class="muted klein">${mitte.map((k) => KURZ[k]).join(', ')}: Mitte zwischen den beiden farbigen Werten</p>` : '');
+}
+// Alle Werte als Punkte auf der Zahlengerade. o.keys: Kenngrößen, o.mittel: arithmetisches Mittel, o.q / o.spann: Längen einzeichnen
+function punktBild(kg, o = {}) {
+  const keys = o.keys || [], breite = kg.max - kg.min || 1;
+  const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find((x) => breite / x <= 10) || 100;
+  const lo = rund(Math.floor(rund(kg.min / step)) * step), hi = rund(Math.max(Math.ceil(rund(kg.max / step)) * step, lo + step));
+  const s = { lo, hi, step, labelJede: 1 }, X = (v) => rund(skalaX(s, v));
+  const wert = { min: kg.min, max: kg.max, qu: kg.qu.wert, med: kg.med.wert, qo: kg.qo.wert };
+  // Schilder in Reihen, damit sie sich nicht überdecken
+  const reihen = [o.mittel !== undefined ? ['mittel'] : [], keys.filter((k) => k === 'med'), keys.filter((k) => k === 'qu' || k === 'qo'), keys.filter((k) => k === 'min' || k === 'max')].filter((x) => x.length);
+  const zahl = {}; kg.a.forEach((v) => { zahl[v] = (zahl[v] || 0) + 1; });
+  const oben = 8 + reihen.length * 36, AX = oben + 24 + Math.max(...Object.values(zahl)) * 14;
+  let h = '';
+  reihen.forEach((ks, i) => {
+    const y = 8 + i * 36, xs = ks.map((k) => X(k === 'mittel' ? o.mittel : wert[k]));
+    if (ks.length === 2 && xs[1] - xs[0] < 54) { const d = (54 - (xs[1] - xs[0])) / 2; xs[0] -= d; xs[1] += d; }
+    ks.forEach((k, j) => {
+      const x = X(k === 'mittel' ? o.mittel : wert[k]), f = k === 'mittel' ? 'var(--ok)' : BPF[k];
+      h += `<line x1="${x}" y1="${y + 30}" x2="${x}" y2="${AX}" stroke="${f}" stroke-width="3" stroke-dasharray="6 5"/><rect x="${xs[j] - 25}" y="${y}" width="50" height="31" rx="9" fill="${SV.markbg}" stroke="${f}" stroke-width="3"/>`;
+      h += k === 'mittel' ? `<text x="${x}" y="${y + 24}" text-anchor="middle" font-size="19" font-weight="700" font-style="italic" fill="${f}">x</text><line x1="${x - 6}" y1="${y + 9}" x2="${x + 6}" y2="${y + 9}" stroke="${f}" stroke-width="2"/>` : svgKurz(k, xs[j], y + 23, f);
+    });
+  });
+  h += achseInhalt(s, AX);
+  const hoehe = {};
+  kg.a.forEach((v) => { hoehe[v] = (hoehe[v] || 0) + 1; h += `<circle cx="${X(v)}" cy="${AX - 4 - hoehe[v] * 14}" r="6" fill="${SV.fg}"/>`; });
+  let y = AX + 56;
+  const laenge = (a, b, f, name) => {
+    const x1 = X(a), x2 = X(b), m = Math.max(100, Math.min(BP.W - 100, (x1 + x2) / 2));
+    h += `<path d="M${x1} ${y - 8}V${y + 8}M${x2} ${y - 8}V${y + 8}M${x1} ${y}H${x2}" stroke="${f}" stroke-width="4" fill="none"/><text x="${m}" y="${y + 27}" text-anchor="middle" font-size="18" font-weight="700" fill="${f}">${name} = ${fmt(rund(b - a))}</text>`; y += 50;
+  };
+  if (o.q) laenge(wert.qu, wert.qo, BPF.qu, 'Quartilabstand');
+  if (o.spann) laenge(kg.min, kg.max, BPF.min, 'Spannweite');
+  const H = o.q || o.spann ? y - 14 : AX + 44;
+  return `<div class="bp"><svg viewBox="0 0 ${BP.W} ${H}" role="img" aria-label="Werte als Punkte auf der Zahlengerade">${h}</svg></div><p class="muted klein">Jeder Punkt ist ein Wert.${kg.a.length === Object.keys(zahl).length ? '' : ' Gleiche Werte stehen übereinander.'}</p>`;
+}
+// Arithmetisches Mittel: alle Säulen auf eine gemeinsame Höhe bringen
+function ausgleichBild(w, m) {
+  const W = 420, H = 200, B = 160, L = 14, max = Math.max(...w), dy = 125 / max, bw = (W - 2 * L - 64) / w.length, yM = B - m * dy; let h = '';
+  w.forEach((v, i) => {
+    const x = L + i * bw + bw * 0.15, b = bw * 0.7;
+    h += `<rect x="${x}" y="${B - Math.min(v, m) * dy}" width="${b}" height="${Math.min(v, m) * dy}" fill="${BPF.min}" opacity=".55"/>`;
+    if (v > m) h += `<rect x="${x}" y="${B - v * dy}" width="${b}" height="${(v - m) * dy}" fill="${BPF.med}" opacity=".75"/>`;
+    if (v < m) h += `<rect x="${x}" y="${yM}" width="${b}" height="${(m - v) * dy}" fill="none" stroke="${BPF.med}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    h += `<text x="${x + b / 2}" y="${B + 24}" text-anchor="middle" font-size="19" font-weight="700" fill="${SV.fg}">${fmt(v)}</text>`;
+  });
+  h += `<line x1="${L}" y1="${B}" x2="${W - L}" y2="${B}" stroke="${SV.achse}" stroke-width="2"/><line x1="${L}" y1="${yM}" x2="${W - 66}" y2="${yM}" stroke="var(--ok)" stroke-width="3"/>`;
+  h += `<text x="${W - 60}" y="${yM + 6}" font-size="19" font-weight="700" fill="var(--ok)"><tspan font-style="italic">x</tspan> = ${fmt(m)}</text><line x1="${W - 60}" y1="${yM - 7}" x2="${W - 49}" y2="${yM - 7}" stroke="var(--ok)" stroke-width="2"/>`;
+  return `<div class="bp" style="max-width:480px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Säulen zum arithmetischen Mittel">${h}</svg></div><p class="klein">Das Rote über der grünen Linie füllt genau die Lücken darunter. Dann sind alle Säulen gleich hoch: ${fmt(m)}.</p>`;
+}
+// Boxplot mit Namen der Kenngrößen, der gesuchte Teil ist gelb
+const HL_TEXT = { min: 'das Minimum', qu: 'das untere Quartil', med: 'der Median', qo: 'das obere Quartil', max: 'das Maximum', box: 'die Box. Ihre Länge ist der Quartilabstand', spann: 'die Spannweite, von Antennenende zu Antennenende' };
+const bpLoesung = (s, kw, hl, prozent) => `${bpStatic(s, kw, { marker: true, hl, prozent })}${HL_TEXT[hl] ? `<p class="klein">Gelb markiert: ${HL_TEXT[hl]}.</p>` : ''}`;
+// Mehrere Boxplots untereinander, davor bei Ranglisten die markierten Kenngrößen
+function gruppenBild(d, hl, nur) {
+  const text = HL_TEXT[hl];
+  return d.gruppen.map((g) => (g.kg ? rangBild(g.kg, KEYS, { titel: g.kurz }) : '')).join('') +
+    `<div class="bp">${mehrBpSvg(d.s, d.gruppen, { hl, nur })}</div>${d.c ? `<p class="muted klein" style="text-align:right">${d.c.achse}</p>` : ''}${text ? `<p class="klein">Gelb markiert: ${text}.</p>` : ''}`;
+}
+// Kenngröße aus einer Aussage → passender Teil im Boxplot
+const hlTeil = (key) => ({ q: 'box', sp: 'spann' }[key] || key);
+
 // ---------- Struktur der Einheit ----------
 const EINHEIT = {
   titel: 'Daten, Quartile und Boxplots',
@@ -480,7 +556,8 @@ function neuMinMax(stufe) {
       sortiert ? `Das Minimum steht auf Rangplatz 1, das Maximum auf Rangplatz ${kg.n}.` : `Der kleinste Wert ist ${fmt(kg.min)}. Suche jetzt noch den größten.`
     ],
     hlTipp: sortiert ? [1, kg.n] : null,
-    loesung: `Minimum ${fmt(kg.min)}, Maximum ${fmt(kg.max)}.<br>Spannweite = ${fmt(kg.max)} − ${fmt(kg.min)} = ${fmt(kg.spann)}`
+    loesung: `Minimum ${fmt(kg.min)}, Maximum ${fmt(kg.max)}.<br>Spannweite = ${fmt(kg.max)} − ${fmt(kg.min)} = ${fmt(kg.spann)}`,
+    loesBild: () => (sortiert ? '' : '<b>Geordnet als Rangliste</b>') + rangBild(kg, ['min', 'max']) + punktBild(kg, { keys: ['min', 'max'], spann: true })
   };
 }
 
@@ -512,7 +589,7 @@ function neuSchritte(stufe) {
     schritte.push({ frage: `Mittelwert: (${fmt(kg.a[r1 - 1])} + ${fmt(kg.a[r2 - 1])}) : 2 =`, ans: w.wert, tipps: ['Addiere beide Werte und teile durch 2.', `${fmt(kg.a[r1 - 1])} + ${fmt(kg.a[r2 - 1])} = ${fmt(kg.a[r1 - 1] + kg.a[r2 - 1])}`], fertig: `${KURZ[key]} = <b>${fmt(w.wert)}</b>` });
   }
   const ziel = { qu: 'das untere Quartil ' + QU, med: 'den Median ' + MED, qo: 'das obere Quartil ' + QO }[key];
-  return { art: 'schritte', text: `Bestimme ${ziel} Schritt für Schritt.`, darst: ranglisteHtml(kg.a), schritte };
+  return { art: 'schritte', text: `Bestimme ${ziel} Schritt für Schritt.`, darst: ranglisteHtml(kg.a), schritte, loesBild: () => rangBild(kg, [key]) + punktBild(kg, { keys: [key] }) };
 }
 
 // Station 4: alle Kenngrößen aus einer Rangliste
@@ -553,7 +630,8 @@ function neuAlle(stufe) {
       'Rangplatz = n · 1/4, n · 2/4 oder n · 3/4. Nicht ganzzahlig: nächsthöherer Rangplatz. Ganzzahlig: Mittelwert aus diesem und dem nächsten Rangplatz. Quartilabstand = ' + QO + ' − ' + QU + '.',
       tippZuRangplaetzen(kg)
     ],
-    loesung: loesungAlle(kg, false)
+    loesung: loesungAlle(kg, false),
+    loesBild: () => rangBild(kg, KEYS, { titel: komma ? 'Schlaf (h)' : undefined }) + punktBild(kg, { keys: KEYS, q: true, spann: true })
   };
 }
 
@@ -582,7 +660,8 @@ function neuSach(stufe) {
       `Es sind ${kg.n} Werte, also <i>n</i> = ${kg.n}. Ordne sie zuerst der Größe nach. Die Namen brauchst du dafür nicht.`,
       'So sieht die Rangliste aus:' + ranglisteHtml(kg.a, { titel: d.k.groesse }) + tippZuRangplaetzen(kg)
     ],
-    loesung: loesungAlle(kg, true)
+    loesung: loesungAlle(kg, true),
+    loesBild: () => rangBild(kg, KEYS, { titel: d.k.groesse }) + punktBild(kg, { keys: KEYS, q: true, spann: true })
   };
 }
 
@@ -638,7 +717,8 @@ function neuFehlerFinden(stufe) {
       tipps: [key in ANTEIL ? `<i>n</i> = ${kg.n}. Rechne <i>n</i> · ${ANTEIL[key][2]}.` : key === 'spann' ? 'Spannweite = Maximum − Minimum.' : key === 'q' ? `Quartilabstand = ${QO} − ${QU}.` : 'Ordne zuerst der Größe nach.', rw + '.'],
       fertig: `richtig: ${FEHLER_KEYS[key]} = <b>${fmt(richtig[key])}</b>`
     });
-    return { art: 'schritte', text: `${k ? esc(k.satz) + ' ' : ''}${name} hat die Kenngrößen bestimmt. Genau ein Wert ist falsch. Finde ihn${stufe === 'leicht' ? '' : ', erkläre den Fehler'} und verbessere ihn.`, darst, schritte };
+    return { art: 'schritte', text: `${k ? esc(k.satz) + ' ' : ''}${name} hat die Kenngrößen bestimmt. Genau ein Wert ist falsch. Finde ihn${stufe === 'leicht' ? '' : ', erkläre den Fehler'} und verbessere ihn.`, darst, schritte,
+      loesBild: () => `<b>So ist es richtig</b>${rangBild(kg)}${punktBild(kg, { keys: KEYS, q: true, spann: true })}` };
   }
   return neuAlle(stufe);
 }
@@ -661,7 +741,8 @@ function neuMittel(stufe) {
         { frage: 'Summe aller Werte =', ans: s, tipps: ['Addiere alle Werte.', `${w.join(' + ')}`], fertig: `Summe = <b>${s}</b>` },
         { frage: 'Anzahl der Werte <i>n</i> =', ans: n, tipps: ['Zähle die Werte.', `Es sind ${n} Werte.`], fertig: `<i>n</i> = <b>${n}</b>` },
         { frage: `${XQ} = Summe : Anzahl =`, ans: s / n, tipps: ['Teile die Summe durch die Anzahl.', `${s} : ${n}`], fertig: `${XQ} = ${s} : ${n} = <b>${fmt(s / n)}</b>` }
-      ]
+      ],
+      loesBild: () => ausgleichBild(w, s / n)
     };
   }
   if (stufe === 'mittel') {
@@ -670,7 +751,8 @@ function neuMittel(stufe) {
       art: 'felder', text: 'Bestimme das arithmetische Mittel und den Median.', darst: `<p class="rechnung">${w.join(';  ')}</p>`,
       felder: [{ label: 'arithmetisches Mittel ' + XQ, ans: rund(s / n) }, { label: 'Median ' + MED, ans: kg.med.wert }],
       tipps: [`${XQ} = Summe aller Werte : Anzahl. Für den Median brauchst du zuerst die Rangliste.`, `Summe = ${w.join(' + ')} = ${s}, <i>n</i> = ${n}.<br>Rangliste: ${kg.a.join('; ')}`],
-      loesung: `${XQ} = ${s} : ${n} = ${fmt(s / n)}<br>${MED}: ${rechenweg(kg, 'med')}`
+      loesung: `${XQ} = ${s} : ${n} = ${fmt(s / n)}<br>${MED}: ${rechenweg(kg, 'med')}`,
+      loesBild: () => rangBild(kg, ['med']) + punktBild(kg, { keys: ['med'], mittel: rund(s / n) })
     };
   }
   if (Math.random() < 0.5) {
@@ -694,7 +776,8 @@ function neuMittel(stufe) {
           { html: pick(['Beide gleich gut, weil sie immer ungefähr gleich groß sind.', 'Das Maximum, weil es der wichtigste Wert ist.']) }]),
           tipps: [`Vergleiche: ${XQ} = ${fmt(m)}, ${MED} = ${fmt(kg.med.wert)}. Welcher Wert liegt näher an den meisten Werten?`, `Fast alle Werte liegen zwischen ${kg.a[0]} und ${kg.a[n - 2]}. Nur ${kg.max} ist viel größer.`],
           fertig: 'Der Median beschreibt die Daten hier besser.' }
-      ]
+      ],
+      loesBild: () => `${rangBild(kg, ['med'])}${punktBild(kg, { keys: ['med'], mittel: m })}<p class="klein">Der Ausreißer ${kg.max} zieht ${XQ} nach rechts. Der Median ${MED} bleibt bei den meisten Werten.</p>`
     };
   }
   // Wie Klassenarbeit C: Ein Wert kommt dazu, der neue Median ist bekannt.
@@ -710,7 +793,8 @@ function neuMittel(stufe) {
         { frage: 'Alter Median (9 Werte) =', ans: a[4], tipps: ['9 · 1/2 = 4,5, also Rangplatz 5.', `Auf Rangplatz 5 steht ${a[4]}.`], fertig: `alter Median = <b>${a[4]}</b>` },
         { frage: 'Mit dem neuen Wert sind es 10 Werte. Der Median ist dann der Mittelwert aus Rangplatz 5 und Rangplatz …', ans: 6, tipps: ['10 · 1/2 = 5 ist ganzzahlig.', 'Ganzzahlig: Mittelwert aus Platz 5 und dem nächsten Platz.'], fertig: 'Mittelwert aus Rangplatz 5 und <b>6</b>' },
         { frage: `Wie viel Taschengeld bekommt ${name}? (in €)`, ans: x, tipps: [`Der neue Wert steht auf Platz 6, der Wert ${a[4]} bleibt auf Platz 5. Es gilt (${a[4]} + ?) : 2 = ${fmt(neu)}.`, `${fmt(neu)} · 2 = ${fmt(neu * 2)}, dann ${fmt(neu * 2)} − ${a[4]}.`], fertig: `${name} bekommt <b>${x} €</b>. Probe: (${a[4]} + ${x}) : 2 = ${fmt(neu)}` }
-      ]
+      ],
+      loesBild: () => `<b>Neue Rangliste mit ${name}</b>${rangBild(kenngroessen([...a, x]), ['med'], { titel: '€' })}<p class="klein">${name} steht mit ${x} € auf Rangplatz 6. Der Median liegt in der Mitte zwischen ${a[4]} und ${x}: ${fmt(neu)}.</p>`
     };
   }
   return neuMittel('mittel');
@@ -781,6 +865,7 @@ function bpInhalt(s, kw, o = {}) {
   const gelb = 'rgba(250,204,21,.55)';
   if (o.hl && KEYS.includes(o.hl) && hat(o.hl)) h += `<line x1="${X(kw[o.hl])}" y1="${BP.B1 - 14}" x2="${X(kw[o.hl])}" y2="${BP.B2 + 14}" stroke="${gelb}" stroke-width="14" stroke-linecap="round"/>`;
   if (o.hl === 'box') h += `<rect x="${X(kw.qu) - 7}" y="${BP.B1 - 7}" width="${X(kw.qo) - X(kw.qu) + 14}" height="${BP.B2 - BP.B1 + 14}" rx="6" fill="${gelb}"/>`;
+  if (o.hl === 'spann' || Array.isArray(o.hl)) { const [v, b] = o.hl === 'spann' ? ['min', 'max'] : o.hl; h += `<rect x="${X(kw[v]) - 4}" y="${BP.B1 - 7}" width="${X(kw[b]) - X(kw[v]) + 8}" height="${BP.B2 - BP.B1 + 14}" rx="6" fill="${gelb}"/>`; }
   if (o.hl === 'antenneL') h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
   if (o.hl === 'antenneR') h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
   const c = SV.fg;
@@ -794,6 +879,10 @@ function bpInhalt(s, kw, o = {}) {
     h += `<rect x="${X(kw.qu)}" y="${BP.B1}" width="${Math.max(0, X(kw.qo) - X(kw.qu))}" height="${BP.B2 - BP.B1}" fill="${SV.boxfill}" stroke="${c}" stroke-width="3"/>`;
     if (hat('med')) h += `<line x1="${X(kw.med)}" y1="${BP.B1}" x2="${X(kw.med)}" y2="${BP.B2}" stroke="${c}" stroke-width="5"/>`;
   }
+  if (o.prozent) KEYS.slice(1).forEach((k, i) => {
+    const a = X(kw[KEYS[i]]), b = X(kw[k]);
+    if (b - a >= 44) h += `<text x="${(a + b) / 2}" y="${BP.B2 + 20}" text-anchor="middle" font-size="15" font-weight="700" fill="${c}">25 %</text>`;
+  });
   if (o.marker) KEYS.forEach((k) => {
     if (!hat(k)) return;
     const x = X(kw[k]); const y = (k === 'qu' || k === 'qo') ? 62 : 30;
@@ -913,14 +1002,14 @@ const TEIL_TIPP = {
   antenneR: 'Die Antennen sind die Linien links und rechts an der Box.'
 };
 const PROZENT = [
-  ['In der Box liegen mindestens … der Daten.', 50],
-  ['In der linken Antenne (vom Minimum bis ' + QU + ') liegen mindestens … der Daten.', 25],
-  ['In der rechten Antenne (von ' + QO + ' bis zum Maximum) liegen mindestens … der Daten.', 25],
-  ['Vom Minimum bis zum Median liegen mindestens … der Daten.', 50],
-  ['Vom Median bis zum Maximum liegen mindestens … der Daten.', 50],
-  ['Vom Minimum bis zum oberen Quartil liegen mindestens … der Daten.', 75],
-  ['Vom unteren Quartil bis zum Maximum liegen mindestens … der Daten.', 75],
-  ['Vom Minimum bis zum Maximum liegen … der Daten.', 100]
+  ['In der Box liegen mindestens … der Daten.', 50, ['qu', 'qo']],
+  ['In der linken Antenne (vom Minimum bis ' + QU + ') liegen mindestens … der Daten.', 25, ['min', 'qu']],
+  ['In der rechten Antenne (von ' + QO + ' bis zum Maximum) liegen mindestens … der Daten.', 25, ['qo', 'max']],
+  ['Vom Minimum bis zum Median liegen mindestens … der Daten.', 50, ['min', 'med']],
+  ['Vom Median bis zum Maximum liegen mindestens … der Daten.', 50, ['med', 'max']],
+  ['Vom Minimum bis zum oberen Quartil liegen mindestens … der Daten.', 75, ['min', 'qo']],
+  ['Vom unteren Quartil bis zum Maximum liegen mindestens … der Daten.', 75, ['qu', 'max']],
+  ['Vom Minimum bis zum Maximum liegen … der Daten.', 100, ['min', 'max']]
 ];
 
 // Station 1: Begriffe
@@ -937,22 +1026,23 @@ function neuBegriffe(stufe) {
     };
   }
   if (art === 'prozent') {
-    const [satz, ans] = pick(PROZENT);
+    const [satz, ans, teil] = pick(PROZENT);
     return {
       art: 'auswahl', darst: bpStatic(s, kw, { marker: true }),
       text: satz.replace('…', '<b>___</b>'),
       optionen: [25, 50, 75, 100].map((p) => ({ html: p + ' %', ok: p === ans })),
       tipps: ['Median und Quartile teilen die Daten in vier Bereiche: linke Antenne, linke Hälfte der Box, rechte Hälfte der Box, rechte Antenne. In jedem Bereich liegen mindestens 25 %.', `Zähle die Bereiche ab: Es sind ${ans / 25} Bereich${ans === 25 ? '' : 'e'} zu je 25 %.`],
-      loesung: satz.replace('…', `<b>${ans} %</b>`)
+      loesung: satz.replace('…', `<b>${ans} %</b>`),
+      loesBild: () => `${bpStatic(s, kw, { marker: true, hl: teil, prozent: true })}<p class="klein">${ans === 25 ? 'Der gelbe Bereich ist einer der vier Bereiche' : `Der gelbe Bereich besteht aus ${ans / 25} der vier Bereiche`}: ${ans === 25 ? '25 %' : `${ans / 25} · 25 % = ${ans} %`}.</p>`
     };
   }
   const fr = pick([
-    ['Wie lang ist die Box? (Das ist der Quartilabstand.)', rund(kw.qo - kw.qu), `Die Box geht von ${QU} bis ${QO}. Rechne ${QO} − ${QU}.`, `${QO} = ${fmt(kw.qo)}, ${QU} = ${fmt(kw.qu)}.`, `${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}`],
-    ['Wie groß ist die Spannweite?', rund(kw.max - kw.min), 'Die Spannweite reicht von Antennenende zu Antennenende: Maximum − Minimum.', `Maximum = ${fmt(kw.max)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(kw.max - kw.min)}`],
-    ['Wie lang ist die linke Antenne?', rund(kw.qu - kw.min), `Die linke Antenne geht vom Minimum bis ${QU}.`, `${QU} = ${fmt(kw.qu)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}`],
-    ['Wie lang ist die rechte Antenne?', rund(kw.max - kw.qo), `Die rechte Antenne geht von ${QO} bis zum Maximum.`, `Maximum = ${fmt(kw.max)}, ${QO} = ${fmt(kw.qo)}.`, `${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`]
+    ['Wie lang ist die Box? (Das ist der Quartilabstand.)', rund(kw.qo - kw.qu), `Die Box geht von ${QU} bis ${QO}. Rechne ${QO} − ${QU}.`, `${QO} = ${fmt(kw.qo)}, ${QU} = ${fmt(kw.qu)}.`, `${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}`, 'box'],
+    ['Wie groß ist die Spannweite?', rund(kw.max - kw.min), 'Die Spannweite reicht von Antennenende zu Antennenende: Maximum − Minimum.', `Maximum = ${fmt(kw.max)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(kw.max - kw.min)}`, 'spann'],
+    ['Wie lang ist die linke Antenne?', rund(kw.qu - kw.min), `Die linke Antenne geht vom Minimum bis ${QU}.`, `${QU} = ${fmt(kw.qu)}, Minimum = ${fmt(kw.min)}.`, `${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}`, 'antenneL'],
+    ['Wie lang ist die rechte Antenne?', rund(kw.max - kw.qo), `Die rechte Antenne geht von ${QO} bis zum Maximum.`, `Maximum = ${fmt(kw.max)}, ${QO} = ${fmt(kw.qo)}.`, `${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`, 'antenneR']
   ]);
-  return { art: 'felder', darst: bpStatic(s, kw), text: fr[0], felder: [{ label: 'Länge', ans: fr[1] }], tipps: [fr[2], fr[3]], loesung: fr[4], loesungBild: bpStatic(s, kw, { marker: true }) };
+  return { art: 'felder', darst: bpStatic(s, kw), text: fr[0], felder: [{ label: 'Länge', ans: fr[1] }], tipps: [fr[2], fr[3]], loesung: fr[4], loesBild: () => bpLoesung(s, kw, fr[5]) };
 }
 
 // Station 2: Ablesen
@@ -963,7 +1053,7 @@ function neuAblesen(stufe) {
     felder: KEYS.map((k) => ({ label: KW_NAME[k], ans: kw[k] })),
     tipps: [`Die Antennen enden beim Minimum und beim Maximum. Die Box geht von ${QU} bis ${QO}. Der Strich in der Box ist der Median ${MED}.`,
       `Ein Strich auf der Zahlengerade steht hier für ${fmt(s.step)}. Die Zahlen stehen an jedem ${s.labelJede === 1 ? '' : s.labelJede + '. '}Strich.` + (s.snap < s.step ? ' Liegt ein Wert genau zwischen zwei Strichen, nimm die Mitte.' : '')],
-    loesung: kwLoesung(kw), loesungBild: bpStatic(s, kw, { marker: true })
+    loesung: kwLoesung(kw), loesBild: () => bpLoesung(s, kw)
   };
 }
 
@@ -1000,19 +1090,19 @@ function neuGefuehrt(stufe) {
     tipps: ['Die Antennen hängen links und rechts an der Box.', 'Sie reichen von der Box bis zu den äußersten Werten, also bis zum Minimum und zum Maximum.'],
     fertig: 'Antennen gezeichnet'
   });
-  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, text: rl ? 'Zeichne den Boxplot zur Rangliste Schritt für Schritt. Die Kenngrößen berechnest du selbst.' + (rl.s === SKALA_100 ? ' Ein Strich steht für 5, mit ‹ und › verschiebst du um 1.' : '') : 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: rl ? ranglisteHtml(rl.kg.a) : kwTabelle(kw), schritte };
+  return { art: 'zeichnen', gefuehrt: true, skala: s, ans: kw, loesBild: rl ? () => rangBild(rl.kg) : null, text: rl ? 'Zeichne den Boxplot zur Rangliste Schritt für Schritt. Die Kenngrößen berechnest du selbst.' + (rl.s === SKALA_100 ? ' Ein Strich steht für 5, mit ‹ und › verschiebst du um 1.' : '') : 'Zeichne den Boxplot zur Tabelle Schritt für Schritt.', darst: rl ? ranglisteHtml(rl.kg.a) : kwTabelle(kw), schritte };
 }
 
 // Station 4: frei zeichnen
 function neuFrei(stufe) {
-  let s, kw, darst, text, tipp2;
+  let s, kw, darst, text, tipp2, kg = null;
   const variante = stufe === 'schwer' ? pick(['rang', 'spann', 'abstand']) : stufe === 'mittel' ? 'leicht-rang' : null;
   if (variante === 'leicht-rang') {
-    const d = leichteRangliste(); kw = d.kw; s = SKALA_20; darst = ranglisteHtml(d.kg.a);
+    const d = leichteRangliste(); kw = d.kw; kg = d.kg; s = SKALA_20; darst = ranglisteHtml(d.kg.a);
     text = 'Berechne zuerst die fünf Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
     tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg);
   } else if (variante === 'rang') {
-    const d = schwereRangliste(); kw = d.kw; s = d.s; darst = ranglisteHtml(d.kg.a);
+    const d = schwereRangliste(); kw = d.kw; kg = d.kg; s = d.s; darst = ranglisteHtml(d.kg.a);
     text = 'Bestimme zuerst im Heft die Kenngrößen aus der Rangliste. Zeichne dann den Boxplot.';
     tipp2 = `<i>n</i> = ${d.kg.n}. Minimum: Rangplatz 1, Maximum: Rangplatz ${d.kg.n}.<br>` + tippZuRangplaetzen(d.kg) + '<br>Ein Strich auf der Zahlengerade steht für 5. Mit ‹ und › verschiebst du um 1.';
   } else if (variante) {
@@ -1030,7 +1120,7 @@ function neuFrei(stufe) {
   return {
     art: 'zeichnen', gefuehrt: false, skala: s, ans: kw, darst, text,
     tipps: ['Wähle unten eine Kenngröße und tippe auf die passende Stelle der Zahlengerade. Mit ‹ und › verschiebst du sie fein. Box und Antennen zeichnet die App, wenn alles stimmt.', tipp2],
-    loesung: kwLoesung(kw)
+    loesung: kwLoesung(kw), loesBild: kg ? () => rangBild(kg) : null
   };
 }
 
@@ -1047,7 +1137,8 @@ function neuFehler(stufe) {
       text: kg ? 'Berechne zuerst die Kenngrößen aus der Rangliste. Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.' : 'Im Boxplot ist ein Wert falsch eingezeichnet. Tippe auf die falsche Stelle.',
       tipps: kg ? [`Minimum: Rangplatz 1, Maximum: Rangplatz ${kg.n}.<br>` + tippZuRangplaetzen(kg), 'Jetzt stehen die Namen am Boxplot. Vergleiche sie mit deinen Werten.']
         : [`Vergleiche jeden Wert aus der Tabelle mit dem Boxplot: Minimum, ${QU}, ${MED}, ${QO}, Maximum.`, 'Jetzt stehen die Namen am Boxplot.'],
-      loesung: `Falsch ist ${TEIL_NAME[wirklich]}: Es gehört zu ${fmt(kw[wirklich])}, steht aber bei ${fmt(fk[wirklich])}.`
+      loesung: `Falsch ist ${TEIL_NAME[wirklich]}: Es gehört zu ${fmt(kw[wirklich])}, steht aber bei ${fmt(fk[wirklich])}.`,
+      loesBild: () => `${kg ? rangBild(kg) : ''}<b>So ist der Boxplot richtig</b>${bpLoesung(s, kw, wirklich)}`
     };
   }
   const v1 = verfaelsche(s, kw, [pick(KEYS)]); let v2 = v1;
@@ -1060,7 +1151,8 @@ function neuFehler(stufe) {
     optionen: opt.map((o, i) => ({ html: `<b>${'ABC'[i]}</b>${bpSvg(s, o.kw)}`, ok: !!o.ok })),
     tipps: [`Vergleiche Wert für Wert: Minimum, ${QU}, ${MED}, ${QO}, Maximum. Schon ein falscher Wert reicht, dann passt der Boxplot nicht.`,
       kg ? tippZuRangplaetzen(kg) : `Die Kenngrößen sind ${kwLoesung(kw)}.`],
-    loesung: `Richtig ist Boxplot ${richtig}: ${kwLoesung(kw)}.`
+    loesung: `Richtig ist Boxplot ${richtig}: ${kwLoesung(kw)}.`,
+    loesBild: () => `${kg ? rangBild(kg) : ''}<b>Boxplot ${richtig}</b>${bpLoesung(s, kw)}`
   };
 }
 
@@ -1137,10 +1229,11 @@ function aussagen(kw, c, stufe) {
     add(`Weil der ${lang} Teil der Box länger ist, liegen dort mehr ${wN}.`, 'nein', 'In beiden Teilen der Box liegen mindestens 25 %. Der längere Teil zeigt nur, dass die Werte dort weiter verstreut sind.', 'mittel');
     add(`Im ${lang.replace(/e$/, 'en')} Teil der Box liegen die Werte weiter auseinander als im anderen Teil.`, 'ja', 'In beiden Teilen der Box liegen mindestens 25 %. Im längeren Teil verteilen sie sich auf einen größeren Bereich.', 'mittel');
   }
-  // nicht entscheidbar
+  // nicht entscheidbar. „Mindestens eine Person hat den größten Wert“ gibt es ab mittel (Klassenarbeit B Nr. 4)
+  const einer = stufe === 'schwer' ? 'schwer' : 'mittel';
   add(`Nur ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'offen', `Man weiß nur, dass mindestens eine Person den größten Wert ${f(kw.max)} hat. Ob es mehrere sind, zeigt der Boxplot nicht.`, 'schwer');
-  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'ja', `Das Maximum ${f(kw.max)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer', 'max');
-  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.min))}.`, 'ja', `Das Minimum ${f(kw.min)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer', 'min');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'ja', `Das Maximum ${f(kw.max)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, einer, 'max');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.min))}.`, 'ja', `Das Minimum ${f(kw.min)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, einer, 'min');
   add(`Mindestens zwei ${wN} ${c.genau(f(kw.max))}.`, 'offen', `Der Boxplot zeigt nur, dass ${f(kw.max)} der größte Wert ist. Wie oft er vorkommt, sieht man nicht.`, 'schwer');
   const zw = KEYS.map((k) => kw[k]); let v = null;
   for (let x = kw.qu + c.s.step; x < kw.qo; x = rund(x + c.s.step)) if (!zw.includes(x)) { v = x; break; }
@@ -1151,7 +1244,7 @@ function aussagen(kw, c, stufe) {
 }
 // Aussage prüfen als Schrittfolge: stimmt?, mit welcher Kenngröße?, (falsch) verbessern
 const KG_NAME = { min: 'Minimum', qu: 'unteres Quartil', med: 'Median', qo: 'oberes Quartil', max: 'Maximum', q: 'Quartilabstand', sp: 'Spannweite', box: 'unteres und oberes Quartil' };
-function aussageAufgabe(a, stufe, opt, tipps, darst, text) {
+function aussageAufgabe(a, stufe, opt, tipps, darst, text, bild) {
   const urteil = a.ans === 'ja' ? 'stimmt' : a.ans === 'nein' ? 'stimmt nicht' : 'kann man nicht wissen';
   const schritte = [{ frage: 'Stimmt diese Aussage?', optionen: opt, tipps, fertig: `Die Aussage: <b>${urteil}</b>` }];
   if (a.key) {
@@ -1168,7 +1261,7 @@ function aussageAufgabe(a, stufe, opt, tipps, darst, text) {
     tipps: [a.warum, `Richtig ist ${fmt(a.korr[1])}.`],
     fertig: `richtig: „${a.korr[0].replace('___', '<b>' + fmt(a.korr[1]) + '</b>')}“`
   });
-  return { art: 'schritte', darst, text, schritte, nachher: `<div class="loesung"><b>Begründung</b><div>${a.warum}</div></div>` };
+  return { art: 'schritte', darst, text, schritte, nachher: `<div class="loesung"><b>Begründung</b><div>${a.warum}</div></div>`, loesBild: () => bild(hlTeil(a.key)) };
 }
 function neuAussagen(stufe) {
   const c = pick(AUSSAGE_KONTEXTE); const kw = zufallsKw(c.s, 2);
@@ -1182,7 +1275,8 @@ function neuAussagen(stufe) {
     [`Denk an die vier Bereiche: In jedem liegen mindestens 25 %${stufe === 'leicht' ? '' : `, bei ${c.n} ${c.werD} also mindestens ${c.n / 4}`}.` + (stufe === 'schwer' ? ' Manches zeigt ein Boxplot gar nicht, z. B. einzelne Werte.' : ''),
       `Lies zuerst die Kenngrößen ab: ${kwLoesung(kw)}.`],
     `${bpStatic(c.s, kw)}<p class="muted klein" style="text-align:right">${c.achse}</p>`,
-    `${c.satz} ${stufe === 'leicht' ? '' : `Es sind ${c.n} ${c.werN}.`}<br><b>„${a.satz}“</b>`);
+    `${c.satz} ${stufe === 'leicht' ? '' : `Es sind ${c.n} ${c.werN}.`}<br><b>„${a.satz}“</b>`,
+    (hl) => bpLoesung(c.s, kw, hl, true));
 }
 
 // Station 7: Heft und App
@@ -1214,7 +1308,8 @@ function neuHeft(stufe) {
     tipps: [`Die Box geht von ${QU} bis ${QO}, ihre Länge ist ${QO} − ${QU}. Die linke Antenne geht vom Minimum bis ${QU}, die rechte von ${QO} bis zum Maximum.`,
       kg ? tippZuRangplaetzen(kg) : `Rechne ${fmt(kw.qo)} − ${fmt(kw.qu)}, dann ${fmt(kw.qu)} − ${fmt(kw.min)} und ${fmt(kw.max)} − ${fmt(kw.qo)}.`],
     loesung: `${kwLoesung(kw)}<br>Box: ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(kw.qo - kw.qu)}, linke Antenne: ${fmt(kw.qu)} − ${fmt(kw.min)} = ${fmt(kw.qu - kw.min)}, rechte Antenne: ${fmt(kw.max)} − ${fmt(kw.qo)} = ${fmt(kw.max - kw.qo)}`,
-    nachher: `<div class="loesung"><b>Vergleiche mit deiner Zeichnung im Heft:</b>${bpStatic(s, kw, { marker: true })}<span class="muted klein">Deine Zahlengerade darf anders aussehen. Wichtig ist, dass die Abstände stimmen.</span></div>`
+    nachher: `<div class="loesung"><b>Vergleiche mit deiner Zeichnung im Heft:</b>${bpStatic(s, kw, { marker: true })}<span class="muted klein">Deine Zahlengerade darf anders aussehen. Wichtig ist, dass die Abstände stimmen.</span></div>`,
+    loesBild: kg ? () => `<b>Die Rangliste dazu</b>${rangBild(kg)}` : null
   };
 }
 
@@ -1301,9 +1396,11 @@ function mehrBpInhalt(s, gruppen, o = {}) {
   let h = `<rect x="0" y="0" width="${BP.W}" height="${H}" fill="transparent"/>` + achseInhalt(s, AX);
   gruppen.forEach((g, i) => {
     const kw = g.kw, y0 = 8 + i * MB_R, B1 = y0 + 24, B2 = y0 + 58, M = (B1 + B2) / 2;
-    if (o.hl && KEYS.includes(o.hl)) h += `<line x1="${X(kw[o.hl])}" y1="${B1 - 8}" x2="${X(kw[o.hl])}" y2="${B2 + 8}" stroke="${gelb}" stroke-width="14" stroke-linecap="round"/>`;
-    if (o.hl === 'box') h += `<rect x="${X(kw.qu) - 6}" y="${B1 - 6}" width="${X(kw.qo) - X(kw.qu) + 12}" height="${B2 - B1 + 12}" rx="6" fill="${gelb}"/>`;
-    if (o.hl === 'spann') h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
+    const hl = o.nur === undefined || o.nur === i ? o.hl : null;
+    if (Array.isArray(hl)) h += `<rect x="${X(kw[hl[0]]) - 4}" y="${B1 - 6}" width="${X(kw[hl[1]]) - X(kw[hl[0]]) + 8}" height="${B2 - B1 + 12}" rx="6" fill="${gelb}"/>`;
+    if (hl && KEYS.includes(hl)) h += `<line x1="${X(kw[hl])}" y1="${B1 - 8}" x2="${X(kw[hl])}" y2="${B2 + 8}" stroke="${gelb}" stroke-width="14" stroke-linecap="round"/>`;
+    if (hl === 'box') h += `<rect x="${X(kw.qu) - 6}" y="${B1 - 6}" width="${X(kw.qo) - X(kw.qu) + 12}" height="${B2 - B1 + 12}" rx="6" fill="${gelb}"/>`;
+    if (hl === 'spann') h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${gelb}" stroke-width="16" stroke-linecap="round"/>`;
     h += `<text x="4" y="${y0 + 17}" font-size="17" font-weight="700" fill="${c}">${esc(g.kurz)}</text>`;
     h += `<line x1="${X(kw.min)}" y1="${M}" x2="${X(kw.qu)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
     h += `<line x1="${X(kw.qo)}" y1="${M}" x2="${X(kw.max)}" y2="${M}" stroke="${c}" stroke-width="3"/>`;
@@ -1347,6 +1444,7 @@ const qText = (g) => `${esc(g.kurz)}: ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)}
 const spText = (g) => `${esc(g.kurz)}: Spannweite = ${fmt(g.kw.max)} − ${fmt(g.kw.min)} = ${fmt(vgSp(g.kw))}`;
 
 // Station 1: Kenngrößen ergänzen (wie Buch S. 81, Aufgabe 1)
+const laengenBild = (s, z) => `<b>So sehen die Boxplots dazu aus</b>${gruppenBild({ s, gruppen: z }, 'box')}<p class="klein">Die Spannweite geht von Antennenende zu Antennenende.</p>`;
 function neuErgaenzen(stufe) {
   if (stufe === 'mittel') {
     const d = leichteRangliste(); const kw = d.kw;
@@ -1354,7 +1452,8 @@ function neuErgaenzen(stufe) {
       art: 'felder', text: 'Bestimme aus der Rangliste die Quartile, dann den Quartilabstand und die Spannweite.', darst: ranglisteHtml(d.kg.a),
       felder: [{ label: 'unteres Quartil ' + QU, ans: kw.qu }, { label: 'oberes Quartil ' + QO, ans: kw.qo }, { label: 'Quartilabstand ' + Q, ans: vgQ(kw) }, { label: 'Spannweite', ans: vgSp(kw) }],
       tipps: [`Quartilabstand ${Q} = ${QO} − ${QU}. Spannweite = Maximum − Minimum.`, `<i>n</i> = ${d.kg.n}.<br>${tippZuRangplaetzen(d.kg)}`],
-      loesung: `${QU} = ${fmt(kw.qu)}, ${QO} = ${fmt(kw.qo)}<br>${Q} = ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(vgQ(kw))}<br>Spannweite = ${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(vgSp(kw))}`
+      loesung: `${QU} = ${fmt(kw.qu)}, ${QO} = ${fmt(kw.qo)}<br>${Q} = ${fmt(kw.qo)} − ${fmt(kw.qu)} = ${fmt(vgQ(kw))}<br>Spannweite = ${fmt(kw.max)} − ${fmt(kw.min)} = ${fmt(vgSp(kw))}`,
+      loesBild: () => rangBild(d.kg, ['min', 'qu', 'qo', 'max']) + bpLoesung(SKALA_20, kw, 'box')
     };
   }
   if (stufe === 'leicht') {
@@ -1364,7 +1463,8 @@ function neuErgaenzen(stufe) {
       art: 'felder', text: 'Ergänze in der Tabelle den Quartilabstand und die Spannweite.', darst: vgTabelle(z, { ohne: ['q', 'sp'] }),
       felder: z.flatMap((r) => [{ label: `${r.kurz} Quartilabstand ${Q}`, ans: vgQ(r.kw) }, { label: `${r.kurz} Spannweite`, ans: vgSp(r.kw) }]),
       tipps: [`Quartilabstand ${Q} = ${QO} − ${QU}. Spannweite = ${XMAX} − ${XMIN}.`, z.map((r) => `${r.kurz} ${Q} = ${fmt(r.kw.qo)} − ${fmt(r.kw.qu)}, Spannweite = ${fmt(r.kw.max)} − ${fmt(r.kw.min)}`).join('<br>')],
-      loesung: z.map((r) => `${r.kurz} ${Q} = ${fmt(vgQ(r.kw))}, Spannweite = ${fmt(vgSp(r.kw))}`).join('<br>')
+      loesung: z.map((r) => `${r.kurz} ${Q} = ${fmt(vgQ(r.kw))}, Spannweite = ${fmt(vgSp(r.kw))}`).join('<br>'),
+      loesBild: () => laengenBild(s, z)
     };
   }
   // schwer: wie im Buch fehlt in jeder Zeile eine andere Kenngröße
@@ -1384,7 +1484,8 @@ function neuErgaenzen(stufe) {
   return {
     art: 'felder', text: 'Ergänze die fehlenden Kenngrößen in der Tabelle.', darst: vgTabelle(z, { luecke: fehlt }), felder,
     tipps: [`${Q} = ${QO} − ${QU} und Spannweite = ${XMAX} − ${XMIN}. Fehlt ${XMAX} oder ${QO}, rechne andersherum: ${XMAX} = ${XMIN} + Spannweite, ${QO} = ${QU} + ${Q}.`, tipps.join('<br>')],
-    loesung: loes.join('<br>')
+    loesung: loes.join('<br>'),
+    loesBild: () => laengenBild(s, z)
   };
 }
 
@@ -1395,15 +1496,15 @@ function neuZuordnen(stufe) {
     const z = ['a', 'b', 'c'].map((kurz) => ({ kurz: kurz + ')', kw: zufallsKw(s, 2) }));
     const ziel = pick(z); const k = ziel.kw; const f = fmt;
     const gen = [
-      ['leicht', `Die Spannweite beträgt ${f(vgSp(k))}.`, (r) => vgSp(r) === vgSp(k), (r) => `Spannweite = ${f(r.max)} − ${f(r.min)} = ${f(vgSp(r))}`],
-      ['leicht', `Der Quartilabstand beträgt ${f(vgQ(k))}.`, (r) => vgQ(r) === vgQ(k), (r) => `${Q} = ${f(r.qo)} − ${f(r.qu)} = ${f(vgQ(r))}`],
-      ['leicht', `Der Median ist ${f(k.med)}.`, (r) => r.med === k.med, (r) => `${MED} = ${f(r.med)}`],
-      ['mittel', `Mindestens 25 % aller Werte sind kleiner oder gleich ${f(k.qu)}.`, (r) => r.qu <= k.qu, (r) => `${QU} = ${f(r.qu)}. Bis zum unteren Quartil liegen mindestens 25 % der Werte.`],
-      ['mittel', `Mindestens die Hälfte aller Werte ist größer oder gleich ${f(k.med)}.`, (r) => r.med >= k.med, (r) => `${MED} = ${f(r.med)}. Ab dem Median liegen mindestens 50 % der Werte.`],
-      ['mittel', `Mindestens 25 % aller Werte sind größer oder gleich ${f(k.qo)}.`, (r) => r.qo >= k.qo, (r) => `${QO} = ${f(r.qo)}. Ab dem oberen Quartil liegen mindestens 25 % der Werte.`],
-      ['schwer', `Median und oberes Quartil unterscheiden sich um ${f(k.qo - k.med)}.`, (r) => r.qo - r.med === k.qo - k.med, (r) => `${f(r.qo)} − ${f(r.med)} = ${f(r.qo - r.med)}`],
-      ['schwer', `Unteres Quartil und Median unterscheiden sich um ${f(k.med - k.qu)}.`, (r) => r.med - r.qu === k.med - k.qu, (r) => `${f(r.med)} − ${f(r.qu)} = ${f(r.med - r.qu)}`],
-      ['schwer', `Mindestens die Hälfte aller Werte ist kleiner oder gleich ${f(k.med)}, und das Minimum ist größer als ${f(k.min - 1)}.`, (r) => r.med <= k.med && r.min > k.min - 1, (r) => `${MED} = ${f(r.med)} und ${XMIN} = ${f(r.min)}`]
+      ['leicht', `Die Spannweite beträgt ${f(vgSp(k))}.`, (r) => vgSp(r) === vgSp(k), (r) => `Spannweite = ${f(r.max)} − ${f(r.min)} = ${f(vgSp(r))}`, 'spann'],
+      ['leicht', `Der Quartilabstand beträgt ${f(vgQ(k))}.`, (r) => vgQ(r) === vgQ(k), (r) => `${Q} = ${f(r.qo)} − ${f(r.qu)} = ${f(vgQ(r))}`, 'box'],
+      ['leicht', `Der Median ist ${f(k.med)}.`, (r) => r.med === k.med, (r) => `${MED} = ${f(r.med)}`, 'med'],
+      ['mittel', `Mindestens 25 % aller Werte sind kleiner oder gleich ${f(k.qu)}.`, (r) => r.qu <= k.qu, (r) => `${QU} = ${f(r.qu)}. Bis zum unteren Quartil liegen mindestens 25 % der Werte.`, ['min', 'qu']],
+      ['mittel', `Mindestens die Hälfte aller Werte ist größer oder gleich ${f(k.med)}.`, (r) => r.med >= k.med, (r) => `${MED} = ${f(r.med)}. Ab dem Median liegen mindestens 50 % der Werte.`, ['med', 'max']],
+      ['mittel', `Mindestens 25 % aller Werte sind größer oder gleich ${f(k.qo)}.`, (r) => r.qo >= k.qo, (r) => `${QO} = ${f(r.qo)}. Ab dem oberen Quartil liegen mindestens 25 % der Werte.`, ['qo', 'max']],
+      ['schwer', `Median und oberes Quartil unterscheiden sich um ${f(k.qo - k.med)}.`, (r) => r.qo - r.med === k.qo - k.med, (r) => `${f(r.qo)} − ${f(r.med)} = ${f(r.qo - r.med)}`, ['med', 'qo']],
+      ['schwer', `Unteres Quartil und Median unterscheiden sich um ${f(k.med - k.qu)}.`, (r) => r.med - r.qu === k.med - k.qu, (r) => `${f(r.med)} − ${f(r.qu)} = ${f(r.med - r.qu)}`, ['qu', 'med']],
+      ['schwer', `Mindestens die Hälfte aller Werte ist kleiner oder gleich ${f(k.med)}, und das Minimum ist größer als ${f(k.min - 1)}.`, (r) => r.med <= k.med && r.min > k.min - 1, (r) => `${MED} = ${f(r.med)} und ${XMIN} = ${f(r.min)}`, ['min', 'med']]
     ];
     const erlaubt = { leicht: ['leicht'], mittel: ['leicht', 'mittel'], schwer: ['mittel', 'schwer'] }[stufe];
     const kand = shuffle(gen.filter((g) => erlaubt.includes(g[0]) && (stufe === 'leicht' || g[0] === stufe || Math.random() < 0.4)));
@@ -1417,7 +1518,8 @@ function neuZuordnen(stufe) {
       optionen: z.map((r, i) => ({ html: 'Zeile ' + r.kurz.replace(')', ''), ok: i === idx })),
       tipps: [stufe === 'leicht' ? 'Suche den Wert aus der Aussage in der Tabelle.' : `Quartilabstand ${Q} = ${QO} − ${QU}, Spannweite = ${XMAX} − ${XMIN}. Zwischen Minimum, ${QU}, ${MED}, ${QO} und Maximum liegen jeweils mindestens 25 % der Werte.`,
         'Prüfe die Aussage Zeile für Zeile:<br>' + z.map((r) => `${r.kurz} ${g[3](r.kw)}`).join('<br>')],
-      loesung: `Die Aussage passt nur zu Zeile ${ziel.kurz.replace(')', '')}: ${g[3](k)}.`
+      loesung: `Die Aussage passt nur zu Zeile ${ziel.kurz.replace(')', '')}: ${g[3](k).replace(/\.$/, '')}.`,
+      loesBild: () => gruppenBild({ s, gruppen: z }, g[4], idx)
     };
   }
   return neuErgaenzen(stufe);
@@ -1432,7 +1534,7 @@ function neuVgTabelle(stufe) {
       art: 'felder', text: `${d.c.satz('Zwei')} Bestimme für beide Gruppen den Median und den Quartilabstand.`, darst: vgRanglisten(d), felder,
       tipps: [`Median: Rangplatz <i>n</i> · 2/4. Quartilabstand ${Q} = ${QO} − ${QU}.`, vgRangTipp(d)],
       loesung: d.gruppen.map((g) => `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}`).join('<br>'),
-      nachher: `<div class="loesung"><b>So sehen die Boxplots aus:</b>${mehrBpStatic(d)}</div>`
+      loesBild: () => gruppenBild(d, 'box')
     };
   }
   const schwer = stufe === 'schwer';
@@ -1444,7 +1546,7 @@ function neuVgTabelle(stufe) {
       art: 'felder', text: `${d.c.satz('Zwei')} Bestimme für beide Gruppen den Median, den Quartilabstand und die Spannweite.`, darst: vgRanglisten(d), felder,
       tipps: [`Median: Rangplatz <i>n</i> · 2/4. Quartilabstand ${Q} = ${QO} − ${QU}. Spannweite = Maximum − Minimum.`, vgRangTipp(d)],
       loesung: d.gruppen.map((g) => `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}, Spannweite = ${fmt(g.kw.max)} − ${fmt(g.kw.min)} = ${fmt(vgSp(g.kw))}`).join('<br>'),
-      nachher: `<div class="loesung"><b>So sehen die Boxplots aus:</b>${mehrBpStatic(d)}</div>`
+      loesBild: () => gruppenBild(d, 'box')
     };
   }
   const d = vgDaten(stufe, { anz: schwer ? 3 : 2 });
@@ -1454,7 +1556,8 @@ function neuVgTabelle(stufe) {
     art: 'felder', text: `${d.c.satz(schwer ? 'Drei' : 'Zwei')} Lies an den Boxplots ab und berechne.`, darst: mehrBpStatic(d), felder,
     tipps: [`Der Strich in der Box ist der Median. Die Box geht von ${QU} bis ${QO}, ihre Länge ist der Quartilabstand ${Q} = ${QO} − ${QU}.` + (schwer ? ' Die Spannweite reicht von Antennenende zu Antennenende.' : ''),
       `Ein Strich auf der Zahlengerade steht für ${fmt(d.s.step)}.<br>` + d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
-    loesung: d.gruppen.map((g) => schwer ? `${qText(g)}, ${spText(g).replace(/^[^:]+: /, '')}` : `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}`).join('<br>')
+    loesung: d.gruppen.map((g) => schwer ? `${qText(g)}, ${spText(g).replace(/^[^:]+: /, '')}` : `${esc(g.kurz)}: ${MED} = ${fmt(g.kw.med)}, ${Q} = ${fmt(g.kw.qo)} − ${fmt(g.kw.qu)} = ${fmt(vgQ(g.kw))}`).join('<br>'),
+    loesBild: () => gruppenBild(d, 'box')
   };
 }
 
@@ -1506,7 +1609,8 @@ function neuVgAussagen(stufe) {
     ['Suche die passenden Kenngrößen beider Gruppen und vergleiche sie. In jedem der vier Bereiche liegen mindestens 25 % der Werte.' + (stufe === 'schwer' && !dv.rechnen ? ' Manches zeigt ein Boxplot gar nicht.' : ''),
       d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}, ${Q} = ${fmt(vgQ(g.kw))}, Spannweite = ${fmt(vgSp(g.kw))}`).join('<br>')],
     darst,
-    `${d.c.satz('Zwei')}${dv.rechnen ? ' Quartilabstand und Spannweite musst du selbst berechnen.' : ''}<br><b>„${a.satz}“</b>`);
+    `${d.c.satz('Zwei')}${dv.rechnen ? ' Quartilabstand und Spannweite musst du selbst berechnen.' : ''}<br><b>„${a.satz}“</b>`,
+    (hl) => gruppenBild(d, hl));
 }
 
 // Station 5: Wer liegt vorne? (wie Buch S. 82, Aufgabe 3b und 3)
@@ -1518,18 +1622,18 @@ function neuVgFragen(stufe) {
   const maxG = (fn) => G.reduce((m, g) => (fn(g.kw) > fn(m.kw) ? g : m));
   const minG = (fn) => G.reduce((m, g) => (fn(g.kw) < fn(m.kw) ? g : m));
   const fr = [
-    [drei ? 'Bei welcher Gruppe ist der Median am größten?' : 'Bei welcher Gruppe ist der Median größer?', maxG((k) => k.med), (g) => `${MED} = ${f(g.kw.med)}`],
-    [drei ? 'Bei welcher Gruppe ist der Median am kleinsten?' : 'Bei welcher Gruppe ist der Median kleiner?', minG((k) => k.med), (g) => `${MED} = ${f(g.kw.med)}`],
-    [drei ? 'In welcher Gruppe streuen die mittleren 50 % der Werte am stärksten?' : 'In welcher Gruppe streuen die mittleren 50 % der Werte stärker?', maxG(vgQ), (g) => `${Q} = ${f(g.kw.qo)} − ${f(g.kw.qu)} = ${f(vgQ(g.kw))}`],
-    [drei ? 'In welcher Gruppe liegen die mittleren 50 % am engsten beieinander?' : 'In welcher Gruppe liegen die mittleren 50 % enger beieinander?', minG(vgQ), (g) => `${Q} = ${f(g.kw.qo)} − ${f(g.kw.qu)} = ${f(vgQ(g.kw))}`],
-    [drei ? 'Welche Gruppe hat die größte Spannweite?' : 'Welche Gruppe hat die größere Spannweite?', maxG(vgSp), (g) => `Spannweite = ${f(g.kw.max)} − ${f(g.kw.min)} = ${f(vgSp(g.kw))}`]
+    [drei ? 'Bei welcher Gruppe ist der Median am größten?' : 'Bei welcher Gruppe ist der Median größer?', maxG((k) => k.med), (g) => `${MED} = ${f(g.kw.med)}`, 'med'],
+    [drei ? 'Bei welcher Gruppe ist der Median am kleinsten?' : 'Bei welcher Gruppe ist der Median kleiner?', minG((k) => k.med), (g) => `${MED} = ${f(g.kw.med)}`, 'med'],
+    [drei ? 'In welcher Gruppe streuen die mittleren 50 % der Werte am stärksten?' : 'In welcher Gruppe streuen die mittleren 50 % der Werte stärker?', maxG(vgQ), (g) => `${Q} = ${f(g.kw.qo)} − ${f(g.kw.qu)} = ${f(vgQ(g.kw))}`, 'box'],
+    [drei ? 'In welcher Gruppe liegen die mittleren 50 % am engsten beieinander?' : 'In welcher Gruppe liegen die mittleren 50 % enger beieinander?', minG(vgQ), (g) => `${Q} = ${f(g.kw.qo)} − ${f(g.kw.qu)} = ${f(vgQ(g.kw))}`, 'box'],
+    [drei ? 'Welche Gruppe hat die größte Spannweite?' : 'Welche Gruppe hat die größere Spannweite?', maxG(vgSp), (g) => `Spannweite = ${f(g.kw.max)} − ${f(g.kw.min)} = ${f(vgSp(g.kw))}`, 'spann']
   ];
   // Prozent-Fragen nur, wenn sie eindeutig sind
   const mg = maxG((k) => k.med);
-  if (G.every((g) => g === mg || g.kw.qo < mg.kw.med)) fr.push([`In welcher Gruppe ${c.mehr(f(mg.kw.med))} mindestens 50 %?`, mg, (g) => `${MED} = ${f(g.kw.med)}, ${QO} = ${f(g.kw.qo)}`]);
+  if (G.every((g) => g === mg || g.kw.qo < mg.kw.med)) fr.push([`In welcher Gruppe ${c.mehr(f(mg.kw.med))} mindestens 50 %?`, mg, (g) => `${MED} = ${f(g.kw.med)}, ${QO} = ${f(g.kw.qo)}`, ['med', 'max']]);
   const qg = maxG((k) => k.qu);
-  if (G.every((g) => g === qg || g.kw.med < qg.kw.qu)) fr.push([`In welcher Gruppe ${c.mehr(f(qg.kw.qu))} mindestens 75 %?`, qg, (g) => `${QU} = ${f(g.kw.qu)}, ${MED} = ${f(g.kw.med)}`]);
-  const [frage, ziel, wert] = stufe === 'leicht' ? pick(fr.slice(0, 5)) : pick(fr);
+  if (G.every((g) => g === qg || g.kw.med < qg.kw.qu)) fr.push([`In welcher Gruppe ${c.mehr(f(qg.kw.qu))} mindestens 75 %?`, qg, (g) => `${QU} = ${f(g.kw.qu)}, ${MED} = ${f(g.kw.med)}`, ['qu', 'max']]);
+  const [frage, ziel, wert, hl] = stufe === 'leicht' ? pick(fr.slice(0, 5)) : pick(fr);
   return {
     art: 'auswahl', darst: stufe === 'mittel' || langeListen ? vgRanglisten(d) : mehrBpStatic(d),
     text: `${c.satz(drei ? 'Drei' : 'Zwei')}${(stufe === 'mittel' || langeListen) ? ' Bestimme zuerst die nötigen Kenngrößen.' : ''}<br><b>${frage}</b>`,
@@ -1537,7 +1641,7 @@ function neuVgFragen(stufe) {
     tipps: ['Median: Strich in der Box. Streuung der mittleren 50 %: Länge der Box (Quartilabstand). Spannweite: von Antennenende zu Antennenende. Ab dem Median liegen mindestens 50 %, ab dem unteren Quartil mindestens 75 % der Werte.',
       (stufe === 'mittel' || langeListen) ? vgRangTipp(d) : G.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}`).join('<br>')],
     loesung: `Richtig ist ${esc(ziel.kurz)}.<br>` + G.map((g) => `${esc(g.kurz)}: ${wert(g)}`).join('<br>'),
-    loesungBild: (stufe === 'mittel' || langeListen) ? mehrBpStatic(d) : ''
+    loesBild: () => gruppenBild(d, hl)
   };
 }
 
@@ -1606,7 +1710,8 @@ function neuInterpretieren(stufe) {
     tipps: ['Lage der Werte: Vergleiche Median und Quartile. Streuung: Vergleiche Quartilabstand (Länge der Box) und Spannweite. Eine längere Box heißt nicht, dass dort mehr Werte liegen.',
       d.gruppen.map((g) => `${esc(g.kurz)}: ${kwLoesung(g.kw)}, ${Q} = ${fmt(vgQ(g.kw))}`).join('<br>')],
     loesung: muster === 'hoeher' ? `${KEYS.map((k) => `${KW_KURZ[k]}: ${fmt(H.kw[k])} > ${fmt(L.kw[k])}`).join(', ')}. Daraus schließt man vorsichtig („eher“), dass ${H.nom} ${c.schluss.replace(/^(\S+) (.*)$/, '$2 $1')} als ${L.nom}.`
-      : `Mediane: ${esc(H.kurz)} ${fmt(H.kw.med)}, ${esc(L.kurz)} ${fmt(L.kw.med)}. ${qText(H)}, ${qText(L)}. Ein größerer Quartilabstand sagt nichts darüber, ob die Werte höher sind, nur dass sie stärker streuen.`
+      : `Mediane: ${esc(H.kurz)} ${fmt(H.kw.med)}, ${esc(L.kurz)} ${fmt(L.kw.med)}. ${qText(H)}, ${qText(L)}. Ein größerer Quartilabstand sagt nichts darüber, ob die Werte höher sind, nur dass sie stärker streuen.`,
+    loesBild: () => gruppenBild(d, muster === 'hoeher' ? 'med' : 'box')
   };
 }
 
@@ -2163,7 +2268,7 @@ function zeigeLoesung() {
   if (a.art === 'auswahl') app.querySelectorAll('[data-w]').forEach((b) => { if (a.optionen[+b.dataset.w].ok) b.classList.add('richtig'); b.disabled = true; });
   if (a.art === 'tippen') { lauf.namenAn = true; lauf.tipHl = a.ziel; tipZeichne(); }
   if (a.art === 'zeichnen') { lauf.kw = Object.assign({}, a.ans); lauf.falsch = new Set(); lauf.boxDa = lauf.antDa = true; lauf.sel = null; bpZeichne(); zeichneCtl(); }
-  if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div>${a.loesungBild || ''}</div>`;
+  if (a.loesung) $('loesungBox').innerHTML = `<div class="loesung"><b>Lösung</b><div>${a.loesung}</div></div>`;
   abschliessen();
 }
 // Falsche Auswahl: nicht weiterraten lassen. Die richtige Antwort wird gezeigt, die Aufgabe zählt nicht als gelöst.
@@ -2185,6 +2290,11 @@ function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
 }
+// Lösung als Bild unter der Aufgabe
+function loesBildZeigen() {
+  const lb = lauf.aufgabe.loesBild ? lauf.aufgabe.loesBild() : '';
+  if (lb) $('loesungBox').insertAdjacentHTML('beforeend', `<div class="loes-bild">${lb}</div>`);
+}
 function abschliessen() {
   lauf.fertig = true;
   if (lauf.probe) { probeFertig(); return; }
@@ -2197,6 +2307,8 @@ function abschliessen() {
   else meldung(anhieb ? 'Richtig, auf Anhieb!' : 'Richtig!', 'ok');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
+  // Lösung als Bild, auch nach einer richtigen Antwort
+  loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
@@ -2433,6 +2545,7 @@ function probeFertig() {
   meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
   if (lauf.aufgabe.nachher) $('loesungBox').insertAdjacentHTML('beforeend', lauf.aufgabe.nachher);
+  if (!ok) loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
   w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
