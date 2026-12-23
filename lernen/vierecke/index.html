@@ -282,6 +282,16 @@ ol.beschreibung { margin: 6px 0 0; padding-left: 1.6em; display: grid; gap: 4px;
 .c-wahl { color: var(--gelb); }
 .paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
 .paar > div { display: grid; gap: 4px; }
+.loes-bild { display: grid; gap: 8px; margin-top: 10px; background: var(--panel2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.loes-bild p { margin: 0; }
+.eig-reihe { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; text-align: center; }
+.eig-reihe > div { display: grid; gap: 2px; align-content: start; max-width: 230px; width: 100%; justify-self: center; font-size: 16px; }
+.eig-reihe .geo svg { width: 100%; height: auto; }
+.eig-reihe .ja { color: var(--ok); } .eig-reihe .nein { color: var(--muted); }
+.eig-reihe .geo .strich { stroke: var(--fg); }
+.geo .par-a { stroke: var(--minmax); stroke-width: 6; stroke-linecap: round; }
+.geo .par-b { stroke: var(--median); stroke-width: 6; stroke-linecap: round; }
+.geo .duenner { stroke-width: 3.5; }
 .geo .diag { stroke: var(--minmax); stroke-width: 2.5; stroke-dasharray: 9 6; }
 .geo .strich { stroke: var(--median); stroke-width: 3; stroke-linecap: round; }
 .geo .achse { stroke: var(--muted); stroke-width: 2; }
@@ -394,7 +404,7 @@ const n1 = (x) => Math.round(x * 10) / 10;
 const strecke = (P, Q, cls = 'linie') => `<line class="${cls}" x1="${n1(P.x)}" y1="${n1(P.y)}" x2="${n1(Q.x)}" y2="${n1(Q.y)}"/>`;
 const gerade = (P, w, cls = 'linie') => strecke(bp(P, w, -2000), bp(P, w, 2000), cls);
 // <sub> ist in SVG nicht erlaubt (der Browser bricht sonst aus der Zeichnung aus), darum tspan
-const txt = (P, t, cls = '', size = 20) => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''} font-size="${size}">${String(t).replace(/<sub>(.*?)<\/sub>/g, `<tspan baseline-shift="sub" font-size="${Math.round(size * 0.7)}">$1</tspan>`)}</text>`;
+const txt = (P, t, cls = '', size = 20, extra = '') => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''}${extra} font-size="${size}">${String(t).replace(/<sub>(.*?)<\/sub>/g, `<tspan baseline-shift="sub" font-size="${Math.round(size * 0.7)}">$1</tspan>`)}</text>`;
 const punkt = (P) => `<circle class="punkt" cx="${n1(P.x)}" cy="${n1(P.y)}" r="4.5"/>`;
 // Winkelbogen von w1 nach w2 (gegen den Uhrzeigersinn). Rechter Winkel: Bogen mit Punkt.
 function keil(P, w1, w2, r, cls, extra = '') {
@@ -407,7 +417,8 @@ const bogenR = (d) => (d < 32 ? 58 : d < 50 ? 46 : d < 75 ? 38 : 32);
 // Beschriftung in der Mitte des Winkels
 function keilText(P, w1, w2, t, cls, r) {
   const d = norm(w2 - w1); r = r || bogenR(d) + (String(t).length > 2 ? 26 : 18);
-  return txt(bp(P, w1 + d / 2, r), t, cls, String(t).length > 3 ? 18 : 20);
+  const L = bp(P, w1 + d / 2, r + 8); // Platz für den Wert, der den Buchstaben am Ende ersetzt (werteEintragen)
+  return txt(bp(P, w1 + d / 2, r), t, cls, String(t).length > 3 ? 18 : 20, String(t).length < 3 ? ` data-lx="${n1(L.x)}" data-ly="${n1(L.y)}"` : '');
 }
 function winkelMarke(P, w1, w2, m) { // m = { t, c: 'geg'|'ges'|'hilf'|..., r }
   if (!m) return '';
@@ -718,6 +729,56 @@ const EIG = [
   { id: 'dAchsen', art: 'sym', hat: ['quadrat', 'raute'], t: ['Beide Diagonalen sind Symmetrieachsen.', 'Die Diagonalen sind Symmetrieachsen und stehen senkrecht zueinander.'] },
   { id: 'nieSpitz', art: 'sym', hat: ['quadrat', 'rechteck'], t: ['Es hat nie einen spitzen Winkel.'] }
 ];
+// Bild zur Lösung: Eigenschaft (id aus EIG) in das Viereck k einzeichnen, auch wenn k sie NICHT hat (dann sieht man, warum nicht)
+const EIG_ERKL = {
+  rechte: 'Kleines Eck = rechter Winkel.', vierGleich: 'Gleich viele Striche = gleich lange Seiten.', gegPar: 'Gleiche Farbe = parallele Seiten.', minPar: 'Gleiche Farbe = parallele Seiten.',
+  gegGleich: 'Gleiche Farbe = parallel, gleich viele Striche = gleich lang.', nachbar: 'Gleich viele Striche = gleich lange Seiten.', gegWinkel: 'Vergleiche die Winkel, die sich gegenüberliegen.', basis: 'Vergleiche die beiden Winkel an der unteren Seite.',
+  dGleich: 'Rot und blau = die beiden Diagonalen. Vergleiche ihre Längen.', dHalb: 'Gestrichelt = Diagonalen. Gleich viele Striche = gleich lange Teilstücke.', dSenk: 'Gestrichelt = Diagonalen. Kleines Eck = sie stehen senkrecht zueinander.',
+  achsen: 'Gestrichelt = Symmetrieachsen.', dAchsen: 'Gestrichelt = Diagonalen. Lila = die Diagonale ist eine Symmetrieachse.', nieSpitz: 'Spitz heißt: kleiner als 90°.', winkel: 'Benachbarte Winkel ergeben zusammen 180°.'
+};
+const eigErkl = (ids) => [...new Set(ids.map((id) => EIG_ERKL[id] || EIG_ERKL.achsen))].join(' ');
+// Symmetrieachsen eines Vierecks als Punktepaare; diag: Achse ist eine Diagonale
+function symAchsen(P) {
+  const kand = [[P[0], P[2], true], [P[1], P[3], true], [mitte(P[0], P[1]), mitte(P[2], P[3])], [mitte(P[1], P[2]), mitte(P[3], P[0])]];
+  return kand.filter(([U, V]) => P.every((p) => { const s = spiegeln(p, U, V); return P.some((q) => abst(q, s) < 0.01); }));
+}
+function eigBild(k, ids) {
+  const P = STANDARD[k], wk = winkel4(P), L = seiten4(P), hat = (...x) => x.some((id) => ids.includes(id));
+  return vierSvg(P, { W: 200, H: 140, pad: 20, ohneNamen: true, label: NAME[k], zusatz: (F, Q) => {
+    let h = '';
+    const S = (i) => [Q[i], Q[(i + 1) % 4]], M = F.T(diagSchnitt(P)), teil = Q.map((q) => abst(q, M));
+    const striche = (paare, laengen) => { // gleich lange Strecken bekommen gleich viele Striche
+      const gr = []; laengen.forEach((l, i) => { const g = gr.find((x) => Math.abs(x.l - l) < 0.02 * l); if (g) g.i.push(i); else gr.push({ l, i: [i] }); });
+      return gr.filter((g) => g.i.length > 1).map((g, n) => g.i.map((i) => strichSvg(...paare[i], n + 1)).join('')).join('');
+    };
+    if (hat('gegPar', 'minPar', 'gegGleich')) [[0, 2, 'par-a'], [1, 3, 'par-b']].forEach(([i, j, c]) => { if (parallel(vek(P[i], P[i + 1]), vek(P[j], P[(j + 1) % 4]))) h += strecke(...S(i), c) + strecke(...S(j), c); });
+    if (hat('vierGleich', 'nachbar', 'gegGleich')) h += striche([0, 1, 2, 3].map(S), L);
+    const gradAn = hat('gegWinkel', 'nieSpitz', 'winkel') ? [0, 1, 2, 3] : hat('basis') ? [0, 1] : [];
+    if (hat('rechte')) wk.forEach((w, i) => { if (Math.abs(w - 90) < 0.5) h += rwSvg(Q[i], Q[(i + 1) % 4], Q[(i + 3) % 4]); else gradAn.push(i); });
+    gradAn.forEach((i) => { const w1 = bRicht(Q[i], Q[(i + 1) % 4]), w2 = bRicht(Q[i], Q[(i + 3) % 4]); h += keil(Q[i], w1, w2, 15, !hat('basis') && i % 2 ? 'k-hilf' : 'k-ges') + txt(bp(Q[i], w1 + norm(w2 - w1) / 2, 32), Math.round(wk[i]) + '°', 'halo', 15); });
+    if (hat('dGleich')) h += strecke(Q[0], Q[2], 'par-a duenner') + strecke(Q[1], Q[3], 'par-b duenner');
+    else if (hat('dHalb', 'dSenk', 'dAchsen')) h += strecke(Q[0], Q[2], 'diag') + strecke(Q[1], Q[3], 'diag');
+    const achsen = symAchsen(P).filter((a) => a[2] || !hat('dAchsen'));
+    if (hat('dAchsen', 'eineAchse', 'keineAchse', 'zweiAchsen', 'vierAchsen')) achsen.forEach(([U, V]) => { const u = F.T(U), v = F.T(V), d = einheit(vek(u, v)); h += strecke({ x: u.x - d.x * 15, y: u.y - d.y * 15 }, { x: v.x + d.x * 15, y: v.y + d.y * 15 }, 'symachse'); });
+    if (hat('dHalb')) h += striche(Q.map((q) => [q, M]), teil) + punkt(M);
+    if (hat('dSenk', 'dAchsen')) { const w = norm(bRicht(M, Q[1]) - bRicht(M, Q[0])); if (Math.abs(w - 90) < 0.5) h += rwSvg(M, Q[0], Q[1], 13); else if (hat('dSenk')) h += txt({ x: M.x, y: M.y + (Q[0].y > M.y ? 20 : -18) }, Math.round(w) + '°', 'halo', 15); }
+    return h;
+  } });
+}
+// Zeile unter dem Bild: Längen der Diagonalen oder Anzahl der Symmetrieachsen
+function eigZeile(k, ids) {
+  const P = STANDARD[k], n = symAchsen(P).length;
+  if (ids.includes('dGleich')) return `<br>${fmt(r1(abst(P[0], P[2])))}&nbsp;cm und ${fmt(r1(abst(P[1], P[3])))}&nbsp;cm`;
+  return ids.some((id) => ['eineAchse', 'keineAchse', 'zweiAchsen', 'vierAchsen'].includes(id)) ? `<br>${n === 0 ? 'keine Achse' : n === 1 ? '1 Achse' : n + ' Achsen'}` : '';
+}
+// Reihe von Vierecken mit eingezeichneter Eigenschaft; hat = Menge der passenden (✓/✗)
+function eigReihe(keys, ids, hat) {
+  const R = hat ? [...keys.filter((k) => hat.includes(k)), ...keys.filter((k) => !hat.includes(k))] : keys;
+  return `<div class="eig-reihe">${R.map((k) => `<div><div class="geo">${eigBild(k, ids)}</div><span>${hat ? (hat.includes(k) ? '<b class="ja">✓</b> ' : '<b class="nein">✗</b> ') : ''}${NAME[k]}${eigZeile(k, ids)}</span></div>`).join('')}</div>`;
+}
+const eigBox = (keys, ids, hat) => `<p class="klein muted">${eigErkl(ids)}</p>` + eigReihe(keys, ids, hat);
+// Mehrere Eigenschaften nacheinander, jeweils an denselben Vierecken
+const eigFolge = (keys, eigs) => eigs.map((e) => `<p><b>${e.w || e.t[0]}</b> <span class="klein muted">${eigErkl([e.id])}</span></p>` + eigReihe(keys, [e.id], keys.length > 1 ? e.hat : null)).join('');
 const eigMenge = (ids) => SECHS.filter((k) => ids.every((id) => EIG.find((e) => e.id === id).hat.includes(k)));
 const listeNamen = (ks) => ks.map((k) => NAME[k]).join(', ');
 // Station 2: Eigenschaften zuordnen (AH S. 38 Nr. 1, Klassenarbeit A Nr. 2, B Nr. 3, Buch S. 102 Nr. 1)
@@ -730,6 +791,7 @@ function neuEigenschaften(stufe) {
       typ: e.id, art: 'mehrfach', text: `„${pick(e.t)}“ Welche der drei Vierecke haben diese Eigenschaft? <b>Es ${n === 1 ? 'ist genau eins' : `sind genau ${n}`}.</b>`,
       optionen: drei.map((k) => ({ html: `<span class="mini">${miniSvg(k, { marken: true })}</span><span>${NAME[k]}</span>`, ok: e.hat.includes(k), bild: true })),
       tipps: ['Schau auf die Markierungen: Striche zeigen gleich lange Seiten, kleine Ecken zeigen rechte Winkel.', `Die Eigenschaft hat: ${listeNamen(e.hat)}.`],
+      loesBild: () => eigBox(drei, [e.id], e.hat),
       loesung: `${pick(e.t)} Das gilt für: ${listeNamen(e.hat)}.`
     };
   }
@@ -739,6 +801,7 @@ function neuEigenschaften(stufe) {
       typ: e.id, art: 'mehrfach', text: `„${pick(e.t)}“ Tippe alle Vierecke an, die diese Eigenschaft immer haben. Es können mehrere sein.`,
       optionen: shuffle(SECHS).map((k) => ({ html: bildKnopf(k), ok: e.hat.includes(k), bild: true })),
       tipps: [e.id === 'dAchsen' ? 'Denk dir jedes Viereck entlang einer Diagonale gefaltet. Passen beide Hälften genau aufeinander? Das muss für beide Diagonalen gelten.' : e.art === 'diag' ? 'Denk dir in jedes Viereck die beiden Diagonalen hinein. Was gilt für sie?' : 'Geh die Vierecke einzeln durch. Achtung: Ein Quadrat ist auch ein besonderes Rechteck und eine besondere Raute.', `Es sind ${e.hat.length} Vierecke.`],
+      loesBild: () => eigBox(SECHS, [e.id], e.hat),
       loesung: `${pick(e.t)} Das gilt für: ${listeNamen(e.hat)}.`
     };
   }
@@ -749,6 +812,7 @@ function neuEigenschaften(stufe) {
       typ: e.id, art: 'mehrfach', text: `Welche besonderen Vierecke haben diese Eigenschaft? <b>„${pick(e.t)}“</b> Tippe alle an.`,
       optionen: shuffle(SECHS).map((k) => ({ html: NAME[k], ok: e.hat.includes(k) })),
       tipps: ['Stell dir jedes Viereck einzeln vor, mit Diagonalen und Symmetrieachsen.', `Es sind ${e.hat.length} Vierecke.`],
+      loesBild: () => eigBox(SECHS, [e.id], e.hat),
       loesung: `${pick(e.t)} Das gilt für: ${listeNamen(e.hat)}.`
     };
   }
@@ -759,6 +823,7 @@ function neuEigenschaften(stufe) {
     typ: 'steck-' + k, art: 'mehrfach', text: `Steckbrief: Welche Aussagen gelten für <b>${JEDES[k]}</b>? Tippe alle wahren Aussagen an.`,
     optionen: shuffle([...wahr.map((e) => ({ html: pick(e.t), ok: true })), ...falsch.map((e) => ({ html: pick(e.t), ok: false }))]),
     tipps: ['Zeichne das Viereck in Gedanken mit Diagonalen. Prüfe jede Aussage einzeln.', `Es ${wahr.length === 1 ? 'ist eine Aussage' : `sind ${wahr.length} Aussagen`} wahr.`],
+    loesBild: () => eigFolge([k], wahr),
     loesung: `Für ${JEDES[k]} gilt: ${wahr.map((e) => e.t[0]).join(' ')}`
   };
 }
@@ -788,6 +853,10 @@ const OBER = [
 ];
 // mittel: nur Oberbegriff + Zusatz, den man am Bild sieht (Seiten, Winkel). Diagonalen und Symmetrie erst bei schwer.
 const OBER_MITTEL = OBER.map((o) => ({ ...o, t: o.t.filter((t) => /^Eine? (besonderes )?(Trapez|Rechteck|Parallelogramm|Raute|Drachen)/.test(t) && !/Diagonale/.test(t)) })).filter((o) => o.t.length);
+// Welche Eigenschaften stecken in der Beschreibung? (für das Bild zur Lösung)
+const OBER_IDS = [[/^Ein Trapez/, 'minPar'], [/^Ein Rechteck|(einem|vier) rechten? Winkel|gleich großen Winkeln/, 'rechte'], [/^Ein Parallelogramm|gegenüberliegenden Seite parallel/, 'gegPar'], [/^Ein Drachen/, 'nachbar'], [/^Eine Raute|gleich langen Seiten|alle Seiten gleich lang/, 'vierGleich'],
+  [/gleich langen Diagonalen|Diagonalen sind gleich lang|verschieden lang/, 'dGleich'], [/halbieren/, 'dHalb'], [/senkrecht/, 'dSenk'], [/Basiswinkeln/, 'basis'], [/Symmetrieachse/, 'eineAchse'], [/Gegenüberliegende Winkel/, 'gegWinkel'], [/benachbarten Ecken/, 'winkel']];
+const oberIds = (t) => OBER_IDS.filter(([re]) => re.test(t)).map((x) => x[1]).filter((id, i, a) => !(id === 'nachbar' && a.includes('vierGleich')));
 function neuGemeint(stufe) {
   if (stufe === 'leicht') {
     const k = pick(Object.keys(BESCHR));
@@ -797,6 +866,7 @@ function neuGemeint(stufe) {
       typ: k, art: 'auswahl', text: `Welches Viereck ist gemeint? <span class="karte-zitat">${pick(BESCHR[k])}</span>`,
       optionen: shuffle([{ html: bildKnopf(k), ok: true }, ...falsche.map((f) => ({ html: bildKnopf(f), ok: false }))]), bilder: true,
       tipps: ['Lies jede Eigenschaft einzeln und streiche Vierecke, die nicht passen.', TIPP_FAM[familie(k)]],
+      loesBild: () => `<div class="geo" style="max-width:440px">${vierSvg(STANDARD[k], { marken: true, diag: true, W: 420, H: 230, pad: 24, ohneNamen: true })}</div>` + legende + (STECK[k] ? steckListe(k) : ''),
       loesung: `${NAME[k]}. ${BEGR[k]}`
     };
   }
@@ -807,6 +877,7 @@ function neuGemeint(stufe) {
         typ: 'ober' + o.t[0], art: 'mehrfach', text: `Welche Vierecke passen zu dieser Beschreibung? <span class="karte-zitat">${t}</span> Manchmal passen mehrere. Tippe alle an.`,
         optionen: shuffle(SECHS).map((k) => ({ html: bildKnopf(k), ok: o.set.includes(k), bild: true })),
         tipps: ['Prüfe zuerst den Zusatz am Bild und streiche alle Vierecke, die ihn nicht haben. Überlege dann beim Rest: Gehört es auch zum ersten Wort? Ein Quadrat ist zum Beispiel auch ein besonderes Rechteck.', `Es ${o.set.length === 1 ? 'passt genau ein Viereck' : `passen ${o.set.length} Vierecke`}.`],
+        loesBild: () => eigBox(o.set, oberIds(t)),
         loesung: `Passend: ${listeNamen(o.set)}.${o.set.length > 1 ? ' Das Quadrat passt mit, weil es alle Eigenschaften der anderen hat.' : ''}`
       };
     }
@@ -822,14 +893,16 @@ function neuGemeint(stufe) {
       typ: ids.join('+'), art: 'mehrfach', text: `Welche Vierecke könnten gemeint sein? <span class="karte-zitat">${satz}</span> Manchmal passen mehrere. Tippe alle an.`,
       optionen: shuffle(SECHS).map((k) => ({ html: bildKnopf(k), ok: set.includes(k), bild: true })),
       tipps: ['Prüfe zuerst die erste Eigenschaft und streiche alle Vierecke weg, die sie nicht haben. Dann die zweite.', `Es ${set.length === 1 ? 'passt genau ein Viereck' : `passen ${set.length} Vierecke`}.`],
+      loesBild: () => eigFolge(set, ids.map((id) => EIG.find((e) => e.id === id))),
       loesung: `Passend: ${listeNamen(set)}.`
     };
   }
-  const o = pick(OBER);
+  const o = pick(OBER), t = pick(o.t);
   return {
-    typ: o.t[0], art: 'mehrfach', text: `Gib alle Vierecke an, die zu dieser Beschreibung passen: <span class="karte-zitat">${pick(o.t)}</span>`,
+    typ: o.t[0], art: 'mehrfach', text: `Gib alle Vierecke an, die zu dieser Beschreibung passen: <span class="karte-zitat">${t}</span>`,
     optionen: shuffle(SECHS).map((k) => ({ html: NAME[k], ok: o.set.includes(k) })),
     tipps: ['Das erste Wort ist der Oberbegriff. Welche besonderen Vierecke gehören alle dazu? Prüfe dann die Zusatz-Eigenschaft.', 'Denk daran: Ein Quadrat ist auch ein besonderes Rechteck, eine besondere Raute und ein besonderer Drachen.'],
+    loesBild: () => eigBox(o.set, oberIds(t)),
     loesung: `Passend: ${listeNamen(o.set)}.${o.set.includes('quadrat') && o.set.length > 1 ? ' Das Quadrat passt immer mit, weil es alle Eigenschaften der anderen hat.' : ''}`
   };
 }
@@ -889,6 +962,10 @@ function neuDiagonalen(stufe) {
     typ, art: 'auswahl', darst: diagSkizze({ am, bm, cm, dm, w }), text: `Im Viereck ABCD schneiden sich die Diagonalen AC und BD im Punkt M. Es gilt: ${teile.join(', ')}. Die Diagonalen schneiden sich unter einem Winkel von ${w}°. Wie heißt das Viereck genau?`,
     optionen: alleNamen(typ, ['quadrat', 'rechteck', 'raute', 'parallelogramm', 'drachen', 'symtrapez', 'viereck']),
     tipps: ['Rechne die Diagonalen aus: AC = AM + CM und BD = BM + DM. Halbieren heißt: AM = CM <b>und</b> BM = DM.', 'Drachen: Nur eine Diagonale wird halbiert, und sie stehen senkrecht. Symmetrisches Trapez: AM = BM und CM = DM, die Diagonalen sind gleich lang, halbieren sich aber nicht.'],
+    loesBild: () => {
+      const O = { x: 0, y: 0 }, R = [vom(O, 180, am), vom(O, 180 + w, bm), vom(O, 0, cm), vom(O, w, dm)];
+      return `<p class="klein muted">So sieht das Viereck wirklich aus (maßstabsgetreu). Gestrichelt = Diagonalen.</p><div class="geo" style="max-width:460px">${vierSvg(R, { W: 440, H: 330, diag: true, mPunkt: true, marken: true })}</div>`;
+    },
     loesung: `AC = ${am + cm} cm, BD = ${bm + dm} cm. ${am === cm && bm === dm ? 'Beide Diagonalen werden halbiert.' : am === cm || bm === dm ? 'Nur eine Diagonale wird halbiert.' : 'Keine Diagonale wird halbiert.'} ${w === 90 ? 'Sie stehen senkrecht.' : 'Sie stehen nicht senkrecht.'} Also ${mitArtikel(typ)}.${genau(typ)}${typ === 'viereck' && w === 90 ? ' Senkrechte Diagonalen allein reichen nicht für einen Drachen: Eine Diagonale muss halbiert werden.' : ''}`
   };
 }
@@ -1331,6 +1408,13 @@ function neuAussagen(stufe) {
       loesung: loesText()
     };
   }
+  // Bild zur Lösung: Haus und ein Viereck, an dem man die entscheidende Eigenschaft sieht
+  const ATOM_ID = { rechte: 'rechte', gleich4: 'vierGleich', par2: 'gegPar', par1: 'minPar', nachbar: 'nachbar', symachse: 'eineAchse' };
+  const loesBild = () => {
+    const k = f.art === 'manche' ? f.y : f.x, passt = f.art === 'manche' || istAuch(f.x, f.y);
+    const ids = (passt ? KERN[f.art === 'manche' ? f.x : f.y] : [fehlt(f.x, f.y)]).map((a) => ATOM_ID[a]);
+    return `<p class="klein muted">Im Haus der Vierecke: gelb = ${HN[k].n}, blau = alles, was ${HN[k].jed} auch ist.</p>` + hausBox(Object.fromEntries([[k, 'wahl'], ...oberVon(k).map((o) => [o, 'ober'])])) + eigBox([k], ids);
+  };
   // mittel und schwer: erst wahr/falsch, dann die passende Begründung (wie in der Klassenarbeit: „Begründe.“)
   let gruende;
   if (f.art === 'jedes') gruende = grundSaetze(f.x, f.y, f.wahr);
@@ -1342,23 +1426,23 @@ function neuAussagen(stufe) {
       { frage: 'Ist die Aussage wahr?', janein: true, ans: f.wahr, tipps: [stufe === 'mittel' ? `Stell dir das Haus der Vierecke vor: Wo liegt ${HN[f.x].n}, wo ${HN[f.y].n}?` : 'Denk an ein Beispiel oder ein Gegenbeispiel.', `${gr(HN[f.y].ein)} braucht: ${KERN[f.y].map((a) => ATOM[a].hat).join(' und ')}.`], fertig: `Die Aussage ist <b>${f.wahr ? 'wahr' : 'falsch'}</b>.` },
       { frage: 'Welche Begründung passt?', optionen: shuffle([{ html: gruende.richtig, ok: true }, ...gruende.falsch.map((x) => ({ html: x, ok: false }))]), tipps: ['Nur eine Begründung ist selbst richtig und passt zu deiner Antwort.', loesText()], fertig: `Begründung: ${gruende.richtig}` }
     ],
-    loesung: loesText()
+    loesBild, loesung: loesText()
   };
 }
 
 // Station 3: Gegenbeispiel finden (Klassenarbeit B Nr. 6, Buch S. 103 Nr. 11, S. 104 Nr. 18, Rückspiegel Nr. 5)
 const BEHAUPT = [
-  { t: 'alle vier Seiten gleich lang sind', h: 'Alle vier Seiten sind gleich lang.', set: ['quadrat', 'raute'] },
-  { t: 'die Diagonalen senkrecht zueinander stehen', h: 'Die Diagonalen stehen senkrecht zueinander.', set: ['quadrat', 'raute', 'drachen'] },
-  { t: 'die Diagonalen gleich lang sind', h: 'Die Diagonalen sind gleich lang.', set: ['quadrat', 'rechteck', 'symtrapez'] },
-  { t: 'die Diagonalen sich gegenseitig halbieren', h: 'Die Diagonalen halbieren sich gegenseitig.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
-  { t: 'gegenüberliegende Seiten parallel sind', h: 'Gegenüberliegende Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
-  { t: 'es zwei Paar gleich lange Nachbarseiten hat', h: 'Es gibt zwei Paar gleich lange Nachbarseiten.', set: ['quadrat', 'raute', 'drachen'] },
-  { t: 'es genau eine Symmetrieachse hat', h: 'Es gibt genau eine Symmetrieachse.', set: ['symtrapez', 'drachen'] },
-  { t: 'mindestens zwei Seiten parallel sind', h: 'Mindestens zwei Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute', 'symtrapez'] },
-  { t: 'gegenüberliegende Winkel gleich groß sind', h: 'Gegenüberliegende Winkel sind gleich groß.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
-  { t: 'beide Diagonalen Symmetrieachsen sind', h: 'Beide Diagonalen sind Symmetrieachsen.', set: ['quadrat', 'raute'] },
-  { t: 'es vier rechte Winkel hat', h: 'Es gibt vier rechte Winkel.', set: ['quadrat', 'rechteck'] }
+  { id: 'vierGleich', t: 'alle vier Seiten gleich lang sind', h: 'Alle vier Seiten sind gleich lang.', set: ['quadrat', 'raute'] },
+  { id: 'dSenk', t: 'die Diagonalen senkrecht zueinander stehen', h: 'Die Diagonalen stehen senkrecht zueinander.', set: ['quadrat', 'raute', 'drachen'] },
+  { id: 'dGleich', t: 'die Diagonalen gleich lang sind', h: 'Die Diagonalen sind gleich lang.', set: ['quadrat', 'rechteck', 'symtrapez'] },
+  { id: 'dHalb', t: 'die Diagonalen sich gegenseitig halbieren', h: 'Die Diagonalen halbieren sich gegenseitig.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { id: 'gegPar', t: 'gegenüberliegende Seiten parallel sind', h: 'Gegenüberliegende Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { id: 'nachbar', t: 'es zwei Paar gleich lange Nachbarseiten hat', h: 'Es gibt zwei Paar gleich lange Nachbarseiten.', set: ['quadrat', 'raute', 'drachen'] },
+  { id: 'eineAchse', t: 'es genau eine Symmetrieachse hat', h: 'Es gibt genau eine Symmetrieachse.', set: ['symtrapez', 'drachen'] },
+  { id: 'minPar', t: 'mindestens zwei Seiten parallel sind', h: 'Mindestens zwei Seiten sind parallel.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute', 'symtrapez'] },
+  { id: 'gegWinkel', t: 'gegenüberliegende Winkel gleich groß sind', h: 'Gegenüberliegende Winkel sind gleich groß.', set: ['quadrat', 'rechteck', 'parallelogramm', 'raute'] },
+  { id: 'dAchsen', t: 'beide Diagonalen Symmetrieachsen sind', h: 'Beide Diagonalen sind Symmetrieachsen.', set: ['quadrat', 'raute'] },
+  { id: 'rechte', t: 'es vier rechte Winkel hat', h: 'Es gibt vier rechte Winkel.', set: ['quadrat', 'rechteck'] }
 ];
 const gehoertZu = (k, y) => k === y || istAuch(k, y);
 function behauptung(mitWahren) {
@@ -1382,6 +1466,7 @@ function neuGegenbeispiel(stufe) {
       typ: f.satz, art: 'auswahl', text: `Diese Behauptung ist falsch: <span class="karte-zitat">${f.satz}</span> Welches Viereck ist ein Gegenbeispiel?`,
       optionen: shuffle([{ html: `<span class="mini">${miniSvg(passend, { marken: true })}</span><span>${NAME[passend]}</span>`, ok: true }, ...andere.map((k) => ({ html: `<span class="mini">${miniSvg(k, { marken: true })}</span><span>${NAME[k]}</span>`, ok: false }))]),
       tipps: ['Ein Gegenbeispiel hat die genannte Eigenschaft, ist aber trotzdem nicht das behauptete Viereck.', `Gesucht ist ein Viereck, ${f.rel}, und das trotzdem ${kein(f.y)} ist.`],
+      loesBild: () => `<p><b>${f.b.h}</b></p>` + eigBox([passend], [f.b.id]),
       aufloesung: `<div class="geo" style="max-width:440px">${vierSvg(STANDARD[passend], { marken: true, diag: true, W: 420, H: 230, pad: 24, ohneNamen: true })}</div>` + legende + steckListe(passend),
       loesung: `${gr(HN[passend].ein)} ist ein Gegenbeispiel. Bei ${HN[passend].dat} gilt: ${f.b.h} Aber ${HN[passend].ein} ist ${kein(f.y)}. Also stimmt die Behauptung nicht.`
     };
@@ -1394,7 +1479,7 @@ function neuGegenbeispiel(stufe) {
     typ: f.satz, art: 'mehrfach', text: stufe === 'mittel' ? `Diese Behauptung ist falsch: <span class="karte-zitat">${f.satz}</span> Tippe alle Vierecke an, die ein Gegenbeispiel sind.` : `Prüfe die Behauptung: <span class="karte-zitat">${f.satz}</span> Tippe alle Gegenbeispiele an. Gibt es keins, tippe „Keins“ an.`,
     optionen: stufe === 'schwer' ? [...shuffle(opt.slice(0, 6)), opt[6]] : shuffle(opt),
     tipps: [`Welche Vierecke haben diese Eigenschaft: „${f.b.h}“? Streiche dann alle, die ${HN[f.y].ein} sind.`, `Die Eigenschaft haben: ${listeNamen(f.b.set)}.`],
-    aufloesung: ohne ? '' : `<div class="paar">${f.gegen.map((k) => `<div><div class="geo">${miniSvg(k, { marken: true, diag: true, W: 220, H: 140 })}</div><b>${NAME[k]}</b></div>`).join('')}</div>` + legende,
+    loesBild: () => `<p><b>${f.b.h}</b></p>` + eigBox(ohne ? f.b.set : f.gegen, [f.b.id]),
     loesung: ohne ? `Die Behauptung stimmt: Nur ${und(f.b.set.map((k) => HN[k].pl))} haben diese Eigenschaft, und sie sind alle ${HN[f.y].pl}.` : `Gegenbeispiele: ${listeNamen(f.gegen)}. Bei ihnen gilt: ${f.b.h} Aber ${f.gegen.length > 1 ? `sie sind keine ${HN[f.y].kpl}` : `${HN[f.gegen[0]].ein} ist ${kein(f.y)}`}.`
   };
 }
@@ -1419,6 +1504,7 @@ function neuVergleich(stufe) {
       typ: 'unt' + a + b, art: 'mehrfach', text: `Was unterscheidet ${a === 'drachen' ? 'einen Drachen' : HN[a].ein} von ${HN[b].dat}? Tippe alle Eigenschaften an, die <b>${HN[a].jed}</b> hat, aber <b>nicht ${HN[b].jed}</b>.`,
       optionen: shuffle([...wahr.map((e) => ({ html: e.w, ok: true })), ...falsch.map((e) => ({ html: pick(e.t), ok: false }))]),
       tipps: ['Prüfe jede Aussage zweimal: Gilt sie für das erste Viereck? Und gilt sie für das zweite nicht?', wahr.length === 1 ? 'Es ist eine.' : `Es sind ${wahr.length}.`],
+      loesBild: () => eigFolge([a, b], wahr),
       loesung: `Nur ${HN[a].jed}, aber nicht ${HN[b].jed}: ${wahr.map((e) => e.w).join(' ')}`
     };
   }
@@ -1433,6 +1519,7 @@ function neuVergleich(stufe) {
     darst: stufe === 'leicht' ? `<div class="paar"><div><div class="geo">${miniSvg(a, { marken: true, W: 220, H: 140 })}</div><b>${HN[a].n}</b></div><div><div class="geo">${miniSvg(b, { marken: true, W: 220, H: 140 })}</div><b>${HN[b].n}</b></div></div>` : '',
     optionen: shuffle([...w.map((e) => ({ html: e.w, ok: true })), ...fl.map((e) => ({ html: pick(e.t), ok: false }))]),
     tipps: [stufe === 'leicht' ? 'Schau auf die Striche und die rechten Winkel in beiden Bildern.' : 'Stell dir beide Vierecke mit Diagonalen vor. Eine Eigenschaft zählt nur, wenn sie bei beiden gilt.', `Steckbrief ${HN[a].n}: ${STECK[a].join(', ')}. Steckbrief ${HN[b].n}: ${STECK[b].join(', ')}.`],
+    loesBild: () => eigFolge([a, b], w),
     loesung: `Gemeinsam: ${w.map((e) => e.w).join(' ')}`
   };
 }
@@ -1491,7 +1578,7 @@ const GR = ['α', 'β', 'γ', 'δ'];
 const rotP = (P, deg) => { if (!P) return null; const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD); return P.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c })); };
 const richtungP = (P, Q) => Math.atan2(Q.y - P.y, Q.x - P.x) / RAD;
 // Viereck ABCD (gegen den Uhrzeigersinn) mit den Innenwinkeln w = [α, β, γ, δ]; AB waagerecht.
-function viereckAus(w, l0, l1) {
+function viereckAus(w, l0, l1, min = 2.2) {
   for (let t = 0; t < 400; t++) {
     const L0 = l0 || 5 + Math.random() * 2, L1 = l1 || 2.8 + Math.random() * 2.6;
     const r = [0, 180 - w[1], 360 - w[1] - w[2], 540 - w[1] - w[2] - w[3]].map((a) => ({ x: Math.cos(a * RAD), y: Math.sin(a * RAD) }));
@@ -1499,7 +1586,7 @@ function viereckAus(w, l0, l1) {
     const det = r[2].x * r[3].y - r[3].x * r[2].y;
     if (Math.abs(det) < 1e-6) continue;
     const L2 = (rx * r[3].y - r[3].x * ry) / det, L3 = (r[2].x * ry - rx * r[2].y) / det;
-    if (L2 < 2.2 || L3 < 2.2 || L2 > 10 || L3 > 10) { if (l1) return null; continue; }
+    if (L2 < min || L3 < min || L2 > 10 || L3 > 10) { if (l1) return null; continue; }
     const P = [{ x: 0, y: 0 }];
     [L0, L1, L2].forEach((L, i) => P.push({ x: P[i].x + L * r[i].x, y: P[i].y + L * r[i].y }));
     return P;
@@ -1537,6 +1624,8 @@ function nebenMarke(F, P, i, j, E, m) {
   let a = bRicht(Qi, QE), b = bRicht(Qi, Qk); if (norm(b - a) > 180) [a, b] = [b, a];
   return strecke(Qi, QE, 'linie') + winkelMarke(Qi, a, b, Object.assign({ r: 34 }, m));
 }
+// Für Lösungsbilder: auch sehr spitze und stumpfe Winkel; '' wenn es keine gut lesbare Figur gibt
+const wLoesung = (w, marken, o) => { const P = viereckAus(w) || viereckAus(w, 0, 0, 1.2); return P ? wBild(P, marken, o) : ''; };
 const wBild = (P, winkel, o = {}) => `<div class="geo"${o.max ? ` style="max-width:${o.max}px"` : ''}>${vierSvg(P, Object.assign({ winkel, H: Math.round(GW * 0.62) }, o))}</div>`;
 const geg = (x) => ({ t: x + '°' });
 const ges = (i) => ({ t: GR[i], c: 'ges' });
@@ -1724,6 +1813,8 @@ function trapezAufgabe(stufe) {
   };
 }
 
+// Bild zur Lösung: ein Viereck mit den berechneten Winkeln
+const raetselBild = (w) => `<p class="klein muted">So kann das Viereck aussehen.</p>` + wLoesung(w, w.map((v) => ({ t: v + '°', c: 'ges' })), { max: 440, W: 440, H: 290 });
 // Station 4: Winkel-Rätsel (Buch S. 99 Nr. 6, AH S. 40 Nr. 4)
 function neuRaetsel(stufe) {
   if (stufe === 'leicht') {
@@ -1731,7 +1822,7 @@ function neuRaetsel(stufe) {
     let x, d; do { x = 5 * rnd(6, 16); d = shuffle([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110]).slice(0, 3); } while (360 - d[0] - d[1] - d[2] !== 4 * x || x + Math.max(...d) >= 180);
     const w = [x + d[0], x, x + d[1], x + d[2]], rest = 360 - d[0] - d[1] - d[2];
     return {
-      typ: 'um' + d.join('-'), art: 'schritte',
+      typ: 'um' + d.join('-'), art: 'schritte', loesBild: () => raetselBild(w),
       text: `Löse das Rätsel. <span class="karte-zitat">α ist um ${d[0]}° größer als β, γ ist um ${d[1]}° größer als β und δ ist um ${d[2]}° größer als β.</span>`,
       schritte: [
         { frage: `Ziehe die Zusätze von 360° ab: 360° − ${d[0]}° − ${d[1]}° − ${d[2]}° =`, ans: rest, tipps: ['Wenn man die Zusätze weglässt, sind alle vier Winkel so groß wie β.', `360 − ${d[0]} − ${d[1]} − ${d[2]} = ?`], fertig: `Übrig bleiben <b>${rest}°</b>, das sind 4-mal β.` },
@@ -1746,7 +1837,7 @@ function neuRaetsel(stufe) {
     const T = k.reduce((s, v) => s + v, 0), w = k.map((v) => v * x);
     const satz = (i) => (k[i] === 2 ? `doppelt so groß wie β` : `${k[i]}-mal so groß wie β`);
     return {
-      typ: 'mal' + k.join(''), art: 'felder',
+      typ: 'mal' + k.join(''), art: 'felder', loesBild: () => raetselBild(w),
       text: `Löse das Rätsel und berechne alle Winkel. <span class="karte-zitat">α ist ${satz(0)}, γ ist ${satz(2)} und δ ist ${satz(3)}.</span>`,
       felder: GR.map((g, i) => ({ label: g + ' in Grad', ans: w[i] })),
       tipps: ['Zähle, wie oft β insgesamt in den vier Winkeln steckt. Zusammen sind es 360°.', `${k[0]} + 1 + ${k[2]} + ${k[3]} = ${T}, also β = 360° : ${T}.`],
@@ -1761,7 +1852,7 @@ function neuRaetsel(stufe) {
     const e = w[3] - w[2]; if (e === 0) continue;
     const S = `α ist ${m === 2 ? 'doppelt' : 'dreimal'} so groß wie β, γ ist um ${d}° größer als β und δ ist um ${Math.abs(e)}° ${e > 0 ? 'größer' : 'kleiner'} als γ.`;
     return {
-      typ: 'mix' + x + d, art: 'felder', text: `Löse das Rätsel und berechne alle Winkel. <span class="karte-zitat">${S}</span>`,
+      typ: 'mix' + x + d, art: 'felder', loesBild: () => raetselBild(w), text: `Löse das Rätsel und berechne alle Winkel. <span class="karte-zitat">${S}</span>`,
       felder: GR.map((g, i) => ({ label: g + ' in Grad', ans: w[i] })),
       tipps: [`Schreibe alle Winkel mit β: α = ${m} · β, γ = β + ${d}°, δ = β + ${d}° ${e > 0 ? '+' : '−'} ${Math.abs(e)}°.`.replace(/ · /g, ' ⋅ '), `Zusammen: ${m + 3} · β + ${d + d + e}° = 360°. Also ${m + 3} · β = ${360 - d - d - e}°.`.replace(/ · /g, ' ⋅ ')],
       loesung: `${m + 3} ⋅ β + ${2 * d + e}° = 360° → ${m + 3} ⋅ β = ${360 - 2 * d - e}° → β = ${x}°<br>α = ${m} ⋅ ${x}° = ${w[0]}°<br>γ = ${x}° + ${d}° = ${w[2]}°<br>δ = ${w[2]}° ${e > 0 ? '+' : '−'} ${Math.abs(e)}° = ${w[3]}°`
@@ -2536,6 +2627,7 @@ function probeFertig() {
   lauf.ergebnisse[lauf.nr] = { ok };
   meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  if (!ok) loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
   w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
@@ -2901,8 +2993,34 @@ function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
 }
+// Gesuchte Winkel (α, β …) in der Zeichnung durch die berechneten Werte ersetzen, Lücken in Tabellen füllen
+function werteEintragen(a) {
+  const werte = { ...(a.werte || {}) };
+  [...(a.felder || []).map((f) => [f.label, f.ans]), ...(a.schritte || []).map((x) => [x.frage, x.ans])].forEach(([t, v]) => { const m = /^([α-ω][₁-₅]?) (=|in Grad)/.exec(t || ''); if (m && typeof v === 'number') werte[m[1]] = v; });
+  const alle = [...document.querySelectorAll('#darst svg text')];
+  alle.forEach((t) => {
+    const v = werte[t.textContent]; if (v === undefined) return;
+    t.textContent = fmt(v) + '°'; t.setAttribute('font-size', 18);
+    if (!t.dataset.lx) return;
+    // Zahl ist breiter als der Buchstabe: auf der Winkelhalbierenden die Stelle suchen, an der sie nichts überdeckt
+    const x = +t.getAttribute('x'), y = +t.getAttribute('y'), dx = +t.dataset.lx - x, dy = +t.dataset.ly - y;
+    const rest = alle.filter((o) => o !== t && o.ownerSVGElement === t.ownerSVGElement).map((o) => o.getBBox());
+    const deckt = () => { const b = t.getBBox(); return rest.reduce((s, r) => s + Math.max(0, Math.min(b.x + b.width, r.x + r.width) + 3 - Math.max(b.x, r.x)) * Math.max(0, Math.min(b.y + b.height, r.y + r.height) - Math.max(b.y, r.y)), 0); };
+    let best = null;
+    for (const [k, g] of [[1, 18], [0, 18], [2, 18], [0, 15], [3, 18], [1, 15], [4, 16], [5, 16], [-1, 14]]) { t.setAttribute('x', x + k * dx); t.setAttribute('y', y + k * dy); t.setAttribute('font-size', g); const d = deckt(); if (!best || d < best.d - 1) best = { k, g, d }; if (d < 1) break; }
+    t.setAttribute('x', x + best.k * dx); t.setAttribute('y', y + best.k * dy); t.setAttribute('font-size', best.g);
+  });
+  const luecken = document.querySelectorAll('#darst td.luecke');
+  if (a.felder && luecken.length === a.felder.length && a.felder.every((f) => / in Grad$/.test(f.label))) luecken.forEach((td, i) => { td.textContent = fmt(a.felder[i].ans) + '°'; });
+}
+// Lösung als Bild unter der Aufgabe
+function loesBildZeigen() {
+  const lb = lauf.aufgabe.loesBild ? lauf.aufgabe.loesBild() : '';
+  if (lb) $('loesungBox').insertAdjacentHTML('beforeend', `<div class="loes-bild">${lb}</div>`);
+}
 function abschliessen() {
   lauf.fertig = true;
+  if (!lauf.aufgabe.aufloesung) werteEintragen(lauf.aufgabe);
   // Auflösung: Figur mit allen besonderen Eigenschaften (Striche, rechte Winkel, Diagonalen)
   if (lauf.aufgabe.aufloesung) { if (!$('darst')) app.querySelector('.aufgabentext').insertAdjacentHTML('afterend', '<div id="darst"></div>'); $('darst').innerHTML = lauf.aufgabe.aufloesung; }
   if (lauf.probe) { probeFertig(); return; }
@@ -2918,6 +3036,8 @@ function abschliessen() {
     if (lauf.aufgabe.loesung && lauf.aufgabe.art !== 'schritte') $('loesungBox').innerHTML = `<div class="loesung"><b>Darum</b><div>${lauf.aufgabe.loesung}</div></div>`;
   }
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  // Bild zur Lösung (z. B. Vierecke mit eingezeichneten Diagonalen)
+  loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
