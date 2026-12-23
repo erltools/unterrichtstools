@@ -695,7 +695,7 @@ function neuDiagramm(stufe) {
   if (art === 'winkel') {
     const G = pick([180, 360, 200, 400, 720, 240]), W = v.map((p) => G * p / 100);
     if (W.some((w) => !Number.isInteger(w))) return neuDiagramm(stufe);
-    return { typ: 'winkel', art: 'tabfelder', text: `Eine Umfrage ${U.t} hat dieses Ergebnis. Du willst ein Kreisdiagramm zeichnen. Berechne die Prozentsätze und die Winkel.`,
+    return { typ: 'winkel', art: 'tabfelder', text: `Jugendliche wurden ${U.t} gefragt. Die Tabelle zeigt das Ergebnis. Du willst ein Kreisdiagramm zeichnen. Berechne die Prozentsätze und die Winkel.`,
       tab: ptab(['Antwort', 'Anzahl', sP, 'Winkel'], U.n.map((n, i) => [n, W[i], tf(i * 2, '%'), tf(i * 2 + 1, '°')]), 'schmal'), felder: v.flatMap((p) => [FP('', p), F('', p * 3.6)]),
       tipps: [`Zähle zuerst alle zusammen: ${W.join(' + ')} = ${G}.`, 'Der ganze Kreis hat 360°. 1 % sind 3,6°.'], loesung: `Insgesamt: ${G}<br>` + U.n.map((n, i) => `${n}: ${W[i]} : ${G} = <b>${proz(v[i])}</b>, Winkel: ${v[i]} · 3,6° = <b>${zf(v[i] * 3.6)}°</b>`).join('<br>'), loesBild: () => kreis(U.n.map((n, i) => ({ n: `${n}: ${zf(v[i] * 3.6)}°`, p: v[i], t: proz(v[i]) }))) };
   }
