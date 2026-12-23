@@ -643,6 +643,10 @@ const oberHinweis = (f, k) => (istOber(f, k) ? `<b>${NAME[f]} stimmt zwar auch:<
 const namenOptionen = (richtig, falsche) => shuffle([{ html: NAME[richtig], ok: true }, ...falsche.map((f) => ({ html: NAME[f], ok: false, hinweis: oberHinweis(f, richtig) }))]);
 const alleNamen = (typ, keys = Object.keys(NAME)) => namenOptionen(typ, keys.filter((k) => k !== typ));
 
+// Aufgabenarten einer Stufe reihum (gemischt), damit in einer Runde sicher jede Art vorkommt
+const reihen = {};
+function reihum(name, arten) { if (!(reihen[name] || []).length) reihen[name] = shuffle(arten); return reihen[name].pop(); }
+
 // ---------- 4.1 Vierecksformen ----------
 // Station 1: Vierecke benennen (Buch S. 91 Nr. 2, Alles klar A; AH S. 37 Nr. 1; Klassenarbeit A Nr. 1)
 const BEN_SATZ = ['Wie heißt dieses Viereck? Wähle den genauesten Namen.', 'Benenne das besondere Viereck mit dem genauesten Namen.', 'Welches Viereck ist das? Nimm den genauesten Namen.'];
@@ -730,11 +734,11 @@ function neuEigenschaften(stufe) {
     };
   }
   if (stufe === 'mittel') {
-    const e = pick(EIG.filter((x) => x.art !== 'sym'));
+    const e = pick(EIG.filter((x) => x.art !== 'sym' || x.id === 'dAchsen')); // „Diagonalen sind Symmetrieachsen“ wie Klassenarbeit B Nr. 3
     return {
       typ: e.id, art: 'mehrfach', text: `„${pick(e.t)}“ Tippe alle Vierecke an, die diese Eigenschaft immer haben. Es können mehrere sein.`,
       optionen: shuffle(SECHS).map((k) => ({ html: bildKnopf(k), ok: e.hat.includes(k), bild: true })),
-      tipps: [e.art === 'diag' ? 'Denk dir in jedes Viereck die beiden Diagonalen hinein. Was gilt für sie?' : 'Geh die Vierecke einzeln durch. Achtung: Ein Quadrat ist auch ein besonderes Rechteck und eine besondere Raute.', `Es sind ${e.hat.length} Vierecke.`],
+      tipps: [e.id === 'dAchsen' ? 'Denk dir jedes Viereck entlang einer Diagonale gefaltet. Passen beide Hälften genau aufeinander? Das muss für beide Diagonalen gelten.' : e.art === 'diag' ? 'Denk dir in jedes Viereck die beiden Diagonalen hinein. Was gilt für sie?' : 'Geh die Vierecke einzeln durch. Achtung: Ein Quadrat ist auch ein besonderes Rechteck und eine besondere Raute.', `Es sind ${e.hat.length} Vierecke.`],
       loesung: `${pick(e.t)} Das gilt für: ${listeNamen(e.hat)}.`
     };
   }
@@ -782,6 +786,8 @@ const OBER = [
   { t: ['Gegenüberliegende Winkel sind gleich groß, aber es gibt keine rechten Winkel.', 'Die Diagonalen halbieren sich, aber sie sind verschieden lang.'], set: ['parallelogramm', 'raute'] },
   { t: ['Die Diagonalen sind gleich lang und halbieren sich.', 'Die Diagonalen halbieren sich und das Viereck hat vier rechte Winkel.'], set: ['rechteck', 'quadrat'] }
 ];
+// mittel: nur Oberbegriff + Zusatz, den man am Bild sieht (Seiten, Winkel). Diagonalen und Symmetrie erst bei schwer.
+const OBER_MITTEL = OBER.map((o) => ({ ...o, t: o.t.filter((t) => /^Eine? (besonderes )?(Trapez|Rechteck|Parallelogramm|Raute|Drachen)/.test(t) && !/Diagonale/.test(t)) })).filter((o) => o.t.length);
 function neuGemeint(stufe) {
   if (stufe === 'leicht') {
     const k = pick(Object.keys(BESCHR));
@@ -795,6 +801,15 @@ function neuGemeint(stufe) {
     };
   }
   if (stufe === 'mittel') {
+    if (reihum('4.1s3', ['eig', 'ober']) === 'ober') { // Oberbegriff mit Zusatz, mit Bildern (Klassenarbeit B Nr. 1)
+      const o = pick(OBER_MITTEL), t = pick(o.t);
+      return {
+        typ: 'ober' + o.t[0], art: 'mehrfach', text: `Welche Vierecke passen zu dieser Beschreibung? <span class="karte-zitat">${t}</span> Manchmal passen mehrere. Tippe alle an.`,
+        optionen: shuffle(SECHS).map((k) => ({ html: bildKnopf(k), ok: o.set.includes(k), bild: true })),
+        tipps: ['Prüfe zuerst den Zusatz am Bild und streiche alle Vierecke, die ihn nicht haben. Überlege dann beim Rest: Gehört es auch zum ersten Wort? Ein Quadrat ist zum Beispiel auch ein besonderes Rechteck.', `Es ${o.set.length === 1 ? 'passt genau ein Viereck' : `passen ${o.set.length} Vierecke`}.`],
+        loesung: `Passend: ${listeNamen(o.set)}.${o.set.length > 1 ? ' Das Quadrat passt mit, weil es alle Eigenschaften der anderen hat.' : ''}`
+      };
+    }
     // eine oder zwei Eigenschaften, Lösung berechnet aus der Eigenschaften-Tabelle
     let ids, set;
     do {
@@ -1646,6 +1661,7 @@ function neuNeben(stufe) {
     };
   }
   if (stufe === 'mittel') {
+    if (reihum('4.3s3', ['viereck', 'trapez']) === 'trapez') return trapezAufgabe('mittel');
     // allgemeines Viereck: eine Seite verlängert, zwei Innenwinkel gegeben (Buch S. 99 Nr. 5)
     const w = vierWinkel('mittel', 55, 135), i = rnd(0, 3), j = (i + 3) % 4, P = viereckSicher(w);
     const E = verl(P, i, j, 2.2), au = 180 - w[i];
@@ -1659,21 +1675,51 @@ function neuNeben(stufe) {
       loesung: `${GR[i]} = 180° − ${au}° = ${w[i]}° (Nebenwinkel)<br>${GR[letzt]} = 360° − ${w[i]}° − ${w[bek[0]]}° − ${w[bek[1]]}° = ${w[letzt]}° (Winkelsumme)`
     };
   }
-  // schwer: allgemeines Trapez mit AB ∥ CD (Klassenarbeit B Nr. 5, Buch S. 99 Nr. 7)
+  return trapezAufgabe('schwer');
+}
+// Allgemeines Trapez mit AB ∥ CD (Klassenarbeit B Nr. 5, Buch S. 99 Nr. 7).
+// mittel: Schritt für Schritt mit Begründung, schwer: gleiche Figuren, aber Reihenfolge und Rechenweg selbst finden.
+function trapezAufgabe(stufe) {
+  const lot = reihum('trapez' + stufe, ['lot', 'verl']) === 'lot';
   let al, be, P;
-  do { al = rnd(95, 125); be = rnd(35, 70); P = viereckAus([al, be, 180 - be, 180 - al], 7, 3 + Math.random()); } while (!P);
-  const w = [al, be, 180 - be, 180 - al];
-  const EA = verl(P, 0, 1, 2), EC = verl(P, 2, 3, 2.2), aA = 180 - al, aC = be;
-  const darst = wBild(P, [ges(0), ges(1), ges(2), ges(3)], { extra: [EA, EC], zusatz: (F) => nebenMarke(F, P, 0, 1, EA, { t: aA + '°' }) + nebenMarke(F, P, 2, 3, EC, { t: aC + '°' }) + `<text x="14" y="22" font-size="19" style="text-anchor:start">AB ∥ CD</text>` });
-  const REL = ['Wechselwinkel', 'Stufenwinkel', 'Nebenwinkel', 'Scheitelwinkel'];
+  do { al = rnd(95, 125); be = rnd(35, lot ? 60 : 70); P = viereckAus([al, be, 180 - be, 180 - al], 7, 3.8 / Math.sin(be * RAD)); } while (!P); // Höhe 3,8, damit alle Winkel gut lesbar sind
+  const ga = 180 - be, de = 180 - al, w = [al, be, ga, de];
+  const EA = verl(P, 0, 1, 2), aA = 180 - al, rest = 90 - be;
+  const EC = lot ? { x: P[1].x, y: P[2].y } : verl(P, 2, 3, 2.2); // lot: Fußpunkt des Lots von B auf die Verlängerung von DC
+  const parallel = '<text x="14" y="22" font-size="19" style="text-anchor:start">AB ∥ CD</text>';
+  const bild = (winkel) => wBild(P, winkel, { extra: [EA, EC], zusatz: (F) => nebenMarke(F, P, 0, 1, EA, { t: aA + '°' }) + parallel + (lot
+    ? strecke(F.T(P[2]), F.T(EC), 'duenn') + strecke(F.T(P[1]), F.T(EC), 'duenn') + rwSvg(F.T(EC), F.T(P[2]), F.T(P[1])) + winkelMarke(F.T(P[1]), 90, 180 - be, { t: rest + '°', r: 62 })
+    : nebenMarke(F, P, 2, 3, EC, { t: be + '°' })) });
+  const darst = bild([ges(0), ges(1), ges(2), ges(3)]), aufloesung = bild(w.map((v) => ({ t: v + '°', c: 'ges' })));
+  const text = 'ABCD ist ein allgemeines Trapez mit AB ∥ CD. ' + (lot ? 'Die Seite AB ist über A hinaus verlängert. Die gestrichelte Linie durch B steht senkrecht auf AB und CD.' : 'Die Seiten AB und DC sind verlängert.') + ' Berechne die fehlenden Winkel.';
+  const typ = 'trapez' + (lot ? 'L' : 'V') + al + be;
+  const rA = `α = 180° − ${aA}° = <b>${al}°</b> (Nebenwinkel)`, rD = `δ = 360° − ${al}° − ${be}° − ${ga}° = <b>${de}°</b> (Winkelsumme)`;
+  const rB = lot ? `β = 90° − ${rest}° = <b>${be}°</b> (zusammen ein rechter Winkel)` : `β = <b>${be}°</b> (Wechselwinkel zum ${be}°-Winkel bei C)`;
+  const rC = lot ? `γ = 180° − ${be}° = <b>${ga}°</b> (der Nebenwinkel von γ ist Wechselwinkel zu β)` : `γ = 180° − ${be}° = <b>${ga}°</b> (Nebenwinkel)`;
+  if (stufe === 'schwer') return {
+    typ, art: 'felder', text: text + ' Überlege selbst, womit du anfängst.', darst, aufloesung,
+    felder: w.map((x, i) => ({ label: GR[i] + ' in Grad', ans: x })),
+    tipps: [lot ? 'α findest du über den Nebenwinkel. Bei B ergeben β und der Winkel daneben zusammen 90°.' : 'α und γ findest du über die Nebenwinkel. Für β brauchst du die parallelen Seiten: Suche Wechselwinkel (Z-Form).', lot ? 'Der Nebenwinkel von γ und β sind Wechselwinkel, also gleich groß. δ findest du mit der Winkelsumme 360°.' : `β ist so groß wie der ${be}°-Winkel bei C. δ findest du mit der Winkelsumme 360°.`],
+    loesung: (lot ? [rA, rB, rC, rD] : [rA, rC, rB, rD]).join('<br>')
+  };
+  const RELN = ['Wechselwinkel', 'Stufenwinkel', 'Nebenwinkel', 'Scheitelwinkel'];
+  const warum = (frage, fertig) => ({ frage, optionen: shuffle(RELN).map((r) => ({ html: `Sie sind ${r}.`, ok: r === 'Wechselwinkel' })), tipps: ['Die beiden Winkel liegen an den Parallelen AB und CD, auf verschiedenen Seiten von BC und „über Kreuz“ (Z-Form).', 'Winkel in Z-Form an Parallelen heißen Wechselwinkel.'], fertig });
+  const sA = { frage: 'α =', ans: al, tipps: ['Schau auf die Ecke A: Der Winkel außen und α liegen auf einer Geraden.', `α = 180° − ${aA}°`], fertig: rA };
+  const sD = { frage: 'δ =', ans: de, tipps: ['Jetzt kennst du drei Winkel. Nutze die Winkelsumme 360°.', `δ = 360° − ${al}° − ${be}° − ${ga}°`], fertig: rD };
   return {
-    typ: 'trapez' + al + be, art: 'schritte', text: 'ABCD ist ein allgemeines Trapez mit AB ∥ CD. Die Seiten AB und DC sind verlängert. Berechne die fehlenden Winkel.', darst,
-    schritte: [
-      { frage: 'α =', ans: al, tipps: ['Schau auf die Ecke A: Der Winkel außen und α liegen auf einer Geraden.', `α = 180° − ${aA}°`], fertig: `α = 180° − ${aA}° = <b>${al}°</b> (Nebenwinkel)` },
-      { frage: 'γ =', ans: 180 - be, tipps: ['Schau auf die Ecke C: Der Winkel außen und γ liegen auf einer Geraden.', `γ = 180° − ${aC}°`], fertig: `γ = 180° − ${aC}° = <b>${180 - be}°</b> (Nebenwinkel)` },
-      { frage: 'β =', ans: be, tipps: ['Die Verlängerung von DC ist parallel zu AB. BC schneidet beide Parallelen.', `Der Winkel außen bei C und β sind gleich groß: β = ${aC}°.`], fertig: `β = <b>${be}°</b>` },
-      { frage: `Warum ist β genauso groß wie der ${aC}°-Winkel bei C?`, optionen: shuffle(REL).map((r) => ({ html: `Sie sind ${r}.`, ok: r === 'Wechselwinkel' })), tipps: ['Die beiden Winkel liegen an den Parallelen AB und CD, auf verschiedenen Seiten von BC und „über Kreuz“ (Z-Form).', 'Winkel in Z-Form an Parallelen heißen Wechselwinkel.'], fertig: 'β und der Winkel bei C sind <b>Wechselwinkel</b> an Parallelen.' },
-      { frage: 'δ =', ans: 180 - al, tipps: ['Jetzt kennst du drei Winkel. Nutze die Winkelsumme 360°.', `δ = 360° − ${al}° − ${be}° − ${180 - be}°`], fertig: `δ = 360° − ${al}° − ${be}° − ${180 - be}° = <b>${180 - al}°</b> (Winkelsumme)` }
+    typ, art: 'schritte', text, darst, aufloesung,
+    schritte: lot ? [
+      sA,
+      { frage: 'β =', ans: be, tipps: [`Schau auf die Ecke B: β und der ${rest}°-Winkel ergeben zusammen einen rechten Winkel.`, `β = 90° − ${rest}°`], fertig: rB },
+      warum('Verlängere DC in Gedanken über C hinaus. Wie liegen β und der Winkel außen bei C?', `β und der Winkel außen bei C sind <b>Wechselwinkel</b>, also ist der Winkel außen auch ${be}° groß.`),
+      { frage: 'γ =', ans: ga, tipps: ['γ und der Winkel außen bei C liegen auf einer Geraden.', `γ = 180° − ${be}°`], fertig: `γ = 180° − ${be}° = <b>${ga}°</b> (Nebenwinkel)` },
+      sD
+    ] : [
+      sA,
+      { frage: 'γ =', ans: ga, tipps: ['Schau auf die Ecke C: Der Winkel außen und γ liegen auf einer Geraden.', `γ = 180° − ${be}°`], fertig: rC },
+      { frage: 'β =', ans: be, tipps: ['Die Verlängerung von DC ist parallel zu AB. BC schneidet beide Parallelen.', `Der Winkel außen bei C und β sind gleich groß: β = ${be}°.`], fertig: `β = <b>${be}°</b>` },
+      warum(`Warum ist β genauso groß wie der ${be}°-Winkel bei C?`, 'β und der Winkel bei C sind <b>Wechselwinkel</b> an Parallelen.'),
+      sD
     ]
   };
 }
@@ -1953,7 +1999,7 @@ function folgerungen(f) {
   else if (f.typ === 'rechteck') { wahr.push(`c = ${cmS(g.a)}`, `d = ${cmS(g.b)}`, 'α = 90°', 'γ = 90°'); falsch.push(`c = ${cmS(g.b)}`, `d = ${cmS(g.a)}`, 'α = 45°', `b = ${cmS(g.a)}`); }
   else if (f.typ === 'symtrapez') { wahr.push(`b = ${cmS(g.d)}`, `β = ${g['α']}°`, `γ = ${180 - g['α']}°`, `δ = ${180 - g['α']}°`); falsch.push(`c = ${cmS(g.a)}`, `γ = ${g['α']}°`, `b = ${cmS(g.a)}`, `δ = ${g['α']}°`); }
   else { wahr.push(`d = ${cmS(g.a)}`, `c = ${cmS(g.b)}`, `δ = ${g['β']}°`); falsch.push(`c = ${cmS(g.a)}`, `d = ${cmS(g.b)}`, `γ = ${g['β']}°`, `α = ${g['β']}°`); }
-  return { wahr, falsch };
+  return { wahr, falsch: falsch.filter((x) => !wahr.includes(x)) }; // bei gleich langen Seiten kann „falsch“ zufällig stimmen
 }
 function neuPlanAngaben(stufe) {
   if (stufe === 'leicht') {

@@ -1137,10 +1137,11 @@ function aussagen(kw, c, stufe) {
     add(`Weil der ${lang} Teil der Box länger ist, liegen dort mehr ${wN}.`, 'nein', 'In beiden Teilen der Box liegen mindestens 25 %. Der längere Teil zeigt nur, dass die Werte dort weiter verstreut sind.', 'mittel');
     add(`Im ${lang.replace(/e$/, 'en')} Teil der Box liegen die Werte weiter auseinander als im anderen Teil.`, 'ja', 'In beiden Teilen der Box liegen mindestens 25 %. Im längeren Teil verteilen sie sich auf einen größeren Bereich.', 'mittel');
   }
-  // nicht entscheidbar
+  // nicht entscheidbar. „Mindestens eine Person hat den größten Wert“ gibt es ab mittel (Klassenarbeit B Nr. 4)
+  const einer = stufe === 'schwer' ? 'schwer' : 'mittel';
   add(`Nur ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'offen', `Man weiß nur, dass mindestens eine Person den größten Wert ${f(kw.max)} hat. Ob es mehrere sind, zeigt der Boxplot nicht.`, 'schwer');
-  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'ja', `Das Maximum ${f(kw.max)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer', 'max');
-  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.min))}.`, 'ja', `Das Minimum ${f(kw.min)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, 'schwer', 'min');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.max))}.`, 'ja', `Das Maximum ${f(kw.max)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, einer, 'max');
+  add(`Mindestens ${c.eine.replace(/^E/, 'e')} ${c.genau1(f(kw.min))}.`, 'ja', `Das Minimum ${f(kw.min)} ist ein Wert aus den Daten. Also hat ihn mindestens eine Person.`, einer, 'min');
   add(`Mindestens zwei ${wN} ${c.genau(f(kw.max))}.`, 'offen', `Der Boxplot zeigt nur, dass ${f(kw.max)} der größte Wert ist. Wie oft er vorkommt, sieht man nicht.`, 'schwer');
   const zw = KEYS.map((k) => kw[k]); let v = null;
   for (let x = kw.qu + c.s.step; x < kw.qo; x = rund(x + c.s.step)) if (!zw.includes(x)) { v = x; break; }

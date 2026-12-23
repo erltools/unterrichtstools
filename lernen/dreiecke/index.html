@@ -679,6 +679,10 @@ const STATIONEN_31 = [
   { id: 's4', titel: 'Begründen', text: 'Den richtigen Wert mit dem richtigen Grund finden.', neu: neuBegruenden }
 ];
 
+// Aufgabenarten einer Stufe reihum (gemischt), damit in einer Runde sicher jede Art vorkommt
+const reihen = {};
+function reihum(name, arten) { if (!(reihen[name] || []).length) reihen[name] = shuffle(arten); return reihen[name].pop(); }
+
 // ---------- 3.2 Winkelsumme im Dreieck ----------
 const WNAME = { A: 'α', B: 'β', C: 'γ' };
 const WKEY = { A: 'al', B: 'be', C: 'ga' };
@@ -796,12 +800,17 @@ function neuParalleleC(stufe) {
   const m = dreieckModell(al, be);
   const L = 0.45; const C = m.P.C;
   const fitExtra = [{ x: C.x - L, y: C.y }, { x: C.x + L, y: C.y }, { x: C.x, y: C.y + 0.12 }];
-  const verl = stufe === 'schwer';
+  const stufenwinkel = stufe === 'mittel' && reihum('3.2s4', ['wechsel', 'stufen']) === 'stufen';
+  const beide = stufe === 'schwer', verl = beide || stufenwinkel; // Seiten über C hinaus verlängert
   if (verl) fitExtra.push(vom(C, al, 0.3));
-  const svg = (marks) => dreieckSvg(m, { fitExtra, winkel: marks.dr, namenVersatz: { C: { x: verl ? -34 : -20, y: -20 } }, extra: (B, S) => {
+  if (beide) fitExtra.push(vom(C, 180 - be, 0.3));
+  const svg = (marks) => dreieckSvg(m, { fitExtra, winkel: marks.dr, namenVersatz: { C: beide ? { x: -58, y: 17 } : { x: verl ? -34 : -20, y: -20 } }, extra: (B, S) => {
     let h = gerade(S.C, 0, 'linie') + txt({ x: GW - 22, y: S.C.y - 16 }, 'g', '', 21);
     let E = null;
     if (verl) { E = bp(S.C, bRicht(S.A, S.C), B.s * 0.3); h += strecke(S.C, E, 'linie'); }
+    if (beide) h += strecke(S.C, bp(S.C, bRicht(S.B, S.C), B.s * 0.3), 'linie');
+    if (marks.spitze) h += winkelMarke(S.C, bRicht(S.A, S.C), bRicht(S.B, S.C), marks.spitze);
+    if (marks.links2) h += winkelMarke(S.C, bRicht(S.B, S.C), 180, Object.assign({ r: 58 }, marks.links2));
     if (marks.links) h += winkelMarke(S.C, 180, bRicht(S.C, S.A), Object.assign({ r: 58 }, marks.links));
     if (marks.rechts) h += winkelMarke(S.C, bRicht(S.C, S.B), 360, Object.assign({ r: 58 }, marks.rechts));
     if (marks.oben) h += winkelMarke(S.C, 0, bRicht(S.A, S.C), Object.assign({ r: 58 }, marks.oben));
@@ -820,6 +829,20 @@ function neuParalleleC(stufe) {
       ]
     };
   }
+  if (stufenwinkel) { // α und γ gegeben, AC über C hinaus verlängert: Stufen- und Wechselwinkel (wie Klassenarbeit B Nr. 2)
+    const marks = { dr: { A: { t: al + '°' }, B: { t: 'β', c: 'ges' }, C: { t: ga + '°' } }, rechts: { t: 'ε', c: 'hilf' }, oben: { t: 'φ', c: 'hilf' } };
+    return {
+      typ: 'parC2', art: 'schritte', text: 'g ∥ AB, die Seite AC ist über C hinaus verlängert. Berechne die Winkel und begründe.',
+      darst: `<div class="geo">${svg(marks)}</div>`,
+      schritte: [
+        { frage: 'Wie liegen α und φ?', optionen: relOpt('stufen'), tipps: ['α und φ liegen beide an der Geraden durch A und C, an den Parallelen AB und g.', 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.'], fertig: 'α und φ sind <b>Stufenwinkel</b>' },
+        { frage: 'φ =', ans: al, tipps: ['Stufenwinkel sind gleich groß.', `φ = ${al}°`], fertig: `φ = <b>${al}°</b>` },
+        { frage: 'β =', ans: be, tipps: ['Winkelsumme im Dreieck: α + β + γ = 180°.', `β = 180° − ${al}° − ${ga}°`], fertig: `β = <b>${be}°</b> (Winkelsumme)` },
+        { frage: 'Wie liegen β und ε?', optionen: relOpt('wechsel'), tipps: ['β und ε liegen an den Parallelen AB und g, an der Geraden BC.', 'Z-Form: zwischen den Parallelen, auf verschiedenen Seiten.'], fertig: 'β und ε sind <b>Wechselwinkel</b>' },
+        { frage: 'ε =', ans: be, tipps: ['Wechselwinkel sind gleich groß.', `ε = β = ${be}°`], fertig: `ε = <b>${be}°</b>` }
+      ]
+    };
+  }
   if (stufe === 'mittel') {
     const marks = { dr: { A: { t: al + '°' }, B: { t: be + '°' }, C: { t: 'γ', c: 'ges' } }, links: { t: 'δ', c: 'hilf' }, rechts: { t: 'ε', c: 'hilf' } };
     return {
@@ -833,17 +856,20 @@ function neuParalleleC(stufe) {
       ]
     };
   }
-  // schwer: α und γ gegeben, AC über C hinaus verlängert (wie in der Klassenarbeit)
-  const marks = { dr: { A: { t: al + '°' }, B: { t: 'β', c: 'ges' }, C: { t: ga + '°' } }, rechts: { t: 'ε', c: 'hilf' }, oben: { t: 'φ', c: 'hilf' } };
+  // schwer: AC und BC über C hinaus verlängert, fünf Winkel bei C (Klassenarbeit B Nr. 2), ohne Hinweis auf die Beziehung
+  const G = ['γ₁', 'γ₂', 'γ₃', 'γ₄', 'γ₅'];
+  const marks = { dr: { A: { t: al + '°' }, B: { t: be + '°' }, C: { t: G[0], c: 'ges' } }, rechts: { t: G[1], c: 'ges' }, oben: { t: G[2], c: 'ges' }, spitze: { t: G[3], c: 'ges' }, links2: { t: G[4], c: 'ges' } };
+  const bez = (x, y, r, tipp) => ({ frage: `Die Winkel ${x} und ${y} sind …`, optionen: relOpt(r), tipps: [tipp, r === 'stufen' ? 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.' : 'Sie liegen sich genau gegenüber.'], fertig: `${x} und ${y} sind <b>${REL[r]}</b>` });
   return {
-    typ: 'parC2', art: 'schritte', text: 'g ∥ AB, die Seite AC ist über C hinaus verlängert. Berechne die Winkel und begründe.',
+    typ: 'parC3', art: 'schritte', text: 'g ∥ AB, die Seiten AC und BC sind über C hinaus verlängert. Berechne die Winkel und benenne die Winkelbeziehungen.',
     darst: `<div class="geo">${svg(marks)}</div>`,
     schritte: [
-      { frage: 'Wie liegen α und φ?', optionen: relOpt('stufen'), tipps: ['α und φ liegen beide an der Geraden durch A und C, an den Parallelen AB und g.', 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.'], fertig: 'α und φ sind <b>Stufenwinkel</b>' },
-      { frage: 'φ =', ans: al, tipps: ['Stufenwinkel sind gleich groß.', `φ = ${al}°`], fertig: `φ = <b>${al}°</b>` },
-      { frage: 'β =', ans: be, tipps: ['Winkelsumme im Dreieck: α + β + γ = 180°.', `β = 180° − ${al}° − ${ga}°`], fertig: `β = <b>${be}°</b> (Winkelsumme)` },
-      { frage: 'Wie liegen β und ε?', optionen: relOpt('wechsel'), tipps: ['β und ε liegen an den Parallelen AB und g, an der Geraden BC.', 'Z-Form: zwischen den Parallelen, auf verschiedenen Seiten.'], fertig: 'β und ε sind <b>Wechselwinkel</b>' },
-      { frage: 'ε =', ans: be, tipps: ['Wechselwinkel sind gleich groß.', `ε = β = ${be}°`], fertig: `ε = <b>${be}°</b>` }
+      { frage: `${G[0]} =`, ans: ga, tipps: ['Welche Regel gilt für die drei Winkel im Dreieck?', `${G[0]} = 180° − ${al}° − ${be}°`], fertig: `${G[0]} = <b>${ga}°</b> (Winkelsumme)` },
+      { frage: `${G[1]} =`, ans: be, tipps: [`${G[1]} liegt an der Geraden durch B und C. Welcher Winkel im Dreieck liegt dort auch?`, `${G[1]} ist so groß wie β.`], fertig: `${G[1]} = <b>${be}°</b> (Wechselwinkel zu β)` },
+      { frage: `${G[2]} =`, ans: al, tipps: [`${G[2]} liegt an der Geraden durch A und C. Welcher Winkel im Dreieck liegt dort auch?`, `${G[2]} ist so groß wie α.`], fertig: `${G[2]} = <b>${al}°</b>` },
+      bez('α', G[2], 'stufen', 'Beide Winkel liegen an der Geraden durch A und C, an den Parallelen AB und g.'),
+      { frage: `${G[3]} =`, ans: ga, tipps: [`${G[3]} liegt gegenüber von einem Winkel, den du schon kennst.`, `${G[3]} ist so groß wie ${G[0]}.`], fertig: `${G[3]} = <b>${ga}°</b> (Scheitelwinkel zu ${G[0]})` },
+      pick([bez('β', G[4], 'stufen', 'Beide Winkel liegen an der Geraden durch B und C, an den Parallelen AB und g.'), bez(G[1], G[4], 'scheitel', 'Beide Winkel liegen am Punkt C.')])
     ]
   };
 }

@@ -682,6 +682,10 @@ function pruefePunkte() {
   window.addEventListener('resize', pruef);
 })();
 
+// Aufgabenarten einer Stufe reihum (gemischt), damit in einer Runde sicher jede Art vorkommt
+const reihen = {};
+function reihum(name, arten) { if (!(reihen[name] || []).length) reihen[name] = shuffle(arten); return reihen[name].pop(); }
+
 // ---------- 2.1 Lineare Zuordnungen ----------
 // Buch S. 46–48, S. 63 Nr. 1–2, S. 68 Nr. 1; AH S. 22, S. 29 Nr. 1; Klassenarbeit A Nr. 1 und 3, B Nr. 1
 const xsBis = (n) => Array.from({ length: n + 1 }, (_, i) => i);
@@ -912,7 +916,9 @@ function zeichenWerte(stufe) {
   return { s, w: { m, b, n: pick(NAMEN) }, xs: xsBis(4), y1: 16, dy: 2, gy: 1, snapY: 1, x1: 6 };
 }
 function neuZeichnen(stufe) {
-  const z = zeichenWerte(stufe), { s, w } = z;
+  // mittel: abwechselnd kleine Zahlen und eine Achse in 20er-Schritten (Klassenarbeit B Nr. 3d), dort steht die Einteilung dabei
+  const gross = stufe === 'mittel' && reihum('2.1s4', ['klein', 'gross']) === 'gross';
+  const z = zeichenWerte(gross ? 'schwer' : stufe), { s, w } = z;
   const ys = z.xs.map((x) => yWert(w.m, w.b, x));
   const diag = { x0: 0, x1: z.x1, dx: 1, y0: 0, y1: z.y1, dy: z.dy, gy: z.gy, xl: gr(s.x), yl: gr(s.y), W: 560, H: 420, L: 52 };
   const linie = w.m < 0 ? [[0, w.b], [rund(-w.b / w.m), 0]] : [[0, w.b], [z.x1, yWert(w.m, w.b, z.x1)]].map(([x, y]) => (y > z.y1 ? [rund((z.y1 - w.b) / w.m), z.y1] : [x, y]));
@@ -924,7 +930,7 @@ function neuZeichnen(stufe) {
     loesung: `Punkte: ${z.xs.map((x, i) => pkt(x, ys[i])).join(', ')}`
   };
   if (stufe === 'mittel') return {
-    ...basis, typ: s.id, text: `${situText(s, w)} Zeichne den Graphen: Setze die Punkte für ${und2(z.xs.map(String))} ${s.x[1] || s.x[0].replace('Anzahl ', '')}.`,
+    ...basis, typ: s.id, text: `${situText(s, w)} Zeichne den Graphen: Setze die Punkte für ${und2(z.xs.map(String))} ${s.x[1] || s.x[0].replace('Anzahl ', '')}.${gross ? ` <b>Ein Kästchen nach oben sind hier ${z.gy} ${s.y[1]}.</b>` : ''}`,
     tipps: [`Rechne zuerst die Werte aus. Startwert ${zf(w.b)}, pro ${s.pro} ${aenderung(w.m)}.`, tabFertig],
     loesung: tabFertig
   };
@@ -1460,6 +1466,22 @@ const KOSTEN = [
   () => { const g = pick([5, 6]), e = pick([0.5, 0.8]); return { t: `Eine Pizza kostet ${g} € Grundpreis, jedes Extra ${geld(e)} €.`, g, m: e, x: 'Extras', xs: [2, 4, 5], frage: (x) => `Preis mit ${x} Extras in €`, rueck: (P) => `Wie viele Extras hat eine Pizza für ${geld(P)} €?` }; },
   () => { const k = pick([64, 48, 72]); return { t: `Ein Meter eines Stahlträgers wiegt ${k} kg.`, g: 0, m: k, x: 'm', xs: [2, 3, 8], frage: (x) => `Masse von ${x} m in kg`, rueck: (P) => `Wie lang ist ein Träger mit ${P} kg?` }; }
 ];
+// Vorrat wird weniger, vorwärts gerechnet (KA B3c)
+function neuVorrat() {
+  const n = pick([15, 20, 25]), d = pick([4, 6, 8]);
+  const V = pick([
+    () => { const t = pick([8, 10, 12]); return { t: `In der Schulmensa sind ${n * t} Liter Apfelsaft vorrätig. Pro Tag werden ${t} Liter getrunken.`, m: t, pro: 'Tag', e: 'Tagen', u: 'l', was: 'Apfelsaft' }; },
+    () => { const t = pick([5, 10, 20]); return { t: `In einem Wasserfass sind ${n * t} Liter Wasser. Pro Minute laufen ${t} Liter heraus.`, m: t, pro: 'Minute', e: 'Minuten', u: 'l', was: 'Wasser' }; },
+    () => { const t = pick([2, 3, 4]); return { t: `Auf einer Mensakarte sind ${n * t} € Guthaben. Jedes Mittagessen kostet ${t} €.`, m: t, pro: 'Essen', e: 'Essen', u: '€', was: 'Guthaben' }; }
+  ])();
+  const b = n * V.m, r = (x) => `${b} − ${x} · ${V.m}`;
+  return {
+    typ: 'vorrat', art: 'felder', text: `${V.t} Berechne, wie viel noch da ist.`,
+    felder: [d, n].map((x) => ({ label: `${V.was} nach ${x} ${V.e} in ${V.u}`, ans: b - x * V.m })),
+    tipps: [`Pro ${V.pro} werden es ${V.m} ${V.u} weniger. Am Anfang sind es ${b} ${V.u}.`, `Nach ${d} ${V.e}: ${r(d)}`],
+    loesung: [d, n].map((x) => `Nach ${x} ${V.e}: ${r(x)} = <b>${b - x * V.m}</b> ${V.u}`).join('<br>') + `<br>Nach ${n} ${V.e} ist nichts mehr übrig.`
+  };
+}
 function neuKosten(stufe) {
   const K = pick(KOSTEN)(); const y = (x) => rund(K.g + x * K.m);
   const rech = (x) => (K.g ? `${zf(K.g)} + ${x} · ${zf(K.m)}` : `${x} · ${zf(K.m)}`);
@@ -1467,6 +1489,7 @@ function neuKosten(stufe) {
     typ: K.x, art: 'schritte', text: `${K.t}<br>So rechnest du: <b>${(() => { const w = { km: 'Anzahl Kilometer', m: 'Anzahl Meter' }[K.x] || `Anzahl ${K.x}`; return K.g ? `${zf(K.g)} + ${w} · ${zf(K.m)}` : `${w} · ${zf(K.m)}`; })()}</b>`,
     schritte: K.xs.map((x) => ({ frage: `${K.frage(x)}: ${rech(x)} =`, ans: y(x), tipps: ['Erst mal, dann plus.', `${x} · ${zf(K.m)} = ${zf(x * K.m)}`], fertig: `${rech(x)} = <b>${zf(y(x))}</b>` }))
   };
+  if (stufe === 'mittel' && reihum('2.3s3', ['mehr', 'mehr', 'weniger']) === 'weniger') return neuVorrat();
   if (stufe === 'mittel') return {
     typ: K.x, art: 'felder', text: K.t, felder: K.xs.map((x) => ({ label: K.frage(x), ans: y(x) })),
     tipps: [K.g ? 'Was bezahlt man einmal? Was kommt pro Stück dazu?' : 'Rechne Anzahl mal Wert pro Stück.', `${K.frage(K.xs[0])}: ${rech(K.xs[0])}`],
@@ -1719,11 +1742,15 @@ function neuVergleichen(stufe) {
       tipps: ['Der steilere Graph gehört zu der schnelleren Person. Wer weiter oben liegt, ist weiter gefahren.', F.w], loesung: F.w
     };
   }
+  const spaet = rund(Z.T + 0.5); // KA B4 (2) und (6): Tempo der später gestarteten Person oder ein Wert nach dem Treffpunkt
+  const extra = stufe === 'mittel' && reihum('2.4s3', ['tempo', 'wert']) === 'tempo'
+    ? { label: `${Z.p2} legt in einer Stunde … km zurück.`, ans: Z.v2, los: `${Z.p2} startet bei ${zf(Z.dl)} h und ist bei ${zf(rund(Z.dl + 1))} h schon ${Z.v2} km weit.` }
+    : { label: `${Z.p1} hat nach ${zf(spaet)} Stunden … km geschafft.`, ans: rund(Z.v1 * spaet), los: `Nach ${zf(spaet)} h: ${zf(spaet)} · ${Z.v1} km = ${zf(rund(Z.v1 * spaet))} km.` };
   if (stufe === 'mittel') return {
     typ: 'm' + Z.v1, art: 'felder', text: `${Z.p1} und ${Z.p2} ${Z.v1 <= 6 ? 'wandern' : 'fahren'} dieselbe Strecke. Ergänze die Lücken.`, darst: bild,
-    felder: [{ label: `${Z.p2} startet … Minuten später als ${Z.p1}.`, ans: Z.dl * 60 }, { label: `${Z.p1} trifft ${Z.p2} … Stunden nach dem eigenen Start.`, ans: Z.T }, { label: 'Beim Treffpunkt haben beide … km zurückgelegt.', ans: Z.S }, { label: `${Z.p1} hat eine Geschwindigkeit von … km/h.`, ans: Z.v1 }],
+    felder: [{ label: `${Z.p2} startet … Minuten später als ${Z.p1}.`, ans: Z.dl * 60 }, { label: `${Z.p1} trifft ${Z.p2} … Stunden nach dem eigenen Start.`, ans: Z.T }, { label: 'Beim Treffpunkt haben beide … km zurückgelegt.', ans: Z.S }, { label: `${Z.p1} hat eine Geschwindigkeit von … km/h.`, ans: Z.v1 }, { label: extra.label, ans: extra.ans }],
     tipps: ['Der Treffpunkt ist dort, wo sich die Graphen schneiden.', `Schnittpunkt: (${zf(Z.T)} | ${Z.S}). ${Z.p1}: ${Z.v1} km in 1 Stunde.`],
-    loesung: `${Z.p2} startet ${zf(Z.dl * 60)} min später. Treffpunkt nach ${zf(Z.T)} h bei ${Z.S} km. ${Z.p1}: ${Z.v1} km/h, ${Z.p2}: ${Z.v2} km/h.`, aufloesung: treff
+    loesung: `${Z.p2} startet ${zf(Z.dl * 60)} min später. Treffpunkt nach ${zf(Z.T)} h bei ${Z.S} km. ${Z.p1}: ${Z.v1} km/h, ${Z.p2}: ${Z.v2} km/h.<br>${extra.los}`, aufloesung: treff
   };
   const AUS = [
     { s: `${Z.p2} ist schneller als ${Z.p1}.`, w: true, r: `Der Graph von ${Z.p2} ist steiler.`, f: [`${Z.p2} startet später.`, `Der Graph von ${Z.p2} liegt am Anfang weiter unten.`] },
@@ -2106,6 +2133,26 @@ const KURVEN = [
   { f: false, pts: [[0.5, 4.5], [4, 4], [2, 2.5], [5.5, 1]], art: 'Rückweg', x: 3 }
 ];
 const kurvenDiag = (K, o = {}) => ({ x0: 0, x1: 6, dx: 1, y0: 0, y1: 6, dy: 1, xl: 'x', yl: 'y', W: o.W || 400, H: o.H || 360, L: 34, nurEins: o.nurEins, fs: o.fs, graphen: [{ pts: K.pts, f: 1 }], extra: o.extra });
+// mittel: Temperatur am Tag, Achsen normal oder vertauscht (KA B5a und b): Pfeil angeben, dann eindeutig oder mehrdeutig
+function neuTempGraph() {
+  const um = reihum('2.5temp', [true, false]), o = pick([-4, -2, 0]), k = rnd(2, 6), T = 10 + o + 2 * k, t1 = 6 + k, t2 = 22 - k;
+  const pts = [[0, 12 + o], [6, 10 + o], [14, 26 + o], [22, 10 + o], [24, 11 + o]];
+  const zeit = { a0: 0, a1: 24, d: 4, g: 2, l: 'Uhrzeit' }, temp = { a0: 0, a1: 28, d: 4, g: 2, l: 'Temperatur in °C' };
+  const [X, Y] = um ? [temp, zeit] : [zeit, temp];
+  const d = { x0: X.a0, x1: X.a1, dx: X.d, gx: X.g, y0: Y.a0, y1: Y.a1, dy: Y.d, gy: Y.g, xl: X.l, yl: Y.l, W: 520, H: 380, graphen: [{ pts: um ? pts.map(([a, b]) => [b, a]) : pts }] };
+  const NZ = 'Uhrzeit → Temperatur in °C', NT = 'Temperatur in °C → Uhrzeit';
+  const warum = um ? `Zu ${T} °C gehören zwei Uhrzeiten: ${t1} Uhr und ${t2} Uhr.` : 'Zu jeder Uhrzeit gehört genau eine Temperatur.';
+  const sx = um ? T : t1;
+  const linie = (F) => `<line class="ablese" x1="${n1(F.X(sx))}" y1="${n1(F.Y(d.y0))}" x2="${n1(F.X(sx))}" y2="${n1(F.Y(d.y1))}"/>` + (um ? [t1, t2] : [T]).map((y) => `<circle class="ablese-p" cx="${n1(F.X(sx))}" cy="${n1(F.Y(y))}" r="7"/>`).join('');
+  return {
+    typ: 'temp' + um, art: 'schritte', text: 'Das Schaubild gehört zu einem Sommertag. Achte genau auf die Achsen.', darst: diagBox(d, 520),
+    schritte: [
+      { frage: 'Welche Zuordnung zeigt das Schaubild?', optionen: shuffle([{ html: NZ, ok: !um }, { html: NT, ok: um }]), tipps: ['Vorne steht die Größe auf der waagerechten Achse.', `Auf der waagerechten Achse steht: ${X.l}.`], fertig: `<b>${um ? NT : NZ}</b>` },
+      { frage: 'Die Zuordnung ist …', optionen: [{ html: 'eindeutig, also eine Funktion', ok: !um }, { html: 'mehrdeutig, also keine Funktion', ok: um }], tipps: ['Schiebe in Gedanken eine senkrechte Linie über den Graphen. Trifft sie ihn irgendwo mehr als einmal?', warum], fertig: `<b>${um ? 'mehrdeutig, keine Funktion' : 'eindeutig, eine Funktion'}</b>: ${warum}` }
+    ],
+    aufloesung: diagBox(Object.assign({}, d, { extra: linie }), 520)
+  };
+}
 function neuGraphFunktion(stufe) {
   if (stufe === 'leicht') {
     const ziel = pick(KURVEN.filter((k) => k.f)), andere = shuffle(KURVEN.filter((k) => !k.f)).slice(0, 2);
@@ -2117,6 +2164,7 @@ function neuGraphFunktion(stufe) {
     };
   }
   if (stufe === 'mittel') {
+    if (reihum('2.5s3', ['kurve', 'temp']) === 'temp') return neuTempGraph();
     const K = pick(KURVEN);
     const r = K.f ? 'Zu jedem x-Wert gehört genau ein y-Wert.' : `Zu x = ${zf(K.x)} gehören mehrere y-Werte.`;
     const linie = K.f ? null : (F) => `<line class="ablese" x1="${n1(F.X(K.x))}" y1="${n1(F.Y(0))}" x2="${n1(F.X(K.x))}" y2="${n1(F.Y(6))}"/>`;
