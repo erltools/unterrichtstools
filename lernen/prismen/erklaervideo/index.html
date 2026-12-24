@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Erklärvideo: Oberfläche eines Prismas</title>
+<link rel="stylesheet" href="../../../schrift/schrift.css">
+<link rel="stylesheet" href="../../../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../../../gemeinsam/thema.css">
+<script src="../../../gemeinsam/thema.js"></script>
+<style>
+/* Erklärvideo „Oberfläche eines Prismas“ (Lerneinheit Prismen Kl. 8, verlinkt aus 6.4): animierte Erklärung im Browser. Satz für Satz: Animation + Untertitel + Stimme.
+   Stimme: vorher aufgenommene MP3s (ton/…, siehe ton/LIESMICH.txt), Ersatz: Vorlesestimme des Geräts.
+   Kein fremder Server, kein Tracking. Gespeichert wird nur lokal: Stimme, Tempo, Stimme an/aus (localStorage „klassenkit-erklaer“). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --ober: #60a5fa; --unter: #f87171; --gelb: #facc15; --ok: #22c55e; --neu: #c084fc;
+  --ober-bg: rgba(96,165,250,.22); --unter-bg: rgba(248,113,113,.20); --gelb-bg: rgba(250,204,21,.28); --neu-bg: rgba(192,132,252,.2);
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] {
+  --ober: #1d4ed8; --unter: #dc2626; --gelb: #a16207; --ok: #15803d; --neu: #7e22ce;
+  --ober-bg: rgba(29,78,216,.12); --unter-bg: rgba(220,38,38,.12); --gelb-bg: rgba(250,204,21,.35); --neu-bg: rgba(126,34,206,.12);
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-tap-highlight-color: transparent; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.app { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto;
+  padding: calc(66px + env(safe-area-inset-top,0px)) max(14px, env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px, env(safe-area-inset-left,0px)); }
+h1 { position: absolute; top: calc(14px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%); margin: 0; font-size: clamp(17px, 2.4vw, 22px);
+  color: var(--muted); white-space: nowrap; max-width: calc(100% - 260px); overflow: hidden; text-overflow: ellipsis; }
+
+.buehne { position: relative; flex: 1 1 auto; min-height: 0; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+#bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Untertitel */
+.untertitel { flex: 0 0 auto; box-sizing: border-box; min-height: 3.4em; margin: 12px 0 10px; padding: 10px 16px; border-radius: 14px;
+  background: var(--panel2); font-size: clamp(20px, 2.7vw, 30px); line-height: 1.35; text-align: center; display: flex; align-items: center; justify-content: center; }
+.untertitel b { font-weight: 700; }
+.c-ober { color: var(--ober); font-weight: 700; } .c-unter { color: var(--unter); font-weight: 700; } .c-wahl { color: var(--gelb); font-weight: 700; }
+
+/* Steuerleiste */
+.leiste { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; }
+.knopf { min-height: 52px; min-width: 52px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel);
+  font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.knopf:active { background: var(--panel2); }
+.knopf:disabled { opacity: .35; cursor: default; }
+.knopf svg { width: 24px; height: 24px; }
+.knopf.haupt { min-width: 170px; background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.knopf.aus { color: var(--muted); text-decoration: line-through; }
+.fortschritt { flex: 1 1 100%; order: -1; display: flex; gap: 4px; margin-bottom: 2px; }
+.fortschritt button { flex: 1; height: 14px; padding: 0; border: 0; border-radius: 7px; background: var(--line); }
+.fortschritt button.fertig { background: var(--muted); }
+.fortschritt button.jetzt { background: var(--fg); }
+.zaehler { color: var(--muted); font-weight: 700; min-width: 64px; text-align: center; }
+.einst { display: inline-flex; gap: 10px; align-items: center; }
+select.knopf { appearance: none; -webkit-appearance: none; max-width: 230px; padding-right: 16px; }
+
+/* Startbildschirm über der Bühne */
+.start { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 9%; box-sizing: border-box; background: color-mix(in srgb, var(--panel) 80%, transparent); }
+.start .knopf.haupt { min-height: 80px; font-size: 26px; padding: 0 34px; border-radius: 20px; }
+.start .knopf.haupt svg { width: 32px; height: 32px; }
+.start p { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 17px; max-width: 34em; padding: 0 16px; }
+.start .innen { display: grid; justify-items: center; }
+.hinweis { color: var(--muted); font-size: 15px; text-align: center; margin: 8px 0 0; }
+
+/* SVG-Bühne */
+svg text { font-family: var(--font); fill: var(--fg); }
+svg text.mitte { text-anchor: middle; dominant-baseline: central; }
+svg text.name, svg text.seite { font-weight: 700; }
+svg text.seite { font-style: italic; }
+.tafel { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+.tafeltitel { font-weight: 700; dominant-baseline: central; }
+.tafelzeile { fill: var(--muted) !important; font-weight: 700; dominant-baseline: central; }
+.grosstitel { font-weight: 700; }
+.untertitel-bild { fill: var(--muted) !important; font-weight: 700; }
+.skizze { fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.strecke { fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.schenkel { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; }
+.schenkel.alt { stroke-dasharray: 8 7; opacity: .7; }
+.s-ges { stroke: var(--unter); stroke-width: 6; } .s-wahl { stroke: var(--gelb); stroke-width: 6; } .s-neu { stroke: var(--neu); stroke-width: 6; }
+.flaeche { fill: rgba(154,164,177,.14); stroke: none; }
+.keil { stroke-width: 3; }
+.k-ges { fill: var(--unter-bg); stroke: var(--unter); } .k-wahl { fill: var(--gelb-bg); stroke: var(--gelb); }
+.k-frage { fill: var(--gelb-bg); stroke: var(--gelb); stroke-dasharray: 6 5; }
+.punkt { fill: var(--fg); }
+.puls { fill: none; stroke: var(--gelb); stroke-width: 4; animation: puls 1.2s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes puls { 50% { transform: scale(1.8); opacity: .4; } }
+.geo-flaeche { fill: rgba(96,165,250,.16); stroke: var(--ober); stroke-width: 2.5; stroke-linejoin: round; }
+.geo-skala { fill: none; stroke: var(--ober); stroke-width: 2; }
+.geo-marke { fill: var(--gelb); stroke: var(--bg); stroke-width: 2; }
+svg .c-ober { fill: var(--ober) !important; } svg .c-unter { fill: var(--unter) !important; } svg .c-wahl { fill: var(--gelb) !important; }
+svg .c-neu { fill: var(--neu) !important; } svg .c-ok { fill: var(--ok) !important; }
+.c-neu { color: var(--neu); font-weight: 700; }
+/* Neues einblenden bzw. Linien zeichnen */
+.auf { animation: einblenden .7s ease-out both; }
+.zeichne { stroke-dasharray: 1; stroke-dashoffset: 1; animation: zeichnen 1.1s ease-in-out .15s forwards; }
+.schenkel.zeichne { animation-delay: .7s; animation-duration: 1.3s; }
+@keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zeichnen { to { stroke-dashoffset: 0; } }
+
+@media (max-width: 700px) {
+  .app { padding-top: calc(60px + env(safe-area-inset-top,0px)); }
+  h1 { display: none; }
+  .knopf { min-height: 48px; min-width: 48px; padding: 0 12px; font-size: 16px; }
+  .knopf.haupt { min-width: 130px; }
+  .knopf .lang { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .auf, .puls { animation: none !important; } .zeichne { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* Prisma-Szene */
+.c-ok { color: var(--ok); font-weight: 700; }
+.untertitel sub { font-size: .66em; line-height: 0; }
+.bruch { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; line-height: 1.05; font-size: .78em; margin: 0 .12em; }
+.bruch > span:first-child { border-bottom: 2px solid currentColor; padding: 0 .15em; }
+svg .fett { font-weight: 700; }
+svg text.rechenzeile { fill: var(--muted); }
+.fl { stroke: none; } .fl.neutral { fill: var(--muted); } .fl.rot { fill: var(--unter); } .fl.blau { fill: var(--ober); }
+.kante { fill: none; stroke: var(--fg); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.kante.hinten { stroke: var(--muted); stroke-width: 2.2; stroke-dasharray: 8 7; }
+.dick { fill: none; stroke-width: 8; stroke-linecap: round; } .dick.gelb { stroke: var(--gelb); } .dick.gruen { stroke: var(--ok); }
+.hoehe { fill: none; stroke: var(--fg); stroke-width: 3; stroke-dasharray: 9 6; }
+.rechterwinkel { fill: none; stroke: var(--fg); stroke-width: 2; }
+.gelbpunkt { fill: var(--gelb); }
+.rahmenlicht { fill: none; stroke: var(--gelb); stroke-width: 16; stroke-linejoin: round; opacity: .55; }
+</style>
+
+<a class="zurueck" id="zurueckLink" href="../#6.4" aria-label="Zurück zur Lerneinheit">‹ Lerneinheit</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel"><svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+
+<div class="app">
+  <h1>Erklärvideo: Oberfläche eines Prismas</h1>
+  <div class="buehne" id="buehne">
+    <svg id="bild" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+    <div class="start" id="start">
+      <div class="innen">
+        <button class="knopf haupt" id="startKnopf" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg> Abspielen</button>
+        <p id="startHinweis">Ton anmachen! Die Erklärung wird Satz für Satz vorgelesen.</p>
+      </div>
+    </div>
+  </div>
+  <div class="untertitel" id="untertitel" aria-live="polite"></div>
+  <div class="leiste">
+    <div class="fortschritt" id="fortschritt"></div>
+    <button class="knopf" id="vonVorn" type="button" title="Von vorn" aria-label="Von vorn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+    <button class="knopf" id="zurueckKnopf" type="button" aria-label="Satz zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="lang">Zurück</span></button>
+    <button class="knopf haupt" id="spielKnopf" type="button"></button>
+    <button class="knopf" id="weiterKnopf" type="button" aria-label="Nächster Satz"><span class="lang">Weiter</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span class="zaehler" id="zaehler"></span>
+    <span class="einst">
+      <button class="knopf" id="stimmeKnopf" type="button" title="Stimme an/aus"></button>
+      <button class="knopf" id="tempoKnopf" type="button" title="Sprechtempo"></button>
+      <select class="knopf" id="stimmeWahl" aria-label="Stimme auswählen"></select>
+    </span>
+  </div>
+  <p class="hinweis" id="stimmHinweis" hidden></p>
+</div>
+
+<script>
+'use strict';
+/* ---------------- Aufgabe (eigene Zahlen): Schachtel mit Dreieck 6/5/5 cm, h = 4 cm, Körperhöhe 10 cm ---------------- */
+// Querschnitt gegen den Uhrzeigersinn, P[0]P[1] ist die Kante auf dem Boden
+const KOERPER = {
+  dreieck: { P: [[0, 0], [6, 0], [3, 4]], hk: 10 },
+  trapez: { P: [[0, 0], [7, 0], [5, 3.5], [2, 3.5]], hk: 8 }
+};
+
+/* ---------------- Drehbuch: ein Satz = ein Schritt ---------------- */
+// Zahlen im Bildzustand gleiten beim Schritt nach vorn vom vorigen Bild zum neuen:
+//   f: 0 = Schachtel zu, 1 = Netz; dreh, kipp: Kamera in Grad (kipp 90 = von oben); s: größter Maßstab (Pixel je cm)
+//   rot, blau: Farbe von Grund-/Deckfläche und Mantel; kap: Sichtbarkeit der Grund-/Deckfläche; trenn: Trennlinien im Mantel
+//   ab: Grundfläche vom Mantel abgerückt; wand: Dreiecksseiten wandern an die lange Seite des Mantels
+// Schalter (z): Beschriftungen, Namen siehe schilder(). folge: [Beginn ms, Dauer ms, Zahlen] für Abläufe in mehreren Stücken
+// d: Tafel rechts (titel, zeilen) oder rechnung: so viele Zeilen der Rechnung sind schon da
+const Ro = (t) => '<span class="c-unter">' + t + '</span>', Bl = (t) => '<span class="c-ober">' + t + '</span>', Gr = (t) => '<span class="c-ok">' + t + '</span>', G = (t) => '<span class="c-wahl">' + t + '</span>';
+const HK = 'h<sub>K</sub>';
+const SCHRAEG = { f: 0, dreh: 32, kipp: 25, s: 52, ab: 0, wand: 0, trenn: 1, kap: 1 };
+const NETZ = { f: 1, dreh: 0, kipp: 90, s: 52, ab: 0, wand: 0, trenn: 1, kap: 1, rot: 1, blau: 1 };
+const VORNE = { f: 0, dreh: 0, kipp: 0, s: 84, ab: 0, wand: 0, trenn: 1, kap: 1, rot: 1, blau: 1 };
+const RECHNUNG = [
+  { titel: '1. Grundfläche', c: 'c-unter', zeilen: ['G = {1/2} · g · h', 'G = {1/2} · 6 · 4', 'G = 12 cm²'] },
+  { titel: '2. Umfang', c: 'c-wahl', zeilen: ['u = 6 + 5 + 5', 'u = 16 cm'] },
+  { titel: '3. Mantelfläche', c: 'c-ober', zeilen: ['M = u · h_K', 'M = 16 · 10', 'M = 160 cm²'] },
+  { titel: '4. Oberfläche', c: '', zeilen: ['O = 2 · G + M', 'O = 2 · 12 + 160', 'O = 184 cm²'] }
+];
+const SCHRITTE = [
+  { ton: '01', sprich: "Diese Schachtel ist ein Prisma. Wie viel Pappe brauchst du dafür? Dafür berechnen wir die Oberfläche.", text: 'Diese Schachtel ist ein <b>Prisma</b>. Wie viel Pappe brauchst du dafür? Dafür berechnen wir die <b>Oberfläche</b>.', setzt: { ...SCHRAEG, s: 43, wiegen: true, z: ['titel'] } },
+  { ton: '02', sprich: "Vorne und hinten siehst du zwei gleiche Dreiecke. Das sind die Grundfläche und die Deckfläche.", text: 'Vorne und hinten siehst du zwei gleiche Dreiecke. Das sind die ' + Ro('Grundfläche') + ' und die ' + Ro('Deckfläche') + '.', setzt: { ...SCHRAEG, rot: 1, z: ['nameG'], d: { titel: 'Das Prisma', zeilen: [['Grundfläche', 'c-unter'], ['und Deckfläche', 'c-unter'], ['sind gleich groß']] } } },
+  { ton: '03', sprich: "Die Flächen dazwischen sind Rechtecke. Zusammen heißen sie Mantelfläche.", text: 'Die Flächen dazwischen sind Rechtecke. Zusammen heißen sie ' + Bl('Mantelfläche') + '.', setzt: { ...SCHRAEG, rot: 1, blau: 1, z: ['nameM'], d: { titel: 'Das Prisma', zeilen: [['Grundfläche', 'c-unter'], ['Deckfläche', 'c-unter'], ['Mantelfläche:', 'c-ober'], ['lauter Rechtecke']] } } },
+  { ton: '04', sprich: "Der Abstand zwischen den beiden Dreiecken ist die Körperhöhe. Hier liegt das Prisma, deshalb geht die Körperhöhe nach hinten und nicht nach oben.", text: 'Der Abstand zwischen den beiden Dreiecken ist die ' + Gr('Körperhöhe') + '. Hier liegt das Prisma, deshalb geht die Körperhöhe nach hinten und nicht nach oben.', setzt: { ...SCHRAEG, rot: 1, blau: 1, z: ['hkK'], d: { titel: 'Körperhöhe h_K', titelC: 'c-ok', zeilen: [['Abstand zwischen'], ['Grund- und Deckfläche'], ['h_K = 10 cm', 'c-ok']] } } },
+  { ton: '05', sprich: "Jetzt klappen wir die Schachtel auf. So entsteht das Netz.", text: 'Jetzt klappen wir die Schachtel auf. So entsteht das <b>Netz</b>.', setzt: { ...NETZ, folge: [[300, 2800, { f: 1, dreh: 20, kipp: 52 }], [3100, 1300, { dreh: 0, kipp: 90 }]], d: { titel: 'Das Netz', zeilen: [['2 Dreiecke', 'c-unter'], ['3 Rechtecke', 'c-ober']] } } },
+  { ton: '06', sprich: "Schau dir den Mantel an: Die drei Rechtecke liegen nebeneinander und ergeben ein einziges großes Rechteck.", text: 'Schau dir den Mantel an: Die drei Rechtecke liegen nebeneinander und ergeben <b>ein einziges ' + Bl('großes Rechteck') + '</b>.', setzt: { ...NETZ, kap: 0.3, trenn: 0, folge: [[0, 900, { kap: 0.3 }], [2600, 1600, { trenn: 0 }]], d: { titel: 'Der Mantel', titelC: 'c-ober', zeilen: [['3 Rechtecke'], ['= 1 großes Rechteck', 'c-ober']] } } },
+  { ton: '07', sprich: "Eine Seite davon ist die Körperhöhe. Und wie lang ist die andere Seite?", text: 'Eine Seite davon ist die ' + Gr('Körperhöhe') + '. Und wie lang ist die ' + G('andere Seite') + '?', setzt: { ...NETZ, trenn: 0, ab: 1, z: ['hkN', 'lang', 'frage'], d: { titel: 'Der Mantel', titelC: 'c-ober', zeilen: [['eine Seite: h_K', 'c-ok'], ['andere Seite: ?', 'c-wahl']] } } },
+  { ton: '08', sprich: "Sie ist genau so lang wie alle Seiten vom Dreieck zusammen. Das ist der Umfang der Grundfläche.", text: 'Sie ist genau so lang wie alle Seiten vom Dreieck zusammen. Das ist der ' + G('Umfang') + ' der Grundfläche.', setzt: { ...NETZ, trenn: 0, ab: 1, wand: 1, z: ['hkN', 'seitenW'], folge: [[900, 2600, { wand: 1 }]], d: { titel: 'Der Mantel', titelC: 'c-ober', zeilen: [['eine Seite: h_K', 'c-ok'], ['andere Seite:'], ['Umfang u', 'c-wahl']] } } },
+  { ton: '09', sprich: "Jetzt rechnen wir in vier Schritten. Schritt 1: die Grundfläche. Beim Dreieck rechnest du ein halb mal Grundseite mal Höhe.", text: 'Jetzt rechnen wir in vier Schritten. Schritt 1: die ' + Ro('Grundfläche') + '. Beim Dreieck rechnest du {1/2} mal Grundseite mal Höhe.', setzt: { ...VORNE, z: ['g', 'h'], rechnung: 1 } },
+  { ton: '10', sprich: "Also ein halb mal 6 mal 4. Das sind 12 Quadratzentimeter.", text: 'Also {1/2} · 6 · 4. Das sind ' + Ro('12 cm²') + '.', setzt: { ...VORNE, z: ['g', 'h'], rechnung: 3 } },
+  { ton: '11', sprich: "Schritt 2: der Umfang der Grundfläche. 6 plus 5 plus 5 sind 16 Zentimeter.", text: 'Schritt 2: der ' + G('Umfang') + ' der Grundfläche. 6 + 5 + 5 sind ' + G('16 cm') + '.', setzt: { ...VORNE, z: ['rand', 'g', 'schenkel'], rechnung: 5 } },
+  { ton: '12', sprich: "Schritt 3: die Mantelfläche. Du rechnest Umfang mal Körperhöhe, also 16 mal 10. Das sind 160 Quadratzentimeter.", text: 'Schritt 3: die ' + Bl('Mantelfläche') + '. Du rechnest Umfang mal Körperhöhe, also 16 · 10. Das sind ' + Bl('160 cm²') + '.', setzt: { ...NETZ, kap: 0.3, trenn: 0, z: ['hkN', 'uOben', 'mFlaeche'], rechnung: 8 } },
+  { ton: '13', sprich: "Schritt 4: die Oberfläche. Das Dreieck gibt es zweimal, also 2 mal 12. Dazu kommt der Mantel mit 160.", text: 'Schritt 4: die <b>Oberfläche</b>. Das Dreieck gibt es zweimal, also ' + Ro('2\u00a0·\u00a012') + '. Dazu kommt der Mantel mit ' + Bl('160') + '.', setzt: { ...NETZ, trenn: 0, z: ['gFlaeche', 'mFlaeche'], rechnung: 10 } },
+  { ton: '14', sprich: "Zusammen sind das 184 Quadratzentimeter. So viel Pappe brauchst du für die Schachtel, ohne Klebelaschen.", text: 'Zusammen sind das <b>184 cm²</b>. So viel Pappe brauchst du für die Schachtel, ohne Klebelaschen.', setzt: { ...NETZ, trenn: 0, z: ['gFlaeche', 'mFlaeche', 'leucht'], rechnung: 11 } },
+  { ton: '15', sprich: "Achtung, es gibt zwei Höhen. Die Höhe h liegt im Dreieck. Die brauchst du für die Grundfläche. Die Körperhöhe brauchst du für den Mantel.", text: 'Achtung, es gibt <b>zwei Höhen</b>. Die Höhe h liegt im ' + Ro('Dreieck') + '. Die brauchst du für die Grundfläche. Die ' + Gr('Körperhöhe') + ' brauchst du für den Mantel.', setzt: { ...SCHRAEG, rot: 1, blau: 1, z: ['h', 'hkK'], d: { titel: 'Zwei Höhen!', zeilen: [['h = 4 cm', 'c-fg'], ['für die Grundfläche'], ['h_K = 10 cm', 'c-ok'], ['für den Mantel']] } } },
+  { ton: '16', sprich: "Und das klappt bei jedem Prisma. Ist die Grundfläche ein Trapez, hat der Mantel vier Rechtecke. Zusammen sind sie wieder ein großes Rechteck.", text: 'Und das klappt bei jedem Prisma. Ist die Grundfläche ein ' + Ro('Trapez') + ', hat der Mantel ' + Bl('vier Rechtecke') + '. Zusammen sind sie wieder ein großes Rechteck.', setzt: { ...NETZ, koerper: 'trapez', trenn: 0, von: { ...SCHRAEG, rot: 1, blau: 1 }, folge: [[2400, 2600, { f: 1, dreh: 20, kipp: 52 }], [5000, 1200, { dreh: 0, kipp: 90 }], [7600, 1400, { trenn: 0 }]], d: { titel: 'Grundfläche: Trapez', titelC: 'c-unter', zeilen: [['4 Rechtecke'], ['= 1 großes Rechteck', 'c-ober']] } } },
+  { ton: '17', sprich: "Merke: Mantelfläche gleich Umfang mal Körperhöhe. Oberfläche gleich 2 mal Grundfläche plus Mantelfläche.", text: 'Merke: ' + Bl('Mantelfläche') + ' = Umfang · Körperhöhe<br><b>Oberfläche</b> = 2 · ' + Ro('Grundfläche') + ' + ' + Bl('Mantelfläche'), setzt: { ...NETZ, trenn: 0, z: ['hkS', 'uOben', 'gName', 'mName'], d: { titel: 'Merke', zeilen: [['M = u · h_K', 'c-ober gross'], ['O = 2 · G + M', 'c-fg gross']] } } },
+  { ton: '18', sprich: "Jetzt bist du dran. Berechne selber die Oberfläche von Prismen!", text: 'Jetzt bist du dran. Berechne selber die Oberfläche von Prismen!', setzt: { ...SCHRAEG, rot: 1, blau: 1, wiegen: true, d: { titel: 'Jetzt du!', zeilen: [['Berechne selber'], ['die Oberfläche.']] } } }
+];
+const zustandBei = (i) => Object.assign({ koerper: 'dreieck', rot: 0, blau: 0, z: [], d: null, rechnung: 0, wiegen: false, von: null, folge: null }, SCHRITTE[i].setzt);
+
+/* ---------------- Bild (SVG), Quer- und Hochformat ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('bild');
+const r1 = (v) => Math.round(v * 10) / 10;
+const RAD = Math.PI / 180;
+let L = null, format = '';
+function el(name, attr, eltern, text) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attr) if (attr[k] != null) e.setAttribute(k, attr[k]);
+  if (text != null) e.textContent = text;
+  (eltern || svg).appendChild(e); return e;
+}
+function layout(hoch) {
+  if (!hoch) return { W: 1160, H: 600, hoch, feld: { x: 74, y: 44, w: 644, h: 512 }, mass: 1, fs: 26,
+    tafel: { x: 792, y: 14, w: 356, h: 572 }, tx: 970, ty: 74, tfs: 26, zab: 46, titelFs: 46 };
+  return { W: 600, H: 800, hoch, feld: { x: 70, y: 34, w: 460, h: 424 }, mass: 0.82, fs: 26,
+    tafel: { x: 8, y: 482, w: 584, h: 310 }, tx: 300, ty: 632, tfs: 30, zab: 46, titelFs: 42 };
+}
+// Text mit echten Brüchen {1/2} und tiefgestelltem K (h_K); anker: 'mitte' | 'start' | 'ende'
+function reich(x, y, text, cls, fs, g, anker) {
+  const gg = el('g', {}, g); let cx = 0;
+  const stueck = (t, dx, dy, f) => { const e = el('text', { x: r1(dx), y: r1(dy), class: cls, 'font-size': r1(f), 'dominant-baseline': 'central', style: 'white-space:pre' }, gg, t); return e.getComputedTextLength(); };
+  text.split(/(\{\d+\/\d+\}|_K)/).filter(Boolean).forEach((t) => {
+    const b = t.match(/^\{(\d+)\/(\d+)\}$/);
+    if (b) {
+      const w = fs * 0.5;
+      [[b[1], -0.42], [b[2], 0.46]].forEach(([n, d]) => { const e = el('text', { x: r1(cx + w / 2), y: r1(d * fs), class: cls, 'font-size': r1(fs * 0.7), 'dominant-baseline': 'central', style: 'text-anchor:middle' }, gg, n); });
+      el('rect', { x: r1(cx), y: r1(-fs * 0.05), width: r1(w), height: r1(Math.max(1.6, fs * 0.075)), class: cls }, gg);
+      cx += w;
+    } else if (t === '_K') cx += stueck('K', cx + 1, fs * 0.28, fs * 0.66) + 2;
+    else cx += stueck(t, cx, 0, fs);
+  });
+  gg.setAttribute('transform', `translate(${r1(x - (anker === 'start' ? 0 : anker === 'ende' ? cx : cx / 2))},${r1(y)})`);
+  return gg;
+}
+
+/* ---------------- Körper: Klappen und Projektion ---------------- */
+const ZAHLEN = ['f', 'dreh', 'kipp', 's', 'rot', 'blau', 'kap', 'trenn', 'ab', 'wand'];
+// Querschnitt des Mantels beim Aufklappen: Kante 0 bleibt liegen, die anderen klappen nach rechts bzw. links flach.
+// Rückgabe: Strecken in Netz-Reihenfolge von links nach rechts
+function mantelQuer(P, f) {
+  const n = P.length, w = (i) => Math.atan2(P[(i + 1) % n][1] - P[i][1], P[(i + 1) % n][0] - P[i][0]), l = (i) => Math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][1] - P[i][1]);
+  const aus = [[P[0], P[1]]];
+  let q = P[1];
+  for (let i = 1; i < n - 1; i++) { const a = ((w(i) + 2 * Math.PI) % (2 * Math.PI)) * (1 - f), z = [q[0] + l(i) * Math.cos(a), q[1] + l(i) * Math.sin(a)]; aus.push([q, z]); q = z; }
+  const a = Math.atan2(P[n - 1][1], P[n - 1][0]), b = a + (Math.PI - a) * f, li = l(n - 1);
+  aus.unshift([[li * Math.cos(b), li * Math.sin(b)], P[0]]);
+  return aus;
+}
+function koerperBild(z, t, g) {
+  const K = KOERPER[z.koerper], P = K.P, hk = K.hk, F = L.feld, abst = 1.7 * t.ab;
+  const mantel = mantelQuer(P, t.f), ph = t.f * Math.PI / 2;
+  // Grundfläche vorne (y = 0) und Deckfläche hinten (y = hk) klappen nach außen
+  const vorn = P.map(([x, h]) => [x, -h * Math.sin(ph) - abst, h * Math.cos(ph)]), hinten = P.map(([x, h]) => [x, hk + h * Math.sin(ph) + abst, h * Math.cos(ph)]);
+  const waende = mantel.map(([p, q]) => [[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], hk, q[1]], [p[0], hk, p[1]]]);
+  const ca = Math.cos(t.dreh * RAD), sa = Math.sin(t.dreh * RAD), ck = Math.cos(t.kipp * RAD), sk = Math.sin(t.kipp * RAD);
+  const roh = ([x, y, h]) => { const x1 = x * ca + y * sa, y1 = -x * sa + y * ca; return [x1, -(h * ck + y1 * sk), y1 * ck - h * sk]; };
+  const alle = [...vorn, ...hinten, ...waende.flat()].map(roh);
+  const xs = alle.map((p) => p[0]), ys = alle.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = Math.min(t.s * L.mass, F.w / (x1 - x0), F.h / (y1 - y0));
+  const mx = F.x + F.w / 2 - s * (x0 + x1) / 2, my = F.y + F.h / 2 - s * (y0 + y1) / 2;
+  const pr = (p) => { const q = roh(p); return [mx + s * q[0], my + s * q[1], q[2]]; };
+  const weg = (A) => 'M' + A.map((p) => r1(p[0]) + ',' + r1(p[1])).join(' L') + ' Z';
+  const zu = t.f < 0.001;
+  const flaechen = [{ art: 'g', Q: vorn, deckt: true }, { art: 'g', Q: hinten }, ...waende.map((Q) => ({ art: 'm', Q }))].map((F1) => { const A = F1.Q.map(pr); return { ...F1, A, tief: A.reduce((v, p) => v + p[2], 0) / A.length }; }).sort((a, b) => b.tief - a.tief);
+  if (z.z.includes('leucht') && t.f > 0.999) { const W = waende, e = W.length - 1; el('path', { d: weg([W[0][0], ...[vorn[0], ...vorn.slice(2).reverse(), vorn[1]], W[e][1], W[e][2], ...[hinten[1], ...hinten.slice(2), hinten[0]], W[0][3]].map(pr)), class: 'rahmenlicht auf' }, g); }
+  flaechen.forEach((F1) => {
+    const gg = el('g', F1.art === 'g' ? { opacity: r1(t.kap * 100) / 100 } : {}, g), farb = F1.art === 'g' ? t.rot : t.blau, d = weg(F1.A);
+    el('path', { d, class: 'fl neutral', 'fill-opacity': 0.2 * (1 - farb) }, gg);
+    if (farb > 0) el('path', { d, class: 'fl ' + (F1.art === 'g' ? 'rot' : 'blau'), 'fill-opacity': (F1.art === 'g' ? 0.42 : 0.26) * farb }, gg);
+    if (F1.art === 'g') { if (!zu) el('path', { d, class: 'kante' }, gg); }
+  });
+  // Kanten: geschlossen mit gestrichelten verdeckten Kanten, sonst Mantelumriss + Trennlinien
+  const strich = (a, b, cls, op) => { const A = pr(a), B = pr(b); if (Math.hypot(A[0] - B[0], A[1] - B[1]) < 1) return; el('path', { d: `M${r1(A[0])},${r1(A[1])} L${r1(B[0])},${r1(B[1])}`, class: cls, opacity: op }, g); };
+  if (zu) {
+    const n = P.length, sicht = (nx, ny, nh) => (-nx * sa + ny * ca) * ck - nh * sk < -1e-6;  // zeigt zur Kamera?
+    const wand = P.map((p, i) => { const q = P[(i + 1) % n]; return sicht(q[1] - p[1], 0, -(q[0] - p[0])); });
+    const vo = sicht(0, -1, 0), hi = sicht(0, 1, 0), kanten = [];
+    P.forEach((p, i) => { const q = P[(i + 1) % n], v = (i + n - 1) % n;
+      kanten.push([[p[0], 0, p[1]], [q[0], 0, q[1]], vo || wand[i]], [[p[0], hk, p[1]], [q[0], hk, q[1]], hi || wand[i]], [[p[0], 0, p[1]], [p[0], hk, p[1]], wand[i] || wand[v]]); });
+    if (t.kipp < 1) kanten.filter((k) => k[2]).forEach((k) => strich(k[0], k[1], 'kante'));  // genau von vorn: nichts Verdecktes zeigen
+    else kanten.sort((a, b) => a[2] - b[2]).forEach((k) => strich(k[0], k[1], k[2] ? 'kante' : 'kante hinten'));
+  } else {
+    const W = waende, e = W.length - 1;
+    W.forEach((Q, i) => { strich(Q[0], Q[1], 'kante'); strich(Q[3], Q[2], 'kante'); if (i > 0 && t.trenn > 0) strich(Q[0], Q[3], 'kante', t.trenn); });
+    strich(W[0][0], W[0][3], 'kante'); strich(W[e][1], W[e][2], 'kante');
+  }
+  return { pr, P, hk, vorn, hinten, waende, s, strich };
+}
+// Beschriftungen und Hervorhebungen
+function schilder(z, t, B, g, alt) {
+  const fs = L.fs, { pr, hk, P } = B, hat = (n) => z.z.includes(n);
+  const gruppe = (n) => el('g', alt && alt.includes(n) ? {} : { class: 'auf' }, g);
+  const linie = (a, b, cls, gg) => { const A = pr(a), C = pr(b); el('path', { d: `M${r1(A[0])},${r1(A[1])} L${r1(C[0])},${r1(C[1])}`, class: cls }, gg); return [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2]; };
+  const mitte = (Q) => { const A = Q.map(pr); return [A.reduce((v, p) => v + p[0], 0) / A.length, A.reduce((v, p) => v + p[1], 0) / A.length]; };
+  const W = B.waende, li = W[0][0], re = W[W.length - 1][1], spitze = P[2];
+  if (hat('titel')) el('text', { x: L.hoch ? L.W / 2 : L.feld.x + L.feld.w / 2, y: L.hoch ? 40 : 56, class: 'mitte grosstitel', 'font-size': L.titelFs }, g, 'Oberfläche eines Prismas');
+  if (hat('nameG')) { const gg = gruppe('nameG'), a = pr([P[0][0], 0, 0]), b = pr([spitze[0], hk, spitze[1]]); reich(a[0] + 30, a[1] + 38, 'Grundfläche', 'fett c-unter', fs, gg); reich(b[0], b[1] - 30, 'Deckfläche', 'fett c-unter', fs, gg); }
+  if (hat('nameM')) { const m = mitte(W[2]); reich(m[0], m[1], 'Mantelfläche', 'fett c-ober', fs, gruppe('nameM')); }
+  if (hat('h')) {
+    const gg = gruppe('h'), S = [spitze[0], 0, spitze[1]], Fu = [spitze[0], 0, 0], m = linie(S, Fu, 'hoehe', gg), r = 0.5;
+    const A = [[spitze[0] + r, 0, 0], [spitze[0] + r, 0, r], [spitze[0], 0, r]].map(pr); el('path', { d: 'M' + A.map((p) => r1(p[0]) + ',' + r1(p[1])).join(' L'), class: 'rechterwinkel' }, gg);
+    if (t.kipp < 1) reich(m[0] + 10, m[1] + (L.hoch ? 40 : 14), 'h = 4 cm', 'fett', fs, gg, 'start');
+    else reich(m[0] - 10, m[1] + 22, 'h', 'fett', fs, gg, 'ende');
+  }
+  if (hat('rand')) { const gg = gruppe('rand'); P.forEach((p, i) => { const q = P[(i + 1) % P.length]; linie([p[0], 0, p[1]], [q[0], 0, q[1]], 'dick gelb', gg); }); }
+  if (hat('g')) { const gg = gruppe('g'), m = pr([3, 0, 0]); reich(m[0], m[1] + 34, hat('rand') ? '6 cm' : 'g = 6 cm', 'fett' + (hat('rand') ? ' c-wahl' : ''), fs, gg); }
+  if (hat('schenkel')) { const gg = gruppe('schenkel'), a = pr([1.5, 0, 2]), b = pr([4.5, 0, 2]); reich(a[0] - 18, a[1] - 14, '5 cm', 'fett c-wahl', fs, gg, 'ende'); reich(b[0] + 18, b[1] - 14, '5 cm', 'fett c-wahl', fs, gg, 'start'); }
+  if (hat('hkK')) { const gg = gruppe('hkK'), m = linie([P[1][0], 0, 0], [P[1][0], hk, 0], 'dick gruen', gg); reich(m[0] + 22, m[1] + 20, 'h_K = 10 cm', 'fett c-ok', fs, gg, 'start'); }
+  if (hat('hkN') || hat('hkS')) { const n = hat('hkN') ? 'hkN' : 'hkS', gg = gruppe(n), m = linie(li, [li[0], hk, li[2]], 'dick gruen', gg); if (n === 'hkS') reich(m[0] + 14, m[1], 'h_K', 'fett c-ok', fs, gg, 'start'); else reich(m[0] + 14, m[1], hat('mFlaeche') ? '10 cm' : 'h_K = 10 cm', 'fett c-ok', fs, gg, 'start'); }
+  if (hat('lang')) linie(li, re, 'dick gelb', gruppe('lang'));
+  if (hat('frage')) { const m = pr([(li[0] + re[0]) / 2, 0, 0]); reich(m[0], m[1] - 36, '?', 'fett c-wahl', fs * 1.9, gruppe('frage')); }
+  if (hat('seitenW')) {
+    // Die drei Seiten der Grundfläche drehen sich um ihre Ecke auf die lange Seite des Mantels
+    const w = t.wand, y = -1.7 * t.ab * (1 - w), [A, C, S] = P;
+    const arm = (q, von, zu, l) => { const a = von + (zu - von) * w; return [[q[0], y, 0], [q[0] + l * Math.cos(a), y + l * Math.sin(a), 0]]; };
+    const wR = Math.atan2(-S[1], S[0] - C[0]), wL = Math.atan2(-S[1], S[0] - A[0]), l = Math.hypot(S[0], S[1]);
+    const gg = el('g', {}, g), st = [[[A[0], y, 0], [C[0], y, 0]], arm(C, wR, 0, l), arm(A, wL, -Math.PI, l)];
+    st.forEach(([a, b], i) => {
+      const m = linie(a, b, 'dick gelb', gg);
+      if (i) { const e = pr(b); el('circle', { cx: r1(e[0]), cy: r1(e[1]), r: 5, class: 'gelbpunkt' }, gg); const e2 = pr(a); el('circle', { cx: r1(e2[0]), cy: r1(e2[1]), r: 5, class: 'gelbpunkt' }, gg); }
+      const seite = i === 0 ? 0 : (i === 1 ? 1 : -1) * 34 * (1 - w);
+      reich(m[0] + seite, m[1] - 22 + (i ? 30 * (1 - w) : 0), i ? '5 cm' : '6 cm', 'fett c-wahl', fs * 0.92, gg);
+    });
+  }
+  if (hat('uOben')) { const gg = gruppe('uOben'), m = linie(li, re, 'dick gelb', gg); reich(m[0], m[1] - 24, hat('hkS') ? 'u' : 'u = 16 cm', 'fett c-wahl', fs, gg); }
+  if (hat('mFlaeche') || hat('mName')) { const n = hat('mName') ? 'mName' : 'mFlaeche', m = pr([(li[0] + re[0]) / 2, hk / 2, 0]); reich(m[0] + (hat('hkN') ? 50 : 0), m[1] - (hat('uOben') ? 16 : 0), n === 'mName' ? 'M' : 'M = 160 cm²', 'fett c-ober', fs * (n === 'mName' ? 1.5 : 1.1), gruppe(n)); }
+  if (hat('gFlaeche') || hat('gName')) { const n = hat('gName') ? 'gName' : 'gFlaeche', gg = gruppe(n); [B.vorn, B.hinten].forEach((Q) => { const m = mitte(Q), v = Q === B.vorn ? -1 : 1; reich(m[0], m[1] + v * 8, n === 'gName' ? 'G' : '12 cm²', 'fett c-unter', fs * (n === 'gName' ? 1.2 : 0.88), gg); }); }
+}
+
+/* ---------------- Tafel ---------------- */
+function tafel(z, i, g, vor) {
+  const T = L.tafel, fs = L.tfs;
+  el('rect', { class: 'tafel', x: T.x, y: T.y, width: T.w, height: T.h, rx: 16 }, g);
+  if (z.rechnung) {
+    // Rechnung wächst Zeile für Zeile; quer untereinander, hoch in zwei Spalten
+    let k = 0, y = T.y + 34; const f = L.hoch ? 27 : 23, za = L.hoch ? 34 : 31, bruch = L.hoch ? 5 : 9;
+    RECHNUNG.forEach((R, r) => {
+      if (k >= z.rechnung) return;
+      const x = L.hoch ? T.x + 28 + (r % 2) * 284 : T.x + 44; if (L.hoch) y = T.y + 28 + (r > 1 ? 4.55 * za : 0);
+      const neu = (n) => el('g', n >= vor ? { class: 'auf', style: `animation-delay:${(n - vor) * 0.9 + 0.2}s` } : {}, g);
+      reich(x, y, R.titel, 'fett ' + R.c, f, neu(k), 'start'); y += za * 1.08;
+      R.zeilen.forEach((t, j) => { if (k < z.rechnung) { const e = j === R.zeilen.length - 1, br = t.includes('{') ? bruch : 0; y += br / 2; reich(x + (L.hoch ? 0 : 24), y, t, e ? 'fett' : 'rechenzeile', f, neu(k), 'start'); y += za + br / 2; } k++; });
+      y += za * 0.28;
+    });
+    return;
+  }
+  const d = z.d; if (!d) return;
+  let y = L.hoch ? T.y + T.h / 2 - (d.zeilen.length * L.zab + L.zab * 0.25) / 2 : L.ty;
+  reich(L.tx, y, d.titel, 'fett ' + (d.titelC || ''), fs * 1.12, g); y += L.zab * 1.25;
+  d.zeilen.forEach(([t, c]) => { const gr = (c || '').includes('gross'); if (gr && !L.hoch) y += 10; reich(L.tx, y, t, c ? 'fett ' + c : 'rechenzeile fett', fs * (gr ? 1.35 : 1), g); y += L.zab * (gr ? 1.35 : 1); });
+}
+
+/* ---------------- Ablauf eines Schritts ---------------- */
+function aufbauen() {
+  const hoch = window.innerWidth < window.innerHeight * 0.9;
+  const neu = hoch ? 'hoch' : 'quer';
+  if (neu === format) return false;
+  format = neu; L = layout(hoch);
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  return true;
+}
+const weich = (p) => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+let letzterSchritt = -1, animId = 0;
+function zeichnen(z, i) {
+  cancelAnimationFrame(animId);
+  const vz = i === letzterSchritt + 1 && i > 0 ? zustandBei(i - 1) : null, ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  letzterSchritt = i;
+  const ziel = {}, von = {}; ZAHLEN.forEach((k) => { ziel[k] = z[k]; });
+  const start = z.von || (vz && vz.koerper === z.koerper ? vz : null);
+  const laeuft = vz && start && !ruhig && ZAHLEN.some((k) => start[k] !== z[k]);
+  ZAHLEN.forEach((k) => { von[k] = laeuft ? start[k] : z[k]; });
+  const folge = z.folge || [[0, (laeuft && von.f !== ziel.f) ? 2600 : 900, ziel]];
+  const dauer = laeuft ? Math.max(...folge.map(([a, d]) => a + d)) : 0;
+  // Werte zum Zeitpunkt ms: was nicht in der Folge steht, gleitet im ersten Stück mit
+  const werte = (ms) => {
+    if (ms >= dauer) return { ...ziel };
+    const w = { ...von };
+    folge.forEach(([a, d, neu], n) => {
+      if (ms < a) return; const p = weich(Math.min(1, (ms - a) / d));
+      const teil = n === 0 ? { ...Object.fromEntries(ZAHLEN.filter((k) => !folge.some((f) => k in f[2])).map((k) => [k, ziel[k]])), ...neu } : neu;
+      for (const k in teil) w[k] = w[k] + (teil[k] - w[k]) * p;
+    });
+    return w;
+  };
+  svg.textContent = '';
+  const gB = el('g', !vz || (vz.koerper === z.koerper && !z.von) ? {} : { class: 'auf' }), gS = el('g', {});
+  if (z.d || z.rechnung) { const gleich = z.rechnung && vz && vz.rechnung; tafel(z, i, el('g', vz && !gleich ? { class: 'auf' } : {}), !vz ? 99 : vz.rechnung); }
+  // Beschriftung erst, wenn das Bild fast steht (außer sie wandert selbst mit)
+  const mitwandern = z.z.includes('seitenW');
+  let fertig = false;
+  const malen = (ms) => {
+    const t = werte(ms);
+    if (z.wiegen && !ruhig) t.dreh += 13 * Math.sin(Math.max(0, ms - dauer) / 1500);
+    gB.textContent = ''; const B = koerperBild(z, t, gB);
+    const steht = ms >= dauer;
+    if (mitwandern || (steht && !fertig) || z.wiegen) { gS.textContent = ''; schilder(z, t, B, gS, vz && !(laeuft && start.f !== z.f) ? vz.z : (vz ? [] : z.z)); if (steht) fertig = true; }
+  };
+  malen(0);
+  if (dauer === 0 && (!z.wiegen || ruhig)) return;
+  const t0 = performance.now();
+  const lauf = (now) => { const ms = Math.max(0, now - t0); malen(ms); if (ms < dauer || (z.wiegen && !ruhig)) animId = requestAnimationFrame(lauf); };
+  animId = requestAnimationFrame(lauf);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const i = letzterSchritt; if (i >= 0 && !spielt) { letzterSchritt = -5; zeichnen(zustandBei(i), i); } });
+
+// Für die Gerätestimme: Zeichen ausschreiben
+const sprechbar = (t) => t;
+
+/* ---------------- Stimme ---------------- */
+// 1. Aufgenommene Stimme: ton/<name>/01.mp3 …,
+//    vom Lehrer selbst eingesprochen (ton/lehrer). Klingt auf jedem Gerät gleich.
+// 2. Ersatz: Vorlesestimme des Geräts (Web Speech API), falls eine Datei nicht lädt oder man sie wählt.
+const TONSTIMMEN = [['lehrer', 'Lehrerstimme']];
+const tonQuelle = (name, i) => {
+  const n = SCHRITTE[i].ton;
+  if (window.TON_DATEN && TON_DATEN[name]) return TON_DATEN[name][n] ? 'data:audio/mpeg;base64,' + TON_DATEN[name][n] : 'fehlt:' + n;
+  return `ton/${name}/${n}.mp3`;
+};
+const SPEICHER = 'klassenkit-erklaer';
+const einst = (() => { let e = {}; try { e = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (x) {} 
+  e = Object.assign({ stimme: 'ton:' + TONSTIMMEN[0][0], an: true, tempo: 1 }, e);
+  if (e.v !== 4) { e.stimme = 'ton:' + TONSTIMMEN[0][0]; e.v = 4; }  // ältere Wahl (nur Gerätestimmen) zurücksetzen
+  return e; })();
+const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) {} };
+const synth = window.speechSynthesis || null;
+const audio = new Audio(); audio.preload = 'auto';
+let stimmen = [], aktuelleAussage = null, stimmenGeladen = false;
+const istTon = () => einst.stimme.startsWith('ton:');
+
+function stimmenLaden() {
+  if (synth) {
+    const alle = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang));
+    // Bewertung: auf dem Gerät (kein Online-Dienst) > Deutschland > bessere Qualität
+    const punkte = v => (v.localService ? 100 : 0) + (/^de[-_]DE/i.test(v.lang) ? 20 : 0)
+      + (/premium|enhanced|erweitert|neural|natural/i.test(v.name) ? 10 : 0) + (/anna|helena|petra|markus|yannick|katja|conrad/i.test(v.name) ? 3 : 0)
+      - (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|organ|jester|superstar|ralph|kathy|junior|fred/i.test(v.name) ? 50 : 0);
+    stimmen = alle.sort((a, b) => punkte(b) - punkte(a));
+  }
+  const wahl = document.getElementById('stimmeWahl');
+  wahl.textContent = '';
+  const gruppe = (titel) => { const g = document.createElement('optgroup'); g.label = titel; wahl.appendChild(g); return g; };
+  const opt = (g, wert, text) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; g.appendChild(o); };
+  const g1 = gruppe('Aufgenommene Stimme');
+  TONSTIMMEN.forEach(([n, t]) => opt(g1, 'ton:' + n, t));
+  if (stimmen.length) { const g2 = gruppe('Vorlesestimme des Geräts'); stimmen.forEach(v => opt(g2, v.voiceURI, v.name.replace(/\s*\(.*?\)\s*$/, '') + (v.localService ? '' : ' (online)'))); }
+  // Auswahl nur zeigen, wenn es mehr als eine aufgenommene Stimme gibt; die Gerätestimme springt nur als Ersatz ein
+  wahl.hidden = TONSTIMMEN.length < 2;
+  if (!istTon() && !stimmen.some(v => v.voiceURI === einst.stimme) && stimmenGeladen) einst.stimme = 'ton:' + TONSTIMMEN[0][0];
+  wahl.value = einst.stimme;
+  hinweisZeigen();
+}
+function hinweisZeigen() {
+  const h = document.getElementById('stimmHinweis');
+  let t = '';
+  if (!istTon()) { const v = gewaehlteStimme(); if (v && !v.localService) t = 'Hinweis: Diese Stimme läuft online über einen fremden Dienst. Besser eine aufgenommene Stimme wählen.'; }
+  h.textContent = t; h.hidden = !t;
+}
+const gewaehlteStimme = () => stimmen.find(v => v.voiceURI === einst.stimme) || stimmen[0] || null;
+if (synth) {
+  if (synth.getVoices().length) stimmenGeladen = true;
+  synth.addEventListener ? synth.addEventListener('voiceschanged', () => { stimmenGeladen = true; stimmenLaden(); }) : (synth.onvoiceschanged = () => { stimmenGeladen = true; stimmenLaden(); });
+  setTimeout(() => { stimmenGeladen = true; stimmenLaden(); }, 1500);
+}
+stimmenLaden();
+
+/* ---------------- Abspieler ---------------- */
+let schritt = 0, spielt = false, token = 0, uhr = null, wache = null;
+const $ = id => document.getElementById(id);
+const nurText = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+
+function anhalten() {
+  token++;
+  clearTimeout(uhr); clearTimeout(wache);
+  if (synth) synth.cancel();
+  audio.onended = audio.onerror = null; audio.pause();
+}
+function zeigen(i) {
+  schritt = Math.max(0, Math.min(SCHRITTE.length - 1, i));
+  zeichnen(zustandBei(schritt), schritt);
+  $('untertitel').innerHTML = '<span>' + SCHRITTE[schritt].text.replace(/\{(\d+)\/(\d+)\}/g, '<span class="bruch"><span>$1</span><span>$2</span></span>') + '</span>';
+  knoepfe();
+}
+function satzSprechen() {
+  const meins = ++token;
+  const s = SCHRITTE[schritt];
+  const text = s.sprich || sprechbar(nurText(s.text));
+  const weiter = () => { if (meins !== token) return; clearTimeout(wache); uhr = setTimeout(() => { if (meins === token) naechster(); }, 700); };
+  const stumm = () => { uhr = setTimeout(weiter, 1400 + text.length * 62 / einst.tempo); };
+  if (!einst.an) return stumm();
+  if (istTon()) {
+    // Aufgenommene Stimme; klappt das nicht, spricht die Gerätestimme diesen Satz
+    const ersatz = () => { if (meins !== token) return; audio.onended = audio.onerror = null; geraetSprechen(text, meins, weiter, stumm); };
+    audio.onended = () => { if (meins === token) weiter(); };
+    audio.onerror = ersatz;
+    audio.src = tonQuelle(einst.stimme.slice(4), schritt);
+    audio.playbackRate = einst.tempo; audio.defaultPlaybackRate = einst.tempo;
+    const p = audio.play();
+    if (p && p.catch) p.catch(e => { if (meins === token && e && e.name !== 'AbortError') ersatz(); });
+    return;
+  }
+  geraetSprechen(text, meins, weiter, stumm);
+}
+function geraetSprechen(text, meins, weiter, stumm) {
+  if (!(synth && stimmen.length)) return stumm();
+  // Kleine Pause nach cancel(), sonst verschluckt Chrome den Satz manchmal
+  setTimeout(() => {
+    if (meins !== token) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const v = istTon() ? stimmen[0] : gewaehlteStimme(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
+    u.rate = einst.tempo; u.pitch = 1;
+    u.onend = weiter;
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') weiter(); };
+    aktuelleAussage = u; // Referenz halten (Chrome verliert sonst onend)
+    synth.speak(u);
+    // Wache: falls ein Browser onend nicht meldet, trotzdem weitergehen, sobald nicht mehr gesprochen wird
+    const pruefen = () => { if (meins !== token) return; if (synth.speaking || synth.pending) wache = setTimeout(pruefen, 800); else weiter(); };
+    wache = setTimeout(pruefen, 1500 + text.length * 90 / einst.tempo);
+  }, 60);
+}
+function naechster() {
+  if (schritt >= SCHRITTE.length - 1) { spielt = false; knoepfe(); return; }
+  zeigen(schritt + 1);
+  if (spielt) satzSprechen();
+}
+function abspielen() {
+  $('start').hidden = true;
+  if (schritt >= SCHRITTE.length - 1 && !spielt) zeigen(0);
+  spielt = true; knoepfe();
+  satzSprechen();  // Satz beginnt immer von vorn (Pause per cancel ist auf iPad zuverlässiger als pause())
+}
+function pause() { spielt = false; anhalten(); knoepfe(); }
+function springen(i) { $('start').hidden = true; anhalten(); zeigen(i); if (spielt) satzSprechen(); }
+
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1"/><rect x="14" y="4.5" width="4.5" height="15" rx="1"/></svg>';
+function knoepfe() {
+  const ende = schritt >= SCHRITTE.length - 1 && !spielt;
+  $('spielKnopf').innerHTML = spielt ? PAUSE + ' Pause' : PLAY + (ende ? ' Nochmal' : ' Abspielen');
+  $('zurueckKnopf').disabled = schritt === 0;
+  $('weiterKnopf').disabled = schritt >= SCHRITTE.length - 1;
+  $('zaehler').textContent = `${schritt + 1} / ${SCHRITTE.length}`;
+  [...$('fortschritt').children].forEach((b, i) => { b.className = i === schritt ? 'jetzt' : i < schritt ? 'fertig' : ''; });
+  const sk = $('stimmeKnopf');
+  sk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (einst.an ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>') + '</svg><span class="lang">' + (einst.an ? 'Stimme an' : 'Stimme aus') + '</span>';
+  sk.setAttribute('aria-label', einst.an ? 'Stimme ausschalten' : 'Stimme einschalten');
+  $('tempoKnopf').textContent = einst.tempo < 1 ? 'Langsam' : 'Normal';
+}
+
+SCHRITTE.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Satz ' + (i + 1)); b.onclick = () => springen(i); $('fortschritt').appendChild(b); });
+$('startKnopf').onclick = abspielen;
+$('spielKnopf').onclick = () => spielt ? pause() : abspielen();
+$('weiterKnopf').onclick = () => springen(schritt + 1);
+$('zurueckKnopf').onclick = () => springen(schritt - 1);
+$('vonVorn').onclick = () => springen(0);
+$('stimmeKnopf').onclick = () => { einst.an = !einst.an; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('tempoKnopf').onclick = () => { einst.tempo = einst.tempo < 1 ? 1 : 0.8; speichern(); if (spielt) { anhalten(); satzSprechen(); } knoepfe(); };
+$('stimmeWahl').onchange = e => { einst.stimme = e.target.value; speichern(); hinweisZeigen(); if (spielt) { anhalten(); satzSprechen(); } };
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('select')) return;
+  if (e.key === ' ') { e.preventDefault(); spielt ? pause() : abspielen(); }
+  else if (e.key === 'ArrowRight') springen(schritt + 1);
+  else if (e.key === 'ArrowLeft') springen(schritt - 1);
+});
+// Formatwechsel (iPad drehen): Bild neu aufbauen, ohne Animation
+function formatPruefen() {
+  if (!aufbauen()) return;
+  letzterSchritt = -5; zeichnen(zustandBei(schritt), schritt);
+}
+const ohneAnim = document.createElement('style'); ohneAnim.textContent = '#bild.ohne *{transition:none!important}'; document.head.appendChild(ohneAnim);
+window.addEventListener('resize', () => { formatPruefen(); requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('ohne'))); });
+// Seite verlassen/verstecken: Stimme stoppen
+document.addEventListener('visibilitychange', () => { if (document.hidden && spielt) pause(); });
+window.addEventListener('pagehide', () => { if (synth) synth.cancel(); audio.pause(); });
+
+aufbauen(); letzterSchritt = -5; zeigen(0);
+</script>

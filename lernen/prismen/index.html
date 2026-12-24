@@ -1654,6 +1654,7 @@ function zeigeMerk64() {
       <div>${gf(tra(8, 4, 2, 4))}${rechn('<b>Trapez</b>', `G = ${HALB} · (a + c) · h`, `G = ${HALB} · (8 + 4) · 4 = 24 cm²`)}</div>
     </div><p>Beim Trapez sind a und c die parallelen Seiten.</p></div>
   <div class="merk"><h3>Beispiel in vier Schritten</h3>
+    <a class="btn klein videoknopf" href="erklaervideo/">${VIDEO_ICON}Als Video ansehen</a>
     <div class="beispiel">${prismaBild(p, { kanten: 'wert', h: true, hk: true, Hm: 230 }, 420)}${netzBild(N, { labels: netzLabels(N, {}), texte: (t) => (t.art === 'm' ? 'M' : 'G'), Hm: 260 }, 420)}</div>
     <p><b>1. <span class="c-rot">Grundfläche</span></b></p>${rechn(`G = ${HALB} · g · h`, `G = ${HALB} · 6 · 4`, 'G = <b>12 cm²</b>')}
     <p><b>2. Umfang der Grundfläche</b></p>${rechn('u = 6 + 5 + 5', 'u = <b>16 cm</b>')}
@@ -2316,7 +2317,9 @@ function zeigeUebersicht() {
   app.innerHTML = h + '</div>';
 }
 // Erklärvideos (erklaervideo/), Karte zwischen Merkwissen und Stationen
-const ERKLAERVIDEO = {};
+const ERKLAERVIDEO = {
+  '6.4': { href: 'erklaervideo/', titel: 'Oberfläche eines Prismas', text: 'Eine Schachtel klappt zum Netz auf. So entstehen die Formeln für Mantelfläche und Oberfläche. Mit Ton, ca. 3 Minuten.' }
+};
 const VIDEO_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:.85em;height:.85em;vertical-align:-.05em;margin-right:.3em"><path d="M6 4l14 8-14 8z"/></svg>';
 function zeigeKapitel(kap) {
   const K = KAPITEL[kap];
