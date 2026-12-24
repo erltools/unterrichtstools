@@ -11,6 +11,8 @@
 <script src="../../gemeinsam/thema.js"></script>
 <link rel="stylesheet" href="../../gemeinsam/bewegung.css">
 <script src="../../gemeinsam/bewegung.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/merkfilm.css">
+<script src="../../gemeinsam/merkfilm.js"></script>
 <style>
 /* Lerneinheit Klasse 8: Umfang und Flächeninhalt.
    Aufbau wie im Schulbuch (5.1 bis 5.5). Alle Aufgaben werden zufällig erzeugt, alle Zeichnungen sind SVG.
@@ -1292,7 +1294,7 @@ function labor53() {
 function zeigeMerk53() {
   document.title = '5.3 Merkwissen';
   app.innerHTML = kopfMerk('5.3', 'Merkwissen: Parallelogramm') + `
-  <div class="merk"><h3>Aus schräg wird gerade</h3><div class="merkfig"><div>${bild({ flaechen: [{ P: [[0, 0], [2, 0], [2, 4]], cls: 'f2' }, { P: [[2, 0], [6, 0], [8, 4], [2, 4]], cls: 'f1' }], hoehen: [{ s: [2, 4], f: [2, 0], g: [[0, 0], [6, 0]], t: 'h' }], linien: [{ a: [0, 0], b: [6, 0], cls: 'k-grund', t: 'g', tcls: 't-ges' }], Hm: 190, W: 440 })}<p>Schneide links das Dreieck ab …</p></div><div>${bild({ flaechen: [{ P: [[6, 0], [8, 0], [8, 4]], cls: 'f2' }, { P: [[2, 0], [6, 0], [8, 4], [2, 4]], cls: 'f1' }], linien: [{ a: [2, 0], b: [8, 0], cls: 'k-grund', t: 'g', tcls: 't-ges' }, { a: [2, 0], b: [2, 4], cls: 'hoehe', t: 'h', tcls: 't-hilf' }], Hm: 190, W: 440 })}<p>… und setze es rechts an. Es wird ein Rechteck.</p></div></div>
+  <div class="merk"><h3>Aus schräg wird gerade</h3><p>Schneide links ein Dreieck ab und setze es rechts an.</p><div id="filmPara"></div>
     <p class="formel">A = <span class="c-grund">g</span> · <span class="c-hoehe">h</span></p><p>Jede Seite kann Grundseite sein: <b>A = a · ${sub('h', 'a')}</b> oder <b>A = b · ${sub('h', 'b')}</b>.</p><p class="formel">u = 2 · (a + b)</p></div>
   <div class="merk"><h3>Achtung: Höhe ist nicht die schräge Seite</h3><div class="merkfig"><div>${bild(Object.assign(paraSkizze(), { Hm: 190, W: 440 }))}<p>${sub('h', 'a')} steht senkrecht auf a, ${sub('h', 'b')} steht senkrecht auf b.</p></div><div>${bild({ P: [[0, 0], [3, 0], [7, 4], [4, 4]], seitenCls: ['k-grund'], seiten: ['a', null, null, 'b'], hoehen: [{ s: [7, 4], f: [7, 0], g: [[0, 0], [3, 0]], t: sub('h', 'a') }], Hm: 190, W: 440 })}<p>Manchmal liegt die Höhe außerhalb.</p></div></div></div>
   <div class="merk"><h3>Beispiel a) Fläche und Umfang</h3><div class="beispiel">${bild({ P: [[0, 0], [6, 0], [8, 3], [2, 3]], namen: ['A', 'B', 'C', 'D'], seitenCls: ['k-grund'], seiten: ['a = 6 cm', 'b = 3,6 cm'], hoehen: [{ s: [2, 3], f: [2, 0], g: [[0, 0], [6, 0]], t: `${sub('h', 'a')} = 3 cm` }] })}
@@ -1300,6 +1302,7 @@ function zeigeMerk53() {
   <div class="merk"><h3>Beispiel b) Höhe berechnen</h3><p>A = 45 cm² und b = 9 cm.</p>${rechn(`A = b · ${sub('h', 'b')}`, `45 = 9 · ${sub('h', 'b')} &nbsp;&nbsp; | : 9`, `5 = ${sub('h', 'b')}`)}<p>Die Höhe ist <b>5 cm</b> lang.</p></div>
   <div class="karte labor"><h3>Labor: Schiebe es schräg</h3><p>Die obere Seite wandert auf der Linie. Was ändert sich, was bleibt gleich?</p><div class="geo figur" id="lab"></div>
     <div class="regler-zeile"><span>links</span><input type="range" id="rX" min="-4" max="5" step="0.5" value="${lab53}" aria-label="Schräg schieben"><span>rechts</span></div><div class="laborinfo" id="labInfo"></div></div>` + fussMerk('5.3');
+  merkfilm($('filmPara'), 'parallelogramm');
   labor53(); $('rX').oninput = (e) => { lab53 = +e.target.value; labor53(); };
 }
 
@@ -1372,10 +1375,11 @@ const STATIONEN_DR = [
 function zeigeMerkDR() {
   document.title = 'Drachen und Raute: Merkwissen'; const D = drachen(8, 3, 6);
   app.innerHTML = kopfMerk('drachen-raute', 'Merkwissen: Drachen und Raute') + `
-  <div class="merk"><h3>Vom Drachen zum Rechteck</h3><div class="merkfig"><div>${bild({ flaechen: [{ P: [[0, 0], [8, 0], [3, 3]], cls: 'f1' }, { P: [[0, 0], [3, -3], [3, 0]], cls: 'f2' }, { P: [[3, -3], [8, 0], [3, 0]], cls: 'f3' }], linien: [{ a: [0, 0], b: [8, 0], cls: 'k-grund', t: 'e', tcls: 't-ges' }, { a: [3, -3], b: [3, 3], cls: 'hoehe', t: 'f', tcls: 't-hilf' }], rw: [{ p: [3, 0], a: [8, 0], b: [3, 3] }], Hm: 210, W: 440 })}<p>Schneide die untere Hälfte in zwei Dreiecke …</p></div><div>${bild({ flaechen: [{ P: [[0, 0], [8, 0], [3, 3]], cls: 'f1' }, { P: [[0, 0], [3, 3], [0, 3]], cls: 'f2' }, { P: [[8, 0], [8, 3], [3, 3]], cls: 'f3' }], linien: [{ a: [0, 0], b: [8, 0], cls: 'k-grund', t: 'e', tcls: 't-ges' }, { a: [8, 0], b: [8, 3], cls: 'hoehe', t: '½ f', tcls: 't-hilf' }], Hm: 210, W: 440 })}<p>… und lege sie oben an. Es wird ein Rechteck.</p></div></div>
+  <div class="merk"><h3>Vom Drachen zum Rechteck</h3><p>Schneide die untere Hälfte in zwei Dreiecke. Drehe sie um und lege sie oben an.</p><div id="filmDrachen"></div>
     <p class="formel">A = ${HALB} · <span class="c-grund">e</span> · <span class="c-hoehe">f</span></p><p>e und f sind die Diagonalen. Sie stehen senkrecht aufeinander.</p></div>
   <div class="merk"><h3>Umfang</h3><p><b>Drachen:</b> je zwei Seiten sind gleich lang.</p><p class="formel">u = 2 · a + 2 · b</p><p><b>Raute:</b> alle vier Seiten sind gleich lang.</p><p class="formel">u = 4 · a</p></div>
   <div class="merk"><h3>Beispiel</h3><div class="beispiel">${bild(drBild(D, { namen: 1, werte: 1 }))}${rechn(`A = ${HALB} · 8 · 6 = <b>24 cm²</b>`, `u = 2 · ${zf(D.a)} + 2 · ${zf(D.b)}`, `u = <b>${cm(D.u)}</b>`)}</div></div>` + fussMerk('drachen-raute');
+  merkfilm($('filmDrachen'), 'drachen');
 }
 
 // ---------- 5.4 Trapez ----------
@@ -1531,14 +1535,14 @@ function labor54() {
 function zeigeMerk54() {
   document.title = '5.4 Merkwissen';
   app.innerHTML = kopfMerk('5.4', 'Merkwissen: Trapez') + `
-  <div class="merk"><h3>Zwei Trapeze ergeben ein Parallelogramm</h3><div class="beispiel">${bild({ flaechen: [{ P: [[0, 0], [6, 0], [4.5, 4], [1.5, 4]], cls: 'f1' }, { P: [[6, 0], [9, 0], [10.5, 4], [4.5, 4]], cls: 'f2' }], linien: [{ a: [0, 0], b: [6, 0], cls: 'k-grund', t: 'a', tcls: 't-ges' }, { a: [6, 0], b: [9, 0], cls: 'k-grund', t: 'c', tcls: 't-ges' }], hoehen: [{ s: [1.5, 4], f: [1.5, 0], g: [[0, 0], [6, 0]], t: 'h' }], Hm: 190 })}
-    <div style="display:grid;gap:10px"><p>Das Parallelogramm hat die Grundseite a + c. Ein Trapez ist genau die <b>Hälfte</b> davon.</p><p class="formel">A = ${HALB} · (<span class="c-grund">a</span> + <span class="c-grund">c</span>) · <span class="c-hoehe">h</span></p><p class="formel">u = a + b + c + d</p></div></div></div>
+  <div class="merk"><h3>Zwei Trapeze ergeben ein Parallelogramm</h3><div id="filmTrapez2"></div><div><div style="display:grid;gap:10px"><p>Das Parallelogramm hat die Grundseite a + c. Ein Trapez ist genau die <b>Hälfte</b> davon.</p><p class="formel">A = ${HALB} · (<span class="c-grund">a</span> + <span class="c-grund">c</span>) · <span class="c-hoehe">h</span></p><p class="formel">u = a + b + c + d</p></div></div></div>
   <div class="merk"><h3>So findest du a, c und h</h3><p><b>a und c</b> sind die beiden parallelen Seiten. <b>h</b> ist ihr Abstand und steht auf beiden senkrecht.</p><div class="merkfig"><div>${bild(trSkizze({ Hm: 180, W: 440 }))}</div><div>${bild({ P: [[0, 0], [4, 1.6], [4, 5], [0, 6.6]].map(([x, y]) => [x, y]), seiten: [null, 'c', null, 'a'], seitenCls: [null, 'k-grund', null, 'k-grund'], hoehen: [{ s: [4, 5], f: [0, 5], g: [[0, 0], [0, 6.6]], t: 'h' }], Hm: 200 })}</div></div><p>Manchmal ist eine Seite selbst die Höhe. Das erkennst du an zwei rechten Winkeln.</p></div>
   <div class="merk"><h3>Beispiel a) Fläche und Umfang</h3><div class="beispiel">${bild({ P: [[0, 0], [7, 0], [5, 4], [2, 4]], namen: ['A', 'B', 'C', 'D'], seitenCls: ['k-grund', null, 'k-grund'], seiten: ['a = 7 cm', 'b = 4,5 cm', 'c = 3 cm', 'd = 4,5 cm'], hoehen: [{ s: [2, 4], f: [2, 0], g: [[0, 0], [7, 0]], t: 'h = 4 cm' }] })}
     ${rechn(`A = ${HALB} · (a + c) · h`, `A = ${HALB} · (7 + 3) · 4 = <b>20 cm²</b>`, 'u = 7 + 4,5 + 3 + 4,5 = <b>19 cm</b>')}</div></div>
   <div class="merk"><h3>Beispiel b) Höhe berechnen</h3><p>A = 39 cm², a = 8 cm und c = 5 cm.</p>${rechn(`A = ${HALB} · (a + c) · h`, `39 = ${HALB} · (8 + 5) · h &nbsp;&nbsp; | · 2`, '78 = 13 · h &nbsp;&nbsp; | : 13', '6 = h')}<p>Die Höhe ist <b>6 cm</b> lang. Merke: erst verdoppeln, dann teilen.</p></div>
   <div class="karte labor"><h3>Labor: Verändere die Seite c</h3><p>Schiebe ganz nach links und bis c = 6 cm. Welche Figuren entstehen?</p><div class="geo figur" id="lab"></div>
     <div class="regler-zeile"><span>kurz</span><input type="range" id="rX" min="0" max="7" step="0.5" value="${lab54}" aria-label="Länge der Seite c"><span>lang</span></div><div class="laborinfo" id="labInfo"></div></div>` + fussMerk('5.4');
+  merkfilm($('filmTrapez2'), 'trapez-doppelt');
   labor54(); $('rX').oninput = (e) => { lab54 = +e.target.value; labor54(); };
 }
 
@@ -1601,9 +1605,10 @@ const STATIONEN_FALT = [
 function zeigeMerkFalt() {
   document.title = 'Formeln durch Falten: Merkwissen';
   app.innerHTML = kopfMerk('falten', 'Merkwissen: Formeln durch Falten') + `
-  <div class="merk"><h3>Trapez falten</h3><p>Falte die obere Seite c auf die Seite a. Klappe dann die Ecken links und rechts nach innen.</p>${paar(faltTrapez(9, 5, 5), faltRechteck(9, 5, 5))}<p>Das Papier liegt doppelt. Darum ist das Trapez <b>zweimal</b> so groß wie das Rechteck.</p><p class="formel">A = 2 · m · ${HALB} h = m · h</p><p>m liegt in der Mitte zwischen a und c:</p><p class="formel">m = ${HALB} · (a + c)</p></div>
-  <div class="merk"><h3>Dreieck falten</h3><p>Falte die Spitze auf die Grundseite. Klappe dann die Ecken links und rechts nach innen.</p>${paar(faltDreieck(9, 4, 5), faltDrRecht(9, 4, 5))}<p class="formel">A = 2 · ${HALB} g · ${HALB} h = ${HALB} · g · h</p></div>
+  <div class="merk"><h3>Trapez falten</h3><p>Falte die obere Seite c auf die Seite a. Klappe dann die Ecken links und rechts nach innen.</p><div id="filmTrapez"></div><p>Das Papier liegt doppelt. Darum ist das Trapez <b>zweimal</b> so groß wie das Rechteck.</p><p class="formel">A = 2 · m · ${HALB} h = m · h</p><p>m liegt in der Mitte zwischen a und c:</p><p class="formel">m = ${HALB} · (a + c)</p></div>
+  <div class="merk"><h3>Dreieck falten</h3><p>Falte die Spitze auf die Grundseite. Klappe dann die Ecken links und rechts nach innen.</p><div id="filmDreieck"></div><p class="formel">A = 2 · ${HALB} g · ${HALB} h = ${HALB} · g · h</p></div>
   <div class="merk"><h3>Probier es selbst</h3><p>Schneide ein Trapez mit a = 9 cm, c = 5 cm und h = 6 cm aus Papier aus und falte es.</p>${rechn(`m = ${HALB} · (9 + 5) = <b>7 cm</b>`, 'Rechteck: 7 · 3 = <b>21 cm²</b>', 'Trapez: 2 · 21 = <b>42 cm²</b>')}</div>` + fussMerk('falten');
+  merkfilm($('filmTrapez'), 'trapez-falten'); merkfilm($('filmDreieck'), 'dreieck-falten');
 }
 
 // ---------- 5.5 Zusammengesetzte Figuren. Vielecke ----------

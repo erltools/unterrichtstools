@@ -11,6 +11,8 @@
 <script src="../../gemeinsam/thema.js"></script>
 <link rel="stylesheet" href="../../gemeinsam/bewegung.css">
 <script src="../../gemeinsam/bewegung.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/merkfilm.css">
+<script src="../../gemeinsam/merkfilm.js"></script>
 <style>
 /* Lerneinheit Klasse 7: Dreiecke.
    Aufbau wie im Schulbuch (3.1 bis 3.7). Alle Aufgaben werden zufällig erzeugt, alle Zeichnungen sind SVG.
@@ -1727,7 +1729,9 @@ function zeigeMerk32() {
   <div class="merk">
     <h3>Winkelsummensatz</h3>
     <p>In jedem Dreieck sind die drei Innenwinkel zusammen <b>180°</b> groß: <b>α + β + γ = 180°</b>.</p>
-    <p>Warum? Zeichne durch C eine Parallele zu AB. Die Winkel links und rechts von γ sind <b class="c-wechsel">Wechselwinkel</b> zu α und β. Zusammen mit γ bilden sie einen gestreckten Winkel, also 180°.</p>
+    <p>Warum? Zeichne durch C eine Parallele zu AB.</p>
+    <div id="filmSumme"></div>
+    <p>Die Winkel links und rechts von γ sind <b class="c-wechsel">Wechselwinkel</b> zu α und β. Zusammen mit γ bilden sie einen gestreckten Winkel, also 180°.</p>
     <h3>Fehlenden Winkel berechnen</h3>
     <div class="rechnung">α = 65°, β = 45° &nbsp;→&nbsp; γ = 180° − (65° + 45°) = 180° − 110° = 70°</div>
     <div class="geo" style="max-width:520px">${dreieckSvg(m, { winkel: { A: { t: '65°' }, B: { t: '45°' }, C: { t: 'γ', c: 'ges' } } })}</div>
@@ -1739,6 +1743,7 @@ function zeigeMerk32() {
     <div class="laborinfo" id="labInfo"></div>
   </div>
   <a class="btn primaer" href="#3.2">Zu den Stationen</a>`;
+  merkfilm($('filmSumme'), 'winkelsumme-dreieck');
   const neu = labor('summe');
   $('labPar').onclick = () => { labParallele = !labParallele; $('labPar').setAttribute('aria-pressed', labParallele); $('labPar').classList.toggle('primaer', labParallele); neu(); };
   $('labPar').classList.toggle('primaer', labParallele);

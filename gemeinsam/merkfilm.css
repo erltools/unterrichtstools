@@ -1,0 +1,18 @@
+/* Kleine Animationen im Merkwissen der Lerneinheiten (siehe merkfilm.js). Farben: --mf-… für Papier und Teile. */
+.merkfilm { display: grid; gap: 12px; justify-items: center; min-width: 0; --mf-blau: #2c4a73; --mf-gelb: #7d6c26; --mf-gruen: #2a6140; --mf-rot: #7c3a40; --mf-lila: #5a4180; }
+:root[data-thema="hell"] .merkfilm { --mf-blau: #bcd5fb; --mf-gelb: #f8e08a; --mf-gruen: #b5e3c1; --mf-rot: #fbc4c4; --mf-lila: #dcc8f7; }
+.merkfilm .geo { width: 100%; max-width: 600px; }
+.merkfilm .geo svg { max-height: 56vh; }
+.merkfilm .mf-blau { fill: var(--mf-blau); } .merkfilm .mf-gelb { fill: var(--mf-gelb); } .merkfilm .mf-gruen { fill: var(--mf-gruen); } .merkfilm .mf-rot { fill: var(--mf-rot); } .merkfilm .mf-lila { fill: var(--mf-lila); }
+.merkfilm .mf-schatten { fill: #000; }
+.merkfilm .mf-linie { fill: none; stroke: var(--fg); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.merkfilm .mf-duenn { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 7 6; }
+.merkfilm .mf-grund { fill: none; stroke: var(--median); stroke-width: 4; stroke-linecap: round; }
+.merkfilm .mf-hoehe { fill: none; stroke: var(--minmax); stroke-width: 3; stroke-linecap: round; }
+.merkfilm .mf-gestrichelt { stroke-dasharray: 7 8; }
+.merkfilm .mf-mass { fill: none; stroke: var(--fg); stroke-width: 1.8; } .merkfilm .mf-spitze { fill: var(--fg); }
+.merkfilm svg text { font-family: var(--font); font-weight: 700; font-size: 24px; fill: var(--fg); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--panel2); stroke-width: 6px; stroke-linejoin: round; }
+.merkfilm svg text.mf-t-grund { fill: var(--median); } .merkfilm svg text.mf-t-hoehe { fill: var(--minmax); }
+.merkfilm svg text.mf-innen { stroke: none; }
+.merkfilm > p { margin: 0; min-height: 2.8em; font-size: 20px; text-align: center; display: grid; align-content: center; }
+.merkfilm .btn { min-width: 250px; justify-content: center; }

@@ -11,6 +11,8 @@
 <script src="../../gemeinsam/thema.js"></script>
 <link rel="stylesheet" href="../../gemeinsam/bewegung.css">
 <script src="../../gemeinsam/bewegung.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/merkfilm.css">
+<script src="../../gemeinsam/merkfilm.js"></script>
 <style>
 /* Lerneinheit Klasse 8: Terme und Gleichungen.
    Aufbau wie im Schulbuch (1.1 bis 1.8). Alle Aufgaben werden zufällig erzeugt, alle Zeichnungen sind SVG.
@@ -1588,9 +1590,9 @@ function zeigeMerkGeo() {
   <div class="merk"><h3>1. Formel: Ein Quadrat aus vier Teilen</h3>${figB1(5, 3, ['a²', 'a·b', 'b²'])}
     <p>Die Seite ist a + b lang. Das Rechteck a · b kommt <b>zweimal</b> vor.</p>${kette('(a+b)^2', 'a^2+2*a*b+b^2')}</div>
   <div class="merk"><h3>2. Formel: Zwei Streifen wegnehmen</h3><div id="g2"></div></div>
-  <div class="merk"><h3>3. Formel: Schneiden und umlegen</h3>${nebeneinander(figB3(1), figB3(2))}
-    <p>Bild 1: Quadrat a² ohne die Ecke b². Du schneidest schräg durch und legst das helle Teil um. Bild 2: ein Rechteck, a + b lang und a − b hoch.</p>${kette('(a+b)*(a-b)', 'a^2-b^2')}</div>
+  <div class="merk"><h3>3. Formel: Schneiden und umlegen</h3><div id="filmB3"></div>${kette('(a+b)*(a-b)', 'a^2-b^2')}</div>
   <a class="btn primaer" href="#geometrisch">Zu den Stationen</a>`;
+  merkfilm($('filmB3'), 'binom3');
   let s = 0; const Z = [['a²', 'Das große Quadrat hat die Seite a und die Fläche a².'], ['a² − ab', 'Der blaue Streifen rechts kommt weg. Er ist a lang und b breit.'], ['a² − ab − ab', 'Der rote Streifen unten kommt auch weg. Die Ecke unten rechts war aber schon weg. Jetzt fehlt sie doppelt.'], ['a² − ab − ab + b²', 'Deshalb kommt die Ecke b² einmal wieder dazu. Übrig bleibt das grüne Quadrat mit der Seite a − b.']];
   const zeig = () => { $('g2').innerHTML = figB2({ schritt: s, t: ['', s ? 'a·b' : '', s === 3 ? '+ b²' : '', 'a²'] }) + `<div class="kette"><div>${s === 3 ? '(a − b)² = ' : ''}${Z[s][0]}</div>${s === 3 ? '<div>(a − b)² = a² − 2ab + b²</div>' : ''}</div><p class="schrittinfo">${Z[s][1]}</p><div class="knopfreihe"><button class="btn klein" type="button" id="gz" ${s ? '' : 'disabled'}>‹ Zurück</button><button class="btn klein primaer" type="button" id="gw" ${s < 3 ? '' : 'disabled'}>Weiter ›</button></div>`; $('gz').onclick = () => { s--; zeig(); }; $('gw').onclick = () => { s++; zeig(); }; };
   zeig();
