@@ -121,6 +121,10 @@ input.zahl {
 input.zahl.richtig { border-color: var(--ok); color: var(--ok); }
 input.zahl.falsch { border-color: var(--err); }
 .feld .loes { font-size: 15px; color: var(--gelb); }
+.loes-bild { display: grid; gap: 8px; margin-top: 10px; background: var(--panel2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.loes-bild p { margin: 0; }
+.loes-reihe { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.geo .pfeilz.stark { stroke: var(--median); stroke-width: 3.5; } .geo .pfeilz-spitze.stark { fill: var(--median); }
 .tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
 .meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
 .meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
@@ -682,6 +686,39 @@ function pruefePunkte() {
   window.addEventListener('resize', pruef);
 })();
 
+// Aufgabenarten einer Stufe reihum (gemischt), damit in einer Runde sicher jede Art vorkommt
+const reihen = {};
+function reihum(name, arten) { if (!(reihen[name] || []).length) reihen[name] = shuffle(arten); return reihen[name].pop(); }
+
+// ---------- Lösung als Bild ----------
+// Graph zu y = m · x + b mit den berechneten Punkten. o: xl, yl (Achsen), stufen (Treppe „pro Schritt gleich viel“), lese (Ablese-Linien statt Kreuze),
+// punkte [{x, y, ok, name}] zum Prüfen, bisNull (Graph endet bei 0, z. B. abgebrannte Kerze)
+function werteGraph(m, b, xs, o = {}) {
+  const alle = [0, ...xs, ...(o.punkte || []).map((p) => p.x)], lo = Math.min(...alle), hi = Math.max(...alle);
+  const dx = [1, 2, 5, 10, 20, 50].find((d) => (hi - lo) / d <= 8) || 100;
+  const x0 = lo < 0 ? (Math.ceil(lo / dx) - 1) * dx : 0, x1 = (Math.floor(hi / dx) + 1) * dx;
+  const xe = o.bisNull && m < 0 ? Math.min(x1, -b / m) : x1;
+  const linie = [[x0, m * x0 + b], [xe, m * xe + b]];
+  const a = achsenFuer([...linie.map((q) => q[1]), ...(o.punkte || []).map((q) => q.y)]);
+  const treppe = (F) => {
+    const ys = xs.map((x) => m * x + b); let h = '';
+    for (let i = 1; i < xs.length; i++) h += `<path class="stdreieck" d="M${n1(F.X(xs[i - 1]))} ${n1(F.Y(ys[i - 1]))}H${n1(F.X(xs[i]))}V${n1(F.Y(ys[i]))}"/>`;
+    const i = xs.length - 1;
+    return h + `<text x="${n1(F.X(xs[i]) + 26)}" y="${n1(F.Y((ys[i] + ys[i - 1]) / 2))}" class="t-gelb halo" font-size="16">${m > 0 ? '+' : '−'} ${zf(Math.abs(rund(ys[i] - ys[i - 1])))}</text>`;
+  };
+  return diagBox({
+    x0, x1, dx, y0: a.y0, y1: a.y1, dy: a.dy, xl: o.xl || 'x', yl: o.yl || 'y', W: 520, H: 360, graphen: [{ pts: linie }], kreuze: o.lese || o.punkte ? [] : xs.map((x) => [x, m * x + b]),
+    extra: (F) => (o.stufen ? treppe(F) : '') + (o.lese ? xs.map((x) => ablesen(F, x, m * x + b)).join('') : '') +
+      (o.punkte || []).map((q) => { const unten = q.y !== 0 && q.y <= m * q.x + b + 1e-9, rechts = m > 0 === unten; return `<circle class="p-setz ${q.ok ? 'ok' : 'falsch'}" cx="${n1(F.X(q.x))}" cy="${n1(F.Y(q.y))}" r="7"/><text x="${n1(F.X(q.x) + (rechts ? 10 : -10))}" y="${n1(F.Y(q.y) + (unten ? 20 : -20))}" class="halo" font-size="16" style="text-anchor:${rechts ? 'start' : 'end'}">${q.name}</text>`; }).join('')
+  }, 520);
+}
+// Graph zu einer Sachsituation: Startwert und gleiche Schritte
+function schrittGraph(m, b, xl, yl, n = 5) {
+  const xs = xsBis(m < 0 ? Math.max(1, Math.min(n, Math.floor(rund(-b / m)))) : n);
+  return `${werteGraph(m, b, xs, { xl, yl, stufen: true, bisNull: true })}<p class="klein">Start bei ${pkt(0, b)}. Bei jedem Schritt nach rechts geht es gleich viel nach ${m > 0 ? 'oben' : 'unten'}: ${aenderung(m)}.</p>`;
+}
+const startPunkt = (F, b, f = '') => `<circle class="ablese-p" cx="${n1(F.X(0))}" cy="${n1(F.Y(b))}" r="7"/>${f}`;
+
 // ---------- 2.1 Lineare Zuordnungen ----------
 // Buch S. 46–48, S. 63 Nr. 1–2, S. 68 Nr. 1; AH S. 22, S. 29 Nr. 1; Klassenarbeit A Nr. 1 und 3, B Nr. 1
 const xsBis = (n) => Array.from({ length: n + 1 }, (_, i) => i);
@@ -701,7 +738,8 @@ function neuTabelle(stufe) {
       typ: s.id, art: 'tabfelder', text: `${situText(s, w)} Ergänze die Wertetabelle.`,
       tab: bogenTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen }], aenderung(w.m)), felder,
       tipps: [`Von ${wtHoch() ? 'Zeile zu Zeile' : 'Spalte zu Spalte'} ändert sich der Wert immer um <b>${aenderung(w.m)}</b>.`, `${zf(ys[1])} ${aenderung(w.m)} = ${zf(ys[2])}, dann wieder ${aenderung(w.m)} …`],
-      loesung: `${ys.map(zf).join(' → ')}<br>Jeder Schritt: ${aenderung(w.m)} ${s.y[1]}.`
+      loesung: `${ys.map(zf).join(' → ')}<br>Jeder Schritt: ${aenderung(w.m)} ${s.y[1]}.`,
+      loesBild: () => schrittGraph(w.m, w.b, gr(s.x), gr(s.y))
     };
   }
   if (stufe === 'mittel') {
@@ -716,7 +754,8 @@ function neuTabelle(stufe) {
         typ: 's-' + s.id, art: 'tabfelder', text: `${situText(s, w)} Ergänze die Wertetabelle.`,
         tab: wTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen }]), felder,
         tipps: [`Pro ${s.pro} ändert sich der Wert um ${aenderung(w.m)}. Bei 0 ${s.x[1] || ''} beginnt es mit ${zf(w.b)}.`.replace('  ', ' '), `Rechne ${zf(w.b)} ${aenderung(w.m)} ${aenderung(w.m)} … oder Startwert ${aenderung(w.m)} mal die Anzahl.`],
-        loesung: `${ys.map(zf).join(' → ')}<br>Jeder Schritt: ${aenderung(w.m)}.`
+        loesung: `${ys.map(zf).join(' → ')}<br>Jeder Schritt: ${aenderung(w.m)}.`,
+        loesBild: () => schrittGraph(w.m, w.b, gr(s.x), gr(s.y))
       };
     }
     // reine x-y-Tabelle (Buch S. 47 Nr. 3): Änderung selbst aus der Tabelle finden
@@ -727,7 +766,8 @@ function neuTabelle(stufe) {
       typ: 'xy' + (m < 0 ? 'ab' : 'zu'), art: 'tabfelder', text: 'Die Tabelle gehört zu einer linearen Zuordnung. Vervollständige sie.',
       tab: wTab([{ name: 'x', zellen: xs }, { name: 'y', zellen: [ys[0], ys[1], ys[2], { f: 0 }, { f: 1 }, { f: 2 }] }]), felder,
       tipps: ['Linear heißt: Wenn x um 1 wächst, ändert sich y immer um den gleichen Betrag. Um wie viel ändert sich y von 0 nach 1?', `${zf(ys[0])} → ${zf(ys[1])} ist ${aenderung(m)}. Rechne so weiter.`],
-      loesung: `Jeder Schritt: ${aenderung(m)}.<br>${ys.map(zf).join(' → ')}`
+      loesung: `Jeder Schritt: ${aenderung(m)}.<br>${ys.map(zf).join(' → ')}`,
+      loesBild: () => schrittGraph(m, b, 'x', 'y')
     };
   }
   // schwer
@@ -742,7 +782,8 @@ function neuTabelle(stufe) {
       typ: 'sprung' + g1 + g2, art: 'tabfelder', text: 'Die Tabelle gehört zu einer linearen Zuordnung. Vervollständige sie. Auch der Startwert fehlt.',
       tab: wTab([{ name: 'x', zellen: xs }, { name: 'y', zellen }]), felder,
       tipps: [`Von x = ${g1} bis x = ${g2} sind es ${g2 - g1} Schritte. Teile die Änderung von y durch ${g2 - g1}.`, `(${zf(ys[g2])} − ${zf(ys[g1])}) : ${g2 - g1} = ${zf(m)}. Pro Schritt also ${aenderung(m)}. Rückwärts rechnest du umgekehrt.`],
-      loesung: `Pro Schritt ${aenderung(m)}: (${zf(ys[g2])} − ${zf(ys[g1])}) : ${g2 - g1} = ${zf(m)}<br>${ys.map(zf).join(' → ')}`
+      loesung: `Pro Schritt ${aenderung(m)}: (${zf(ys[g2])} − ${zf(ys[g1])}) : ${g2 - g1} = ${zf(m)}<br>${ys.map(zf).join(' → ')}`,
+      loesBild: () => schrittGraph(m, b, 'x', 'y')
     };
   }
   // Sachsituation mit Sprüngen in der x-Zeile (Buch S. 63 Nr. 1, AH S. 25 Nr. 4)
@@ -753,7 +794,8 @@ function neuTabelle(stufe) {
     typ: 'sx-' + s.id, art: 'tabfelder', text: `${situText(s, w)} Ergänze die Wertetabelle.`,
     tab: wTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen: [ys[0], { f: 0 }, { f: 1 }, { f: 2 }, { f: 3 }] }]), felder,
     tipps: [`${wtHoch() ? 'Die Zeilen' : 'Die Spalten'} springen. Rechne: Startwert + ${s.pro === 'Kilometer' ? 'Kilometer' : 'Anzahl'} · ${zf(w.m)}.`, `Zum Beispiel bei ${xs[3]}: ${zf(w.b)} + ${xs[3]} · ${zf(w.m)} = ${zf(ys[3])}.`],
-    loesung: xs.slice(1).map((x, i) => `${x}: ${zf(w.b)} + ${x} · ${zf(w.m)} = <b>${zf(ys[i + 1])}</b>`).join('<br>')
+    loesung: xs.slice(1).map((x, i) => `${x}: ${zf(w.b)} + ${x} · ${zf(w.m)} = <b>${zf(ys[i + 1])}</b>`).join('<br>'),
+    loesBild: () => werteGraph(w.m, w.b, xs, { xl: gr(s.x), yl: gr(s.y) }) + '<p class="klein">Alle Punkte aus der Tabelle liegen auf einer Geraden.</p>'
   };
 }
 
@@ -867,7 +909,8 @@ function neuBeschreiben(stufe) {
       darst: diagBox(kleinDiag(graphen), 460),
       optionen: gs.map((g, i) => ({ html: `Graph ${buch[i]}`, ok: au.ok(g) })),
       tipps: ['Prüfe jeden Graphen einzeln. Proportional heißt: Der Graph beginnt im Punkt (0 | 0) und steigt.', 'Ein proportionaler Graph steigt auch gleichmäßig, gehört also auch zu einer linear zunehmenden Zuordnung.'],
-      loesung: gs.map((g, i) => `Graph ${buch[i]}: ${g.m > 0 ? (g.b === 0 ? 'beginnt in (0 | 0), steigt: proportional (und linear zunehmend)' : `beginnt in ${pkt(0, g.b)}, steigt: linear zunehmend`) : `beginnt in ${pkt(0, g.b)}, fällt: linear abnehmend`}`).join('<br>')
+      loesung: gs.map((g, i) => `Graph ${buch[i]}: ${g.m > 0 ? (g.b === 0 ? 'beginnt in (0 | 0), steigt: proportional (und linear zunehmend)' : `beginnt in ${pkt(0, g.b)}, steigt: linear zunehmend`) : `beginnt in ${pkt(0, g.b)}, fällt: linear abnehmend`}`).join('<br>'),
+      aufloesung: diagBox(Object.assign(kleinDiag(graphen), { extra: (F) => gs.map((g) => startPunkt(F, g.b)).join('') }), 460)
     };
   }
   // schwer: Welche Aussagen stimmen? (alle Eigenschaften selbst prüfen)
@@ -890,7 +933,8 @@ function neuBeschreiben(stufe) {
     typ: 'aus' + g.m + g.b, art: 'mehrfach', text: 'Welche Aussagen über den Graphen stimmen? Tippe alle richtigen an.',
     darst: diagBox(kleinDiag([{ pts: gStrecke(g.m, g.b) }]), 460), optionen: opt,
     tipps: ['Prüfe jede Aussage am Bild: Startpunkt auf der y-Achse, Richtung, Änderung pro Kästchen nach rechts.', `Der Graph beginnt in ${pkt(0, g.b)}. Pro 1 nach rechts: ${aenderung(g.m)}.`],
-    loesung: `Startpunkt ${pkt(0, g.b)}, pro Schritt ${aenderung(g.m)}${end !== null ? `, Ende ${pkt(end, 0)}` : ''}. Die Zuordnung ist ${art(g.m, g.b)}${pro ? ' (und linear zunehmend)' : ''}.`
+    loesung: `Startpunkt ${pkt(0, g.b)}, pro Schritt ${aenderung(g.m)}${end !== null ? `, Ende ${pkt(end, 0)}` : ''}. Die Zuordnung ist ${art(g.m, g.b)}${pro ? ' (und linear zunehmend)' : ''}.`,
+    aufloesung: diagBox(Object.assign(kleinDiag([{ pts: gStrecke(g.m, g.b) }]), { extra: (F) => startPunkt(F, g.b, stDreieck(F, g.m, g.b)) }), 460)
   };
 }
 
@@ -912,7 +956,9 @@ function zeichenWerte(stufe) {
   return { s, w: { m, b, n: pick(NAMEN) }, xs: xsBis(4), y1: 16, dy: 2, gy: 1, snapY: 1, x1: 6 };
 }
 function neuZeichnen(stufe) {
-  const z = zeichenWerte(stufe), { s, w } = z;
+  // mittel: abwechselnd kleine Zahlen und eine Achse in 20er-Schritten (Klassenarbeit B Nr. 3d), dort steht die Einteilung dabei
+  const gross = stufe === 'mittel' && reihum('2.1s4', ['klein', 'gross']) === 'gross';
+  const z = zeichenWerte(gross ? 'schwer' : stufe), { s, w } = z;
   const ys = z.xs.map((x) => yWert(w.m, w.b, x));
   const diag = { x0: 0, x1: z.x1, dx: 1, y0: 0, y1: z.y1, dy: z.dy, gy: z.gy, xl: gr(s.x), yl: gr(s.y), W: 560, H: 420, L: 52 };
   const linie = w.m < 0 ? [[0, w.b], [rund(-w.b / w.m), 0]] : [[0, w.b], [z.x1, yWert(w.m, w.b, z.x1)]].map(([x, y]) => (y > z.y1 ? [rund((z.y1 - w.b) / w.m), z.y1] : [x, y]));
@@ -924,7 +970,7 @@ function neuZeichnen(stufe) {
     loesung: `Punkte: ${z.xs.map((x, i) => pkt(x, ys[i])).join(', ')}`
   };
   if (stufe === 'mittel') return {
-    ...basis, typ: s.id, text: `${situText(s, w)} Zeichne den Graphen: Setze die Punkte für ${und2(z.xs.map(String))} ${s.x[1] || s.x[0].replace('Anzahl ', '')}.`,
+    ...basis, typ: s.id, text: `${situText(s, w)} Zeichne den Graphen: Setze die Punkte für ${und2(z.xs.map(String))} ${s.x[1] || s.x[0].replace('Anzahl ', '')}.${gross ? ` <b>Ein Kästchen nach oben sind hier ${z.gy} ${s.y[1]}.</b>` : ''}`,
     tipps: [`Rechne zuerst die Werte aus. Startwert ${zf(w.b)}, pro ${s.pro} ${aenderung(w.m)}.`, tabFertig],
     loesung: tabFertig
   };
@@ -945,7 +991,8 @@ function neuArt(stufe) {
       typ: a + g.b, art: 'auswahl', text: 'Welche Art von Zuordnung zeigt der Graph?', darst: diagBox(kleinDiag([{ pts: gStrecke(g.m, g.b) }]), 460),
       optionen: shuffle(opts.map((x) => ({ html: x, ok: x === a, hinweis: x === 'proportional' && g.m > 0 ? 'Proportional ist ein Graph nur, wenn er im Punkt (0 | 0) beginnt.' : '' }))),
       tipps: ['Steigt der Graph oder fällt er? Beginnt er im Punkt (0 | 0)?', 'Proportional: beginnt in (0 | 0) und steigt gleichmäßig.'],
-      loesung: `Der Graph beginnt in ${pkt(0, g.b)} und ${g.m > 0 ? 'steigt' : 'fällt'} gleichmäßig: <b>${a}</b>.`
+      loesung: `Der Graph beginnt in ${pkt(0, g.b)} und ${g.m > 0 ? 'steigt' : 'fällt'} gleichmäßig: <b>${a}</b>.`,
+      aufloesung: diagBox(Object.assign(kleinDiag([{ pts: gStrecke(g.m, g.b) }]), { extra: (F) => startPunkt(F, g.b) }), 460)
     };
   }
   if (stufe === 'mittel') {
@@ -957,7 +1004,8 @@ function neuArt(stufe) {
       typ: s.id, art: 'mehrfach', text: `${situText(s, w)} Kreuze an: Die Zuordnung ist …`, darst: wTab([{ name: gr(s.x), zellen: xs }, { name: gr(s.y), zellen: ys }]),
       optionen: [{ html: 'linear zunehmend', ok: w.m > 0 }, { html: 'linear abnehmend', ok: w.m < 0 }, { html: 'proportional', ok: pr }],
       tipps: ['Werden die Werte gleichmäßig mehr oder weniger? Und: Gehört zu 0 auch der Wert 0?', 'Proportional ist immer auch linear zunehmend. Dann stimmen zwei Kreuze.'],
-      loesung: pr ? `Zu 0 gehört 0, und pro Schritt kommen ${zf(w.m)} dazu: <b>proportional</b> und damit auch <b>linear zunehmend</b>.` : `Pro Schritt ${aenderung(w.m)}, Start bei ${zf(w.b)} (nicht 0): nur <b>${art(w.m, w.b)}</b>.`
+      loesung: pr ? `Zu 0 gehört 0, und pro Schritt kommen ${zf(w.m)} dazu: <b>proportional</b> und damit auch <b>linear zunehmend</b>.` : `Pro Schritt ${aenderung(w.m)}, Start bei ${zf(w.b)} (nicht 0): nur <b>${art(w.m, w.b)}</b>.`,
+      loesBild: () => schrittGraph(w.m, w.b, gr(s.x), gr(s.y))
     };
   }
   // schwer: proportional? mit Begründung (Buch S. 48 Nr. 6 und 8, AH S. 22 Nr. 1d)
@@ -974,7 +1022,8 @@ function neuArt(stufe) {
       schritte: [
         { frage: 'Die Aussage ist …', optionen: [{ html: 'wahr', ok: wahr }, { html: 'falsch', ok: !wahr }], tipps: ['Denk an eine Grundgebühr, zum Beispiel beim Taxi.', 'Proportionale Graphen: Gerade durch (0 | 0), steigend.'], fertig: `Die Aussage ist <b>${wahr ? 'wahr' : 'falsch'}</b>.` },
         { frage: 'Warum?', optionen: shuffle([{ html: ok, ok: true }, ...shuffle(FALSCH).slice(0, 2).map((x) => ({ html: x, ok: false }))]), tipps: ['Welche Begründung stimmt für jede Zuordnung dieser Art?', wahr ? 'Ein proportionaler Graph ist eine Gerade.' : 'Beispiel Taxi: 4 € Grundgebühr, der Graph beginnt in (0 | 4).'], fertig: ok }
-      ]
+      ],
+      loesBild: () => diagBox(Object.assign(kleinDiag([{ pts: gStrecke(1, 0) }, { pts: gStrecke(0.5, 3), f: 1 }, { pts: gStrecke(-1, 6), f: 1 }]), { extra: (F) => [0, 3, 6].map((y) => startPunkt(F, y)).join('') }), 460) + '<p class="klein">Alle drei Graphen sind linear. Nur der blaue beginnt in (0 | 0) und steigt: Er ist auch proportional.</p>'
     };
   }
   const s = pick(SITU), w = situWerte(s);
@@ -989,7 +1038,8 @@ function neuArt(stufe) {
     schritte: [
       { frage: 'Proportional?', janein: true, ans: pr, tipps: ['Proportional: Zu 0 gehört 0, und der Wert wächst gleichmäßig.', `Was gehört zu 0 ${s.x[1] || s.x[0].replace('Anzahl ', '')}?`], fertig: `Die Zuordnung ist <b>${pr ? '' : 'nicht '}proportional</b>.` },
       { frage: 'Begründe: Welcher Satz passt?', optionen: shuffle([{ html: begr, ok: true }, ...falsch2.map((x) => ({ html: x, ok: false }))]), tipps: ['Die Begründung muss genau zu dieser Zuordnung passen.', pr ? 'Schau auf den Startwert und die Änderung.' : (w.m < 0 ? 'Die Werte nehmen ab.' : `Startwert ${zf(w.b)}.`)], fertig: begr }
-    ]
+    ],
+    loesBild: () => schrittGraph(w.m, w.b, gr(s.x), gr(s.y))
   };
 }
 
@@ -1014,17 +1064,20 @@ function neuDreier(stufe) {
   const ziel = pick(V.F); const text = (f) => V[f.k];
   const ymax = Math.ceil(Math.max(...V.F.map((f) => f.m * 4 + f.b)) / 40) * 40 / 2;
   const graphBox = (f) => diagBox({ x0: 0, x1: 4, dx: 1, y0: 0, y1: ymax * 2, dy: ymax / 2, W: 460, H: 340, xl: gr(V.x), yl: gr(V.y), graphen: [{ pts: [[0, f.b], [4, f.m * 4 + f.b]] }] }, 460);
+  const zielBild = () => schrittGraph(ziel.m, ziel.b, gr(V.x), gr(V.y), 4);
   if (stufe === 'leicht') return {
     typ: ziel.k, art: 'auswahl', text: `Welche Wertetabelle passt?<span class="karte-zitat">${text(ziel)}</span>`,
     optionen: shuffle([ziel, ...shuffle(V.F.filter((f) => f !== ziel)).slice(0, 2)].map((f) => ({ html: miniTab(f, [0, 1, 2, 3]), ok: f === ziel }))),
     tipps: ['Was gehört zu 0? Das ist der Startwert. Wie viel kommt pro Schritt dazu?', `Start ${zf(ziel.b)}, pro Schritt + ${zf(ziel.m)}.`],
-    loesung: `Start ${zf(ziel.b)}, pro Schritt + ${zf(ziel.m)}: ${[0, 1, 2, 3].map((x) => zf(ziel.m * x + ziel.b)).join(', ')}`
+    loesung: `Start ${zf(ziel.b)}, pro Schritt + ${zf(ziel.m)}: ${[0, 1, 2, 3].map((x) => zf(ziel.m * x + ziel.b)).join(', ')}`,
+    loesBild: () => zielBild()
   };
   if (stufe === 'mittel') return {
     typ: ziel.k, art: 'auswahl', liste: true, text: 'Welche Sachsituation passt zum Graphen?', darst: graphBox(ziel),
     optionen: shuffle(V.F.map((f) => ({ html: text(f), ok: f === ziel }))),
     tipps: ['Wo beginnt der Graph? Das ist der Betrag am Anfang (Grundgebühr, Ersparnis oder 0).', `Der Graph beginnt bei ${zf(ziel.b)} und steigt pro Schritt um ${zf(ziel.m)}.`],
-    loesung: `Start ${zf(ziel.b)}, pro Schritt + ${zf(ziel.m)}: ${text(ziel)}`
+    loesung: `Start ${zf(ziel.b)}, pro Schritt + ${zf(ziel.m)}: ${text(ziel)}`,
+    loesBild: () => zielBild()
   };
   // schwer: Tabelle beginnt bei 1 (wie KA A3), erst Graph, dann Text
   const xs = [1, 2, 3];
@@ -1034,7 +1087,8 @@ function neuDreier(stufe) {
     schritte: [
       { frage: 'Welcher Graph passt?', optionen: shuffle(V.F.map((f) => ({ html: miniGraph(f, ymax * 2), ok: f === ziel }))), tipps: ['Die Tabelle beginnt bei 1. Rechne zurück: Was gehört zu 0?', `Pro Schritt + ${zf(ziel.m)}, also gehört zu 0 der Wert ${zf(ziel.b)}.`], fertig: `Der Graph beginnt bei ${zf(ziel.b)} und steigt um ${zf(ziel.m)} pro Schritt.` },
       { frage: 'Welche Sachsituation passt?', optionen: shuffle(V.F.map((f) => ({ html: text(f), ok: f === ziel }))), tipps: ['Startwert = Betrag am Anfang. Änderung = Betrag pro Stück oder Tag.', `Start ${zf(ziel.b)}, pro Schritt ${zf(ziel.m)}.`], fertig: text(ziel) }
-    ]
+    ],
+    loesBild: () => zielBild()
   };
 }
 
@@ -1109,12 +1163,14 @@ const stDreieck = (F, m, b, x = 0) => `<path class="stdreieck" d="M${n1(F.X(x))}
   `<text x="${n1(F.X(x + 1) + 22)}" y="${n1(F.Y(m * x + b + m / 2))}" class="t-gelb halo" font-size="15">${m > 0 ? '+' : '−'}${zf(Math.abs(m))}</text>`;
 
 // Station 1: Wertepaare berechnen (Buch S. 50 Nr. 1 und 4, S. 51 Nr. 8; AH S. 23 Nr. 1a und 2b; KA B2b)
+const PUNKTE_TEXT = '<p class="klein">Jedes Wertepaar ist ein Punkt. Alle Punkte liegen auf dem Graphen.</p>';
 function neuWerte(stufe) {
   if (stufe === 'leicht') {
     const m = rnd(2, 6), b = rnd(1, 9), xs = shuffle([1, 2, 3, 4, 5, 10]).slice(0, 3).sort((p, q) => p - q);
     return {
       typ: 'l' + m, art: 'schritte', text: `Berechne Wertepaare der Zuordnung ${vorB(m, b)}. Setze für x die Zahl ein.`,
-      schritte: xs.map((x) => ({ frage: `x = ${x}: &nbsp; ${einsetzen(m, b, x)} =`, ans: m * x + b, tipps: ['Erst Punktrechnung (mal), dann Strichrechnung (plus).', `${m} · ${x} = ${m * x}, dann + ${b}.`], fertig: `${einsetzen(m, b, x)} = <b>${m * x + b}</b> &nbsp; Wertepaar ${pkt(x, m * x + b)}` }))
+      schritte: xs.map((x) => ({ frage: `x = ${x}: &nbsp; ${einsetzen(m, b, x)} =`, ans: m * x + b, tipps: ['Erst Punktrechnung (mal), dann Strichrechnung (plus).', `${m} · ${x} = ${m * x}, dann + ${b}.`], fertig: `${einsetzen(m, b, x)} = <b>${m * x + b}</b> &nbsp; Wertepaar ${pkt(x, m * x + b)}` })),
+      loesBild: () => werteGraph(m, b, xs) + PUNKTE_TEXT
     };
   }
   if (stufe === 'mittel') {
@@ -1125,7 +1181,8 @@ function neuWerte(stufe) {
       tab: wTab([{ name: 'x', zellen: xs }, { name: termText(m, b), zellen: xs.map((_, i) => ({ f: i })) }]),
       felder: xs.map((x) => ({ ans: m * x + b, minus: true })),
       tipps: ['Setze jede Zahl aus der oberen Zeile für x ein.', `Zum Beispiel x = 2: ${einsetzen(m, b, 2)} = ${zf(m * 2 + b)}`],
-      loesung: xs.map((x) => `${einsetzen(m, b, x)} = <b>${zf(m * x + b)}</b>`).join('<br>')
+      loesung: xs.map((x) => `${einsetzen(m, b, x)} = <b>${zf(m * x + b)}</b>`).join('<br>'),
+      loesBild: () => werteGraph(m, b, xs) + PUNKTE_TEXT
     };
   }
   const m = pick([-3, -2, -1, -0.5, 0.5, 1.5, 2.5]); let b = rnd(-4, 8); if (!b) b = 3;
@@ -1135,7 +1192,8 @@ function neuWerte(stufe) {
     tab: wTab([{ name: 'x', zellen: xs }, { name: termText(m, b), zellen: xs.map((_, i) => ({ f: i })) }]),
     felder: xs.map((x) => ({ ans: rund(m * x + b), minus: true })),
     tipps: ['Minus mal minus gibt plus. Für das Minus kannst du „-“ tippen.', `Zum Beispiel x = ${xs[0]}: ${einsetzen(m, b, xs[0])} = ${zf(m * xs[0] + b)}`],
-    loesung: xs.map((x) => `${einsetzen(m, b, x)} = <b>${zf(m * x + b)}</b>`).join('<br>')
+    loesung: xs.map((x) => `${einsetzen(m, b, x)} = <b>${zf(m * x + b)}</b>`).join('<br>'),
+    loesBild: () => werteGraph(m, b, xs) + PUNKTE_TEXT
   };
 }
 
@@ -1166,7 +1224,8 @@ function neuAufstellen(stufe) {
       typ: 'l' + D.indexOf(z), art: 'auswahl', text: `Welche Zuordnungsvorschrift passt?<span class="karte-zitat">${z.t}</span>`,
       optionen: shuffle(D.map((d) => ({ html: vor(d.m, d.b), ok: d === z }))),
       tipps: ['Was kommt pro Stück oder Stunde dazu (oder weg)? Diese Zahl steht vor dem x.', `Pro Schritt: ${aenderung(z.m)}. Am Anfang: ${z.b}.`],
-      loesung: `x: ${z.x}. Pro Schritt ${aenderung(z.m)}, Startwert ${z.b}: <b>${vor(z.m, z.b)}</b>`
+      loesung: `x: ${z.x}. Pro Schritt ${aenderung(z.m)}, Startwert ${z.b}: <b>${vor(z.m, z.b)}</b>`,
+      loesBild: () => schrittGraph(z.m, z.b, z.x, / kg /.test(z.t) ? 'Masse in kg' : / cm /.test(z.t) ? 'Höhe in cm' : 'Preis in €')
     };
   }
   if (stufe === 'mittel') {
@@ -1176,7 +1235,8 @@ function neuAufstellen(stufe) {
       darst: '<p class="vorschrift">x ↦ ■ x + ■</p>',
       felder: [{ label: 'Zahl vor dem x', ans: w.m, minus: true }, { label: 'Zahl dahinter (Startwert)', ans: w.b, minus: true }],
       tipps: ['Vor dem x steht, was pro Schritt dazukommt. Nimmt es ab, ist die Zahl negativ.', `Pro ${s.pro}: ${aenderung(w.m)}. Am Anfang: ${zf(w.b)}.`],
-      loesung: `<b>${vor(w.m, w.b)}</b>`
+      loesung: `<b>${vor(w.m, w.b)}</b>`,
+      loesBild: () => schrittGraph(w.m, w.b, gr(s.x), gr(s.y))
     };
   }
   const z = pick(SCHWER_SITU)();
@@ -1187,7 +1247,8 @@ function neuAufstellen(stufe) {
       { frage: 'Wofür steht x?', optionen: xOpt.length >= 2 ? xOpt : [{ html: `x: ${z.x}`, ok: true }, { html: `x: ${z.y}`, ok: false }], tipps: ['x ist die Größe, die du frei wählen kannst. Der andere Wert hängt davon ab.', `Der Wert hängt von „${z.x}“ ab.`], fertig: `x: <b>${z.x}</b>` },
       { frage: 'Zahl vor dem x:', ans: z.m, tipps: [z.tipp, `Pro Schritt ${aenderung(z.m)}.`], fertig: `vor dem x: <b>${zf(z.m)}</b>` },
       { frage: 'Zahl dahinter (Startwert):', ans: z.b, tipps: ['Was ist schon da, bevor x überhaupt beginnt?', `Startwert ${zf(z.b)}.`], fertig: `Vorschrift: <b>${vor(z.m, z.b)}</b>` }
-    ]
+    ],
+    loesBild: () => schrittGraph(z.m, z.b, z.x, z.y)
   };
 }
 
@@ -1283,7 +1344,8 @@ function neuPunktProbe(stufe) {
       schritte: [
         { frage: `Setze x = ${x} ein: ${einsetzen(m, b, x)} =`, ans: m * x + b, tipps: ['Erst mal, dann plus.', `${m} · ${x} = ${m * x}`], fertig: `${einsetzen(m, b, x)} = <b>${m * x + b}</b>` },
         { frage: `Liegt P${pkt(x, y)} auf dem Graphen?`, janein: true, ans: ok, tipps: [`Vergleiche ${m * x + b} mit dem y-Wert von P.`, `Der y-Wert von P ist ${y}.`], fertig: ok ? `${m * x + b} = ${y}: P liegt <b>auf</b> dem Graphen.` : `${m * x + b} ≠ ${y}: P liegt <b>nicht</b> auf dem Graphen.` }
-      ]
+      ],
+      loesBild: () => werteGraph(m, b, [], { punkte: [{ x, y, ok, name: 'P' }] })
     };
   }
   if (stufe === 'mittel') {
@@ -1294,7 +1356,8 @@ function neuPunktProbe(stufe) {
       typ: 'm' + m + b, art: 'mehrfach', text: `Welche Punkte liegen auf dem Graphen der Zuordnung ${vorB(m, b)}? Tippe alle an.`,
       optionen: shuffle(pts.map((p, i) => ({ html: `P<sub>${i + 1}</sub>${pkt(p.x, p.y)}`, ok: p.ok }))),
       tipps: ['Setze jeden x-Wert ein und vergleiche mit dem y-Wert.', `Zum Beispiel x = ${pts[0].x}: ${einsetzen(m, b, pts[0].x)} = ${zf(m * pts[0].x + b)}`],
-      loesung: pts.map((p) => `x = ${zf(p.x)}: ${einsetzen(m, b, p.x)} = ${zf(m * p.x + b)} ${p.ok ? '✓' : `≠ ${zf(p.y)}`}`).join('<br>')
+      loesung: pts.map((p) => `x = ${zf(p.x)}: ${einsetzen(m, b, p.x)} = ${zf(m * p.x + b)} ${p.ok ? '✓' : `≠ ${zf(p.y)}`}`).join('<br>'),
+      loesBild: () => werteGraph(m, b, [], { punkte: pts.map((p, i) => ({ x: p.x, y: p.y, ok: p.ok, name: `P${'₁₂₃₄₅'[i]}` })) }) + '<p class="klein">Grün: auf dem Graphen. Rot: nicht auf dem Graphen.</p>'
     };
   }
   // schwer: fehlende Koordinate (Buch S. 51 Nr. 8), auch rückwärts
@@ -1309,7 +1372,8 @@ function neuPunktProbe(stufe) {
   return {
     typ: 's' + m + b, art: 'felder', text: `Ergänze die Wertepaare der Zuordnung ${vorB(m, b)}.`, felder: ff,
     tipps: ['Fehlt y, setze x ein. Fehlt x, rechne rückwärts: erst die Zahl dahinter wegrechnen, dann durch die Zahl vor dem x teilen.', `Rückwärts: (${zf(yr)} ${b > 0 ? '−' : '+'} ${zf(Math.abs(b))}) : ${m < 0 ? '(' + zf(m) + ')' : zf(m)} = ${zf(xr)}`],
-    loesung: ff.map((f) => f.r).join('<br>')
+    loesung: ff.map((f) => f.r).join('<br>'),
+    loesBild: () => werteGraph(m, b, [], { punkte: [[xv, rund(m * xv + b)], [xr, yr], ...(ff[2] ? [[x0, 0]] : [])].map(([x, y]) => ({ x, y, ok: true, name: pkt(x, y) })) })
   };
 }
 
@@ -1436,7 +1500,8 @@ function neuFuenf(stufe) {
       typ: s.xk, art: 'ordnen', text: `${s.t} Berechne den Preis für ${s.xs[0]} ${s.xe}.<br>Bringe die fünf Lösungsschritte in die richtige Reihenfolge. Tippe sie nacheinander an.`.replace('den Preis', s.yk === 'Gewicht' ? 'das Gewicht' : 'den Preis'),
       teile, reihe: shuffle(teile.map((t) => t.id)),
       tipps: ['1. Größen finden, 2. Zusammenhang prüfen, 3. Pfeil, 4. berechenbar?, 5. Werte berechnen.', `Zuerst: ${K[0].txt}`],
-      loesung: K.map((k, i) => `${i + 1}. ${k.name.replace(/:$/, '')}`).join('<br>')
+      loesung: K.map((k, i) => `${i + 1}. ${k.name.replace(/:$/, '')}`).join('<br>'),
+      loesBild: () => werteGraph(s.m, s.g, [s.xs[0]], { xl: s.xk, yl: s.y, lese: true }) + `<p class="klein">Schritt 5 am Graphen: ${s.xs[0]} ${s.xe} gehören zu ${zf(s.g + s.xs[0] * s.m)}${s.u}.</p>`
     };
   }
   const y = (x) => s.g + x * s.m;
@@ -1448,7 +1513,8 @@ function neuFuenf(stufe) {
       { frage: '3. Zuordnungspfeil:', optionen: shuffle([{ html: `${s.xk} → ${s.y}`, ok: true }, { html: `${s.y} → ${s.xk}`, ok: false }]), tipps: ['Vorne steht, wovon der andere Wert abhängt.', `${s.yk} hängt von ${s.xk.replace(/ in .*/, '')} ab.`], fertig: `${s.xk} → ${s.y}` },
       { frage: '4. Wie kann man rechnen?', optionen: shuffle([{ html: `${zf(s.g)} + ${s.wort} · ${zf(s.m)}`, ok: true }, { html: `${zf(s.m)} + ${s.wort} · ${zf(s.g)}`, ok: false }, { html: `${s.wort} · ${zf(s.g + s.m)}`, ok: false }]), tipps: ['Was bezahlt man einmal, was pro Stück?', `Einmal ${zf(s.g)}, pro ${s.pro} ${zf(s.m)}.`], fertig: `${zf(s.g)} + ${s.wort} · ${zf(s.m)}` },
       ...s.xs.map((x) => ({ frage: `5. Für ${x}: ${zf(s.g)} + ${x} · ${zf(s.m)} =`, ans: y(x), tipps: ['Erst mal, dann plus.', `${x} · ${zf(s.m)} = ${zf(x * s.m)}`], fertig: `Für ${x}: <b>${zf(y(x))}</b>` }))
-    ]
+    ],
+    loesBild: () => werteGraph(s.m, s.g, s.xs, { xl: s.xk, yl: s.y, lese: true })
   };
 }
 
@@ -1460,17 +1526,38 @@ const KOSTEN = [
   () => { const g = pick([5, 6]), e = pick([0.5, 0.8]); return { t: `Eine Pizza kostet ${g} € Grundpreis, jedes Extra ${geld(e)} €.`, g, m: e, x: 'Extras', xs: [2, 4, 5], frage: (x) => `Preis mit ${x} Extras in €`, rueck: (P) => `Wie viele Extras hat eine Pizza für ${geld(P)} €?` }; },
   () => { const k = pick([64, 48, 72]); return { t: `Ein Meter eines Stahlträgers wiegt ${k} kg.`, g: 0, m: k, x: 'm', xs: [2, 3, 8], frage: (x) => `Masse von ${x} m in kg`, rueck: (P) => `Wie lang ist ein Träger mit ${P} kg?` }; }
 ];
+// Vorrat wird weniger, vorwärts gerechnet (KA B3c)
+function neuVorrat() {
+  const n = pick([15, 20, 25]), d = pick([4, 6, 8]);
+  const V = pick([
+    () => { const t = pick([8, 10, 12]); return { t: `In der Schulmensa sind ${n * t} Liter Apfelsaft vorrätig. Pro Tag werden ${t} Liter getrunken.`, m: t, pro: 'Tag', e: 'Tagen', u: 'l', was: 'Apfelsaft' }; },
+    () => { const t = pick([5, 10, 20]); return { t: `In einem Wasserfass sind ${n * t} Liter Wasser. Pro Minute laufen ${t} Liter heraus.`, m: t, pro: 'Minute', e: 'Minuten', u: 'l', was: 'Wasser' }; },
+    () => { const t = pick([2, 3, 4]); return { t: `Auf einer Mensakarte sind ${n * t} € Guthaben. Jedes Mittagessen kostet ${t} €.`, m: t, pro: 'Essen', e: 'Essen', u: '€', was: 'Guthaben' }; }
+  ])();
+  const b = n * V.m, r = (x) => `${b} − ${x} · ${V.m}`;
+  return {
+    typ: 'vorrat', art: 'felder', text: `${V.t} Berechne, wie viel noch da ist.`,
+    felder: [d, n].map((x) => ({ label: `${V.was} nach ${x} ${V.e} in ${V.u}`, ans: b - x * V.m })),
+    tipps: [`Pro ${V.pro} werden es ${V.m} ${V.u} weniger. Am Anfang sind es ${b} ${V.u}.`, `Nach ${d} ${V.e}: ${r(d)}`],
+    loesung: [d, n].map((x) => `Nach ${x} ${V.e}: ${r(x)} = <b>${b - x * V.m}</b> ${V.u}`).join('<br>') + `<br>Nach ${n} ${V.e} ist nichts mehr übrig.`,
+    loesBild: () => werteGraph(-V.m, b, [d, n], { xl: V.e === 'Essen' ? 'Anzahl Essen' : 'Zeit in ' + V.e, yl: `${V.was} in ${V.u}`, lese: true, bisNull: true })
+  };
+}
 function neuKosten(stufe) {
   const K = pick(KOSTEN)(); const y = (x) => rund(K.g + x * K.m);
   const rech = (x) => (K.g ? `${zf(K.g)} + ${x} · ${zf(K.m)}` : `${x} · ${zf(K.m)}`);
+  const bild = (xs) => () => werteGraph(K.m, K.g, xs, { xl: { km: 'Fahrstrecke in km', m: 'Länge in m' }[K.x] || `Anzahl ${K.x}`, yl: K.x === 'm' ? 'Masse in kg' : 'Preis in €', lese: true }) + (K.g ? `<p class="klein">Der Graph beginnt bei ${pkt(0, K.g)}. Das bezahlt man immer.</p>` : '');
   if (stufe === 'leicht') return {
     typ: K.x, art: 'schritte', text: `${K.t}<br>So rechnest du: <b>${(() => { const w = { km: 'Anzahl Kilometer', m: 'Anzahl Meter' }[K.x] || `Anzahl ${K.x}`; return K.g ? `${zf(K.g)} + ${w} · ${zf(K.m)}` : `${w} · ${zf(K.m)}`; })()}</b>`,
-    schritte: K.xs.map((x) => ({ frage: `${K.frage(x)}: ${rech(x)} =`, ans: y(x), tipps: ['Erst mal, dann plus.', `${x} · ${zf(K.m)} = ${zf(x * K.m)}`], fertig: `${rech(x)} = <b>${zf(y(x))}</b>` }))
+    schritte: K.xs.map((x) => ({ frage: `${K.frage(x)}: ${rech(x)} =`, ans: y(x), tipps: ['Erst mal, dann plus.', `${x} · ${zf(K.m)} = ${zf(x * K.m)}`], fertig: `${rech(x)} = <b>${zf(y(x))}</b>` })),
+    loesBild: bild(K.xs)
   };
+  if (stufe === 'mittel' && reihum('2.3s3', ['mehr', 'mehr', 'weniger']) === 'weniger') return neuVorrat();
   if (stufe === 'mittel') return {
     typ: K.x, art: 'felder', text: K.t, felder: K.xs.map((x) => ({ label: K.frage(x), ans: y(x) })),
     tipps: [K.g ? 'Was bezahlt man einmal? Was kommt pro Stück dazu?' : 'Rechne Anzahl mal Wert pro Stück.', `${K.frage(K.xs[0])}: ${rech(K.xs[0])}`],
-    loesung: K.xs.map((x) => `${K.frage(x)}: ${rech(x)} = <b>${zf(y(x))}</b>`).join('<br>')
+    loesung: K.xs.map((x) => `${K.frage(x)}: ${rech(x)} = <b>${zf(y(x))}</b>`).join('<br>'),
+    loesBild: bild(K.xs)
   };
   // schwer: vorwärts mit anderer Zahl und rückwärts (KA B3c, Rückspiegel Nr. 3b)
   if (Math.random() < 0.3) {
@@ -1479,7 +1566,8 @@ function neuKosten(stufe) {
       typ: 'saft', art: 'felder', text: `In der Schulmensa sind ${v} Liter Apfelsaft vorrätig. Pro Tag werden ${t} Liter getrunken.`,
       felder: [{ label: `Saft nach ${d} Tagen in l`, ans: v - d * t }, { label: 'Nach wie vielen Tagen ist der Saft leer?', ans: v / t }],
       tipps: [`Pro Tag werden es ${t} l weniger.`, `Leer: ${v} : ${t}`],
-      loesung: `${v} − ${d} · ${t} = <b>${v - d * t}</b> l<br>${v} : ${t} = <b>${v / t}</b> Tage`
+      loesung: `${v} − ${d} · ${t} = <b>${v - d * t}</b> l<br>${v} : ${t} = <b>${v / t}</b> Tage`,
+      loesBild: () => werteGraph(-t, v, [d, v / t], { xl: 'Zeit in Tagen', yl: 'Apfelsaft in l', lese: true, bisNull: true })
     };
   }
   const xv = pick([6, 9, 12, 20]), xr = pick(K.xs.map((x) => x + rnd(1, 3))), P = y(xr);
@@ -1487,7 +1575,8 @@ function neuKosten(stufe) {
     typ: K.x, art: 'felder', text: K.t,
     felder: [{ label: K.frage(xv), ans: y(xv) }, { label: K.rueck(P), ans: xr }],
     tipps: [K.g ? 'Rückwärts: Zieh zuerst ab, was man einmal bezahlt. Teile dann durch den Preis pro Stück.' : 'Rückwärts: Teile durch den Wert pro Stück.', K.g ? `(${geld(P)} − ${zf(K.g)}) : ${zf(K.m)}` : `${zf(P)} : ${zf(K.m)}`],
-    loesung: `${rech(xv)} = <b>${zf(y(xv))}</b><br>${K.g ? `(${zf(P)} − ${zf(K.g)}) : ${zf(K.m)}` : `${zf(P)} : ${zf(K.m)}`} = <b>${xr}</b>`
+    loesung: `${rech(xv)} = <b>${zf(y(xv))}</b><br>${K.g ? `(${zf(P)} − ${zf(K.g)}) : ${zf(K.m)}` : `${zf(P)} : ${zf(K.m)}`} = <b>${xr}</b>`,
+    loesBild: bild([xv, xr])
   };
 }
 
@@ -1508,12 +1597,13 @@ function neuVergleich(stufe) {
   const kasten = `<div class="paar"><div class="tipp"><b>Angebot A</b>${V.A(V.a)}</div><div class="tipp"><b>Angebot B</b>${V.B(V.g, V.b)}</div></div>`;
   const xs = [0, 1, V.k - 1, V.k, V.k + 2].filter((x, i, arr) => arr.indexOf(x) === i);
   const xmax = V.k + 3, ymax = Math.ceil(Math.max(pa(xmax), pb(xmax)) / 50) * 50;
-  const graph = diagBox({ x0: 0, x1: xmax, dx: 1, y0: 0, y1: ymax, dy: ymax / 5, gy: ymax / 10, xl: gr(V.x), yl: 'Preis in €', W: 520, H: 360, graphen: [{ pts: [[0, 0], [xmax, pa(xmax)]].map(([x, y]) => (y > ymax ? [ymax / V.a, ymax] : [x, y])), name: 'A' }, { pts: [[0, V.g], [xmax, pb(xmax)]].map(([x, y]) => (y > ymax ? [(ymax - V.g) / V.b, ymax] : [x, y])), f: 1, name: 'B' }] }, 520);
+  const graphBild = (extra) => diagBox({ x0: 0, x1: xmax, dx: 1, y0: 0, y1: ymax, dy: ymax / 5, gy: ymax / 10, xl: gr(V.x), yl: 'Preis in €', W: 520, H: 360, graphen: [{ pts: [[0, 0], [xmax, pa(xmax)]].map(([x, y]) => (y > ymax ? [ymax / V.a, ymax] : [x, y])), name: 'A' }, { pts: [[0, V.g], [xmax, pb(xmax)]].map(([x, y]) => (y > ymax ? [(ymax - V.g) / V.b, ymax] : [x, y])), f: 1, name: 'B' }], extra }, 520);
+  const graph = () => graphBild((F) => ablesen(F, V.k, pa(V.k))) + `<p class="klein">Schnittpunkt ${pkt(V.k, pa(V.k))}: Beide Angebote sind gleich teuer. Danach liegt B unten und ist günstiger.</p>`;
   const loes = `Gleich teuer bei <b>${V.k}</b> ${V.kurz}: ${V.a} · ${V.k} = ${V.g} + ${V.b} · ${V.k} = ${pa(V.k)} €.<br>Bei weniger ${V.kurz} ist A günstiger, ab <b>${V.k + 1}</b> ${V.kurz} ist B günstiger.`;
   if (stufe === 'leicht') return {
-    typ: V.kurz, art: 'felder', text: `${V.was} Lies in der Tabelle oder am Graphen ab.`, darst: kasten + wTab([{ name: gr(V.x), zellen: xs }, { name: 'A: Preis in €', zellen: xs.map(pa) }, { name: 'B: Preis in €', zellen: xs.map(pb) }]) + graph,
+    typ: V.kurz, art: 'felder', text: `${V.was} Lies in der Tabelle oder am Graphen ab.`, darst: kasten + wTab([{ name: gr(V.x), zellen: xs }, { name: 'A: Preis in €', zellen: xs.map(pa) }, { name: 'B: Preis in €', zellen: xs.map(pb) }]) + graphBild(),
     felder: [{ label: `Bei wie vielen ${V.kurz} sind beide gleich teuer?`, ans: V.k }, { label: 'Was kosten beide dann in €?', ans: pa(V.k) }],
-    tipps: [`Suche die ${wtHoch() ? 'Zeile' : 'Spalte'}, in der bei A und B derselbe Preis steht. Am Graphen ist das der Schnittpunkt.`, `Schau in die ${wtHoch() ? 'Zeile' : 'Spalte'} ${V.k}.`], loesung: loes
+    tipps: [`Suche die ${wtHoch() ? 'Zeile' : 'Spalte'}, in der bei A und B derselbe Preis steht. Am Graphen ist das der Schnittpunkt.`, `Schau in die ${wtHoch() ? 'Zeile' : 'Spalte'} ${V.k}.`], loesung: loes, loesBild: graph
   };
   if (stufe === 'mittel') {
     let k = 0; const felder = [];
@@ -1523,7 +1613,7 @@ function neuVergleich(stufe) {
     return {
       typ: V.kurz, art: 'tabfelder', text: `${V.was} Fülle die Wertetabelle aus. Ab wann ist Angebot B günstiger?`,
       tab: kasten + wTab([{ name: gr(V.x), zellen: xs }, { name: 'A: Preis in €', zellen: zA }, { name: 'B: Preis in €', zellen: zB }]), felder,
-      tipps: [`A: ${V.x[0]} · ${V.a}. B: ${V.g} + ${V.x[0]} · ${V.b}.`, `Bei ${V.k} ${V.kurz} kosten beide gleich viel. Danach wird B günstiger.`], loesung: loes
+      tipps: [`A: ${V.x[0]} · ${V.a}. B: ${V.g} + ${V.x[0]} · ${V.b}.`, `Bei ${V.k} ${V.kurz} kosten beide gleich viel. Danach wird B günstiger.`], loesung: loes, loesBild: graph
     };
   }
   const n = V.k + rnd(4, 8);
@@ -1531,7 +1621,7 @@ function neuVergleich(stufe) {
     typ: V.kurz, art: 'felder', text: `${V.was} Vergleiche die Angebote. Lege dir dazu im Heft eine Wertetabelle an.`, darst: kasten,
     felder: [{ label: `Gleich teuer bei wie vielen ${V.kurz}?`, ans: V.k }, { label: `Ab wie vielen ${V.kurz} ist B günstiger?`, ans: V.k + 1 }, { label: `Bei ${n} ${V.kurz}: Wie viel € spart man mit B?`, ans: pa(n) - pb(n) }],
     tipps: ['Rechne für 1, 2, 3, … die Preise von A und B aus, bis sie gleich sind.', `A wird pro ${V.eins} um ${V.a - V.b} € teurer als B. Die ${V.g} € von B sind nach ${V.g} : ${V.a - V.b} = ${V.k} aufgeholt.`],
-    loesung: loes + `<br>Bei ${n}: A ${pa(n)} €, B ${pb(n)} €, Ersparnis <b>${pa(n) - pb(n)} €</b>.`, aufloesung: graph
+    loesung: loes + `<br>Bei ${n}: A ${pa(n)} €, B ${pb(n)} €, Ersparnis <b>${pa(n) - pb(n)} €</b>.`, loesBild: graph
   };
 }
 
@@ -1641,7 +1731,8 @@ function neuWerteAblesen(stufe) {
       typ: 't' + t1 + d1, art: 'felder', text: 'Das Schaubild zeigt den Wasserstand in einer Regentonne an einem Regentag. Lies ab und rechne.', darst: diagBox(d, 560),
       felder: [{ label: 'Um wie viel Uhr beginnt es zu regnen? (nur die Stunde)', ans: t1 }, { label: `Wasserstand um ${tq} Uhr in cm`, ans: wertBei(pts, tq) }, { label: 'Um wie viele cm steigt das Wasser im ersten Regenabschnitt pro Stunde?', ans: a }, { label: 'Wie viele Stunden regnet es insgesamt?', ans: d1 + d2 }],
       tipps: ['Wo der Graph waagerecht ist, regnet es nicht. Wo er steigt, regnet es.', `Erster Regenabschnitt: von ${t1} bis ${t1 + d1} Uhr steigt das Wasser von ${L0} auf ${L0 + a * d1} cm.`],
-      loesung: `Regen von ${t1} bis ${t1 + d1} Uhr (+ ${a} cm pro Stunde) und von ${t1 + d1 + p} bis ${t1 + d1 + p + d2} Uhr. Insgesamt ${d1 + d2} Stunden. Um ${tq} Uhr: ${zf(wertBei(pts, tq))} cm.`
+      loesung: `Regen von ${t1} bis ${t1 + d1} Uhr (+ ${a} cm pro Stunde) und von ${t1 + d1 + p} bis ${t1 + d1 + p + d2} Uhr. Insgesamt ${d1 + d2} Stunden. Um ${tq} Uhr: ${zf(wertBei(pts, tq))} cm.`,
+      aufloesung: diagBox(Object.assign({}, d, { graphen: [{ pts }, { pts: pts.slice(1, 3), f: 1 }, { pts: pts.slice(3, 5), f: 1 }], extra: (Fr) => ablesen(Fr, tq, wertBei(pts, tq), 8) }), 560) + '<p class="klein">Rot: Hier regnet es.</p>'
     };
   }
 }
@@ -1707,23 +1798,29 @@ function neuVergleichen(stufe) {
   const Z = zweiPersonen();
   const bild = zweiBild(Z), treff = zweiBild(Z, (F) => ablesen(F, Z.T, Z.S));
   if (stufe === 'leicht') {
+    const bei = (x) => (F) => [Z.v1 * x, Z.v2 * (x - Z.dl)].map((y) => ablesen(F, x, y)).join('');
     const F = pick([
-      { f: 'Wer startet später?', r: Z.p2, w: `${Z.p2}s Graph beginnt erst bei ${zf(Z.dl)} h.` },
-      { f: 'Wer ist schneller?', r: Z.p2, w: `${Z.p2}s Graph ist steiler.` },
-      { f: `Wer ist nach ${zf(Z.T + 0.5)} Stunden weiter gefahren?`, r: Z.p2, w: `Nach dem Treffpunkt liegt ${Z.p2}s Graph oben.` },
-      { f: `Wer ist nach ${zf(Z.dl + 0.5 < Z.T ? Z.dl + 0.5 : Z.dl)} Stunden vorne?`, r: Z.p1, w: `Vor dem Treffpunkt liegt ${Z.p1}s Graph oben.` }
+      { f: 'Wer startet später?', r: Z.p2, w: `${Z.p2}s Graph beginnt erst bei ${zf(Z.dl)} h.`, z: (F) => `<circle class="ablese-p" cx="${n1(F.X(Z.dl))}" cy="${n1(F.Y(0))}" r="8"/>` },
+      { f: 'Wer ist schneller?', r: Z.p2, w: `${Z.p2}s Graph ist steiler.`, z: (F) => [[0, Z.v1], [Z.dl, Z.v2]].map(([x, v]) => `<path class="stdreieck" d="M${n1(F.X(x))} ${n1(F.Y(0))}H${n1(F.X(x + 1))}V${n1(F.Y(v))}"/><text x="${n1(F.X(x + 1) + 6)}" y="${n1(F.Y(v / 2))}" class="t-gelb halo" font-size="15" style="text-anchor:start">${v} km</text>`).join(''), t: `In 1 Stunde schafft ${Z.p1} ${Z.v1} km und ${Z.p2} ${Z.v2} km.` },
+      { f: `Wer ist nach ${zf(Z.T + 0.5)} Stunden weiter gefahren?`, r: Z.p2, w: `Nach dem Treffpunkt liegt ${Z.p2}s Graph oben.`, z: bei(rund(Z.T + 0.5)) },
+      { f: `Wer ist nach ${zf(Z.dl + 0.5 < Z.T ? Z.dl + 0.5 : Z.dl)} Stunden vorne?`, r: Z.p1, w: `Vor dem Treffpunkt liegt ${Z.p1}s Graph oben.`, z: bei(Z.dl + 0.5 < Z.T ? Z.dl + 0.5 : Z.dl) }
     ]);
     return {
       typ: F.f.slice(0, 12), art: 'auswahl', text: `${Z.p1} und ${Z.p2} ${Z.v1 <= 6 ? 'wandern' : 'fahren mit dem Rad'} dieselbe Strecke. ${F.f.replace('weiter gefahren', Z.v1 <= 6 ? 'weiter gekommen' : 'weiter gefahren')}`, darst: bild,
       optionen: shuffle([Z.p1, Z.p2].map((x) => ({ html: x, ok: x === F.r }))),
-      tipps: ['Der steilere Graph gehört zu der schnelleren Person. Wer weiter oben liegt, ist weiter gefahren.', F.w], loesung: F.w
+      tipps: ['Der steilere Graph gehört zu der schnelleren Person. Wer weiter oben liegt, ist weiter gefahren.', F.w], loesung: F.w,
+      aufloesung: zweiBild(Z, F.z) + (F.t ? `<p class="klein">${F.t}</p>` : '')
     };
   }
+  const spaet = rund(Z.T + 0.5); // KA B4 (2) und (6): Tempo der später gestarteten Person oder ein Wert nach dem Treffpunkt
+  const extra = stufe === 'mittel' && reihum('2.4s3', ['tempo', 'wert']) === 'tempo'
+    ? { label: `${Z.p2} legt in einer Stunde … km zurück.`, ans: Z.v2, los: `${Z.p2} startet bei ${zf(Z.dl)} h und ist bei ${zf(rund(Z.dl + 1))} h schon ${Z.v2} km weit.` }
+    : { label: `${Z.p1} hat nach ${zf(spaet)} Stunden … km geschafft.`, ans: rund(Z.v1 * spaet), los: `Nach ${zf(spaet)} h: ${zf(spaet)} · ${Z.v1} km = ${zf(rund(Z.v1 * spaet))} km.` };
   if (stufe === 'mittel') return {
     typ: 'm' + Z.v1, art: 'felder', text: `${Z.p1} und ${Z.p2} ${Z.v1 <= 6 ? 'wandern' : 'fahren'} dieselbe Strecke. Ergänze die Lücken.`, darst: bild,
-    felder: [{ label: `${Z.p2} startet … Minuten später als ${Z.p1}.`, ans: Z.dl * 60 }, { label: `${Z.p1} trifft ${Z.p2} … Stunden nach dem eigenen Start.`, ans: Z.T }, { label: 'Beim Treffpunkt haben beide … km zurückgelegt.', ans: Z.S }, { label: `${Z.p1} hat eine Geschwindigkeit von … km/h.`, ans: Z.v1 }],
+    felder: [{ label: `${Z.p2} startet … Minuten später als ${Z.p1}.`, ans: Z.dl * 60 }, { label: `${Z.p1} trifft ${Z.p2} … Stunden nach dem eigenen Start.`, ans: Z.T }, { label: 'Beim Treffpunkt haben beide … km zurückgelegt.', ans: Z.S }, { label: `${Z.p1} hat eine Geschwindigkeit von … km/h.`, ans: Z.v1 }, { label: extra.label, ans: extra.ans }],
     tipps: ['Der Treffpunkt ist dort, wo sich die Graphen schneiden.', `Schnittpunkt: (${zf(Z.T)} | ${Z.S}). ${Z.p1}: ${Z.v1} km in 1 Stunde.`],
-    loesung: `${Z.p2} startet ${zf(Z.dl * 60)} min später. Treffpunkt nach ${zf(Z.T)} h bei ${Z.S} km. ${Z.p1}: ${Z.v1} km/h, ${Z.p2}: ${Z.v2} km/h.`, aufloesung: treff
+    loesung: `${Z.p2} startet ${zf(Z.dl * 60)} min später. Treffpunkt nach ${zf(Z.T)} h bei ${Z.S} km. ${Z.p1}: ${Z.v1} km/h, ${Z.p2}: ${Z.v2} km/h.<br>${extra.los}`, aufloesung: treff
   };
   const AUS = [
     { s: `${Z.p2} ist schneller als ${Z.p1}.`, w: true, r: `Der Graph von ${Z.p2} ist steiler.`, f: [`${Z.p2} startet später.`, `Der Graph von ${Z.p2} liegt am Anfang weiter unten.`] },
@@ -1752,10 +1849,10 @@ function tour() {
     return { d1, s1, p, d3, s3, v1, v3, avg, pts: [[0, 0], [d1, s1], [d1 + p, s1], [d1 + p + d3, s1 + s3]], n: pick(NAMEN), T: d1 + p + d3 };
   }
 }
-function tourBild(t, nummern) {
+function tourBild(t, nummern, mehr = []) {
   const xmax = Math.ceil((t.T + 5) / 10) * 10, ymax = t.s1 + t.s3 + 1;
   const nr = (x, y, k) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="13" class="nr-kreis"/><text x="${n1(x)}" y="${n1(y + 1)}" font-size="15" class="nr-text">${k}</text>`;
-  return diagBox({ x0: 0, x1: xmax, dx: 10, gx: 5, y0: 0, y1: ymax, dy: 1, xl: 'Zeit in min', yl: 'Strecke in km', W: 540, H: 380, graphen: [{ pts: t.pts }],
+  return diagBox({ x0: 0, x1: xmax, dx: 10, gx: 5, y0: 0, y1: ymax, dy: 1, xl: 'Zeit in min', yl: 'Strecke in km', W: 540, H: 380, graphen: [{ pts: t.pts }, ...mehr],
     extra: nummern ? (F) => nr(F.X(t.d1 / 2) - 18, F.Y(t.s1 / 2) - 12, 1) + nr(F.X(t.d1 + t.p / 2), F.Y(t.s1) - 22, 2) + nr(F.X(t.d1 + t.p + t.d3 / 2) - 18, F.Y(t.s1 + t.s3 / 2) - 12, 3) : null }, 540);
 }
 function neuPause(stufe) {
@@ -1764,7 +1861,8 @@ function neuPause(stufe) {
     typ: 'l' + t.d1 + t.p, art: 'felder', text: `${t.n} fährt mit dem Rad zu Freunden. Unterwegs macht ${t.n} eine Pause.`, darst: tourBild(t),
     felder: [{ label: 'Nach wie vielen km beginnt die Pause?', ans: t.s1 }, { label: 'Wie viele Minuten dauert die Pause?', ans: t.p }, { label: 'Wie lang ist die ganze Strecke in km?', ans: t.s1 + t.s3 }],
     tipps: ['Während der Pause bleibt die Strecke gleich. Der Graph ist dort waagerecht.', `Die Pause geht von ${t.d1} bis ${t.d1 + t.p} min.`],
-    loesung: `Pause nach ${t.s1} km, von ${t.d1} bis ${t.d1 + t.p} min, also ${t.p} min. Ganze Strecke ${t.s1 + t.s3} km.`
+    loesung: `Pause nach ${t.s1} km, von ${t.d1} bis ${t.d1 + t.p} min, also ${t.p} min. Ganze Strecke ${t.s1 + t.s3} km.`,
+    aufloesung: tourBild(t, false, [{ pts: t.pts.slice(1, 3), f: 1 }]) + `<p class="klein">Rot: die Pause. Die Zeit läuft weiter, die Strecke bleibt bei ${t.s1} km.</p>`
   };
   if (stufe === 'mittel') {
     const schnell = t.v1 > t.v3 ? 1 : 3;
@@ -1774,7 +1872,8 @@ function neuPause(stufe) {
         { frage: `In welchem Abschnitt fährt ${t.n} am schnellsten?`, optionen: [1, 2, 3].map((k) => ({ html: `Abschnitt ${k}`, ok: k === schnell })), tipps: ['Je steiler der Graph, desto schneller.', 'Abschnitt 2 ist waagerecht: Da ist Pause.'], fertig: `Am schnellsten in <b>Abschnitt ${schnell}</b> (${Math.max(t.v1, t.v3)} km/h).` },
         { frage: 'Wie viele Minuten dauert die Pause?', ans: t.p, tipps: ['Lies Anfang und Ende des waagerechten Stücks ab.', `Von ${t.d1} bis ${t.d1 + t.p} min.`], fertig: `Pause: <b>${t.p} min</b>` },
         { frage: 'Wie viele Minuten ist sie insgesamt unterwegs?', ans: t.T, tipps: ['Wo endet der Graph?', `Der Graph endet bei ${t.T} min.`], fertig: `Insgesamt <b>${t.T} min</b>` }
-      ].map((s) => ({ ...s, frage: s.frage.replace('sie insgesamt', `${t.n} insgesamt`) }))
+      ].map((s) => ({ ...s, frage: s.frage.replace('sie insgesamt', `${t.n} insgesamt`) })),
+      aufloesung: tourBild(t, true, [{ pts: schnell === 1 ? t.pts.slice(0, 2) : t.pts.slice(2), f: 2 }, { pts: t.pts.slice(1, 3), f: 1 }]) + '<p class="klein">Grün: am steilsten, also am schnellsten. Rot: Pause.</p>'
     };
   }
   const glatt = Number.isInteger(t.avg * 10);
@@ -1784,7 +1883,8 @@ function neuPause(stufe) {
     typ: 's' + t.v1 + t.v3, art: 'felder', text: `${t.n} fährt mit dem Rad und macht eine Pause. Berechne die Geschwindigkeiten.`, darst: tourBild(t),
     felder: ff,
     tipps: ['Lies für jeden Abschnitt Strecke und Zeit ab. Rechne die Zeit in Stunden um: 30 min = 0,5 h, 20 min = ein Drittel Stunde.', `Vor der Pause: ${t.s1} km in ${t.d1} min. In 60 min also ${60 / t.d1}-mal so viel.`],
-    loesung: `Vor der Pause: ${t.s1} km in ${t.d1} min → <b>${t.v1} km/h</b><br>Nach der Pause: ${t.s3} km in ${t.d3} min → <b>${t.v3} km/h</b>${glatt ? `<br>Insgesamt: ${t.s1 + t.s3} km in ${t.T} min → <b>${zf(t.avg)} km/h</b>` : ''}`
+    loesung: `Vor der Pause: ${t.s1} km in ${t.d1} min → <b>${t.v1} km/h</b><br>Nach der Pause: ${t.s3} km in ${t.d3} min → <b>${t.v3} km/h</b>${glatt ? `<br>Insgesamt: ${t.s1 + t.s3} km in ${t.T} min → <b>${zf(t.avg)} km/h</b>` : ''}`,
+    aufloesung: tourBild(t, true, glatt ? [{ pts: [[0, 0], t.pts[3]], f: 1, cls: 'gestrichelt' }] : []) + `<p class="klein">1: ${t.v1} km/h, 2: Pause, 3: ${t.v3} km/h${glatt ? `. Rot gestrichelt: der Durchschnitt mit ${zf(t.avg)} km/h` : ''}.</p>`
   };
 }
 
@@ -1881,7 +1981,8 @@ function neuReglerM(stufe) {
       typ: 's' + h + t, art: 'felder', text: `Eine Kerze ist ${h} cm hoch. Im Programm steht <b>g(x) = m · x + ${h}</b> (x: Zeit in h). Auf welchen Wert musst du m stellen, damit die Kerze nach ${t} Stunden abgebrannt ist?`,
       felder: [{ label: 'm =', ans: rund(-h / t), minus: true }],
       tipps: ['Die Kerze wird kürzer: m ist negativ. Pro Stunde brennt sie gleich viel ab.', `${h} cm in ${t} h: ${h} : ${t} pro Stunde.`],
-      loesung: `${h} : ${t} = ${zf(h / t)}. Die Kerze wird pro Stunde ${zf(h / t)} cm kürzer, also <b>m = ${zf(-h / t)}</b>.`
+      loesung: `${h} : ${t} = ${zf(h / t)}. Die Kerze wird pro Stunde ${zf(h / t)} cm kürzer, also <b>m = ${zf(-h / t)}</b>.`,
+      loesBild: () => werteGraph(-h / t, h, [t], { xl: 'Zeit in h', yl: 'Höhe in cm', lese: true, bisNull: true })
     };
   }
   const b = rnd(-1, 3); let m1 = pick([1, 2, 0.5]), m2 = pick([3, 0.5, -1, -2, 1.5, 2]); if (m1 === m2) m2 = -m1;
@@ -1900,6 +2001,8 @@ function neuReglerM(stufe) {
 }
 // Station 3: Tabellenkalkulation (S. 57 Nr. 1 und 2)
 const blatt = (zeilen) => `<div class="tabwrap"><table class="kg tk"><tr><th></th>${zeilen[0].map((_, i) => `<th>${'ABCDEFGH'[i]}</th>`).join('')}</tr>${zeilen.map((z, r) => `<tr><th>${r + 1}</th>${z.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+// So rechnet das Programm Spalte für Spalte
+const rechenBlatt = (kopf, rechnungen, werte) => (kopf ? blatt([kopf, werte]) : '') + `<p class="klein">So rechnet das Programm:<br>${rechnungen.map((x, i) => `${'BCDEFG'[i]}2: ${x}`).join('<br>')}</p>`;
 function neuTabKalk(stufe) {
   const m = pick([2, 3, 2.5, 0.5, 4]), b = pick([5, 2, 10, 1].filter((v) => v !== m)), xs = [1, 2, 3, 4, 5];
   const kopf = ['x', ...xs.map(String)];
@@ -1910,7 +2013,8 @@ function neuTabKalk(stufe) {
       typ: 'l' + m + b, art: 'auswahl', text: `In Zeile 1 stehen die x-Werte. In Zeile 2 sollen die Werte der Zuordnung ${vorB(m, b)} stehen. Welche Formel gehört in Zelle B2?`,
       darst: blatt([kopf, ['y', '■', '', '', '', '']]),
       optionen: shuffle([{ html: formel('B1'), ok: true }, ...f.map((x) => ({ html: x, ok: false }))]),
-      tipps: ['In der Formel steht B1 für das x aus Zeile 1. * heißt mal.', `${zf(m)} mal x plus ${b}.`], loesung: `<b>${formel('B1')}</b>: ${zf(m)} · B1 + ${b}`
+      tipps: ['In der Formel steht B1 für das x aus Zeile 1. * heißt mal.', `${zf(m)} mal x plus ${b}.`], loesung: `<b>${formel('B1')}</b>: ${zf(m)} · B1 + ${b}`,
+      loesBild: () => rechenBlatt(kopf, xs.map((x) => `${zf(m)} · ${x} + ${b} = ${zf(rund(m * x + b))}`), ['y', ...xs.map((x) => zf(rund(m * x + b)))])
     };
   }
   if (stufe === 'mittel') {
@@ -1918,7 +2022,8 @@ function neuTabKalk(stufe) {
     return {
       typ: 'm' + m + b, art: 'felder', text: `In Zelle B2 steht die Formel <b>${formel('B1')}</b>. In B1 steht die Zahl ${x}. Welche Zahl zeigt das Programm in B2 an?`,
       darst: blatt([['x', String(x)], ['y', formel('B1')]]), felder: [{ label: 'B2 zeigt', ans: rund(m * x + b) }],
-      tipps: ['Setze für B1 die Zahl ein. * heißt mal.', `${zf(m)} · ${x} + ${b}`], loesung: `${zf(m)} · ${x} + ${b} = <b>${zf(m * x + b)}</b>`
+      tipps: ['Setze für B1 die Zahl ein. * heißt mal.', `${zf(m)} · ${x} + ${b}`], loesung: `${zf(m)} · ${x} + ${b} = <b>${zf(m * x + b)}</b>`,
+      loesBild: () => blatt([['x', String(x)], ['y', `<b>${zf(rund(m * x + b))}</b>`]])
     };
   }
   // schwer: Welche Formel erzeugt diese Tabelle? Auch nicht lineare (S. 57 Nr. 2: 300 cm : Stücklänge)
@@ -1932,7 +2037,8 @@ function neuTabKalk(stufe) {
     darst: blatt([[lin ? 'x' : 'Stücklänge in cm', ...ls.map(String)], [lin ? 'y' : 'Anzahl Teile', ...werte.map(zf)]]),
     optionen: shuffle([{ html: rf, ok: true }, ...fs.map((x) => ({ html: x, ok: false }))]),
     tipps: ['Probiere jede Formel mit zwei Spalten aus. Nur eine passt zu allen.', `Erste Spalte: B1 = ${ls[0]}, B2 = ${zf(werte[0])}. Zweite Spalte: C1 = ${ls[1]}, C2 = ${zf(werte[1])}.`],
-    loesung: `<b>${rf}</b>${lin ? '' : `: ${L} cm geteilt durch die Stücklänge. Diese Zuordnung ist nicht linear.`}`
+    loesung: `<b>${rf}</b>${lin ? '' : `: ${L} cm geteilt durch die Stücklänge. Diese Zuordnung ist nicht linear.`}`,
+    loesBild: () => rechenBlatt(null, ls.map((l, i) => (lin ? `${zf(m)} · ${l} + ${b}` : `${L} : ${l}`) + ` = ${zf(werte[i])}`))
   };
 }
 const STATIONEN_COMP = [
@@ -1965,16 +2071,20 @@ function zeigeMerkComp() {
 // Buch S. 60–61, S. 64 Nr. 9–11, S. 66 Nr. 23d, S. 67 Nr. 22b; AH S. 28, S. 29 Nr. 4; KA B5; Rückspiegel Nr. 5
 // Pfeildiagramm: links → rechts
 function pfeilDia(kopf, links, rechts, kanten) {
-  const n = Math.max(links.length, rechts.length), H = 56 + n * 46, W = 520, xl = 120, xr = 400;
+  const n = Math.max(links.length, rechts.length), H = 56 + n * 46;
+  // Breite nach dem längsten Wort, damit die Schrift auf dem Handy groß bleibt
+  const halb = (k, ws) => Math.min(82, Math.max(k.length * 4.6, ...ws.map((x) => String(x).length * 5.6)) + 12), hl = halb(kopf[0], links), hr = halb(kopf[1], rechts);
+  const xl = hl + 6, xr = 2 * hl + hr + 130, W = Math.round(xr + hr + 6);
   const yL = (i) => 62 + i * 46 + (n - links.length) * 23, yR = (j) => 62 + j * 46 + (n - rechts.length) * 23;
   let h = `<text x="${xl}" y="22" font-size="16" class="t-achse">${kopf[0]}</text><text x="${xr}" y="22" font-size="16" class="t-achse">${kopf[1]}</text>`;
-  kanten.forEach(([i, j]) => {
-    const x1 = xl + 82, y1 = yL(i), x2 = xr - 86, y2 = yR(j), w = Math.atan2(y2 - y1, x2 - x1);
-    h += `<line class="pfeilz" x1="${x1}" y1="${y1}" x2="${n1(x2 - 9 * Math.cos(w))}" y2="${n1(y2 - 9 * Math.sin(w))}"/><path class="pfeilz-spitze" d="M${x2} ${y2} L${n1(x2 - 13 * Math.cos(w - 0.4))} ${n1(y2 - 13 * Math.sin(w - 0.4))} L${n1(x2 - 13 * Math.cos(w + 0.4))} ${n1(y2 - 13 * Math.sin(w + 0.4))}Z"/>`;
+  kanten.forEach(([i, j, stark]) => {
+    const st = stark ? ' stark' : '';
+    const x1 = xl + hl, y1 = yL(i), x2 = xr - hr - 4, y2 = yR(j), w = Math.atan2(y2 - y1, x2 - x1);
+    h += `<line class="pfeilz${st}" x1="${x1}" y1="${y1}" x2="${n1(x2 - 9 * Math.cos(w))}" y2="${n1(y2 - 9 * Math.sin(w))}"/><path class="pfeilz-spitze${st}" d="M${x2} ${y2} L${n1(x2 - 13 * Math.cos(w - 0.4))} ${n1(y2 - 13 * Math.sin(w - 0.4))} L${n1(x2 - 13 * Math.cos(w + 0.4))} ${n1(y2 - 13 * Math.sin(w + 0.4))}Z"/>`;
   });
   links.forEach((t, i) => { h += `<text x="${xl}" y="${yL(i)}" font-size="18">${t}</text>`; });
   rechts.forEach((t, j) => { h += `<text x="${xr}" y="${yR(j)}" font-size="18">${t}</text>`; });
-  return `<div class="geo pfeildiagramm" style="max-width:520px">${svgHuelle(W, H, h, { label: 'Pfeildiagramm' })}</div>`;
+  return `<div class="geo pfeildiagramm" style="max-width:${W}px">${svgHuelle(W, H, h, { label: 'Pfeildiagramm' })}</div>`;
 }
 // Zufällige Zuordnungen für Pfeildiagramme. eindeutig: jedes Element links hat genau einen Pfeil.
 const PD = [
@@ -1987,6 +2097,15 @@ function pdFall(umkehren) {
   const P = pick(PD)();
   if (!umkehren) return P;
   return { kopf: [P.kopf[1], P.kopf[0]], L: P.R, R: P.L, k: P.k.map(([i, j]) => [j, i]), um: `${P.kopf[0]} → ${P.kopf[1]}` };
+}
+// Lösung: Pfeile rot, wenn von einem Wert links mehrere ausgehen
+const stark = (k) => k.map(([i, j]) => [i, j, k.filter((x) => x[0] === i).length > 1]);
+const pfeilLoesung = (P) => { const k = stark(P.k); return pfeilDia(P.kopf, P.L, P.R, k) + `<p class="klein">${k.some((x) => x[2]) ? 'Rot: Von einem Wert links gehen mehrere Pfeile aus. Das ist keine Funktion.' : 'Von jedem Wert links geht genau ein Pfeil aus. Das ist eine Funktion.'}</p>`; };
+const umgekehrt = (P) => ({ kopf: [P.kopf[1], P.kopf[0]], L: P.R, R: P.L, k: P.k.map(([i, j]) => [j, i]) });
+// kurze Schreibweise für Beispiele: 'Kind>Hobby|Mia>Judo|Mia>Lesen'
+function pfeilAus(text) {
+  const [kopf, ...z] = text.split('|').map((x) => x.split('>')), L = [...new Set(z.map((x) => x[0]))], R = [...new Set(z.map((x) => x[1]))];
+  return { kopf, L, R, k: z.map(([a, b]) => [L.indexOf(a), R.indexOf(b)]) };
 }
 const eindeutig = (P) => P.L.every((_, i) => P.k.filter((x) => x[0] === i).length === 1);
 const umEindeutig = (P) => P.R.every((_, j) => P.k.filter((x) => x[1] === j).length <= 1);
@@ -2008,7 +2127,8 @@ function neuPfeildiagramm(stufe) {
       typ: P.kopf.join(), art: 'auswahl', text: `Ist die Zuordnung ${pfeil(P.kopf[0], P.kopf[1])} eindeutig?`, darst: pfeilDia(P.kopf, P.L, P.R, P.k),
       optionen: [{ html: 'Ja, eindeutig: eine Funktion', ok: e }, { html: 'Nein, mehrdeutig: keine Funktion', ok: !e }],
       tipps: ['Eindeutig heißt: Von jedem Wert links geht genau ein Pfeil aus.', 'Zähle bei jedem Wert links die Pfeile.'],
-      loesung: e ? 'Von jedem Wert links geht genau ein Pfeil aus. Die Zuordnung ist eindeutig, also eine Funktion.' : `${mehrBeispiel(P)} Die Zuordnung ist mehrdeutig, also keine Funktion.`
+      loesung: e ? 'Von jedem Wert links geht genau ein Pfeil aus. Die Zuordnung ist eindeutig, also eine Funktion.' : `${mehrBeispiel(P)} Die Zuordnung ist mehrdeutig, also keine Funktion.`,
+      aufloesung: pfeilDia(P.kopf, P.L, P.R, stark(P.k))
     };
   }
   if (stufe === 'mittel') {
@@ -2017,7 +2137,8 @@ function neuPfeildiagramm(stufe) {
       typ: 't' + T.mehr, art: 'mehrfach', text: 'Kreuze an: Die Zuordnung Größe 1 → Größe 2 ist …', darst: wTab([{ name: 'Größe 1', zellen: T.x2 }, { name: 'Größe 2', zellen: T.ys }]),
       optionen: [{ html: 'eindeutig', ok: !T.mehr }, { html: 'mehrdeutig', ok: T.mehr }, { html: 'eine Funktion', ok: !T.mehr }, { html: 'keine Funktion', ok: T.mehr }],
       tipps: ['Kommt ein Wert in der oberen Zeile zweimal vor, mit verschiedenen Werten darunter?', 'Eindeutig und Funktion bedeuten dasselbe. Es stimmen also zwei Kreuze.'],
-      loesung: T.mehr ? `Zu ${zf(T.x2.find((v, j) => j && v === T.x2[j - 1]))} gehören zwei verschiedene Werte. Mehrdeutig, keine Funktion.` : 'Jeder Wert oben kommt nur einmal vor. Eindeutig, also eine Funktion.'
+      loesung: T.mehr ? `Zu ${zf(T.x2.find((v, j) => j && v === T.x2[j - 1]))} gehören zwei verschiedene Werte. Mehrdeutig, keine Funktion.` : 'Jeder Wert oben kommt nur einmal vor. Eindeutig, also eine Funktion.',
+      loesBild: () => '<b>Als Pfeildiagramm</b>' + pfeilLoesung(pfeilAus(['Größe 1>Größe 2', ...T.x2.map((x, i) => `${zf(x)}>${zf(T.ys[i])}`)].join('|')))
     };
   }
   const P = pick(PD)(), e = eindeutig(P), u = umEindeutig(P);
@@ -2029,29 +2150,31 @@ function neuPfeildiagramm(stufe) {
       { frage: `Ist ${pfeil(P.kopf[0], P.kopf[1])} eine Funktion?`, janein: true, ans: e, tipps: ['Geht von jedem Wert links genau ein Pfeil aus?', e ? GR_J[0] : GR_N[0]], fertig: `${pfeil(P.kopf[0], P.kopf[1])}: <b>${e ? 'Funktion' : 'keine Funktion'}</b>` },
       { frage: `Ist die Umkehrung ${P.um} eine Funktion?`, janein: true, ans: u, tipps: ['Bei der Umkehrung zeigen die Pfeile von rechts nach links. Kommen bei einem Wert rechts mehrere Pfeile an?', u ? UM_J : UM_N], fertig: `${P.um}: <b>${u ? 'Funktion' : 'keine Funktion'}</b>` },
       { frage: 'Welche Begründung passt zur Umkehrung?', optionen: shuffle([{ html: u ? UM_J : UM_N, ok: true }, { html: u ? 'Die Umkehrung ist nie eine Funktion.' : 'Bei der Umkehrung hat jeder Wert genau einen Partner.', ok: false }, { html: 'Die Pfeile sind unterschiedlich lang.', ok: false }]), tipps: ['Schau, ob bei einem Wert rechts mehrere Pfeile ankommen.', u ? UM_J : UM_N], fertig: u ? UM_J : UM_N }
-    ]
+    ],
+    aufloesung: pfeilDia(P.kopf, P.L, P.R, stark(P.k)),
+    loesBild: () => '<b>Die Umkehrung</b>' + pfeilLoesung(umgekehrt(P))
   };
 }
 
 // Station 2: Zuordnungen aus dem Alltag (Buch S. 61 Nr. 2 und 4, S. 61 A; AH S. 28 Nr. 2, S. 29 Nr. 4; Rückspiegel Nr. 5)
 const ALLTAG = [
-  { z: 'Bundesland → Landeshauptstadt', ok: true, w: 'Jedes Bundesland hat genau eine Landeshauptstadt.' },
-  { z: 'Kind → Anzahl der Geschwister', ok: true, w: 'Jedes Kind hat genau eine Anzahl von Geschwistern (auch 0 ist eine Anzahl).' },
-  { z: 'Person → Geburtstag', ok: true, w: 'Jeder Mensch hat nur an einem Tag Geburtstag.' },
-  { z: 'Zahl → Quersumme', ok: true, w: 'Jede Zahl hat genau eine Quersumme.' },
-  { z: 'Staat → Hauptstadt', ok: true, w: 'Jeder Staat hat genau eine Hauptstadt.' },
-  { z: 'Familie → Anzahl der Haustiere', ok: true, w: 'Jede Familie hat genau eine Anzahl von Haustieren.' },
-  { z: 'Haus in einer Straße → Hausnummer', ok: true, w: 'Jedes Haus hat genau eine Hausnummer.' },
-  { z: 'Tag → Höchsttemperatur', ok: true, w: 'An jedem Tag gibt es genau eine höchste Temperatur.' },
-  { z: 'Gewicht eines Pakets → Portokosten', ok: true, w: 'Für jedes Gewicht gibt es genau einen Preis.' },
-  { z: 'Tag der Geburt → Person', ok: false, w: 'An einem Tag haben viele Menschen Geburtstag.' },
-  { z: 'Quersumme → Zahl', ok: false, w: 'Zur Quersumme 3 gehören zum Beispiel 12, 21 und 30.' },
-  { z: 'Augenfarbe → Person', ok: false, w: 'Viele Menschen haben dieselbe Augenfarbe.' },
-  { z: 'Person → Hobby', ok: false, w: 'Viele Menschen haben mehrere Hobbys.' },
-  { z: 'Note → Jugendlicher', ok: false, w: 'Dieselbe Note haben oft mehrere Jugendliche.' },
-  { z: 'Körpergröße → Name', ok: false, w: 'Mehrere Menschen können gleich groß sein.' },
-  { z: 'Beruf → Einkommen', ok: false, w: 'Im selben Beruf verdienen nicht alle gleich viel.' },
-  { z: 'Hausnummer → Haus', ok: false, w: 'Die Hausnummer 5 gibt es in vielen Straßen.' }
+  { z: 'Bundesland → Landeshauptstadt', b: 'Bundesland>Hauptstadt|NRW>Düsseldorf|Hessen>Wiesbaden|Bayern>München', ok: true, w: 'Jedes Bundesland hat genau eine Landeshauptstadt.' },
+  { z: 'Kind → Anzahl der Geschwister', b: 'Kind>Geschwister|Mia>0|Ben>2|Elif>1|Noah>2', ok: true, w: 'Jedes Kind hat genau eine Anzahl von Geschwistern (auch 0 ist eine Anzahl).' },
+  { z: 'Person → Geburtstag', b: 'Person>Geburtstag|Mia>3. Mai|Ben>9. Juli|Elif>3. Mai', ok: true, w: 'Jeder Mensch hat nur an einem Tag Geburtstag.' },
+  { z: 'Zahl → Quersumme', b: 'Zahl>Quersumme|12>3|21>3|13>4|50>5', ok: true, w: 'Jede Zahl hat genau eine Quersumme.' },
+  { z: 'Staat → Hauptstadt', b: 'Staat>Hauptstadt|Italien>Rom|Spanien>Madrid|Polen>Warschau', ok: true, w: 'Jeder Staat hat genau eine Hauptstadt.' },
+  { z: 'Familie → Anzahl der Haustiere', b: 'Familie>Haustiere|Yilmaz>1|Klein>0|Nowak>3', ok: true, w: 'Jede Familie hat genau eine Anzahl von Haustieren.' },
+  { z: 'Haus in einer Straße → Hausnummer', b: 'Haus>Hausnummer|Bäckerei>1|Schule>2|Kiosk>3', ok: true, w: 'Jedes Haus hat genau eine Hausnummer.' },
+  { z: 'Tag → Höchsttemperatur', b: 'Tag>Temperatur|Montag>18 °C|Dienstag>21 °C|Mittwoch>18 °C', ok: true, w: 'An jedem Tag gibt es genau eine höchste Temperatur.' },
+  { z: 'Gewicht eines Pakets → Portokosten', b: 'Gewicht>Porto|1 kg>5 €|2 kg>5 €|8 kg>10 €', ok: true, w: 'Für jedes Gewicht gibt es genau einen Preis.' },
+  { z: 'Tag der Geburt → Person', b: 'Tag>Person|3. Mai>Mia|3. Mai>Elif|9. Juli>Ben', ok: false, w: 'An einem Tag haben viele Menschen Geburtstag.' },
+  { z: 'Quersumme → Zahl', b: 'Quersumme>Zahl|3>12|3>21|3>30|4>13', ok: false, w: 'Zur Quersumme 3 gehören zum Beispiel 12, 21 und 30.' },
+  { z: 'Augenfarbe → Person', b: 'Augenfarbe>Person|braun>Emre|braun>Lina|blau>Tim|grün>Zoe', ok: false, w: 'Viele Menschen haben dieselbe Augenfarbe.' },
+  { z: 'Person → Hobby', b: 'Person>Hobby|Mia>Judo|Mia>Lesen|Ben>Fußball', ok: false, w: 'Viele Menschen haben mehrere Hobbys.' },
+  { z: 'Note → Jugendlicher', b: 'Note>Name|2>Leon|2>Sara|3>Can|4>Paul', ok: false, w: 'Dieselbe Note haben oft mehrere Jugendliche.' },
+  { z: 'Körpergröße → Name', b: 'Größe>Name|150 cm>Nina|150 cm>Jonas|162 cm>Lea', ok: false, w: 'Mehrere Menschen können gleich groß sein.' },
+  { z: 'Beruf → Einkommen', b: 'Beruf>Einkommen|Koch>2600 €|Koch>3100 €|Maler>2900 €', ok: false, w: 'Im selben Beruf verdienen nicht alle gleich viel.' },
+  { z: 'Hausnummer → Haus', b: 'Hausnummer>Haus|5>Parkstraße 5|5>Schulweg 5|7>Schulweg 7', ok: false, w: 'Die Hausnummer 5 gibt es in vielen Straßen.' }
 ];
 const ALLTAG_FALSCH = ['Weil man es nicht ausrechnen kann.', 'Weil es eine Zuordnung aus dem Alltag ist.', 'Weil man es in einer Tabelle aufschreiben kann.'];
 function neuAlltag(stufe) {
@@ -2060,7 +2183,8 @@ function neuAlltag(stufe) {
     return {
       typ: z.z, art: 'auswahl', text: `Ist die Zuordnung eine Funktion?<span class="karte-zitat">${z.z}</span>`,
       optionen: [{ html: 'Ja, eindeutig: eine Funktion', ok: z.ok }, { html: 'Nein, mehrdeutig: keine Funktion', ok: !z.ok }],
-      tipps: ['Gehört zu jedem Wert links genau ein Wert rechts? Oder gibt es einen mit mehreren?', 'Denk an ein Beispiel aus deiner Klasse.'], loesung: z.w
+      tipps: ['Gehört zu jedem Wert links genau ein Wert rechts? Oder gibt es einen mit mehreren?', 'Denk an ein Beispiel aus deiner Klasse.'], loesung: z.w,
+      loesBild: () => '<b>Ein Beispiel</b>' + pfeilLoesung(pfeilAus(z.b))
     };
   }
   if (stufe === 'mittel') {
@@ -2070,19 +2194,20 @@ function neuAlltag(stufe) {
       schritte: [
         { frage: 'Ist die Zuordnung eine Funktion?', janein: true, ans: z.ok, tipps: ['Gehört zu jedem Wert links genau ein Wert rechts?', 'Denk an ein Beispiel aus deiner Klasse.'], fertig: `<b>${z.ok ? 'Funktion' : 'keine Funktion'}</b>` },
         { frage: 'Welche Begründung passt?', optionen: shuffle([{ html: z.w, ok: true }, { html: anders.w, ok: false }, { html: pick(ALLTAG_FALSCH), ok: false }]), tipps: ['Die Begründung muss zu genau dieser Zuordnung passen.', z.w], fertig: z.w }
-      ]
+      ],
+      loesBild: () => '<b>Ein Beispiel</b>' + pfeilLoesung(pfeilAus(z.b))
     };
   }
   const PAARE = [
-    ['Person → Geburtstag', true, 'Geburtstag → Person', false, 'An einem Tag haben viele Geburtstag.'],
-    ['Zahl → Quersumme', true, 'Quersumme → Zahl', false, 'Zur Quersumme 4 gehören zum Beispiel 13, 22 und 40.'],
-    ['Kind → Alter', true, 'Alter → Kind', false, 'Viele Kinder sind gleich alt.'],
-    ['Bundesland → Landeshauptstadt', true, 'Landeshauptstadt → Bundesland', true, 'Jede Landeshauptstadt gehört zu genau einem Bundesland.'],
-    ['Kunde → Kundennummer', true, 'Kundennummer → Kunde', true, 'Jede Kundennummer gehört zu genau einem Kunden.'],
-    ['Jugendlicher → Mathenote im Zeugnis', true, 'Mathenote → Jugendlicher', false, 'Dieselbe Note haben oft mehrere Jugendliche.'],
-    ['Uhrzeit → Wasserstand bei Ebbe und Flut', true, 'Wasserstand → Uhrzeit', false, 'Derselbe Wasserstand kommt am Tag mehrmals vor.']
+    ['Person → Geburtstag', true, 'Geburtstag → Person', false, 'An einem Tag haben viele Geburtstag.', 'Person>Geburtstag|Mia>3. Mai|Ben>9. Juli|Elif>3. Mai'],
+    ['Zahl → Quersumme', true, 'Quersumme → Zahl', false, 'Zur Quersumme 4 gehören zum Beispiel 13, 22 und 40.', 'Zahl>Quersumme|13>4|22>4|40>4|12>3'],
+    ['Kind → Alter', true, 'Alter → Kind', false, 'Viele Kinder sind gleich alt.', 'Kind>Alter|Mia>13|Ben>14|Elif>13'],
+    ['Bundesland → Landeshauptstadt', true, 'Landeshauptstadt → Bundesland', true, 'Jede Landeshauptstadt gehört zu genau einem Bundesland.', 'Bundesland>Hauptstadt|NRW>Düsseldorf|Hessen>Wiesbaden|Bayern>München'],
+    ['Kunde → Kundennummer', true, 'Kundennummer → Kunde', true, 'Jede Kundennummer gehört zu genau einem Kunden.', 'Kunde>Kundennummer|Yilmaz>1041|Klein>1042|Nowak>1043'],
+    ['Jugendlicher → Mathenote im Zeugnis', true, 'Mathenote → Jugendlicher', false, 'Dieselbe Note haben oft mehrere Jugendliche.', 'Name>Mathenote|Leon>2|Sara>2|Can>3'],
+    ['Uhrzeit → Wasserstand bei Ebbe und Flut', true, 'Wasserstand → Uhrzeit', false, 'Derselbe Wasserstand kommt am Tag mehrmals vor.', 'Uhrzeit>Wasserstand|6 Uhr>1 m|12 Uhr>3 m|18 Uhr>1 m']
   ];
-  const [a, aj, b, bj, w] = pick(PAARE);
+  const [a, aj, b, bj, w, bsp] = pick(PAARE);
   const falsch = bj ? 'Bei der Umkehrung gehören zu einem Wert immer mehrere.' : 'Jede Umkehrung einer Funktion ist wieder eine Funktion.';
   return {
     typ: a, art: 'schritte', text: `Untersuche die Zuordnung <b>${a}</b> und ihre Umkehrung.`,
@@ -2090,7 +2215,8 @@ function neuAlltag(stufe) {
       { frage: `Ist ${a} eine Funktion?`, janein: true, ans: aj, tipps: ['Gehört zu jedem Wert links genau einer?', 'Denk an dich selbst als Beispiel.'], fertig: `${a}: <b>${aj ? 'Funktion' : 'keine Funktion'}</b>` },
       { frage: `Ist die Umkehrung ${b} eine Funktion?`, janein: true, ans: bj, tipps: ['Jetzt ist die rechte Seite vorne. Gehört zu jedem Wert genau einer?', w], fertig: `${b}: <b>${bj ? 'Funktion' : 'keine Funktion'}</b>` },
       { frage: 'Welche Begründung passt zur Umkehrung?', optionen: shuffle([{ html: w, ok: true }, { html: falsch, ok: false }, { html: pick(ALLTAG_FALSCH), ok: false }]), tipps: ['Die Begründung muss zu genau dieser Umkehrung passen.', w], fertig: w }
-    ]
+    ],
+    loesBild: () => { const P = pfeilAus(bsp); return '<b>Ein Beispiel</b>' + pfeilLoesung(P) + '<b>Die Umkehrung</b>' + pfeilLoesung(umgekehrt(P)); }
   };
 }
 
@@ -2106,6 +2232,32 @@ const KURVEN = [
   { f: false, pts: [[0.5, 4.5], [4, 4], [2, 2.5], [5.5, 1]], art: 'Rückweg', x: 3 }
 ];
 const kurvenDiag = (K, o = {}) => ({ x0: 0, x1: 6, dx: 1, y0: 0, y1: 6, dy: 1, xl: 'x', yl: 'y', W: o.W || 400, H: o.H || 360, L: 34, nurEins: o.nurEins, fs: o.fs, graphen: [{ pts: K.pts, f: 1 }], extra: o.extra });
+// mittel: Temperatur am Tag, Achsen normal oder vertauscht (KA B5a und b): Pfeil angeben, dann eindeutig oder mehrdeutig
+function neuTempGraph() {
+  const um = reihum('2.5temp', [true, false]), o = pick([-4, -2, 0]), k = rnd(2, 6), T = 10 + o + 2 * k, t1 = 6 + k, t2 = 22 - k;
+  const pts = [[0, 12 + o], [6, 10 + o], [14, 26 + o], [22, 10 + o], [24, 11 + o]];
+  const zeit = { a0: 0, a1: 24, d: 4, g: 2, l: 'Uhrzeit' }, temp = { a0: 0, a1: 28, d: 4, g: 2, l: 'Temperatur in °C' };
+  const [X, Y] = um ? [temp, zeit] : [zeit, temp];
+  const d = { x0: X.a0, x1: X.a1, dx: X.d, gx: X.g, y0: Y.a0, y1: Y.a1, dy: Y.d, gy: Y.g, xl: X.l, yl: Y.l, W: 520, H: 380, graphen: [{ pts: um ? pts.map(([a, b]) => [b, a]) : pts }] };
+  const NZ = 'Uhrzeit → Temperatur in °C', NT = 'Temperatur in °C → Uhrzeit';
+  const warum = um ? `Zu ${T} °C gehören zwei Uhrzeiten: ${t1} Uhr und ${t2} Uhr.` : 'Zu jeder Uhrzeit gehört genau eine Temperatur.';
+  const sx = um ? T : t1;
+  const linie = (F) => `<line class="ablese" x1="${n1(F.X(sx))}" y1="${n1(F.Y(d.y0))}" x2="${n1(F.X(sx))}" y2="${n1(F.Y(d.y1))}"/>` + (um ? [t1, t2] : [T]).map((y) => `<circle class="ablese-p" cx="${n1(F.X(sx))}" cy="${n1(F.Y(y))}" r="7"/>`).join('');
+  return {
+    typ: 'temp' + um, art: 'schritte', text: 'Das Schaubild gehört zu einem Sommertag. Achte genau auf die Achsen.', darst: diagBox(d, 520),
+    schritte: [
+      { frage: 'Welche Zuordnung zeigt das Schaubild?', optionen: shuffle([{ html: NZ, ok: !um }, { html: NT, ok: um }]), tipps: ['Vorne steht die Größe auf der waagerechten Achse.', `Auf der waagerechten Achse steht: ${X.l}.`], fertig: `<b>${um ? NT : NZ}</b>` },
+      { frage: 'Die Zuordnung ist …', optionen: [{ html: 'eindeutig, also eine Funktion', ok: !um }, { html: 'mehrdeutig, also keine Funktion', ok: um }], tipps: ['Schiebe in Gedanken eine senkrechte Linie über den Graphen. Trifft sie ihn irgendwo mehr als einmal?', warum], fertig: `<b>${um ? 'mehrdeutig, keine Funktion' : 'eindeutig, eine Funktion'}</b>: ${warum}` }
+    ],
+    aufloesung: diagBox(Object.assign({}, d, { extra: linie }), 520)
+  };
+}
+// Senkrechte Linien mit allen Treffpunkten: mehr als einer → keine Funktion
+const linien = (K) => (F) => (K.f ? [1, 2.5, 4, 5] : [K.x]).map((x) => {
+  const ys = []; // Schnittstellen aller Strecken mit der Linie
+  K.pts.slice(1).forEach(([x2, y2], i) => { const [x1, y1] = K.pts[i]; if (x < Math.min(x1, x2) || x > Math.max(x1, x2)) return; (x1 === x2 ? [y1, y2] : [y1 + (y2 - y1) * (x - x1) / (x2 - x1)]).forEach((y) => { if (!ys.some((v) => gleich(v, y))) ys.push(y); }); });
+  return `<line class="ablese" x1="${n1(F.X(x))}" y1="${n1(F.Y(0))}" x2="${n1(F.X(x))}" y2="${n1(F.Y(6))}"/>` + ys.map((y) => `<circle class="ablese-p" cx="${n1(F.X(x))}" cy="${n1(F.Y(y))}" r="6"/>`).join('');
+}).join('');
 function neuGraphFunktion(stufe) {
   if (stufe === 'leicht') {
     const ziel = pick(KURVEN.filter((k) => k.f)), andere = shuffle(KURVEN.filter((k) => !k.f)).slice(0, 2);
@@ -2113,20 +2265,21 @@ function neuGraphFunktion(stufe) {
       typ: ziel.art, art: 'auswahl', text: 'Welcher Graph gehört zu einer Funktion?',
       optionen: shuffle([ziel, ...andere].map((K) => ({ html: `<span class="mini mini-diag geo">${diagramm(Object.assign(kurvenDiag(K, { W: 220, H: 200, nurEins: true, fs: 13 }), { L: 14, B: 22, T: 10, R: 10 })).svg}</span>`, ok: K === ziel }))),
       tipps: ['Bei einer Funktion gehört zu jedem x-Wert genau ein y-Wert.', 'Stell dir eine senkrechte Linie vor, die du von links nach rechts schiebst. Trifft sie den Graphen irgendwo zweimal, ist es keine Funktion.'],
-      loesung: 'Nur bei diesem Graphen gehört zu jedem x-Wert genau ein y-Wert. Bei den anderen trifft eine senkrechte Linie den Graphen an einer Stelle mehrmals.'
+      loesung: 'Nur bei diesem Graphen gehört zu jedem x-Wert genau ein y-Wert. Bei den anderen trifft eine senkrechte Linie den Graphen an einer Stelle mehrmals.',
+      loesBild: () => `<div class="loes-reihe">${[ziel, ...andere].map((K) => `<div>${diagBox(Object.assign(kurvenDiag(K, { W: 260, H: 230, nurEins: true, extra: linien(K) }), { L: 28, B: 24, T: 12, R: 12 }))}<p class="klein"><b>${K.f ? 'Funktion' : 'keine Funktion'}</b></p></div>`).join('')}</div><p class="klein">Bei der Funktion trifft jede senkrechte Linie den Graphen nur einmal.</p>`
     };
   }
   if (stufe === 'mittel') {
+    if (reihum('2.5s3', ['kurve', 'temp']) === 'temp') return neuTempGraph();
     const K = pick(KURVEN);
     const r = K.f ? 'Zu jedem x-Wert gehört genau ein y-Wert.' : `Zu x = ${zf(K.x)} gehören mehrere y-Werte.`;
-    const linie = K.f ? null : (F) => `<line class="ablese" x1="${n1(F.X(K.x))}" y1="${n1(F.Y(0))}" x2="${n1(F.X(K.x))}" y2="${n1(F.Y(6))}"/>`;
     return {
       typ: K.art, art: 'schritte', text: 'Gehört der Graph zu einer Funktion?', darst: diagBox(kurvenDiag(K), 400),
       schritte: [
         { frage: 'Funktion?', janein: true, ans: K.f, tipps: ['Schiebe in Gedanken eine senkrechte Linie über den Graphen.', 'Trifft sie den Graphen irgendwo mehr als einmal?'], fertig: `<b>${K.f ? 'Funktion' : 'keine Funktion'}</b>` },
         { frage: 'Begründe: Welcher Satz passt?', optionen: shuffle([{ html: r, ok: true }, { html: K.f ? 'Der Graph steigt und fällt, darum ist er keine Funktion.' : 'Der Graph ist zusammenhängend, darum ist er eine Funktion.', ok: false }, { html: K.f ? 'Zu manchen x-Werten gehören zwei y-Werte.' : 'Zu jedem x-Wert gehört genau ein y-Wert.', ok: false }]), tipps: ['Bei einer Funktion gehört zu jedem x-Wert genau ein y-Wert.', r], fertig: r }
       ],
-      aufloesung: linie ? diagBox(kurvenDiag(K, { extra: linie }), 400) : undefined
+      aufloesung: diagBox(kurvenDiag(K, { extra: linien(K) }), 400)
     };
   }
   // schwer: Temperatur über den Tag, Zuordnung und Umkehrung (Buch S. 60 Beispiele a/b, S. 61 Nr. 3; KA B5c)
@@ -2353,6 +2506,7 @@ function probeFertig() {
   lauf.ergebnisse[lauf.nr] = { ok };
   meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  if (!ok) loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
   w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
@@ -2726,6 +2880,11 @@ function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
 }
+// Lösung als Bild unter der Aufgabe
+function loesBildZeigen() {
+  const lb = lauf.aufgabe.loesBild ? lauf.aufgabe.loesBild() : '';
+  if (lb) $('loesungBox').insertAdjacentHTML('beforeend', `<div class="loes-bild">${lb}</div>`);
+}
 function abschliessen() {
   lauf.fertig = true;
   // Auflösung: Figur mit allen besonderen Eigenschaften (Striche, rechte Winkel, Diagonalen)
@@ -2743,6 +2902,7 @@ function abschliessen() {
     if (lauf.aufgabe.loesung && lauf.aufgabe.art !== 'schritte') $('loesungBox').innerHTML = `<div class="loesung"><b>Darum</b><div>${lauf.aufgabe.loesung}</div></div>`;
   }
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  loesBildZeigen(); // auch nach einer richtigen Antwort
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
