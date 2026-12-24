@@ -168,6 +168,9 @@ input.zahl.falsch { border-color: var(--err); }
 /* QR-Overlay */
 .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,7,10,.94); display: grid; place-items: center; padding: 24px; }
 .overlay .inhalt { display: grid; gap: 18px; justify-items: center; text-align: center; max-width: 90vw; color: #f3f5f7; }
+.overlay#qrOverlay { color: #f3f5f7; } /* Fenster ist immer dunkel, auch bei hellem Design */
+#qrOverlay .btn { background: #232a33; color: #f3f5f7; border-color: #3a434f; }
+#qrOverlay .btn.primaer { background: #f3f5f7; color: #11161c; border-color: #f3f5f7; }
 .overlay .qr { background: #fff; border-radius: 18px; padding: 14px; width: min(64vh, 80vw, 560px); }
 .overlay .qr svg { width: 100%; height: auto; display: block; }
 .overlay .url { font-size: clamp(18px, 2.6vw, 28px); font-weight: 700; word-break: break-all; }
