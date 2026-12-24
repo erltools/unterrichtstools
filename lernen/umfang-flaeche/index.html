@@ -323,6 +323,17 @@ ol.beschreibung { margin: 6px 0 0; padding-left: 1.6em; display: grid; gap: 4px;
 .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: .78em; line-height: 1.05; margin: 0 .12em; }
 .bruch i { font-style: normal; padding: 0 .2em; } .bruch i:first-child { border-bottom: 2px solid currentColor; }
 .rechnung.mitte { display: grid; gap: 4px; justify-items: center; text-align: center; font-size: 20px; }
+/* Falt-Film im Merkwissen */
+.faltfilm { display: grid; gap: 12px; justify-items: center; --vorn: #2c4a73; --hinten: #7d6c26; }
+:root[data-thema="hell"] .faltfilm { --vorn: #bcd5fb; --hinten: #f8e08a; }
+.faltfilm .geo { width: 100%; max-width: 600px; }
+.faltfilm .geo svg { max-height: 56vh; }
+.faltfilm .vorn { fill: var(--vorn); } .faltfilm .hinten { fill: var(--hinten); }
+.faltfilm .schatten { fill: #000; }
+.faltfilm .m-linie { stroke: var(--median); stroke-width: 4; stroke-linecap: round; }
+.faltfilm .gestrichelt { stroke-dasharray: 7 8; }
+.faltfilm p { margin: 0; min-height: 2.8em; font-size: 20px; text-align: center; display: grid; align-content: center; }
+.faltfilm .btn { min-width: 250px; justify-content: center; }
 .geo.figur { width: 100%; justify-self: center; margin: 0 auto; padding: 8px; }
 .geo.figur svg { max-height: 46vh; }
 .geo .flaeche { fill: rgba(96,165,250,.16); }
@@ -1546,6 +1557,61 @@ const faltTrapez = (a, c, h, o = {}) => { const d = (a - c) / 2, m = (a + c) / 2
 const faltRechteck = (a, c, h, o = {}) => { const d = (a - c) / 2, m = (a + c) / 2; return { flaechen: [{ P: rechteck(m, h / 2), cls: 'f1', seiten: [o.m || 'm', o.h || '½ h'] }], linien: [{ a: [0, h / 2], b: [d / 2, 0], cls: 'linie' }, { a: [m, h / 2], b: [m - d / 2, 0], cls: 'linie' }], Hm: o.Hm || 90 }; };
 const faltDreieck = (g, x, h, o = {}) => ({ P: [[0, 0], [g, 0], [x, h]], cls: 'f2', seiten: [o.g || 'g'], hoehen: [{ s: [x, h], f: [x, 0], g: [[0, 0], [g, 0]], t: o.h || 'h' }], linien: [{ a: [x / 2, h / 2], b: [(g + x) / 2, h / 2], cls: 'duenn' }, { a: [x / 2, h / 2], b: [x / 2, 0], cls: 'duenn' }, { a: [(g + x) / 2, h / 2], b: [(g + x) / 2, 0], cls: 'duenn' }], Hm: 170 });
 const faltDrRecht = (g, x, h, o = {}) => ({ flaechen: [{ P: rechteck(g / 2, h / 2), cls: 'f2', seiten: [o.g || '½ g', o.h || '½ h'] }], linien: [{ a: [0, h / 2], b: [x / 2, 0], cls: 'linie' }, { a: [g / 2, h / 2], b: [x / 2, 0], cls: 'linie' }], Hm: 90 });
+// Falt-Film: Figur mit parallelen Seiten a (unten) und c (oben, beim Dreieck 0), x = Beginn von c. Ein Tipp = ein Faltschritt.
+// Gerechnet wird räumlich (Klappe dreht sich um die Faltlinie), gezeichnet nur während der Bewegung.
+function faltFilm(el, { a, c, x, h, namen, texte, knoepfe }) {
+  const F = 36, X0 = 40, Y0 = 34, y2 = h / 2, l = x / 2, re = (a + x + c) / 2;
+  const mitte = [(l + re) / 2, y2], AUGE = 15;
+  const T = ([px, py, pz = 0]) => { const k = AUGE / (AUGE - pz); return [X0 + (mitte[0] + (px - mitte[0]) * k) * F, Y0 + (h - mitte[1] - (py - mitte[1]) * k) * F]; };
+  const zug = (P) => P.map((q) => T(q).map(n1).join(' ')).join('L');
+  const strich = (P, cls) => `<path class="${cls}" style="fill:none" d="M${zug(P)}"/>`;
+  const beschr = (px, py, t, cls, deck) => (deck > 0.01 ? `<text x="${n1(px)}" y="${n1(py)}" class="halo ${cls}" font-size="24" opacity="${n1(deck)}">${t}</text>` : '');
+  // Klappe: P[0] und P[letzter] liegen auf der Faltlinie, w = Faltwinkel 0 bis π
+  const klappe = (P, w) => `<path class="${w > Math.PI / 2 ? 'hinten' : 'vorn'}" d="M${zug(P)}Z"/><path class="schatten" opacity="${(0.22 * Math.sin(w)).toFixed(3)}" d="M${zug(P)}Z"/>` + strich(P, 'linie');
+  const oben = (w) => [[l, y2], [x, h], ...(c ? [[x + c, h]] : []), [re, y2]].map(([px, py]) => [px, y2 + (py - y2) * Math.cos(w), (py - y2) * Math.sin(w)]);
+  const seite = (kante, aussen, w) => [[kante, 0], [kante + (aussen - kante) * Math.cos(w), 0, Math.abs(aussen - kante) * Math.sin(w)], [kante, y2]];
+  const bild = (p, q) => { // p = obere Klappe, q = Ecken, jeweils 0 bis 1
+    const w1 = p * Math.PI, w2 = q * Math.PI, xh = X0 + a * F + 35, yo = Y0, yu = Y0 + h * F, weg = (z) => Math.max(0, 1 - 4 * z), da = (z) => Math.max(0, 4 * z - 3);
+    const umriss = [[0, 0], [a, 0], [x + c, h], ...(c ? [[x, h]] : []), [0, 0]];
+    let s = strich(umriss, 'duenn') + `<path class="vorn" d="M${zug([[l, 0], [re, 0], [re, y2], [l, y2]])}Z"/>` + strich([[l, 0], [re, 0]], 'linie');
+    s += klappe(oben(w1), w1) + klappe(seite(l, 0, w2), w2) + klappe(seite(re, a, w2), w2);
+    s += strich([[l, y2], [re, y2]], namen.m || q === 1 ? (p ? 'm-linie' : 'm-linie gestrichelt') : p ? 'linie' : 'duenn');
+    s += strich([[l, 0], [l, y2]], q ? 'linie' : 'duenn') + strich([[re, 0], [re, y2]], q ? 'linie' : 'duenn');
+    s += `<path class="mass" d="M${xh} ${yo + 2}V${yu - 2}"/><path class="mass-p" d="M${xh} ${yo}l-4.5 11h9zM${xh} ${yu}l-4.5 -11h9z"/>`;
+    const mx = X0 + mitte[0] * F, my = Y0 + y2 * F;
+    s += beschr(xh + 17, (yo + yu) / 2, 'h', 't-hilf', 1) + beschr(X0 + a * F / 2, yu + 22, namen.a, '', weg(q));
+    if (namen.c) s += beschr(X0 + (x + c / 2) * F, yo - 17, namen.c, '', weg(p));
+    if (namen.m) s += beschr(mx, my - 18, namen.m, 't-ges', 1);
+    s += beschr(mx, my - 18, namen.breite, 't-ges', namen.m ? 0 : da(q)) + beschr(X0 + re * F + 33, my + y2 * F / 2, '½ h', 't-hilf', da(q));
+    return s;
+  };
+  el.className = 'faltfilm';
+  el.innerHTML = `<div class="geo"><svg viewBox="0 0 440 ${h * F + 74}" role="img"></svg></div><p aria-live="polite"></p><button class="btn primaer" type="button"></button>`;
+  const svg = el.querySelector('svg'), text = el.querySelector('p'), knopf = el.querySelector('button');
+  let stand = 0, laeuft = false;
+  const zeig = (p, q) => { svg.innerHTML = bild(p, q); };
+  const beschrifte = () => { text.innerHTML = `<span>${texte[stand]}</span>`; knopf.textContent = knoepfe[stand]; svg.setAttribute('aria-label', text.textContent); };
+  const bewege = (dauer, f, fertig) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { f(1); fertig(); return; }
+    let start = null;
+    const takt = (t) => {
+      if (!svg.isConnected) return;
+      start = start ?? t;
+      const z = Math.min(1, (t - start) / dauer); f(z * z * (3 - 2 * z));
+      if (z < 1) requestAnimationFrame(takt); else fertig();
+    };
+    requestAnimationFrame(takt);
+  };
+  knopf.onclick = () => {
+    if (laeuft) return;
+    laeuft = true;
+    const ende = () => { stand = (stand + 1) % 3; laeuft = false; beschrifte(); };
+    if (stand === 0) bewege(1500, (z) => zeig(z, 0), ende);
+    else if (stand === 1) bewege(1300, (z) => zeig(1, z), ende);
+    else bewege(700, (z) => zeig(1, 1 - z), () => bewege(800, (z) => zeig(1 - z, 0), ende));
+  };
+  zeig(0, 0); beschrifte();
+}
 const paar = (a, b) => `<div class="merkfig">${bild(a)}${bild(b)}</div>`;
 
 function neuFaltVer(stufe) {
@@ -1599,9 +1665,15 @@ const STATIONEN_FALT = [
 function zeigeMerkFalt() {
   document.title = 'Formeln durch Falten: Merkwissen';
   app.innerHTML = kopfMerk('falten', 'Merkwissen: Formeln durch Falten') + `
-  <div class="merk"><h3>Trapez falten</h3><p>Falte die obere Seite c auf die Seite a. Klappe dann die Ecken links und rechts nach innen.</p>${paar(faltTrapez(9, 5, 5), faltRechteck(9, 5, 5))}<p>Das Papier liegt doppelt. Darum ist das Trapez <b>zweimal</b> so groß wie das Rechteck.</p><p class="formel">A = 2 · m · ${HALB} h = m · h</p><p>m liegt in der Mitte zwischen a und c:</p><p class="formel">m = ${HALB} · (a + c)</p></div>
-  <div class="merk"><h3>Dreieck falten</h3><p>Falte die Spitze auf die Grundseite. Klappe dann die Ecken links und rechts nach innen.</p>${paar(faltDreieck(9, 4, 5), faltDrRecht(9, 4, 5))}<p class="formel">A = 2 · ${HALB} g · ${HALB} h = ${HALB} · g · h</p></div>
+  <div class="merk"><h3>Trapez falten</h3><p>Falte die obere Seite c auf die Seite a. Klappe dann die Ecken links und rechts nach innen.</p><div id="filmTrapez"></div><p>Das Papier liegt doppelt. Darum ist das Trapez <b>zweimal</b> so groß wie das Rechteck.</p><p class="formel">A = 2 · m · ${HALB} h = m · h</p><p>m liegt in der Mitte zwischen a und c:</p><p class="formel">m = ${HALB} · (a + c)</p></div>
+  <div class="merk"><h3>Dreieck falten</h3><p>Falte die Spitze auf die Grundseite. Klappe dann die Ecken links und rechts nach innen.</p><div id="filmDreieck"></div><p class="formel">A = 2 · ${HALB} g · ${HALB} h = ${HALB} · g · h</p></div>
   <div class="merk"><h3>Probier es selbst</h3><p>Schneide ein Trapez mit a = 9 cm, c = 5 cm und h = 6 cm aus Papier aus und falte es.</p>${rechn(`m = ${HALB} · (9 + 5) = <b>7 cm</b>`, 'Rechteck: 7 · 3 = <b>21 cm²</b>', 'Trapez: 2 · 21 = <b>42 cm²</b>')}</div>` + fussMerk('falten');
+  faltFilm($('filmTrapez'), { a: 9, c: 5, x: 2, h: 5, namen: { a: 'a', c: 'c', m: 'm' },
+    texte: ['An den gestrichelten Linien wird gefaltet.', 'Die Seite c liegt jetzt genau auf der Seite a.', 'Ein Rechteck! Es ist m breit und halb so hoch wie das Trapez.'],
+    knoepfe: ['Seite c nach unten falten', 'Ecken nach innen klappen', 'Wieder auffalten'] });
+  faltFilm($('filmDreieck'), { a: 9, c: 0, x: 4, h: 5, namen: { a: 'g', breite: '½ g' },
+    texte: ['An den gestrichelten Linien wird gefaltet.', 'Die Spitze liegt jetzt genau auf der Grundseite g.', 'Ein Rechteck! Es ist halb so breit und halb so hoch wie das Dreieck.'],
+    knoepfe: ['Spitze nach unten falten', 'Ecken nach innen klappen', 'Wieder auffalten'] });
 }
 
 // ---------- 5.5 Zusammengesetzte Figuren. Vielecke ----------
