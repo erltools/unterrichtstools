@@ -126,6 +126,12 @@ input.zahl.falsch { border-color: var(--err); }
 .tipp { background: rgba(250,204,21,.1); border-left: 4px solid var(--gelb); border-radius: 8px; padding: 10px 14px; }
 .meldung { font-weight: 700; font-size: 20px; min-height: 1.5em; }
 .meldung.ok { color: var(--ok); } .meldung.err { color: var(--err); }
+.loes-bild { display: grid; gap: 8px; margin-top: 10px; background: var(--panel2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.loes-bild p { margin: 0; }
+.eig-reihe { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; text-align: center; }
+.eig-reihe > div { display: grid; gap: 2px; align-content: start; max-width: 230px; width: 100%; justify-self: center; font-size: 16px; }
+.eig-reihe.breit { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.eig-reihe .geo svg { width: 100%; height: auto; }
 .loesung { background: var(--panel2); border-radius: 12px; padding: 12px 16px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 .aktionen { display: flex; gap: 10px; flex-wrap: wrap; }
 .aktionen .btn { flex: 1 1 160px; }
@@ -246,6 +252,7 @@ table.kg td.luecke { color: var(--median); }
 .legende b { font-weight: 700; }
 .aussage { font-size: 21px; font-weight: 700; }
 .geo .k-leer { fill: none; stroke: var(--muted); stroke-width: 2; }
+.geo text.halo { paint-order: stroke; stroke: var(--panel2); stroke-width: 6px; stroke-linejoin: round; }
 .geo .seite-mark { stroke: var(--median); stroke-width: 6; stroke-linecap: round; }
 .geo .hitlinie { stroke: transparent; stroke-width: 34; cursor: pointer; }
 .geo .k-kreis { fill: none; stroke: var(--minmax); stroke-width: 2.5; }
@@ -348,7 +355,7 @@ const n1 = (x) => Math.round(x * 10) / 10;
 const strecke = (P, Q, cls = 'linie') => `<line class="${cls}" x1="${n1(P.x)}" y1="${n1(P.y)}" x2="${n1(Q.x)}" y2="${n1(Q.y)}"/>`;
 const gerade = (P, w, cls = 'linie') => strecke(bp(P, w, -2000), bp(P, w, 2000), cls);
 // <sub> ist in SVG nicht erlaubt (der Browser bricht sonst aus der Zeichnung aus), darum tspan
-const txt = (P, t, cls = '', size = 20) => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''} font-size="${size}">${String(t).replace(/<sub>(.*?)<\/sub>/g, `<tspan baseline-shift="sub" font-size="${Math.round(size * 0.7)}">$1</tspan>`)}</text>`;
+const txt = (P, t, cls = '', size = 20, extra = '') => `<text x="${n1(P.x)}" y="${n1(P.y)}"${cls ? ` class="${cls}"` : ''}${extra} font-size="${size}">${String(t).replace(/<sub>(.*?)<\/sub>/g, `<tspan baseline-shift="sub" font-size="${Math.round(size * 0.7)}">$1</tspan>`)}</text>`;
 const punkt = (P) => `<circle class="punkt" cx="${n1(P.x)}" cy="${n1(P.y)}" r="4.5"/>`;
 // Winkelbogen von w1 nach w2 (gegen den Uhrzeigersinn). Rechter Winkel: Bogen mit Punkt.
 function keil(P, w1, w2, r, cls, extra = '') {
@@ -361,7 +368,8 @@ const bogenR = (d) => (d < 32 ? 58 : d < 50 ? 46 : d < 75 ? 38 : 32);
 // Beschriftung in der Mitte des Winkels
 function keilText(P, w1, w2, t, cls, r) {
   const d = norm(w2 - w1); r = r || bogenR(d) + (String(t).length > 2 ? 26 : 18);
-  return txt(bp(P, w1 + d / 2, r), t, cls, String(t).length > 3 ? 18 : 20);
+  const L = bp(P, w1 + d / 2, r + 8); // Platz für den Wert, der den Buchstaben am Ende ersetzt (werteEintragen)
+  return txt(bp(P, w1 + d / 2, r), t, cls, String(t).length > 3 ? 18 : 20, String(t).length < 3 ? ` data-lx="${n1(L.x)}" data-ly="${n1(L.y)}"` : '');
 }
 function winkelMarke(P, w1, w2, m) { // m = { t, c: 'geg'|'ges'|'hilf'|..., r }
   if (!m) return '';
@@ -449,7 +457,7 @@ function innenWinkel(P, Q, R) {
 function dreieckSvg(m, cfg = {}) {
   const alle = [m.P.A, m.P.B, m.P.C, ...(cfg.fitExtra || [])];
   const hoch = (Math.max(...alle.map((p) => p.y)) - Math.min(...alle.map((p) => p.y))) / (Math.max(...alle.map((p) => p.x)) - Math.min(...alle.map((p) => p.x)));
-  const W = GW, H = cfg.H || (hoch > 0.85 ? 450 : 330); // hohe, schmale Dreiecke bekommen mehr Platz
+  const W = cfg.W || GW, H = cfg.H || (hoch > 0.85 ? 450 : 330); // hohe, schmale Dreiecke bekommen mehr Platz
   const B = rahmen(alle, W, H, cfg.pad || 46);
   const S = { A: B.T(m.P.A), B: B.T(m.P.B), C: B.T(m.P.C) };
   const M = { x: (S.A.x + S.B.x + S.C.x) / 3, y: (S.A.y + S.B.y + S.C.y) / 3 };
@@ -579,6 +587,7 @@ function neuZweiGeraden(stufe) {
 }
 
 // Schwer: Textaufgaben ohne Zeichnung (wie Buch S. 71 Nr. 5)
+const kreuzLoesung = (v, a, b) => () => `<div class="geo" style="max-width:440px">${geradenSvg(kreuzModell(v, 0), { O0: { t: v + '°' }, O2: { t: a, c: 'ges' }, O1: { t: b, c: 'hilf' } })}</div>`;
 function neuZweiGeradenText() {
   const art = pick(['beide', 'beide', 'gleich', 'doppelt']); const n = pick(NAMEN);
   if (art === 'beide') {
@@ -587,15 +596,18 @@ function neuZweiGeradenText() {
     return { typ: 'text-beide', art: 'felder', text: satz + ' Wie groß sind sein Scheitelwinkel und sein Nebenwinkel?',
       felder: [{ label: 'Scheitelwinkel in Grad', ans: v }, { label: 'Nebenwinkel in Grad', ans: 180 - v }],
       tipps: ['Zeichne dir eine kleine Skizze. Der Scheitelwinkel liegt gegenüber, der Nebenwinkel daneben.', `Scheitelwinkel sind gleich groß. Nebenwinkel: 180° − ${v}°.`],
+      loesBild: () => `<p class="klein muted">Rot = Scheitelwinkel, blau = Nebenwinkel.</p>` + kreuzLoesung(v, v + '°', 180 - v + '°')(),
       loesung: `Scheitelwinkel = ${v}° (gleich groß).<br>Nebenwinkel = 180° − ${v}° = ${180 - v}° (zusammen 180°).` };
   }
   if (art === 'gleich') return { typ: 'text-gleich', art: 'felder', text: `${n} sagt: „Ich kenne einen Winkel, der genauso groß ist wie sein Nebenwinkel.“ Wie groß ist dieser Winkel?`,
     felder: [{ label: 'Winkel in Grad', ans: 90 }],
     tipps: ['Ein Winkel und sein Nebenwinkel sind zusammen 180°.', 'Zwei gleich große Winkel ergeben zusammen 180°: 180° : 2'],
+    loesBild: () => `<div class="geo" style="max-width:440px">${geradenSvg(kreuzModell(90, 0), { O0: { t: '90°', c: 'ges' }, O1: { t: '90°', c: 'hilf' } })}</div>`,
     loesung: '180° : 2 = 90°. Ein rechter Winkel ist genauso groß wie sein Nebenwinkel.' };
   return { typ: 'text-doppelt', art: 'felder', text: `${n} sagt: „Ich kenne einen Winkel, der doppelt so groß ist wie sein Nebenwinkel.“ Wie groß sind der Winkel und sein Nebenwinkel?`,
     felder: [{ label: 'Winkel in Grad', ans: 120 }, { label: 'Nebenwinkel in Grad', ans: 60 }],
     tipps: ['Zusammen sind sie 180°. Der große Winkel besteht aus 2 Teilen, der Nebenwinkel aus 1 Teil: 3 Teile = 180°.', '1 Teil = 180° : 3 = 60°. Der Winkel ist doppelt so groß.'],
+    loesBild: () => `<div class="geo" style="max-width:440px">${geradenSvg(kreuzModell(120, 0), { O0: { t: '120°', c: 'ges' }, O1: { t: '60°', c: 'hilf' } })}</div>`,
     loesung: '3 Teile = 180°, also 1 Teil = 60°. Nebenwinkel = 60°, Winkel = 2 · 60° = 120°.' };
 }
 
@@ -646,7 +658,7 @@ function neuBegruenden(stufe) {
   const fRel = falscheRel[0] || (rel === 'neben' ? 'scheitel' : 'neben');
   const falsche = [satz('β', falschX, v, R(rel)), satz('β', x, v, R(fRel)), satz('β', falschX, v, R(pick(Object.keys(REL).filter((r) => r !== rel && r !== fRel))))];
   return {
-    typ: 'begr-' + rel, art: 'auswahl', text: 'Welche Begründung ist richtig? Achte auf den Wert <b>und</b> auf den Grund.',
+    typ: 'begr-' + rel, art: 'auswahl', werte: { β: x }, text: 'Welche Begründung ist richtig? Achte auf den Wert <b>und</b> auf den Grund.',
     darst: `<div class="geo">${geradenSvg(m, { [geg.id]: { t: v + '°' }, [ges.id]: { t: 'β', c: 'ges' } })}</div>`,
     optionen: optionen(satz('β', x, v, R(rel)), falsche),
     tipps: ['Überlege zuerst, wie β und der gegebene Winkel liegen. Dann: gleich groß oder zusammen 180°?', `β und ${v}° sind ${R(rel)}. ${REL_REGEL[rel]}`],
@@ -678,6 +690,10 @@ const STATIONEN_31 = [
   { id: 's3', titel: 'Winkel an Parallelen', text: 'Mit Stufen- und Wechselwinkeln rechnen.', neu: neuParallelen },
   { id: 's4', titel: 'Begründen', text: 'Den richtigen Wert mit dem richtigen Grund finden.', neu: neuBegruenden }
 ];
+
+// Aufgabenarten einer Stufe reihum (gemischt), damit in einer Runde sicher jede Art vorkommt
+const reihen = {};
+function reihum(name, arten) { if (!(reihen[name] || []).length) reihen[name] = shuffle(arten); return reihen[name].pop(); }
 
 // ---------- 3.2 Winkelsumme im Dreieck ----------
 const WNAME = { A: 'α', B: 'β', C: 'γ' };
@@ -718,6 +734,12 @@ function neuFehlend(stufe) {
 
 // Station 2: Kann das stimmen?
 const NAMEN = ['Lea', 'Ben', 'Mia', 'Can', 'Emil', 'Nele', 'Aylin', 'Tom', 'Sofia', 'Luca', 'Jana', 'Deniz'];
+// Drei Winkel an einem Punkt aneinandergelegt (wie die abgerissenen Ecken im Buch)
+function eckenBild(w) {
+  const W = 420, H = 210, M = { x: W / 2, y: H - 46 }, r = 120; let h = strecke({ x: 30, y: M.y }, { x: W - 30, y: M.y }), a = 0;
+  ['k-ges', 'k-hilf', 'k-geg'].forEach((c, i) => { h += keil(M, a, a + w[i], r, c) + txt(bp(M, a + w[i] / 2, w[i] < 25 ? r + 20 : r * 0.68), w[i] + '°', 'halo', 19); a += w[i]; });
+  return `<div class="geo" style="max-width:420px">${svgHuelle(W, H, h + punkt(M), { label: 'Drei Winkel aneinandergelegt' })}</div>`;
+}
 function neuStimmt(stufe) {
   if (stufe === 'schwer') return neuStimmtAussagen();
   const ok = Math.random() < 0.5; let w;
@@ -725,12 +747,13 @@ function neuStimmt(stufe) {
   else { const ab = stufe === 'leicht' ? pick([-20, -10, 10, 20]) : pick([-6, -5, -4, -3, 3, 4, 5, 6]); const v = winkelPaar(stufe === 'leicht' ? 'leicht' : 'schwer', 20, 140); const i = rnd(0, 2); v[i] += ab; w = v; }
   const n = pick(NAMEN); const s = w[0] + w[1] + w[2];
   const satz = pick([`${n} hat in einem Dreieck gemessen: α = ${w[0]}°, β = ${w[1]}° und γ = ${w[2]}°.`, `${n} sagt: „Mein Dreieck hat die Winkel ${w[0]}°, ${w[1]}° und ${w[2]}°.“`, `Im Heft von ${n} steht: α = ${w[0]}°; β = ${w[1]}°; γ = ${w[2]}°.`]);
+  const loesBild = () => `<p class="klein muted">Lege die drei Winkel aneinander: ${s === 180 ? 'Zusammen ergeben sie genau eine gerade Linie, also 180°.' : `Zusammen ergeben sie keine gerade Linie. ${s < 180 ? 'Es fehlen' : 'Es sind'} ${Math.abs(180 - s)}°${s < 180 ? '.' : ' zu viel.'}`}</p>` + eckenBild(w);
   if (stufe === 'mittel') return {
-    typ: 'stimmt-' + ok, art: 'schritte', text: satz,
+    typ: 'stimmt-' + ok, art: 'schritte', text: satz, loesBild,
     schritte: [{ frage: 'Kann das stimmen?', janein: true, ans: s === 180, tipps: ['Rechne alle drei Winkel zusammen. Im Dreieck müssen es genau 180° sein.', `${w[0]}° + ${w[1]}° = ${w[0] + w[1]}°, dann noch + ${w[2]}°.`], fertig: s === 180 ? `Ja: ${w[0]}° + ${w[1]}° + ${w[2]}° = 180°.` : `Nein: ${w[0]}° + ${w[1]}° + ${w[2]}° = ${s}°, nicht 180°. ${n} hat sich vermessen.` }]
   };
   return {
-    typ: 'stimmt-' + ok, art: 'schritte', text: satz + ' Prüfe mit der Winkelsumme.',
+    typ: 'stimmt-' + ok, art: 'schritte', loesBild, text: satz + ' Prüfe mit der Winkelsumme.',
     schritte: [
       { frage: `${w[0]}° + ${w[1]}° + ${w[2]}° =`, ans: s, tipps: ['Addiere alle drei Winkel.', `${w[0]} + ${w[1]} = ${w[0] + w[1]}, dann noch + ${w[2]}.`], fertig: `Summe = <b>${s}°</b>` },
       { frage: 'Kann das stimmen?', janein: true, ans: s === 180, tipps: ['Im Dreieck müssen es genau 180° sein.', `Die Summe ist ${s}°.`], fertig: s === 180 ? 'Ja, die Summe ist genau 180°.' : `Nein, ${s}° sind nicht 180°. ${n} hat sich vermessen.` }
@@ -746,6 +769,7 @@ function neuStimmtAussagen() { // Abgerissene Ecken (Buch S. 73 Nr. 5)
     typ: 'ecken', art: 'auswahl', text: satz + ' Welche zwei Ecken passen dazu?',
     optionen: optionen(`${y}° und ${z}°`, paare),
     tipps: ['Die drei Ecken eines Dreiecks sind zusammen 180°.', `Die beiden anderen Ecken müssen zusammen 180° − ${x}° = ${rest}° ergeben.`],
+    loesBild: () => `<p class="klein muted">Die drei Ecken aneinandergelegt ergeben eine gerade Linie.</p>` + eckenBild([x, y, z]),
     loesung: `${x}° + ${y}° + ${z}° = 180°. Die beiden anderen Ecken sind zusammen 180° − ${x}° = ${rest}°.`
   };
 }
@@ -796,12 +820,17 @@ function neuParalleleC(stufe) {
   const m = dreieckModell(al, be);
   const L = 0.45; const C = m.P.C;
   const fitExtra = [{ x: C.x - L, y: C.y }, { x: C.x + L, y: C.y }, { x: C.x, y: C.y + 0.12 }];
-  const verl = stufe === 'schwer';
+  const stufenwinkel = stufe === 'mittel' && reihum('3.2s4', ['wechsel', 'stufen']) === 'stufen';
+  const beide = stufe === 'schwer', verl = beide || stufenwinkel; // Seiten über C hinaus verlängert
   if (verl) fitExtra.push(vom(C, al, 0.3));
-  const svg = (marks) => dreieckSvg(m, { fitExtra, winkel: marks.dr, namenVersatz: { C: { x: verl ? -34 : -20, y: -20 } }, extra: (B, S) => {
+  if (beide) fitExtra.push(vom(C, 180 - be, 0.3));
+  const svg = (marks) => dreieckSvg(m, { fitExtra, winkel: marks.dr, namenVersatz: { C: beide ? { x: -58, y: 17 } : { x: verl ? -34 : -20, y: -20 } }, extra: (B, S) => {
     let h = gerade(S.C, 0, 'linie') + txt({ x: GW - 22, y: S.C.y - 16 }, 'g', '', 21);
     let E = null;
     if (verl) { E = bp(S.C, bRicht(S.A, S.C), B.s * 0.3); h += strecke(S.C, E, 'linie'); }
+    if (beide) h += strecke(S.C, bp(S.C, bRicht(S.B, S.C), B.s * 0.3), 'linie');
+    if (marks.spitze) h += winkelMarke(S.C, bRicht(S.A, S.C), bRicht(S.B, S.C), marks.spitze);
+    if (marks.links2) h += winkelMarke(S.C, bRicht(S.B, S.C), 180, Object.assign({ r: 58 }, marks.links2));
     if (marks.links) h += winkelMarke(S.C, 180, bRicht(S.C, S.A), Object.assign({ r: 58 }, marks.links));
     if (marks.rechts) h += winkelMarke(S.C, bRicht(S.C, S.B), 360, Object.assign({ r: 58 }, marks.rechts));
     if (marks.oben) h += winkelMarke(S.C, 0, bRicht(S.A, S.C), Object.assign({ r: 58 }, marks.oben));
@@ -811,12 +840,26 @@ function neuParalleleC(stufe) {
   if (stufe === 'leicht') {
     const marks = { dr: { A: { t: al + '°' }, B: { t: be + '°' }, C: { t: 'γ', c: 'ges' } }, links: { t: 'δ', c: 'hilf' }, rechts: { t: 'ε', c: 'hilf' } };
     return {
-      typ: 'parC', art: 'schritte', text: 'Durch C ist die Parallele g zu AB gezeichnet. δ ist Wechselwinkel zu α, ε ist Wechselwinkel zu β.',
+      typ: 'parC', art: 'schritte', werte: { γ: ga }, text: 'Durch C ist die Parallele g zu AB gezeichnet. δ ist Wechselwinkel zu α, ε ist Wechselwinkel zu β.',
       darst: `<div class="geo">${svg(marks)}</div>`,
       schritte: [
         { frage: 'δ =', ans: al, tipps: ['Wechselwinkel sind gleich groß.', `δ ist so groß wie α = ${al}°.`], fertig: `δ = <b>${al}°</b>` },
         { frage: 'ε =', ans: be, tipps: ['Wechselwinkel sind gleich groß.', `ε ist so groß wie β = ${be}°.`], fertig: `ε = <b>${be}°</b>` },
         { frage: 'δ, γ und ε bilden zusammen einen gestreckten Winkel. γ =', ans: ga, tipps: ['δ + γ + ε = 180°', `γ = 180° − ${al}° − ${be}°`], fertig: `γ = <b>${ga}°</b>, also α + β + γ = 180°` }
+      ]
+    };
+  }
+  if (stufenwinkel) { // α und γ gegeben, AC über C hinaus verlängert: Stufen- und Wechselwinkel (wie Klassenarbeit B Nr. 2)
+    const marks = { dr: { A: { t: al + '°' }, B: { t: 'β', c: 'ges' }, C: { t: ga + '°' } }, rechts: { t: 'ε', c: 'hilf' }, oben: { t: 'φ', c: 'hilf' } };
+    return {
+      typ: 'parC2', art: 'schritte', text: 'g ∥ AB, die Seite AC ist über C hinaus verlängert. Berechne die Winkel und begründe.',
+      darst: `<div class="geo">${svg(marks)}</div>`,
+      schritte: [
+        { frage: 'Wie liegen α und φ?', optionen: relOpt('stufen'), tipps: ['α und φ liegen beide an der Geraden durch A und C, an den Parallelen AB und g.', 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.'], fertig: 'α und φ sind <b>Stufenwinkel</b>' },
+        { frage: 'φ =', ans: al, tipps: ['Stufenwinkel sind gleich groß.', `φ = ${al}°`], fertig: `φ = <b>${al}°</b>` },
+        { frage: 'β =', ans: be, tipps: ['Winkelsumme im Dreieck: α + β + γ = 180°.', `β = 180° − ${al}° − ${ga}°`], fertig: `β = <b>${be}°</b> (Winkelsumme)` },
+        { frage: 'Wie liegen β und ε?', optionen: relOpt('wechsel'), tipps: ['β und ε liegen an den Parallelen AB und g, an der Geraden BC.', 'Z-Form: zwischen den Parallelen, auf verschiedenen Seiten.'], fertig: 'β und ε sind <b>Wechselwinkel</b>' },
+        { frage: 'ε =', ans: be, tipps: ['Wechselwinkel sind gleich groß.', `ε = β = ${be}°`], fertig: `ε = <b>${be}°</b>` }
       ]
     };
   }
@@ -833,17 +876,20 @@ function neuParalleleC(stufe) {
       ]
     };
   }
-  // schwer: α und γ gegeben, AC über C hinaus verlängert (wie in der Klassenarbeit)
-  const marks = { dr: { A: { t: al + '°' }, B: { t: 'β', c: 'ges' }, C: { t: ga + '°' } }, rechts: { t: 'ε', c: 'hilf' }, oben: { t: 'φ', c: 'hilf' } };
+  // schwer: AC und BC über C hinaus verlängert, fünf Winkel bei C (Klassenarbeit B Nr. 2), ohne Hinweis auf die Beziehung
+  const G = ['γ₁', 'γ₂', 'γ₃', 'γ₄', 'γ₅'];
+  const marks = { dr: { A: { t: al + '°' }, B: { t: be + '°' }, C: { t: G[0], c: 'ges' } }, rechts: { t: G[1], c: 'ges' }, oben: { t: G[2], c: 'ges' }, spitze: { t: G[3], c: 'ges' }, links2: { t: G[4], c: 'ges' } };
+  const bez = (x, y, r, tipp) => ({ frage: `Die Winkel ${x} und ${y} sind …`, optionen: relOpt(r), tipps: [tipp, r === 'stufen' ? 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.' : 'Sie liegen sich genau gegenüber.'], fertig: `${x} und ${y} sind <b>${REL[r]}</b>` });
   return {
-    typ: 'parC2', art: 'schritte', text: 'g ∥ AB, die Seite AC ist über C hinaus verlängert. Berechne die Winkel und begründe.',
+    typ: 'parC3', art: 'schritte', werte: { [G[4]]: be }, text: 'g ∥ AB, die Seiten AC und BC sind über C hinaus verlängert. Berechne die Winkel und benenne die Winkelbeziehungen.',
     darst: `<div class="geo">${svg(marks)}</div>`,
     schritte: [
-      { frage: 'Wie liegen α und φ?', optionen: relOpt('stufen'), tipps: ['α und φ liegen beide an der Geraden durch A und C, an den Parallelen AB und g.', 'Sie liegen an der gleichen Stelle, nur eine „Stufe“ höher.'], fertig: 'α und φ sind <b>Stufenwinkel</b>' },
-      { frage: 'φ =', ans: al, tipps: ['Stufenwinkel sind gleich groß.', `φ = ${al}°`], fertig: `φ = <b>${al}°</b>` },
-      { frage: 'β =', ans: be, tipps: ['Winkelsumme im Dreieck: α + β + γ = 180°.', `β = 180° − ${al}° − ${ga}°`], fertig: `β = <b>${be}°</b> (Winkelsumme)` },
-      { frage: 'Wie liegen β und ε?', optionen: relOpt('wechsel'), tipps: ['β und ε liegen an den Parallelen AB und g, an der Geraden BC.', 'Z-Form: zwischen den Parallelen, auf verschiedenen Seiten.'], fertig: 'β und ε sind <b>Wechselwinkel</b>' },
-      { frage: 'ε =', ans: be, tipps: ['Wechselwinkel sind gleich groß.', `ε = β = ${be}°`], fertig: `ε = <b>${be}°</b>` }
+      { frage: `${G[0]} =`, ans: ga, tipps: ['Welche Regel gilt für die drei Winkel im Dreieck?', `${G[0]} = 180° − ${al}° − ${be}°`], fertig: `${G[0]} = <b>${ga}°</b> (Winkelsumme)` },
+      { frage: `${G[1]} =`, ans: be, tipps: [`${G[1]} liegt an der Geraden durch B und C. Welcher Winkel im Dreieck liegt dort auch?`, `${G[1]} ist so groß wie β.`], fertig: `${G[1]} = <b>${be}°</b> (Wechselwinkel zu β)` },
+      { frage: `${G[2]} =`, ans: al, tipps: [`${G[2]} liegt an der Geraden durch A und C. Welcher Winkel im Dreieck liegt dort auch?`, `${G[2]} ist so groß wie α.`], fertig: `${G[2]} = <b>${al}°</b>` },
+      bez('α', G[2], 'stufen', 'Beide Winkel liegen an der Geraden durch A und C, an den Parallelen AB und g.'),
+      { frage: `${G[3]} =`, ans: ga, tipps: [`${G[3]} liegt gegenüber von einem Winkel, den du schon kennst.`, `${G[3]} ist so groß wie ${G[0]}.`], fertig: `${G[3]} = <b>${ga}°</b> (Scheitelwinkel zu ${G[0]})` },
+      pick([bez('β', G[4], 'stufen', 'Beide Winkel liegen an der Geraden durch B und C, an den Parallelen AB und g.'), bez(G[1], G[4], 'scheitel', 'Beide Winkel liegen am Punkt C.')])
     ]
   };
 }
@@ -898,6 +944,18 @@ function seitenCm(m, c) {
 const cm = (x) => fmt(x) + ' cm';
 const alleWinkel = (m) => ({ A: { t: m.al + '°' }, B: { t: m.be + '°' }, C: { t: m.ga + '°' } });
 
+// Bild zur Lösung: Dreieck mit allen Winkeln und Strichen an gleich langen Seiten
+function dreieckLoesung(w, o = {}) {
+  const u = o.dreh ? w : [...w].sort((x, y) => (w.filter((z) => z === y).length - w.filter((z) => z === x).length) || x - y); // gleiche Winkel nach unten
+  const m = dreieckModell(u[0], u[1]), seiten = {};
+  const gl = (x) => u.filter((z) => z === x).length;
+  ['a', 'b', 'c'].forEach((k, i) => { if (gl(u[i]) > 1) seiten[k] = { striche: 1 }; });
+  return `<div class="geo" style="max-width:${o.max || 420}px">${dreieckSvg(m, { seiten, winkel: Object.fromEntries(['A', 'B', 'C'].map((k, i) => [k, { t: u[i] + '°', c: u[i] === 90 || gl(u[i]) > 1 || u[i] > 90 ? 'ges' : 'geg' }])), namen: false, pad: 30, W: o.W, H: o.H })}</div>`;
+}
+const dreieckBox = (w, zusatz) => `<p class="klein muted">${zusatz || 'So sieht das Dreieck aus.'}${new Set(w).size < 3 ? ' Striche = gleich lange Seiten.' : ''}</p>` + dreieckLoesung(w);
+const dreieckReihe = (L) => `<div class="eig-reihe breit">${L.map(([w, t]) => `<div>${dreieckLoesung(w, { W: 300, H: Math.max(...w) <= 75 ? 330 : 220 })}<span>${t}</span></div>`).join('')}</div>`;
+// Beispiel-Winkel je Form (für Lösungsbilder)
+const FORM_BSP = { gleichseitig: [60, 60, 60], gleichschenklig: [70, 70, 40], allgemein: [50, 60, 70], spitzwinklig: [50, 60, 70], rechtwinklig: [35, 55, 90], stumpfwinklig: [25, 35, 120] };
 // Station 1: nach Seiten einordnen
 function neuNachSeiten(stufe) {
   const [s, wk] = zufallsForm(); const w = formWinkel(s, wk, stufe); const m = formDreieck(w, stufe);
@@ -916,7 +974,7 @@ function neuNachSeiten(stufe) {
   };
   const [x1, x2] = [w[0], w[1]]; const x3 = w[2];
   return {
-    typ: 'seiten-' + s, art: 'schritte', text: `In einem Dreieck ist α = ${x1}° und β = ${x2}°.`,
+    typ: 'seiten-' + s, art: 'schritte', loesBild: () => dreieckBox(w), text: `In einem Dreieck ist α = ${x1}° und β = ${x2}°.`,
     schritte: [
       { frage: 'γ =', ans: x3, tipps: ['Winkelsumme: α + β + γ = 180°.', `γ = 180° − ${x1}° − ${x2}°`], fertig: `γ = <b>${x3}°</b>` },
       { frage: 'Welche Form hat das Dreieck nach seinen Seiten?', optionen: opt, tipps: ['Gleich große Winkel gehören zu gleich langen Seiten.', `Die Winkel sind ${x1}°, ${x2}° und ${x3}°.`], fertig: `Das Dreieck ist <b>${s}</b>.` }
@@ -937,7 +995,7 @@ function neuNachWinkeln(stufe) {
   const x = m[WKEY[fehlt]]; const bek = ['A', 'B', 'C'].filter((k) => k !== fehlt).map((k) => m[WKEY[k]]);
   const zweiGesagt = pick([`Zwei Winkel eines Dreiecks sind zusammen ${bek[0] + bek[1]}° groß.`, `Ein Winkel ist ${bek[0]}°, ein anderer ${bek[1]}° groß.`]);
   return {
-    typ: 'winkel-' + art, art: 'schritte',
+    typ: 'winkel-' + art, art: 'schritte', loesBild: stufe === 'schwer' ? () => dreieckBox(w) : null,
     text: stufe === 'mittel' ? 'Ein Winkel fehlt in der Zeichnung.' : zweiGesagt,
     darst: stufe === 'mittel' ? `<div class="geo">${dreieckSvg(m, { winkel })}</div>` : '',
     schritte: [
@@ -964,6 +1022,7 @@ function neuEigenschaften(stufe) {
     return { typ: 'eig-' + ziel, art: 'auswahl', text: `<span class="aussage">„${satz}“</span><br>${frage}`,
       optionen: optionen(ziel, gruppe.filter((x) => x !== ziel)),
       tipps: ['Gleichseitig, gleichschenklig und allgemein beschreiben die Seiten. Spitz-, recht- und stumpfwinklig beschreiben die Winkel.', SEITEN.includes(ziel) ? 'Zähle, wie viele Seiten (oder Winkel) gleich sind.' : 'Achte auf den größten Winkel.'],
+      loesBild: () => dreieckReihe([ziel, ...gruppe.filter((x) => x !== ziel)].map((x) => [FORM_BSP[x], (x === ziel ? '<b class="ja">✓</b> ' : '<b class="nein">✗</b> ') + x])),
       loesung: `„${satz}“ beschreibt ein ${ziel}es Dreieck.` };
   }
   if (stufe === 'mittel') {
@@ -973,6 +1032,7 @@ function neuEigenschaften(stufe) {
     return { typ: 'eig2-' + ziel, art: 'auswahl', text: `Was gilt für <b>jedes</b> ${ziel}e Dreieck?`,
       optionen: optionen(richtig, eind),
       tipps: [{ gleichseitig: 'Gleichseitig heißt: alle Seiten gleich lang.', gleichschenklig: 'Gleichschenklig heißt: zwei Seiten gleich lang.', allgemein: 'Allgemein heißt: alle Seiten verschieden lang.', spitzwinklig: 'Spitzwinklig heißt: nur spitze Winkel.', rechtwinklig: 'Rechtwinklig heißt: ein rechter Winkel.', stumpfwinklig: 'Stumpfwinklig heißt: ein stumpfer Winkel.' }[ziel], 'Die anderen Aussagen passen zu einem anderen Dreieck oder stimmen nicht immer.'],
+      loesBild: () => dreieckBox(FORM_BSP[ziel], `Ein Beispiel für ein ${ziel}es Dreieck.`),
       loesung: `Für jedes ${ziel}e Dreieck gilt: ${richtig}` };
   }
   // schwer: aus drei Winkeln beide Eigenschaften bestimmen
@@ -983,6 +1043,7 @@ function neuEigenschaften(stufe) {
   return { typ: 'eig3-' + sa + wa, art: 'auswahl', text: `Ein Dreieck hat die Winkel ${w[0]}°, ${w[1]}° und ${w[2]}°. Welche Beschreibung passt?`,
     optionen: optionen(`Es ist ${name(sa, wa)}.`, gut.map(([x, y]) => `Es ist ${name(x, y)}.`)),
     tipps: ['Gleich große Winkel bedeuten gleich lange Seiten. Der größte Winkel entscheidet über spitz-, recht- oder stumpfwinklig.', `Gleiche Winkel: ${sa === 'allgemein' ? 'keine' : sa === 'gleichseitig' ? 'alle drei' : 'zwei'}. Größter Winkel: ${Math.max(...w)}°.`],
+    loesBild: () => dreieckBox(w),
     loesung: `Das Dreieck ist ${name(sa, wa)}.` };
 }
 // Station 4: Winkel in besonderen Dreiecken
@@ -1009,6 +1070,7 @@ function neuBesondere(stufe) {
     return { typ: 'zwei', art: 'felder', text: `Ein gleichschenkliges Dreieck hat einen Winkel von ${x}°. Es gibt zwei Möglichkeiten für die anderen Winkel.`,
       felder: [{ label: `${x}° ist ein Basiswinkel. Spitze =`, ans: sp }, { label: `${x}° ist die Spitze. Jeder Basiswinkel =`, ans: (180 - x) / 2 }],
       tipps: ['Fall 1: Zwei Winkel sind ' + x + '°. Fall 2: Die beiden anderen Winkel sind gleich groß.', `Fall 1: 180° − ${x}° − ${x}°. Fall 2: (180° − ${x}°) : 2`],
+      loesBild: () => dreieckReihe([[[x, x, sp], 'Fall 1'], [[(180 - x) / 2, (180 - x) / 2, x], 'Fall 2']]),
       loesung: `Fall 1: ${x}°, ${x}° und ${sp}°<br>Fall 2: ${x}°, ${(180 - x) / 2}° und ${(180 - x) / 2}°` };
   }
   if (art === 'aussenBasis') {
@@ -1038,44 +1100,54 @@ function gibtPool(stufe) {
     ['ein gleichseitig-stumpfwinkliges Dreieck', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.'],
     ['ein allgemein-stumpfwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 20°, 50° und 110°.'],
     ['ein allgemein-rechtwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 30°, 60° und 90°.'],
-    ['ein gleichseitig-spitzwinkliges Dreieck', true, 'Jedes gleichseitige Dreieck ist spitzwinklig (3 · 60°).'],
+    ['ein gleichseitig-spitzwinkliges Dreieck', true, 'Jedes gleichseitige Dreieck ist spitzwinklig (3 · 60°).', '', [60, 60, 60]],
     ['ein gleichschenklig-spitzwinkliges Dreieck', true, 'Zum Beispiel mit den Winkeln 70°, 70° und 40°.'],
     ['ein Dreieck mit zwei rechten Winkeln', false, 'Zwei rechte Winkel sind schon 180°, für den dritten bleibt nichts.']
   ];
   if (stufe === 'mittel') return [ // Wahr oder falsch? wie Buch S. 75 Nr. 6
     ['Ein gleichseitiges Dreieck hat einen rechten Winkel.', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60° groß.', 'satz'],
     ['Ein allgemeines Dreieck ist immer spitzwinklig.', false, 'Ein allgemeines Dreieck kann auch einen rechten oder stumpfen Winkel haben, z. B. 30°, 60°, 90°.', 'satz'],
-    ['Ein gleichseitiges Dreieck ist immer spitzwinklig.', true, 'Alle Winkel sind 60°, also spitz.', 'satz'],
+    ['Ein gleichseitiges Dreieck ist immer spitzwinklig.', true, 'Alle Winkel sind 60°, also spitz.', 'satz', [60, 60, 60]],
     ['Ein gleichschenkliges Dreieck kann rechtwinklig sein.', true, 'Zum Beispiel 45°, 45° und 90°.', 'satz'],
     ['Ein rechtwinkliges Dreieck kann gleichseitig sein.', false, 'Im gleichseitigen Dreieck ist jeder Winkel 60°, nie 90°.', 'satz'],
     ['Ein stumpfwinkliges Dreieck kann gleichschenklig sein.', true, 'Zum Beispiel 25°, 25° und 130°.', 'satz'],
-    ['In einem gleichschenkligen Dreieck sind die Basiswinkel gleich groß.', true, 'Die Basiswinkel liegen den gleich langen Schenkeln gegenüber.', 'satz'],
+    ['In einem gleichschenkligen Dreieck sind die Basiswinkel gleich groß.', true, 'Die Basiswinkel liegen den gleich langen Schenkeln gegenüber.', 'satz', [65, 65, 50]],
     ['Ein Dreieck kann zwei stumpfe Winkel haben.', false, 'Zwei stumpfe Winkel wären zusammen mehr als 180°.', 'satz'],
     ['Ein gleichschenkliges Dreieck ist immer spitzwinklig.', false, 'Es kann auch recht- oder stumpfwinklig sein, z. B. 30°, 30°, 120°.', 'satz']
   ];
   const b = rnd(20, 85), g = rnd(95, 150), x = rnd(20, 70), y = rnd(91, 120), s = 2 * rnd(10, 70);
   const p = [
-    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${b}°`, true, `Die Spitze ist dann 180° − 2 · ${b}° = ${180 - 2 * b}°.`],
+    [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${b}°`, true, `Die Spitze ist dann 180° − 2 · ${b}° = ${180 - 2 * b}°.`, '', [b, b, 180 - 2 * b]],
     [`ein gleichschenkliges Dreieck mit einem Basiswinkel von ${g}°`, false, `Zwei Basiswinkel mit ${g}° wären zusammen ${2 * g}°, mehr als 180°.`],
-    [`ein rechtwinkliges Dreieck mit einem Winkel von ${x}°`, true, `Der dritte Winkel ist 90° − ${x}° = ${90 - x}°.`],
+    [`ein rechtwinkliges Dreieck mit einem Winkel von ${x}°`, true, `Der dritte Winkel ist 90° − ${x}° = ${90 - x}°.`, '', [x, 90 - x, 90]],
     [`ein rechtwinkliges Dreieck mit einem zweiten Winkel von ${y}°`, false, `90° + ${y}° sind schon mehr als 180°.`],
     [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${180 - x - b}°`, 180 - x - b > 0, 180 - x - b > 0 ? `${x}° + ${b}° + ${180 - x - b}° = 180°.` : 'Die Summe ist nicht 180°.'],
     [`ein Dreieck mit den Winkeln ${x}°, ${b}° und ${Math.max(5, 190 - x - b)}°`, false, `Die Summe ist ${x + b + Math.max(5, 190 - x - b)}°, nicht 180°.`],
-    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2}°`, true, `${s}° + 2 · ${(180 - s) / 2}° = 180°.`],
+    [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2}°`, true, `${s}° + 2 · ${(180 - s) / 2}° = 180°.`, '', [(180 - s) / 2, (180 - s) / 2, s]],
     [`ein gleichschenkliges Dreieck mit der Spitze ${s}° und den Basiswinkeln ${(180 - s) / 2 + 5}°`, false, `${s}° + 2 · ${(180 - s) / 2 + 5}° = ${s + 180 - s + 10}°, nicht 180°.`]
   ];
   if (stufe === 'schwer') p.push(
     ['ein gleichschenkliges Dreieck, in dem ein Winkel 100° und ein anderer 50° groß ist', false, '100° kann nur die Spitze sein. Dann sind die Basiswinkel je 40°, nicht 50°.'],
     ['ein rechtwinkliges Dreieck mit einem Winkel von 45°, das nicht gleichschenklig ist', false, 'Der dritte Winkel wäre auch 45°. Zwei gleiche Winkel heißt gleichschenklig.'],
-    [`ein stumpfwinkliges Dreieck, dessen zwei spitze Winkel zusammen ${180 - g}° groß sind`, true, `Der stumpfe Winkel ist dann ${g}°.`],
+    [`ein stumpfwinkliges Dreieck, dessen zwei spitze Winkel zusammen ${180 - g}° groß sind`, true, `Der stumpfe Winkel ist dann ${g}°.`, '', [Math.floor((180 - g) / 2) - 3, Math.ceil((180 - g) / 2) + 3, g]],
     ['ein gleichschenkliges Dreieck, in dem ein Winkel 120° und ein anderer 30° groß ist', true, '120° + 30° + 30° = 180°.'],
     ['ein rechtwinkliges Dreieck, das auch stumpfwinklig ist', false, 'Neben 90° bleiben nur 90° für zwei Winkel, die sind beide spitz.']
   );
   return p;
 }
+// Beispiel-Dreieck aus der Begründung: drei genannte Winkel mit Summe 180° (oder zwei, dann wird ergänzt)
+function gibtBeispiel(t) {
+  const z = [...t.matchAll(/(\d+(?:,\d+)?)°/g)].map((m) => parseZahl(m[1]));
+  for (let i = 0; i + 2 < z.length; i++) if (z[i] + z[i + 1] + z[i + 2] === 180) return [z[i], z[i + 1], z[i + 2]];
+  return null;
+}
 function neuGibtEs(stufe) {
   const wahl = shuffle(gibtPool(stufe)).slice(0, 3); const f = pick(GIBT_FRAGE);
   return { typ: 'gibt', art: 'schritte', text: stufe === 'mittel' ? 'Wahr oder falsch? Beantworte alle drei. Jede Antwort zählt.' : 'Beantworte alle drei Fragen. Jede Antwort zählt.',
+    loesBild: () => {
+      const L = wahl.map(([x, ok, warum, , bsp], i) => [ok ? bsp || gibtBeispiel(warum) || gibtBeispiel(x) : null, `Beispiel zu Frage ${i + 1}`]).filter(([w]) => w);
+      return L.length ? dreieckReihe(L) : '';
+    },
     schritte: wahl.map(([x, ok, warum, satz]) => ({ frage: satz ? `„${x}“ Stimmt das?` : f(x), janein: true, ans: ok, tipps: ['Prüfe mit der Winkelsumme 180° und den Eigenschaften der Dreiecke.', warum.replace(/^(Zum Beispiel.*)$/, 'Probiere ein Beispiel.')], fertig: `${satz ? `„${x}“` : f(x)} <b>${satz ? (ok ? 'Wahr' : 'Falsch') : (ok ? 'Ja' : 'Nein')}.</b> ${warum}` })) };
 }
 const STATIONEN_33 = [
@@ -1236,6 +1308,7 @@ function neuStuecke(stufe) {
 }
 // Station 2: Kongruenzsatz bestimmen (Buch S. 77 Nr. 5, AH S. 30 Nr. 1, 3 und 4)
 const satzOptionen = (richtig) => SATZ_OPT.map((s) => ({ html: s, ok: s === richtig }));
+const planBild = (t, N, geg) => `<p class="klein muted">Planfigur: Rot ist, was du für den Kongruenzsatz brauchst.</p><div class="geo" style="max-width:440px">${planfigur(t, { N, marks: new Set(geg), H: 300 })}</div>`;
 function neuKongruenz(stufe) {
   const satz = pick(SATZ_OPT);
   if (stufe === 'leicht') {
@@ -1249,7 +1322,7 @@ function neuKongruenz(stufe) {
     const d = neuesDreieck('WSW', 'mittel'); const perm = pick(PERMS); const N = namen(perm, pick(NAMENSAETZE));
     d.t.al = Math.round(d.t.al); d.t.be = Math.round(d.t.be); d.t.ga = 180 - d.t.al - d.t.be;
     const geg = shuffle(['c', 'al', 'ga']);
-    return { typ: 'rechnen', art: 'schritte', text: `Gegeben: ${geg.map((k) => wertText(k, d.t, N)).join('; ')}. Die beiden Winkel liegen nicht beide an der Seite ${N.s.c}.`,
+    return { typ: 'rechnen', art: 'schritte', loesBild: () => planBild(d.t, N, ['c', 'al', 'be']), text: `Gegeben: ${geg.map((k) => wertText(k, d.t, N)).join('; ')}. Die beiden Winkel liegen nicht beide an der Seite ${N.s.c}.`,
       schritte: [
         { frage: `Berechne zuerst ${N.w.be} =`, ans: d.t.be, tipps: ['Die Winkelsumme im Dreieck ist 180°.', `${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}°`], fertig: `${N.w.be} = 180° − ${d.t.al}° − ${d.t.ga}° = <b>${d.t.be}°</b>` },
         { frage: `Jetzt kennst du ${N.s.c}, ${N.w.al} und ${N.w.be}. Welcher Kongruenzsatz passt?`, optionen: satzOptionen('WSW'), tipps: [`Liegen ${N.w.al} und ${N.w.be} an der Seite ${N.s.c}?`, 'Eine Seite und die beiden anliegenden Winkel.'], fertig: `Konstruktion nach <b>WSW</b>: ${N.s.c} mit den anliegenden Winkeln ${N.w.al} und ${N.w.be}.` }
@@ -1260,14 +1333,22 @@ function neuKongruenz(stufe) {
   return { typ: satz, art: 'auswahl', text: `Gegeben: ${datenText(d, N, stufe === 'schwer')}. ${pick(['Nach welchem Kongruenzsatz kann man das Dreieck konstruieren?', 'Welcher Kongruenzsatz passt?', 'Mit welchem Kongruenzsatz wird das Dreieck eindeutig?'])}`,
     optionen: satzOptionen(satz),
     tipps: ['Skizziere eine Planfigur und markiere das Gegebene.', satz === 'SSS' ? 'Es sind drei Seiten gegeben.' : satz === 'WSW' ? 'Eine Seite und zwei Winkel sind gegeben.' : `Zwei Seiten und ein Winkel. Liegt ${N.w[d.geg.find((k) => KEYS_W.includes(k))]} zwischen den beiden Seiten?`],
+    loesBild: () => planBild(d.t, N, d.geg),
     loesung: `${pick(SATZ_WARUM[satz])} Also <b>${satz}</b>.` };
 }
 // Station 3: Konstruktionsschritte ordnen (Beispiele Buch S. 76, Arbeit B3)
+// Fertige Konstruktion mit den gegebenen Maßen (und Thaleskreis)
+function fertigesDreieck(d, N, k) {
+  const thales = k.S.some((s) => s.halb);
+  return `<div class="geo" style="max-width:440px">${dreieckSvg(dreieckModell(d.t.al, d.t.be), { eckNamen: N.e, H: 300, fitExtra: thales ? [{ x: 0.5, y: 0.5 }] : [], vorher: thales ? (B, S) => thalesBogen(S) + punkt(mitte(S.A, S.B)) : null,
+    winkel: Object.fromEntries(KEYS_W.filter((w) => d.geg.includes(w)).map((w) => ['ABC'[KEYS_W.indexOf(w)], { t: Math.round(d.t[w]) + '°', c: 'ges' }])), seiten: Object.fromEntries(KEYS_S.filter((x) => d.geg.includes(x)).map((x) => [x, { t: fmt(r1(d.t[x])) + ' cm', c: 'ges' }])) })}</div>`;
+}
 function ordnenAufgabe(d, N, k, stil, zeige, text, o = {}) {
   const teile = k.S.map((s) => ({ id: s.id, vor: s.vor, txt: gross(schrittText(s, N, d.t, stil, zeige)) }));
   return { typ: d.satz + (k.S.some((s) => s.halb) ? 'T' : ''), art: 'ordnen', text: text + (o.vorgabe ? ' Der erste Schritt steht schon da.' : ''), teile, vorgabe: o.vorgabe || 0, reihe: shuffle(teile.map((x) => x.id)),
     darst: o.ohneFigur ? '' : `<div class="geo" style="max-width:420px">${planfigur(d.t, { N, marks: new Set(d.geg), H: 260 })}</div>`,
     tipps: ['Zuerst kommt immer eine Seite. Was brauchst du, bevor du den nächsten Schritt machen kannst?', 'Der Punkt ' + N.e.C + ' entsteht erst, wenn beide Linien gezeichnet sind. Die Seiten zeichnest du zum Schluss.'],
+    loesBild: () => `<p class="klein muted">So sieht das fertige Dreieck aus.</p>` + fertigesDreieck(d, N, k),
     loesung: teile.map((x, i) => `${i + 1}. ${x.txt}`).join('<br>') };
 }
 function neuOrdnen(stufe) {
@@ -1415,11 +1496,19 @@ function neuRechterWinkel(stufe) {
     const r = ws.indexOf(90);
     return { typ: 'drei', art: 'auswahl', text: pick(['Welcher Punkt liegt auf dem Thaleskreis über AB?', 'Nur einer der Punkte liegt auf dem Halbkreis über AB. Welcher?', 'Welcher Punkt liegt auf dem Thaleskreis? Entscheide ohne zu zeichnen.']), darst: `<div class="geo">${svg}</div>`,
       optionen: [0, 1, 2].map((i) => ({ html: `C${'₁₂₃'[i]}`, ok: i === r })),
+      loesBild: () => { const T = dreieckSvg({ P: { A: { x: 0, y: 0 }, B: { x: 1, y: 0 }, C: P[r] } }, { H: 330, namen: false, fitExtra: [...P, { x: 0.5, y: 0.62 }], vorher: (B, S) => thalesBogen(S), extra: (B, S) => { const [w1, w2] = innenWinkel(S.C, S.A, S.B); return winkelMarke(S.C, w1, w2, { t: '', c: 'ges', r: 26 }) + P.map((p, i) => { const Q = B.T(p); return punkt(Q) + txt({ x: Q.x, y: Q.y - 20 }, `C${'₁₂₃'[i]}`, i === r ? 't-ges' : '', 19); }).join('') + txt({ x: S.A.x - 18, y: S.A.y }, 'A', '', 21) + txt({ x: S.B.x + 18, y: S.B.y }, 'B', '', 21); } }); return `<p class="klein muted">Gestrichelt = Thaleskreis über AB. Nur ein Punkt liegt genau darauf.</p><div class="geo" style="max-width:460px">${T}</div>`; },
       tipps: ['Auf dem Thaleskreis bildet jeder Punkt mit A und B einen rechten Winkel.', 'Suche den Punkt mit 90°.'], loesung: `C${'₁₂₃'[r]} hat einen Winkel von 90°. Nur Punkte auf dem Thaleskreis bilden mit A und B einen rechten Winkel.` };
   }
   const c = 2 * rnd(3, 6); const rr = c / 2; const d = pick([0.5, 1, 1.5]); const ab = shuffle([rr, rr - d, rr + d]); const r = ab.indexOf(rr);
   return { typ: 'abstand', art: 'auswahl', text: `Die Strecke AB ist ${c} cm lang, M ist ihr Mittelpunkt. Die Punkte C₁, C₂ und C₃ liegen über AB. ${ab.map((x, i) => `C${'₁₂₃'[i]} ist ${fmt(x)} cm von M entfernt`).join(', ')}. Bei welchem Punkt hat das Dreieck einen rechten Winkel?`,
     optionen: [0, 1, 2].map((i) => ({ html: `C${'₁₂₃'[i]}`, ok: i === r })),
+    loesBild: () => {
+      const w = [130, 90, 50], P = ab.map((x, i) => ({ x: 0.5 + x / c * Math.cos(w[i] * RAD), y: x / c * Math.sin(w[i] * RAD) }));
+      return `<p class="klein muted">Gestrichelt = Thaleskreis über AB.</p><div class="geo" style="max-width:460px">${dreieckSvg({ P: { A: { x: 0, y: 0 }, B: { x: 1, y: 0 }, C: P[r] } }, { H: 330, namen: false, fitExtra: [...P, { x: 0.5, y: 0.62 }], vorher: (B, S) => thalesBogen(S), extra: (B, S) => {
+        const M = mitte(S.A, S.B), [w1, w2] = innenWinkel(S.C, S.A, S.B);
+        return winkelMarke(S.C, w1, w2, { t: '', c: 'ges', r: 26 }) + P.map((p, i) => { const Q = B.T(p); return punkt(Q) + txt(bp(Q, w[i], 20), `C${'₁₂₃'[i]}`, i === r ? 't-ges' : '', 19); }).join('') + punkt(M) + txt({ x: M.x, y: M.y + 22 }, 'M', '', 19) + txt({ x: S.A.x - 18, y: S.A.y }, 'A', '', 21) + txt({ x: S.B.x + 18, y: S.B.y }, 'B', '', 21);
+      } })}</div>`;
+    },
     tipps: ['Der Thaleskreis hat den Mittelpunkt M und geht durch A und B.', `Sein Radius ist ${c} cm : 2 = ${fmt(rr)} cm.`], loesung: `Der Thaleskreis hat den Radius ${fmt(rr)} cm. Nur C${'₁₂₃'[r]} liegt darauf, dort ist der rechte Winkel.` };
 }
 // Station 2: Winkel im Thaleskreis berechnen (AH S. 31 Nr. 2 und 4, Buch S. 80 Nr. 4)
@@ -2166,10 +2255,12 @@ function neuHoeheBenennen(stufe) {
   const f = pick(H_SATZ); const nm = (E) => `h<sub>${N.e[E].toLowerCase()}</sub>`;
   return { typ: V + art, art: 'auswahl', text: pick(['Wie heißt die eingezeichnete Höhe?', 'Welche Höhe ist eingezeichnet?', 'Benenne die blaue Höhe.']), darst: `<div class="geo">${svg}</div>`,
     optionen: optionen(f(nm(V)), ['A', 'B', 'C'].filter((x) => x !== V).map((x) => f(nm(x)))),
+    loesBild: () => `<p class="klein muted">Rot = die Seite, auf der die Höhe senkrecht steht.</p><div class="geo" style="max-width:460px">${figurSvg([P.A, P.B, P.C, F], (T) => dreieckPoly(P, T) + strecke(T(P[p]), T(P[q]), 'seite-mark') + hoeheSvg(P, T, V, 'hoehe', nm(V)) + eckenText(P, T, { A: N.e.A, B: N.e.B, C: N.e.C }), { H: 330 })}</div>`,
     tipps: ['Die Höhe h<sub>a</sub> steht senkrecht auf der Seite a. Die Seite a liegt der Ecke A gegenüber.', `Die Höhe steht senkrecht auf der Seite ${N.e[p]}${N.e[q]}${art === 'stumpf' ? ' (oder ihrer Verlängerung)' : ''}. Wie heißt diese Seite?`],
     loesung: `Die Höhe geht von ${N.e[V]} aus und steht senkrecht auf der Seite ${N.e[p]}${N.e[q]} = ${N.e[V].toLowerCase()}. Darum heißt sie ${nm(V)}.` };
 }
 // Station 3: Höhen messen (AH S. 32 Nr. 1 und 3, Buch S. 82 Nr. 4–6)
+const hoehenBild = (P, V, mass, fit) => { const [p, q] = SEITE_VON[V]; const F = lerp(P[p], P[q], projT(P[p], P[q], P[V])); return `<div class="geo" style="max-width:460px">${figurSvg(fit || [P.A, P.B, P.C, F], (T) => dreieckPoly(P, T) + strecke(T(P[p]), T(P[q]), 'seite-mark') + hoeheSvg(P, T, V, 'hoehe') + txt({ x: (T(P[V]).x + T(F).x) / 2, y: (T(P[V]).y + T(F).y) / 2 }, mass, 't-hilf halo', 19) + eckenText(P, T, { A: 'A', B: 'B', C: 'C' }), { raster: !!fit, H: 340, pad: fit ? 20 : 50 })}</div>`; };
 function neuHoeheMessen(stufe) {
   if (stufe === 'schwer') {
     const gs = Math.random() < 0.5; let a, b, c;
@@ -2179,6 +2270,7 @@ function neuHoeheMessen(stufe) {
     return { typ: 'heft' + k, art: 'felder', text: `Konstruiere im Heft das Dreieck mit a = ${cm(a)}, b = ${cm(b)} und c = ${cm(c)}${gs ? ' (gleichschenklig)' : ''}. Zeichne die Höhen ein und miss ${hName(k.toUpperCase())}.`,
       felder: [{ label: `${hName(k.toUpperCase())} in cm`, ans: h, tol: 0.2 }],
       tipps: ['Konstruiere nach SSS: erst c, dann Kreisbögen um A (Radius b) und um B (Radius a).', `${hName(k.toUpperCase())} steht senkrecht auf der Seite ${k}. Lege das Geodreieck mit der Mittellinie auf die Seite und schiebe es bis zur gegenüberliegenden Ecke.`],
+      loesBild: () => hoehenBild(cmPunkte(t.al, t.be, c), k.toUpperCase(), `${fmt(h)} cm`),
       loesung: `${hName(k.toUpperCase())} ≈ ${fmt(h)} cm (kleine Messfehler sind erlaubt)` };
   }
   // Im Koordinatensystem: Höhe senkrecht zu einer Gitterlinie, Länge durch Kästchenzählen
@@ -2192,6 +2284,7 @@ function neuHoeheMessen(stufe) {
   return { typ: 'gitter' + V + stufe, art: 'felder', text: `Ein Kästchen ist 1 cm lang. ${pick(['Wie lang ist die Höhe', 'Bestimme die Länge der Höhe', 'Lies ab: Wie lang ist'])} ${hName(V)}?`, darst: `<div class="geo">${svg}</div>`,
     felder: [{ label: `${hName(V)} in cm`, ans: h }],
     tipps: [`${hName(V)} geht von ${V} aus und steht senkrecht auf der Seite ${p}${q}${stufe === 'mittel' && V === 'C' ? '. Die Seite musst du dafür verlängern' : ''}.`, `Die Seite ${p}${q} liegt auf einer Gitterlinie. Zähle die Kästchen von ${V} senkrecht bis zu dieser Linie.`],
+    loesBild: () => hoehenBild(P, V, `${h} cm`, fit),
     loesung: `${hName(V)} = ${h} cm${stufe === 'mittel' && V === 'C' ? ' (die Höhe liegt außerhalb, auf der Verlängerung von AB)' : ''}` };
 }
 // Station 4: Höhen in Sachaufgaben (Buch S. 82 Nr. 7, S. 92 Nr. 35, AH S. 32 Nr. 2, AH S. 35 Nr. 11)
@@ -2313,7 +2406,12 @@ function neuGleichWeit(stufe) {
     const tab = `<div class="tabwrap"><table class="kg eng"><thead><tr><th>Punkt</th><th>Abstand zu&nbsp;A</th><th>Abstand zu&nbsp;B</th></tr></thead><tbody>${ns.map((n, i) => `<tr><th>${n}</th><td>${cm(werte[i][0])}</td><td>${cm(werte[i][1])}</td></tr>`).join('')}</tbody></table></div>`;
     const f = pick([(n) => `${n} liegt auf m<sub>AB</sub>.`, (n) => `Der Punkt ${n}.`, (n) => `Nur ${n}.`]);
     return { typ: 'tab', art: 'auswahl', text: pick(['Welcher Punkt liegt auf der Mittelsenkrechten von AB?', 'Einer der Punkte liegt auf m<sub>AB</sub>. Welcher?']), darst: tab,
-      optionen: ns.map((n, i) => ({ html: f(n), ok: i === r })), tipps: ['Auf der Mittelsenkrechten ist jeder Punkt von A und B gleich weit entfernt.', 'Suche die Zeile mit zwei gleichen Abständen.'], loesung: `${ns[r]} ist von A und B gleich weit entfernt (${cm(werte[r][0])}).` };
+      optionen: ns.map((n, i) => ({ html: f(n), ok: i === r })), tipps: ['Auf der Mittelsenkrechten ist jeder Punkt von A und B gleich weit entfernt.', 'Suche die Zeile mit zwei gleichen Abständen.'], loesBild: () => {
+        const L = 3.6, A = { x: 0, y: 0 }, B = { x: L, y: 0 };
+        const Q = werte.map(([a, b], i) => { const x = (a * a - b * b + L * L) / (2 * L); return { x, y: Math.sqrt(Math.max(0, a * a - x * x)) * (i === (r + 1) % 3 ? -1 : 1) }; });
+        const tief = Math.min(...Q.map((q) => q.y)) - 0.4, hoch = Math.max(...Q.map((q) => q.y)) + 0.4;
+        return `<p class="klein muted">So können die Punkte liegen. Rot = Mittelsenkrechte von AB.</p><div class="geo" style="max-width:420px">${figurSvg([A, B, ...Q, { x: L / 2, y: tief }, { x: L / 2, y: hoch }], (T) => strecke(T(A), T(B)) + strecke(T({ x: L / 2, y: tief }), T({ x: L / 2, y: hoch }), 'msenk') + strecke(T(Q[r]), T(A), 'duenn') + strecke(T(Q[r]), T(B), 'duenn') + [A, B, ...Q].map((q, i) => punkt(T(q)) + txt({ x: T(q).x + (i === 0 ? -18 : 18), y: T(q).y - 8 }, 'AB'[i] || ns[i - 2], i - 2 === r ? 't-ges halo' : 'halo', 20)).join(''), { H: 380, pad: 36 })}</div>`;
+      }, loesung: `${ns[r]} ist von A und B gleich weit entfernt (${cm(werte[r][0])}).` };
   }
   // schwer: im Koordinatensystem (AH S. 33 Nr. 2)
   for (;;) {
@@ -2328,6 +2426,10 @@ function neuGleichWeit(stufe) {
     return { typ: 'koord', art: 'auswahl', text: `Gegeben sind A${k2(A)} und B${k2(B)}. Welcher Punkt liegt auf der Mittelsenkrechten von AB? Zeichne ins Heft, wenn du willst.`,
       optionen: optionen(`P${k2(P)}`, falsch.map((Q) => `P${k2(Q)}`)),
       tipps: [`Der Mittelpunkt von AB ist M${k2(M)}. Die Mittelsenkrechte geht durch M und steht senkrecht auf AB.`, 'Ein Punkt auf der Mittelsenkrechten ist von A und B gleich weit entfernt. Zähle die Kästchen oder zeichne.'],
+      loesBild: () => {
+        const alle = [A, B, P, ...falsch], w = richtung(M, P), X = Math.max(...alle.map((q) => q.x)) + 1, Y = Math.max(...alle.map((q) => q.y)) + 1;
+        return `<p class="klein muted">Rot = Mittelsenkrechte von AB. Grau = die anderen Punkte.</p><div class="geo" style="max-width:460px">${figurSvg([{ x: 0, y: 0 }, { x: X, y: Y }], (T) => strecke(T(A), T(B)) + strecke(T(vom(M, w, 20)), T(vom(M, w, -20)), 'msenk') + falsch.map((q) => `<circle class="punkt" style="opacity:.4" cx="${n1(T(q).x)}" cy="${n1(T(q).y)}" r="5"/>`).join('') + punkt(T(A)) + punkt(T(B)) + punkt(T(M)) + punkt(T(P)) + [[A, 'A'], [B, 'B'], [M, 'M'], [P, 'P']].map(([q, n]) => txt({ x: T(q).x + 15, y: T(q).y - 13 }, n, n === 'P' ? 't-ges halo' : 'halo', 20)).join(''), { raster: true, H: 380, pad: 20 })}</div>`;
+      },
       loesung: `P${k2(P)} liegt auf der Mittelsenkrechten: Sie geht durch M${k2(M)} und steht senkrecht auf AB.` };
   }
 }
@@ -2340,6 +2442,11 @@ function umkreis(P) {
 }
 function msSvg(P, T, Q, R, U, e = 1) { const M = mitte(P[Q], P[R]); const w = Math.atan2(P[R].y - P[Q].y, P[R].x - P[Q].x) / RAD + 90; const s = Math.max(abst(M, U) + 1.5 * e, 2.5 * e); return lang(M, w, s, T) + rwZeichen(T(M), T(P[R]), T({ x: M.x + Math.cos(w * RAD), y: M.y + Math.sin(w * RAD) })); }
 // Station 3: Umkreis (Buch S. 83 Merke, S. 84 Nr. 2–4, AH S. 33 Nr. 2)
+// Bild zur Lösung: Dreieck mit Mittelsenkrechten, Umkreis und eingezeichnetem Radius
+function umkreisBild(a, b, c, mass, namen = { A: 'A', B: 'B', C: 'C' }) {
+  const t = dreieckVoll(a, b, c), P = cmPunkte(t.al, t.be, c), { U, r } = umkreis(P);
+  return `<div class="geo" style="max-width:480px">${figurSvg([P.A, P.B, P.C, { x: U.x - r, y: U.y - r }, { x: U.x + r, y: U.y + r }], (T, K) => dreieckPoly(P, T) + msSvg(P, T, 'A', 'B', U) + msSvg(P, T, 'B', 'C', U) + msSvg(P, T, 'C', 'A', U) + `<circle class="k-kreis" cx="${n1(T(U).x)}" cy="${n1(T(U).y)}" r="${n1(r * K)}"/>` + strecke(T(U), T(P.C)) + punkt(T(U)) + txt({ x: T(U).x + 16, y: T(U).y + 14 }, 'U', 'halo', 19) + txt(mitte(T(U), T(P.C)), mass, 't-hilf halo', 18) + eckenText(P, T, namen), { H: 380 })}</div>`;
+}
 function neuUmkreis(stufe) {
   const [al, be] = winkelFuer(pick(['spitz', 'spitz', 'stumpf'])); const P = cmPunkte(al, be, 6, rnd(-20, 20)); const { U, r } = umkreis(P);
   if (stufe === 'schwer') {
@@ -2347,6 +2454,7 @@ function neuUmkreis(stufe) {
     const F = Math.sqrt((a + b + c) * (-a + b + c) * (a - b + c) * (a + b - c)) / 4; const rr = r1(a * b * c / (4 * F));
     return { typ: 'heft', art: 'felder', text: `Konstruiere im Heft das Dreieck mit a = ${cm(a)}, b = ${cm(b)} und c = ${cm(c)}. Konstruiere die Mittelsenkrechten und den Umkreis. Miss seinen Radius.`,
       felder: [{ label: 'Radius r in cm', ans: rr, tol: 0.2 }], tipps: ['Konstruiere das Dreieck nach SSS. Dann zwei Mittelsenkrechten mit Zirkel und Lineal.', 'Der Schnittpunkt U der Mittelsenkrechten ist der Mittelpunkt des Umkreises. Der Radius ist UA.'],
+      loesBild: () => umkreisBild(a, b, c, `r ≈ ${cm(rr)}`),
       loesung: `r = UA = UB = UC ≈ ${cm(rr)} (kleine Messfehler sind erlaubt)` };
   }
   const fit = [P.A, P.B, P.C, { x: U.x - r, y: U.y - r }, { x: U.x + r, y: U.y + r }];
@@ -2397,6 +2505,7 @@ function neuUmkreisSache(stufe) {
   const orte = shuffle(['Kirchbach', 'Grünwald', 'Niederkirchen', 'Hochdorf', 'Lindental']).slice(0, 3);
   return { typ: 'huette', art: 'felder', text: `Die Orte ${orte[0]}, ${orte[1]} und ${orte[2]} bauen eine Schutzhütte, die von allen drei Orten gleich weit entfernt ist. ${orte[0]} und ${orte[1]} liegen ${fmt(c)} km auseinander, ${orte[1]} und ${orte[2]} ${fmt(a)} km, ${orte[2]} und ${orte[0]} ${fmt(b)} km. Zeichne im Maßstab 1 : 100 000 ins Heft. Wie weit ist die Hütte von jedem Ort entfernt?`,
     felder: [{ label: 'Entfernung in km', ans: rr, tol: 0.2 }], tipps: ['Im Maßstab 1 : 100 000 ist 1 cm in der Zeichnung 1 km. Konstruiere das Dreieck nach SSS.', 'Die Hütte liegt im Schnittpunkt der Mittelsenkrechten (Umkreismittelpunkt). Miss den Radius des Umkreises.'],
+    loesBild: () => `<p class="klein muted">A = ${orte[0]}, B = ${orte[1]}, C = ${orte[2]}, U = Hütte</p>` + umkreisBild(a, b, c, `r ≈ ${cm(rr)}`),
     loesung: `Die Hütte liegt im Umkreismittelpunkt. Gemessen r ≈ ${cm(rr)} → etwa ${fmt(rr)} km (kleine Messfehler sind erlaubt)` };
 }
 const STATIONEN_37 = [
@@ -2579,6 +2688,7 @@ function probeFertig() {
   lauf.ergebnisse[lauf.nr] = { ok };
   meldung(ok ? 'Richtig!' : 'Leider falsch. Schau dir die Lösung genau an.', ok ? 'ok' : 'err');
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  if (!ok) loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; const nx = lauf.liste[lauf.nr + 1];
   w.textContent = !nx ? 'Zur Auswertung ›' : nx[4] !== lauf.liste[lauf.nr][4] ? 'Grundlagen fertig ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfProbe().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
@@ -2944,8 +3054,34 @@ function aufgabeGeloest() {
   app.querySelectorAll('input.zahl').forEach((i) => { i.readOnly = true; });
   abschliessen();
 }
+// Gesuchte Winkel (α, β …) in der Zeichnung durch die berechneten Werte ersetzen, Lücken in Tabellen füllen
+function werteEintragen(a) {
+  const werte = { ...(a.werte || {}) };
+  [...(a.felder || []).map((f) => [f.label, f.ans]), ...(a.schritte || []).map((x) => [x.frage, x.ans])].forEach(([t, v]) => { const m = /^([α-ω][₁-₅]?) (=|in Grad)/.exec(t || ''); if (m && typeof v === 'number') werte[m[1]] = v; });
+  const alle = [...document.querySelectorAll('#darst svg text')];
+  alle.forEach((t) => {
+    const v = werte[t.textContent]; if (v === undefined) return;
+    t.textContent = fmt(v) + '°'; t.setAttribute('font-size', 18);
+    if (!t.dataset.lx) return;
+    // Zahl ist breiter als der Buchstabe: auf der Winkelhalbierenden die Stelle suchen, an der sie nichts überdeckt
+    const x = +t.getAttribute('x'), y = +t.getAttribute('y'), dx = +t.dataset.lx - x, dy = +t.dataset.ly - y;
+    const rest = alle.filter((o) => o !== t && o.ownerSVGElement === t.ownerSVGElement).map((o) => o.getBBox());
+    const deckt = () => { const b = t.getBBox(); return rest.reduce((s, r) => s + Math.max(0, Math.min(b.x + b.width, r.x + r.width) + 3 - Math.max(b.x, r.x)) * Math.max(0, Math.min(b.y + b.height, r.y + r.height) - Math.max(b.y, r.y)), 0); };
+    let best = null;
+    for (const [k, g] of [[1, 18], [0, 18], [2, 18], [0, 15], [3, 18], [1, 15], [4, 16], [5, 16], [-1, 14]]) { t.setAttribute('x', x + k * dx); t.setAttribute('y', y + k * dy); t.setAttribute('font-size', g); const d = deckt(); if (!best || d < best.d - 1) best = { k, g, d }; if (d < 1) break; }
+    t.setAttribute('x', x + best.k * dx); t.setAttribute('y', y + best.k * dy); t.setAttribute('font-size', best.g);
+  });
+  const luecken = document.querySelectorAll('#darst td.luecke');
+  if (a.felder && luecken.length === a.felder.length && a.felder.every((f) => / in Grad$/.test(f.label))) luecken.forEach((td, i) => { td.textContent = fmt(a.felder[i].ans) + '°'; });
+}
+// Lösung als Bild unter der Aufgabe
+function loesBildZeigen() {
+  const lb = lauf.aufgabe.loesBild ? lauf.aufgabe.loesBild() : '';
+  if (lb) $('loesungBox').insertAdjacentHTML('beforeend', `<div class="loes-bild">${lb}</div>`);
+}
 function abschliessen() {
   lauf.fertig = true;
+  werteEintragen(lauf.aufgabe);
   if (lauf.probe) { probeFertig(); return; }
   const anhieb = !lauf.loesung && lauf.fehler === 0 && !lauf.tippBenutzt;
   lauf.ergebnisse[lauf.nr] = { anhieb, loesung: lauf.loesung };
@@ -2959,6 +3095,8 @@ function abschliessen() {
     if (lauf.aufgabe.loesung && lauf.aufgabe.art !== 'schritte') $('loesungBox').innerHTML = `<div class="loesung"><b>Darum</b><div>${lauf.aufgabe.loesung}</div></div>`;
   }
   $('tippBtn').hidden = true; if ($('pruefBtn')) $('pruefBtn').hidden = true;
+  // Bild zur Lösung (z. B. Dreieck mit den Markierungen)
+  loesBildZeigen();
   const w = $('weiterBtn'); w.hidden = false; w.textContent = lauf.nr + 1 >= RUNDE ? 'Runde beenden ›' : 'Nächste Aufgabe ›';
   app.querySelector('.fortschritt').outerHTML = kopfStation().match(/<div class="fortschritt"[\s\S]*?<\/div>/)[0];
   w.focus({ preventScroll: true });
