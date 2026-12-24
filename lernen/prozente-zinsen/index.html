@@ -300,12 +300,11 @@ table.pt { border-collapse: collapse; margin: 0 auto; max-width: 100%; font-vari
 table.pt th, table.pt td { border: 2px solid var(--line); padding: 6px 12px; text-align: center; font-size: 19px; }
 table.pt th { background: var(--panel2); font-size: 16px; }
 table.pt td { font-weight: 700; } table.pt td.eing { padding: 4px 6px; }
-table.pt td.weg { font-weight: 400; color: var(--muted); font-size: 16px; border: none; text-align: left; white-space: nowrap; }
 table.zt input.zahl { width: 5.4em; }
 @media (max-width: 600px) {
   table.pt th, table.pt td { padding: 5px 6px; font-size: 16px; } table.pt th { font-size: 14px; } table.pt td.eing { padding: 3px; }
   table.pt input.zahl { width: 3.9em; font-size: 16px; padding: 2px; } table.zt input.zahl { width: 4.5em; font-size: 15px; } table.pt .loes { font-size: 13px; } table.zt .loes { white-space: normal; }
-  table.pt td.weg { font-size: 14px; padding: 2px 4px; } .lk { padding: 10px 6px; font-size: 18px; } .lk input.zahl { width: 4.7em; font-size: 18px; } .rz { font-size: 18px; }
+  .lk { padding: 10px 6px; font-size: 18px; } .lk input.zahl { width: 4.7em; font-size: 18px; } .rz { font-size: 18px; }
 }
 .geo.band { max-width: 620px; width: 100%; justify-self: center; margin: 0 auto; }
 .geo .b-grund { fill: var(--panel); stroke: var(--fg); stroke-width: 2.5; }
@@ -329,6 +328,20 @@ table.zt input.zahl { width: 5.4em; }
 .laborwerte { display: flex; flex-wrap: wrap; gap: 8px; }
 .geo .gitter { stroke: var(--muted); stroke-opacity: .55; }
 @media (max-width: 600px) { table.schmal input.zahl { width: 3.2em; } }
+/* Dreisatz mit gebogenen Pfeilen auf beiden Seiten */
+.dsatz { display: grid; grid-template-columns: auto auto auto auto; justify-content: center; font-size: 19px; font-variant-numeric: tabular-nums; }
+.ds-k { grid-row: 1; padding: 4px 12px; text-align: center; font-size: 17px; }
+.ds-z { display: grid; align-content: center; justify-items: center; min-height: 46px; padding: 5px 12px; border-top: 2px solid var(--muted); font-weight: 700; }
+.ds-r { border-left: 2px solid var(--muted); }
+.dsatz input.zahl { width: 5em; min-width: 0; min-height: 44px; padding: 3px 5px; text-align: center; font-size: 19px; }
+.dsatz .loes { font-size: 15px; color: var(--gelb); font-weight: 700; }
+.ds-p { display: flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 700; font-size: 17px; white-space: nowrap; padding: 3px 6px; }
+.ds-p.links { justify-content: flex-end; } .ds-p.rechts { flex-direction: row-reverse; justify-content: flex-end; }
+.ds-p i { position: relative; align-self: stretch; width: 14px; border: 2.5px solid currentColor; }
+.ds-p.rechts i { border-left: 0; border-radius: 0 100% 100% 0 / 0 50% 50% 0; } .ds-p.links i { border-right: 0; border-radius: 100% 0 0 100% / 50% 0 0 50%; }
+.ds-p i::after { content: ''; position: absolute; bottom: -7px; border: 6px solid transparent; }
+.ds-p.rechts i::after { left: -7px; border-right-color: currentColor; border-left: 0; } .ds-p.links i::after { right: -7px; border-left-color: currentColor; border-right: 0; }
+@media (max-width: 600px) { .dsatz { font-size: 17px; } .ds-z, .ds-k { padding-inline: 7px; } .ds-k { font-size: 15px; } .dsatz input.zahl { width: 3.7em; font-size: 17px; } .ds-p { font-size: 15px; gap: 3px; padding-inline: 3px; } .ds-p i { width: 11px; } .dsatz .loes { font-size: 13px; } }
 </style>
 </head>
 <body>
@@ -440,8 +453,16 @@ const FP = (label, ans, o = {}) => F(label, ans, '%', Object.assign({}, o, { fal
 const tf = (i, eh = '') => `<span class="tfe"><input class="zahl tz" id="f${i}" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Feld ${i + 1}">${eh ? `<span>${eh}</span>` : ''}</span><span class="loes" id="l${i}"></span>`;
 const lk = (z) => `<div class="lk">${z.map((x) => `<div>${x}</div>`).join('')}</div>`;
 const istFeld = (c) => typeof c === 'string' && c.includes('<input');
+// Dreisatz wie im Buch: gebogene Pfeile mit der Rechnung auf beiden Seiten.
+// Jede Zeile belegt zwei halbe Rasterzeilen, so reicht jeder Pfeil genau von Zeilenmitte zu Zeilenmitte.
+function dreisatz(kopf, reihen2) {
+  const zelle = (c, sp, z) => `<div class="ds-z${sp === 3 ? ' ds-r' : ''}" style="grid-column:${sp};grid-row:${z} / span 2">${c}</div>`;
+  const pfeil = (op, sp, z) => `<div class="ds-p ${sp === 1 ? 'links' : 'rechts'}" style="grid-column:${sp};grid-row:${z} / span 2"${sp === 1 ? ' aria-hidden="true"' : ''}><span>${op}</span><i></i></div>`;
+  return `<div class="dsatz"><b class="ds-k" style="grid-column:2">${kopf[0]}</b><b class="ds-k ds-r" style="grid-column:3">${kopf[1]}</b>` + reihen2.map((r, i) => zelle(r[0], 2, 2 + i * 2) + zelle(r[1], 3, 2 + i * 2) + (r[2] && r[2].weg ? pfeil(r[2].weg, 1, 3 + i * 2) + pfeil(r[2].weg, 4, 3 + i * 2) : '')).join('') + '</div>';
+}
 function ptab(kopf, reihen2, cls = '') {
-  return `<table class="pt ${cls}"><thead><tr>${kopf.map((k) => `<th>${k}</th>`).join('')}</tr></thead><tbody>${reihen2.map((r) => `<tr>${r.map((c) => (c && c.weg !== undefined ? `<td class="weg">${c.weg}</td>` : `<td${istFeld(c) ? ' class="eing"' : ''}>${c}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
+  if (reihen2.some((r) => r.some((c) => c && c.weg !== undefined))) return dreisatz(kopf, reihen2);
+  return `<table class="pt ${cls}"><thead><tr>${kopf.map((k) => `<th>${k}</th>`).join('')}</tr></thead><tbody>${reihen2.map((r) => `<tr>${r.map((c) => `<td${istFeld(c) ? ' class="eing"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 // Schritte: Zahl oder Auswahl
 const SZ = (frage, ans, eh, tipps, fertig, o = {}) => Object.assign({ frage, ans, eh, tipps, fertig, tol: 0.0051 }, o, eh === '%' ? { fallen: [...(o.fallen || []), FALLE_DEZ(ans)] } : {});
@@ -610,7 +631,7 @@ function neuRechnen(stufe) {
       const e = was === 'W' ? z.G / 100 : z.W / z.p;
       return Object.assign(basis, { text: `${geg}<br>Berechne den ${was === 'W' ? 'Prozentwert' : 'Grundwert'} mit dem Dreisatz.`,
         tab: was === 'W' ? ptab(['Anteil', 'Wert', ''], [['100 %', mitEh(z.G, z.eh), { weg: ': 100' }], ['1 %', tf(0, z.eh), { weg: `· ${zf(z.p)}` }], [proz(z.p), tf(1, z.eh), { weg: '' }]]) : ptab(['Anteil', 'Wert', ''], [[proz(z.p), mitEh(z.W, z.eh), { weg: `: ${zf(z.p)}` }], ['1 %', tf(0, z.eh), { weg: '· 100' }], ['100 %', tf(1, z.eh), { weg: '' }]]),
-        felder: [F('', e), F('', WERT(z))], tipps: ['Rechne zuerst aus, wie viel 1 % ist. Rechts steht, was du rechnen musst.', `1 % sind ${zf(e)} ${z.eh}.`], loesung: `1 % sind ${zf(e)} ${z.eh}.<br>${was === 'W' ? `${zf(e)} · ${zf(z.p)}` : `${zf(e)} · 100`} = <b>${mitEh(WERT(z), z.eh)}</b>` });
+        felder: [F('', e), F('', WERT(z))], tipps: ['Rechne zuerst aus, wie viel 1 % ist. An den Pfeilen steht, was du rechnen musst.', `1 % sind ${zf(e)} ${z.eh}.`], loesung: `1 % sind ${zf(e)} ${z.eh}.<br>${was === 'W' ? `${zf(e)} · ${zf(z.p)}` : `${zf(e)} · 100`} = <b>${mitEh(WERT(z), z.eh)}</b>` });
     }
     return Object.assign(basis, { text: `${geg}<br>Berechne den ${was === 'W' ? 'Prozentwert' : was === 'G' ? 'Grundwert' : 'Prozentsatz'} mit der Formel.`,
       tab: was === 'W' ? lk([formel('W'), `${proz(z.p)} = ${tf(0)}`, `${sW} = ${zf(z.G)} · ■ = ${tf(1, z.eh)}`]) : was === 'G' ? lk([formel('G'), `${proz(z.p)} = ${tf(0)}`, `${sG} = ${zf(z.W)} : ■ = ${tf(1, z.eh)}`]) : lk([formel('p'), `${sP} = ${zf(z.W)} : ${zf(z.G)} = ${tf(0)}`, `${sP} = ${tf(1, '%')}`]),
