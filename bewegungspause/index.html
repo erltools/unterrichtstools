@@ -10,8 +10,8 @@
 <script src="../gemeinsam/thema.js"></script>
 <style>
 /* Bewegungspause: kurze Pausen für die ganze Klasse am Beamer, alles am Platz und ohne Material.
-   Arten: Mitmachen (Figur macht vor), Reaktion (Farben oder Pfeile), Entscheiden (links oder rechts), Schere-Stein-Papier (zu zweit),
-   Merkkette (Bewegungen merken), Kommando (nur mit dem Wort „Kommando“), Knifflige Hände (im Sitzen, leise).
+   Arten: Mitmachen (Figur macht vor), Reaktion (Farben oder Pfeile), Entscheiden (links oder rechts), Knifflige Hände (im Sitzen, leise).
+   Dazu „Kommando“ nur als Anleitung: Die Lehrkraft spricht selbst, es läuft nichts am Beamer.
    Jede Pause ist eine Liste von Schritten {d: Sekunden, zeigen(), tick(t)}, die abgespielt wird, danach folgt ein ruhiger Ausklang.
    Einstellungen und eigene Fragen bleiben lokal (localStorage „klassenkit-bewegungspause“). */
 :root {
@@ -44,7 +44,7 @@ h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
 .schalter[aria-pressed="true"] .bahn::after { transform: translateX(20px); background: #fff; }
 
 .zufall { min-height: 72px; border: 0; border-radius: 18px; background: var(--akzent); color: var(--aufAkzent); font-size: clamp(22px, 3.4vw, 28px); font-weight: 700; }
-.arten { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); align-items: start; }
+.arten { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
 .art { background: var(--panel); border: 2px solid var(--line); border-radius: 20px; overflow: hidden; }
 .start { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .bild { height: 200px; display: grid; place-items: center; background: var(--buehne); }
@@ -55,8 +55,6 @@ h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
 .bild.halb { grid-template-columns: 1fr 1fr; }
 .bild.halb i { width: 100%; height: 100%; display: grid; place-items: center; }
 .bild.halb svg { height: 168px; }
-.bild.reihe3 { grid-template-columns: repeat(3, auto); justify-content: space-evenly; background: #0f766e; color: #fff; }
-.bild.reihe3 svg { height: 76px; }
 .bild.kommando { background: #6d28d9; --schatten: rgba(0,0,0,.22); --hemd: #fde047; --hose: #1e293b; }
 .start b { display: block; padding: 14px 16px 0; font-size: 25px; line-height: 1.15; }
 .start span.t { display: block; padding: 4px 16px 12px; color: var(--muted); }
@@ -78,6 +76,14 @@ details[open] summary::after { content: "▴"; }
 .frage input, .frage select { width: 100%; min-height: 44px; padding: 0 10px; font-size: 16px; border: 2px solid var(--line); border-radius: 9px; background: var(--bg); -webkit-user-select: text; user-select: text; }
 .klein { min-height: 46px; padding: 0 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); font-weight: 700; }
 .hinweis { margin: 0; padding: 12px 16px; border: 2px solid var(--akzent); border-radius: 14px; font-weight: 700; }
+
+.anleitung { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 22px clamp(18px, 4vw, 32px); border: 2px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--fg); font-size: 18px; }
+.anleitung::backdrop { background: rgba(0,0,0,.6); }
+.anleitung h2 { margin: 0 0 6px; font-size: 32px; line-height: 1.1; } .anleitung h3 { margin: 20px 0 6px; font-size: 20px; }
+.anleitung p { margin: 0; } .anleitung ol, .anleitung ul { margin: 0; padding-left: 1.4em; } .anleitung li { margin: 5px 0; }
+.anleitung .ansagen { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.anleitung .ansagen li { margin: 0; padding: 7px 13px; border-radius: 11px; background: var(--panel2); font-weight: 700; }
+.anleitung .klein { width: 100%; min-height: 52px; margin-top: 22px; }
 
 /* Laufende Pause */
 .spiel { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--buehne); }
@@ -124,17 +130,6 @@ details[open] summary::after { content: "▴"; }
 .seite span { font-size: clamp(18px, 2.7vw, 36px); font-weight: 700; line-height: 1.15; }
 .seite.falsch { opacity: .28; }
 .seite.richtig { box-shadow: inset 0 0 0 10px #fff; }
-/* Schere, Stein, Papier / Merkkette / Kommando */
-.zeigt { background: #0f766e; color: #fff; }
-.zeigt .symbole { display: flex; justify-content: center; gap: 5vw; }
-.zeigt svg { height: 30vh; width: auto; max-width: 26vw; }
-.zeigt.eins svg { height: 44vh; max-width: 80vw; }
-.kette { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 2vh; }
-.kette i { width: clamp(34px, 5vw, 64px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: clamp(18px, 2.6vw, 34px); border: 4px solid var(--akzent); color: var(--akzent); }
-.kette i.an { background: var(--akzent); color: var(--aufAkzent); }
-.frager { font-size: min(44vh, 60vw); line-height: 1; font-weight: 700; color: var(--akzent); place-self: center; }
-.signal.kom { grid-template-rows: minmax(0, 1fr) auto auto; }
-.signal.kom .urteil { font-size: clamp(20px, 3.2vw, 44px); font-weight: 700; min-height: 1.5em; text-align: center; }
 .uebung .figur.nah svg { max-height: 80vh; }
 .hand circle { stroke: #fff; stroke-width: 2.5; } .hand text { font: 700 14px var(--font); text-anchor: middle; }
 .aermel { stroke: #b4470a; }
@@ -146,11 +141,10 @@ details[open] summary::after { content: "▴"; }
 @media (max-width: 600px) {
   .arten { grid-template-columns: 1fr; gap: 12px; }
   .start { display: grid; grid-template-columns: 124px 1fr; grid-template-rows: auto 1fr; }
-  .bild { grid-row: 1 / 3; height: 132px; } .bild svg { height: 122px; } .bild.halb svg { height: 92px; } .bild.farben svg { height: 34px; } .bild.reihe3 svg { height: 38px; }
+  .bild { grid-row: 1 / 3; height: 132px; } .bild svg { height: 122px; } .bild.halb svg { height: 92px; } .bild.farben svg { height: 34px; }
   .start b { font-size: 22px; padding: 12px 14px 0; } .start span.t { padding: 3px 14px 10px; font-size: 16px; }
 }
 @media (orientation: portrait) {
-  .kette { justify-content: center; }
   .uebung { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; text-align: center; padding: 0 18px 2vh; }
   .uebung .sek { font-size: clamp(56px, 16vw, 130px); }
   .regeln .vier { grid-template-columns: 1fr 1fr; }
@@ -204,12 +198,32 @@ details[open] summary::after { content: "▴"; }
         <button type="button" data-v="lieber">Was magst du lieber?</button><button type="button" data-v="quiz">Stimmt das?</button><button type="button" data-v="eigene">Eigene Fragen</button></div>
         <div id="eigene" class="innen" style="padding:0" hidden><p>Die Fragen bleiben auf diesem Gerät.</p><div id="liste" class="innen" style="padding:0"></div><button class="klein" id="neu" type="button">+ Frage</button></div></div></details>
     </section>
-    <section class="art"><button class="start" type="button" data-art="ssp"><div class="bild reihe3" id="bildSsp"></div><b>Schere, Stein, Papier</b><span class="t">Zu zweit. Wer verliert, macht die Übung.</span></button></section>
-    <section class="art"><button class="start" type="button" data-art="kette"><div class="bild" id="bildKette"></div><b>Merkkette</b><span class="t">Wie Kofferpacken, nur mit Bewegungen.</span></button></section>
-    <section class="art"><button class="start" type="button" data-art="kommando"><div class="bild kommando" id="bildKom"></div><b>Kommando</b><span class="t">Nur bewegen, wenn „Kommando“ dabeisteht.</span></button></section>
     <section class="art"><button class="start" type="button" data-art="haende"><div class="bild" id="bildHand"></div><b>Knifflige Hände</b><span class="t">Im Sitzen und ganz leise. Schwerer, als es aussieht.</span></button></section>
+    <section class="art"><button class="start" type="button" id="komAuf"><div class="bild kommando" id="bildKom"></div><b>Kommando</b><span class="t">Anleitung für die Lehrkraft. Du sprichst, die Klasse macht mit.</span></button></section>
   </div>
 </main>
+
+<dialog class="anleitung" id="anleitung" aria-labelledby="komTitel">
+  <h2 id="komTitel" tabindex="-1" autofocus style="outline:none">Kommando</h2>
+  <p>Du sagst Bewegungen an. Die Klasse macht sie nur, wenn du vorher „Kommando“ sagst.</p>
+  <h3>So geht es</h3>
+  <ol>
+    <li>Alle stehen neben ihrem Platz.</li>
+    <li>Sag zum Beispiel „Kommando: Strecken!“. Alle strecken sich.</li>
+    <li>Sag zwischendurch nur „Hocke!“. Jetzt darf sich niemand bewegen.</li>
+    <li>Wer darauf hereinfällt, macht drei Kniebeugen und spielt weiter.</li>
+    <li>Werde nach und nach schneller. Nach 2 bis 3 Minuten ist Schluss.</li>
+  </ol>
+  <h3>Ansagen zum Ablesen</h3>
+  <ul class="ansagen"><li>Strecken</li><li>Hocke</li><li>Auf einem Bein stehen</li><li>Arme kreisen</li><li>Nach links lehnen</li><li>Nach rechts lehnen</li><li>Winken</li><li>Hinsetzen</li><li>Aufstehen</li><li>Hüpfen</li></ul>
+  <h3>Tipps</h3>
+  <ul>
+    <li>Mach bei den falschen Ansagen die Bewegung selbst mit. Dann fallen viel mehr darauf herein.</li>
+    <li>Wenn es leise bleiben soll, lass „Hüpfen“ weg.</li>
+    <li>Später kann jemand aus der Klasse die Ansagen übernehmen.</li>
+  </ul>
+  <button class="klein" id="komZu" type="button">Schließen</button>
+</dialog>
 
 <div class="spiel" id="spiel" hidden>
   <div class="oben"><div class="balken"><i id="balken"></i></div><div class="rest" id="rest"></div></div>
@@ -328,8 +342,6 @@ const X = {
   huepfen: { name: 'Hüpfen', foto: beide(50, 40, { y: 22 }), bild: [[.2, beide(20, 60, { h: 14 })], [.22, beide(50, 40, { y: 26 })], [.22, beide(30, 40)]] },
   winken: { name: 'Mit beiden Armen winken', foto: beide(140, 170), bild: [[.35, beide(140, 195)], [.35, beide(140, 135)]] }
 };
-const zaehl = o => beide(30, 150, Object.assign({ ls: .85, rs: .85, lfx: -22, rfx: 22 }, o));
-X.zaehlen = { name: '', foto: zaehl(), bild: [[.45, zaehl({ ra1: 40, ra2: 165 })], [.25, zaehl({ ra1: 25, ra2: 75, h: 5 })], [.3, zaehl({ ra1: 25, ra2: 75, h: 5 })]] };
 for (const k in X) if (!X[k].bild) X[k].bild = [[1, X[k].foto]];
 
 /* ---------- Knifflige Hände: lh/rh = Punkt, an dem die Hand ist (links = links auf dem Bildschirm, wie im Spiegel) ---------- */
@@ -474,51 +486,9 @@ function planEntscheiden() {
   }
   return plan;
 }
-const strich = d => `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const SSP = [['Schere', strich('<circle cx="24" cy="78" r="14"/><circle cx="76" cy="78" r="14"/><path d="M33 67L72 8M67 67L28 8"/>')],
-  ['Stein', strich('<path d="M20 78L8 54L24 28L52 18L80 30L93 58L78 80Z" fill="currentColor"/>')], ['Papier', strich('<path d="M20 8H64L82 26V92H20ZM64 8V26H82M34 46H68M34 60H68M34 74H56"/>')]];
-const SSP_AUFGABEN = [['hampelmann', '12 × Hampelmann'], ['strecksprung', '6 × Strecksprung'], ['kniebeuge', '5 × Kniebeuge'], ['marsch', '12 × Knie hochziehen'], ['boxen', '20 × Luftboxen'], ['zehen', '5 × Zehenspitzen'], ['strecken', '3 × Groß strecken'], ['armkreisen', '7 × Arme kreisen'], ['kreuz', '8 × Ellenbogen zum Knie']];
 const uebungBild = (vor, name, tipp, rest, nah) => { mitte.innerHTML = `<div class="uebung"><div class="figur${nah ? ' nah' : ''}"></div><div><p class="vor">${vor}</p><h2>${name}</h2><p class="tipp">${tipp}</p>${rest}</div></div>`; };
 const sekunden = d => x => { const s = String(Math.ceil(d - x)), el = mitte.querySelector('.sek'); if (el.textContent !== s) el.textContent = s; };
 
-function planSsp() {
-  const plan = [{ d: 8, zeigen() { mitte.innerHTML = `<div class="zentral zeigt"><div class="symbole">${SSP.map(x => x[1]).join('')}</div><h2>Geht zu zweit zusammen!</h2><p>Bei „Los!“ zeigt ihr euer Zeichen. Wer verliert, macht die Übung.</p></div>`; } }];
-  const wahl = SSP_AUFGABEN.filter(a => !(E.leise && U[a[0]].laut)); let topf = [];
-  for (let s = 8, n = 0; s < E.dauer * 60 - 10; s += 23, n++) {
-    if (!topf.length) topf = mischen(wahl); const [k, text] = topf.pop();
-    for (const [wort, bild] of SSP) plan.push({ d: 1, zeigen() { mitte.innerHTML = `<div class="zentral zeigt eins">${bild}<h2>${wort}</h2></div>`; ton(440); } });
-    plan.push({ d: 4, zeigen() { mitte.innerHTML = '<div class="zentral zeigt"><h2 style="font-size:min(30vh,30vw)">Los!</h2><p>Unentschieden? Dann machen gleich beide mit.</p></div>'; ton(780); } });
-    plan.push({ d: 16, zeigen() { uebungBild('Wer verloren hat, macht', text, U[k].tipp, '<div class="sek">16</div>'); bewegen(mitte.querySelector('.figur'), U[k], n % 2); }, tick: sekunden(16) });
-  }
-  return plan;
-}
-function planKette() {
-  const alle = ['oben', 'hocken', 'neigL', 'neigR', 'boxen', 'stehen', 'winken', 'armkreisen', 'marsch'].concat(E.leise ? [] : ['huepfen']), ziel = E.dauer * 60;
-  const plan = [{ d: 7, zeigen() { uebungBild('Merkkette', 'Erst schauen, dann nachmachen!', 'In jeder Runde kommt eine Bewegung dazu.', ''); bewegen(mitte.querySelector('.figur'), X.winken); } }];
-  const punkte = (n, an, zahl) => `<div class="kette">${Array.from({ length: n }, (_, i) => `<i class="${i <= an ? 'an' : ''}">${zahl ? i + 1 : i <= an ? '✓' : i + 1}</i>`).join('')}</div>`;
-  let s = 7, kette = mischen(alle), n = 2;
-  while (s + n * 4.6 + 2 <= ziel + 8) {
-    const reihe = kette.slice(0, n);
-    reihe.forEach((k, i) => plan.push({ d: 2.2, zeigen() { uebungBild('Schaut genau hin', bew(k).name, '', punkte(reihe.length, i, true)); bewegen(mitte.querySelector('.figur'), bew(k), i % 2); ton(440 + i * 40); } }));
-    reihe.forEach((k, i) => plan.push({ d: i ? 2.4 : 4.4, zeigen() { mitte.innerHTML = `<div class="uebung"><div class="frager">${i + 1}</div><div>${punkte(reihe.length, i - 1)}<h2>Jetzt ihr!</h2><p class="tipp">${i ? 'Und die nächste Bewegung …' : 'Alle zusammen, aus dem Kopf.'}</p></div></div>`; ton(620); } }));
-    s += n * 4.6 + 2; n++;
-    if (n > 7) { kette = mischen(alle); n = 3; }
-  }
-  return plan;
-}
-function planKommando() {
-  const alle = ['oben', 'hocken', 'neigL', 'neigR', 'winken', 'stehen', 'boxen', 'sitzen'].concat(E.leise ? [] : ['huepfen']), ziel = E.dauer * 60, farben = ['#6d28d9', '#1d4ed8', '#0f766e', '#a21caf'];
-  const plan = [{ d: 9, zeigen() { uebungBild('Kommando', 'Hör auf das Zauberwort!', '„Kommando: Strecken“ heißt mitmachen. Steht nur „Strecken“ da, machst du nichts.', ''); bewegen(mitte.querySelector('.figur'), X.oben); } }];
-  let s = 9, alt = '', falle = 0, n = 0;
-  while (s < ziel - 2) {
-    const d = 5.4 - 1.8 * Math.min(1, s / Math.min(ziel, 150)); let k; do k = alle[Math.floor(Math.random() * alle.length)]; while (k === alt); alt = k;
-    const echt = n < 1 || falle > 1 || Math.random() < .58; falle = echt ? 0 : falle + 1; const f = farben[n % 4], z = n % 2;
-    plan.push({ d, zeigen() { mitte.innerHTML = `<div class="signal kom" style="--sb:${f};--sf:#fff"><div class="paar"><div class="figur" style="height:100%;display:grid;place-items:center"></div></div><b>${echt ? 'Kommando: ' : ''}${bew(k).name}!</b><div class="urteil"></div></div>`; bewegen(mitte.querySelector('.figur'), bew(k), z); ton(520); },
-      tick(x) { const u = mitte.querySelector('.urteil'); if (x > d * .6 && !u.textContent) u.textContent = echt ? '✓ Mitmachen war richtig' : '✗ Reingelegt? Nichts tun war richtig'; } });
-    s += d; n++;
-  }
-  return plan;
-}
 function planHaende() {
   // Erst die leichteren, „Zwei gegen drei“ nur ab 3 Minuten. Ab der siebten Aufgabe seitenverkehrt und schneller.
   const erste = mischen(HAENDE.slice(0, 5)).concat(HAENDE[5]), reihe = erste.concat(erste.map(gespiegelt)).slice(0, E.dauer * 2);
@@ -528,8 +498,8 @@ function planHaende() {
     return [{ d: 7, takt: langsam, zeigen() { zeige(zweite ? 'Jetzt andersherum' : 'Schaut erst zu (wie im Spiegel)', 7); }, tick: sekunden(7) }, { d: 23, takt: schnell, zeigen() { zeige('Mitmachen, es wird schneller!', 23); ton(660); }, tick: sekunden(23) }];
   });
 }
-const PLAN = { mitmachen: planMitmachen, reaktion: planReaktion, entscheiden: planEntscheiden, ssp: planSsp, kette: planKette, kommando: planKommando, haende: planHaende };
-const NAMEN = { mitmachen: 'Mitmachen', reaktion: 'Reaktion', entscheiden: 'Entscheiden', ssp: 'Schere, Stein, Papier', kette: 'Merkkette', kommando: 'Kommando', haende: 'Knifflige Hände' };
+const PLAN = { mitmachen: planMitmachen, reaktion: planReaktion, entscheiden: planEntscheiden, haende: planHaende };
+const NAMEN = { mitmachen: 'Mitmachen', reaktion: 'Reaktion', entscheiden: 'Entscheiden', haende: 'Knifflige Hände' };
 const vorspann = () => ({ d: 4, zeigen() { mitte.innerHTML = `<div class="zentral"><h2>${NAMEN[art]}</h2><p>${art === 'haende' ? 'Bleibt sitzen und macht die Hände frei.' : 'Steht auf und stellt euch neben euren Platz.'}</p><div class="zahl" style="font-size:min(34vh,40vw)">4</div></div>`; }, tick(x) { mitte.querySelector('.zahl').textContent = Math.ceil(4 - x); } });
 const ausklang = () => ({ d: 16, zeigen() { mitte.innerHTML = '<div class="zentral"><h2 aria-live="polite">Einatmen</h2><div class="atem"></div><p>Zum Schluss werden wir ganz ruhig.</p></div>'; ton(440); },
   tick(x) { const ein = x % 8 < 4, k = ein ? x % 4 / 4 : 1 - x % 4 / 4, w = k * k * (3 - 2 * k); mitte.querySelector('.atem').style.transform = `scale(${(.55 + .6 * w).toFixed(3)})`; const h = mitte.querySelector('h2'), s = ein ? 'Einatmen' : 'Ausatmen'; if (h.textContent !== s) h.textContent = s; } });
@@ -603,11 +573,11 @@ standbild($('bildMit'), U.hampelmann);
 $('bildRea').innerHTML = zeichenSatz('farben').map(z => `<i style="background:${z.sb};color:${z.sf}">${z.bild}</i>`).join('');
 $('bildEnt').innerHTML = '<i style="background:#1d4ed8"></i><i style="background:#b93a0a"></i>';
 standbild($('bildEnt').children[0], U.boxen); standbild($('bildEnt').children[1], U.kniebeuge, 1);
-$('bildSsp').innerHTML = SSP.map(x => x[1]).join('');
-$('bildKette').classList.add('halb'); $('bildKette').style.gridTemplateColumns = '1fr 1fr 1fr'; $('bildKette').innerHTML = '<div></div><div></div><div></div>';
-['oben', 'hocken', 'neigR'].forEach((k, i) => standbild($('bildKette').children[i], X[k], i % 2));
 standbild($('bildKom'), X.winken); standbild($('bildHand'), HAENDE[0], 1, true);
-document.querySelectorAll('.start').forEach(b => { b.onclick = () => starten(b.dataset.art); });
+$('komAuf').onclick = () => { $('anleitung').showModal(); $('anleitung').scrollTop = 0; };
+$('komZu').onclick = () => $('anleitung').close();
+$('anleitung').onclick = e => { if (e.target === $('anleitung')) $('anleitung').close(); };
+document.querySelectorAll('.start[data-art]').forEach(b => { b.onclick = () => starten(b.dataset.art); });
 $('zufall').onclick = () => { const a = Object.keys(PLAN).filter(k => k !== 'mitmachen' || aktive().length); let w = a[Math.floor(Math.random() * a.length)]; if (w === 'entscheiden' && E.fragen === 'eigene' && !fertigeFragen().length) w = 'reaktion'; starten(w); };
 listeMalen(); malen();
 }
