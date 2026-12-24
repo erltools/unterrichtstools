@@ -11,6 +11,8 @@
 <script src="../../gemeinsam/thema.js"></script>
 <link rel="stylesheet" href="../../gemeinsam/bewegung.css">
 <script src="../../gemeinsam/bewegung.js"></script>
+<link rel="stylesheet" href="../../gemeinsam/merkfilm.css">
+<script src="../../gemeinsam/merkfilm.js"></script>
 <style>
 /* Lerneinheit Klasse 8: Vierecke.
    Aufbau wie im Schulbuch (4.1 bis 4.3). Alle Aufgaben werden zufällig erzeugt, alle Zeichnungen sind SVG.
@@ -1923,6 +1925,7 @@ function zeigeMerk43() {
   <div class="merk">
     <h3>Winkelsummensatz für das Viereck</h3>
     <p>In jedem Viereck sind die vier Innenwinkel zusammen <b>360°</b> groß: <b>α + β + γ + δ = 360°</b>.</p>
+    <div id="filmSumme"></div>
     <p><b>Beispiel Rechteck:</b> Es hat vier rechte Winkel, also 4 ⋅ 90° = 360°.</p>
     <p><b>Warum gilt das für jedes Viereck?</b> Die Diagonale AC zerlegt das Viereck in zwei Dreiecke (<b class="c-hilf">blau</b> und <b class="c-wahl">gelb</b>). Jedes Dreieck hat die Winkelsumme 180°. Zusammen sind das 2 ⋅ 180° = 360°.</p>
     ${zerl}
@@ -1949,6 +1952,7 @@ function zeigeMerk43() {
     <div class="laborinfo" id="labInfo"></div>
   </div>
   <a class="btn primaer" href="#4.3">Zu den Stationen</a>`;
+  merkfilm($('filmSumme'), 'winkelsumme-viereck');
   laborWinkel();
 }
 
