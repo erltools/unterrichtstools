@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bewegungspause</title>
+<link rel="stylesheet" href="../schrift/schrift.css">
+<link rel="stylesheet" href="../gemeinsam/zurueck.css">
+<link rel="stylesheet" href="../gemeinsam/thema.css">
+<script src="../gemeinsam/thema.js"></script>
+<style>
+/* Bewegungspause: kurze Pausen für die ganze Klasse am Beamer, alles am Platz und ohne Material.
+   Drei Arten: Mitmachen (Figur macht vor), Reaktion (Farben oder Pfeile), Entscheiden (links oder rechts).
+   Jede Pause ist eine Liste von Schritten {d: Sekunden, zeigen(), tick(t)}, die abgespielt wird, danach folgt ein ruhiger Ausklang.
+   Einstellungen und eigene Fragen bleiben lokal (localStorage „klassenkit-bewegungspause“). */
+:root {
+  --bg: #0f1216; --panel: #1a1f26; --panel2: #232a33; --line: #2c333d; --fg: #f3f5f7; --muted: #9aa4b1;
+  --akzent: #fb923c; --aufAkzent: #1c0f04; --buehne: #17222e; --boden: #0c141c;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+:root[data-thema="hell"] { --akzent: #c2410c; --aufAkzent: #fff; --buehne: #fff1d6; --boden: #ecd6ab; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 17px; line-height: 1.4;
+  overflow-x: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+
+.app { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px;
+  padding: calc(60px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px)); }
+.kopf { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; }
+h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
+.leiste { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.wahl { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
+.wahl button { min-height: 46px; padding: 0 14px; border: 0; border-radius: 10px; background: none; font-weight: 700; color: var(--muted); }
+.wahl button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.schalter { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0; border: 0; background: none; font-weight: 700; text-align: left; }
+.schalter .bahn { width: 50px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex-shrink: 0; }
+.schalter .bahn::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
+.schalter[aria-pressed="true"] .bahn { background: var(--akzent); }
+.schalter[aria-pressed="true"] .bahn::after { transform: translateX(20px); background: #fff; }
+
+.zufall { min-height: 72px; border: 0; border-radius: 18px; background: var(--akzent); color: var(--aufAkzent); font-size: clamp(22px, 3.4vw, 28px); font-weight: 700; }
+.arten { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.art { background: var(--panel); border: 2px solid var(--line); border-radius: 20px; overflow: hidden; }
+.start { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.bild { height: 200px; display: grid; place-items: center; background: var(--buehne); }
+.bild svg { height: 184px; max-width: 100%; }
+.bild.farben { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.bild.farben i { width: 100%; height: 100%; display: grid; place-items: center; }
+.bild.farben svg { height: 46px; }
+.bild.halb { grid-template-columns: 1fr 1fr; }
+.bild.halb i { width: 100%; height: 100%; display: grid; place-items: center; }
+.bild.halb svg { height: 168px; }
+.start b { display: block; padding: 14px 16px 0; font-size: 25px; line-height: 1.15; }
+.start span.t { display: block; padding: 4px 16px 12px; color: var(--muted); }
+details { border-top: 2px solid var(--line); }
+summary { min-height: 50px; padding: 0 16px; display: flex; align-items: center; font-weight: 700; cursor: pointer; list-style: none; gap: 8px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+details[open] summary::after { content: "▴"; }
+.innen { padding: 4px 16px 16px; display: grid; gap: 10px; }
+.innen p { margin: 0; color: var(--muted); font-size: 16px; }
+.reihe { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.reihe button { min-height: 48px; padding: 6px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); font-weight: 700; text-align: left; display: flex; align-items: center; gap: 10px; }
+.reihe button::before { content: ""; width: 22px; height: 22px; flex: none; border-radius: 7px; border: 2px solid var(--muted); }
+.reihe.eine button::before { border-radius: 50%; }
+.reihe button[aria-pressed="true"]::before { background: var(--akzent); border-color: var(--akzent); box-shadow: inset 0 0 0 3px var(--panel2); }
+.reihe button small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 15px; }
+.frage { display: grid; gap: 6px; padding: 10px; border: 2px solid var(--line); border-radius: 12px; grid-template-columns: 1fr 1fr; }
+.frage .breit { grid-column: 1 / -1; }
+.frage input, .frage select { width: 100%; min-height: 44px; padding: 0 10px; font-size: 16px; border: 2px solid var(--line); border-radius: 9px; background: var(--bg); -webkit-user-select: text; user-select: text; }
+.klein { min-height: 46px; padding: 0 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); font-weight: 700; }
+.hinweis { margin: 0; padding: 12px 16px; border: 2px solid var(--akzent); border-radius: 14px; font-weight: 700; }
+
+/* Laufende Pause */
+.spiel { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--buehne); }
+.oben { display: flex; align-items: center; gap: 16px; padding: calc(12px + env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 10px max(18px, env(safe-area-inset-left, 0px)); background: var(--panel); }
+.oben .balken { flex: 1; height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+.oben .balken i { display: block; height: 100%; background: var(--akzent); transform-origin: left; transform: scaleX(0); }
+.oben .rest { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3em; text-align: right; }
+.unten { display: flex; justify-content: center; gap: 10px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--panel); }
+.unten button { min-height: 52px; padding: 0 20px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel2); font-weight: 700; white-space: nowrap; }
+.mitte { position: relative; overflow: hidden; display: grid; }
+.pausiert { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(0,0,0,.62); color: #fff; font-size: clamp(44px, 9vw, 96px); font-weight: 700; }
+.zentral { display: grid; place-content: center; justify-items: center; text-align: center; gap: 2vh; padding: 16px; }
+.zentral h2 { margin: 0; font-size: clamp(34px, 6.4vw, 84px); line-height: 1.08; }
+.zentral p { margin: 0; font-size: clamp(20px, 2.8vw, 36px); max-width: 26em; }
+.zahl { font-size: min(46vh, 46vw); line-height: 1; font-weight: 700; }
+
+.uebung { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; height: 100%; min-height: 0; padding: 0 4vw; gap: 2vw; }
+.uebung .figur { height: 100%; min-height: 0; display: grid; place-items: end center; }
+.uebung .figur svg { height: 100%; width: 100%; max-height: 74vh; }
+.uebung .vor { margin: 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 700; color: var(--akzent); min-height: 1.4em; }
+.uebung h2 { margin: 0 0 .25em; font-size: clamp(34px, 5.6vw, 78px); line-height: 1.05; }
+.uebung .tipp { margin: 0; font-size: clamp(19px, 2.4vw, 32px); }
+.uebung .sek { font-size: clamp(64px, 13vw, 180px); line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.regeln { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+.regeln h2 { margin: 0; padding: 2vh 16px; text-align: center; font-size: clamp(24px, 4vw, 48px); line-height: 1.1; }
+.regeln .vier { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; }
+.regeln .vier > div { display: grid; grid-template-rows: 14vh minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 2vh 8px; color: var(--sf); background: var(--sb); min-height: 0; }
+.regeln .vier svg { height: 100%; max-width: 100%; min-height: 0; }
+.regeln .vier b { font-size: clamp(18px, 2.7vw, 38px); line-height: 1.15; text-align: center; min-height: 2.3em; }
+.signal { display: grid; height: 100%; min-height: 0; background: var(--sb); color: var(--sf); place-items: center; grid-template-rows: minmax(0, 1fr) auto; padding: 3vh 16px; }
+.signal .paar { height: 100%; width: 100%; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 5vw; }
+.signal .paar svg { height: 100%; max-height: 56vh; max-width: 38vw; min-height: 0; }
+.signal .paar svg:only-child { max-width: 80vw; }
+.signal b { font-size: clamp(32px, 7vw, 100px); line-height: 1.1; min-height: 1.2em; text-align: center; }
+
+.entscheid { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+.entscheid h2 { margin: 0; padding: 2.2vh 18px; min-height: 2.6em; display: grid; place-items: center; text-align: center; font-size: clamp(26px, 4.4vw, 58px); line-height: 1.12; }
+.entscheid .seiten { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.seite { color: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 2vh 10px; min-height: 0; text-align: center; position: relative; transition: opacity .25s; }
+.seite.l { background: #1d4ed8; } .seite.r { background: #b93a0a; }
+.seite strong { font-size: clamp(26px, 5vw, 68px); line-height: 1.1; overflow-wrap: anywhere; }
+.seite svg { height: 100%; max-width: 100%; min-height: 0; }
+.seite span { font-size: clamp(18px, 2.7vw, 36px); font-weight: 700; line-height: 1.15; }
+.seite.falsch { opacity: .28; }
+.seite.richtig { box-shadow: inset 0 0 0 10px #fff; }
+.atem { width: min(46vh, 60vw); height: min(46vh, 60vw); border-radius: 50%; background: #38bdf8; display: grid; place-items: center; margin: 7vh 0; }
+.fertig { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.fertig button { min-height: 60px; padding: 0 24px; border-radius: 16px; border: 2px solid var(--line); background: var(--panel); font-size: 21px; font-weight: 700; }
+.fertig .haupt { background: var(--akzent); border-color: var(--akzent); color: var(--aufAkzent); }
+
+@media (max-width: 820px) { .arten { grid-template-columns: 1fr; } .bild { height: 168px; } .bild svg { height: 156px; } .bild.halb svg { height: 150px; } }
+@media (max-width: 820px) and (min-width: 560px) { .reihe { grid-template-columns: 1fr 1fr; } }
+@media (orientation: portrait) {
+  .uebung { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; text-align: center; padding: 0 18px 2vh; }
+  .uebung .sek { font-size: clamp(56px, 16vw, 130px); }
+  .regeln .vier { grid-template-columns: 1fr 1fr; }
+  .regeln .vier > div { grid-template-rows: 7vh minmax(0, 1fr) auto; padding: 1vh 8px; }
+  .regeln .vier b { min-height: 0; }
+}
+@media (max-width: 480px) { .unten { gap: 6px; } .unten button { padding: 0 9px; font-size: 16px; } .wahl button { padding: 0 10px; } .oben { gap: 10px; } }
+
+/* Figur */
+.k { stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.haut { stroke: #dd9f74; } .haut-f { fill: #dd9f74; } .haar { fill: #4a2c1a; }
+.hemd { stroke: var(--hemd, #f97316); } .hemd-f { fill: var(--hemd, #f97316); stroke: var(--hemd, #f97316); stroke-width: 12; stroke-linejoin: round; }
+.hose { stroke: var(--hose, #0e7490); } .schuh { fill: var(--schuh, #334155); stroke: #fff; stroke-width: 2; }
+.schatten { fill: var(--schatten, var(--boden)); }
+.stuhl { fill: none; stroke: #a16207; stroke-width: 9; stroke-linejoin: round; }
+.seite, .signal, .regeln .vier > div, .bild.halb i { --schatten: rgba(0,0,0,.22); --hemd: #fde047; --hose: #1e293b; --schuh: #0f172a; }
+</style>
+
+<a class="zurueck" href="../tools/" aria-label="Zurück zu den Tools">‹ Tools</a>
+<button class="thema" type="button" aria-label="Hell oder dunkel umschalten" title="Hell / Dunkel">
+  <svg class="sonne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+  <svg class="mond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>
+</button>
+
+<main class="app" id="start">
+  <div class="kopf">
+    <h1>Bewegungspause</h1>
+    <div class="leiste">
+      <div class="wahl" id="dauer" role="group" aria-label="Dauer">
+        <button type="button" data-min="1">1 min</button><button type="button" data-min="3">3 min</button><button type="button" data-min="5">5 min</button>
+      </div>
+      <button class="schalter" id="leise" type="button"><span class="bahn"></span>Leise (ohne Hüpfen)</button>
+      <button class="schalter" id="ton" type="button"><span class="bahn"></span>Signalton</button>
+    </div>
+  </div>
+  <button class="zufall" id="zufall" type="button">Überrasch uns!</button>
+  <p class="hinweis" id="hinweis" role="status" hidden></p>
+  <div class="arten">
+    <section class="art">
+      <button class="start" type="button" data-art="mitmachen"><div class="bild" id="bildMit"></div><b>Mitmachen</b><span class="t">Die Figur macht vor, alle machen mit.</span></button>
+      <details><summary>Übungen auswählen</summary><div class="innen"><div class="reihe" id="uebungen"></div></div></details>
+    </section>
+    <section class="art">
+      <button class="start" type="button" data-art="reaktion"><div class="bild farben" id="bildRea"></div><b>Reaktion</b><span class="t">Jedes Zeichen steht für eine Bewegung. Es wird immer schneller.</span></button>
+      <details><summary>Zeichen auswählen</summary><div class="innen"><div class="reihe eine" id="zeichen">
+        <button type="button" data-v="farben">Farben</button><button type="button" data-v="pfeile">Pfeile</button><button type="button" data-v="verkehrt">Pfeile verkehrt <small>immer das Gegenteil</small></button></div></div></details>
+    </section>
+    <section class="art">
+      <button class="start" type="button" data-art="entscheiden"><div class="bild halb" id="bildEnt"></div><b>Entscheiden</b><span class="t">Links oder rechts? Geantwortet wird mit Bewegung.</span></button>
+      <details id="fragenDetails"><summary>Fragen auswählen</summary><div class="innen"><div class="reihe eine" id="fragen">
+        <button type="button" data-v="lieber">Was magst du lieber?</button><button type="button" data-v="quiz">Stimmt das?</button><button type="button" data-v="eigene">Eigene Fragen</button></div>
+        <div id="eigene" class="innen" style="padding:0" hidden><p>Die Fragen bleiben auf diesem Gerät.</p><div id="liste" class="innen" style="padding:0"></div><button class="klein" id="neu" type="button">+ Frage</button></div></div></details>
+    </section>
+  </div>
+</main>
+
+<div class="spiel" id="spiel" hidden>
+  <div class="oben"><div class="balken"><i id="balken"></i></div><div class="rest" id="rest"></div></div>
+  <div class="mitte"><div id="mitte" style="display:grid;min-height:0"></div><div class="pausiert" id="pausiert" hidden>Angehalten</div></div>
+  <div class="unten"><button id="bPause" type="button">Anhalten</button><button id="bWeiter" type="button">Weiter ›</button><button id="bVoll" type="button">Vollbild</button><button id="bEnde" type="button">Beenden</button></div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mischen = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- Figur ----------
+   Vorderansicht, links = links auf dem Bildschirm (wie im Spiegel). Eine Haltung besteht nur aus Zahlen, dazwischen wird gemischt.
+   y Sprunghöhe, h Hüfte tiefer, n Neigung, la1/la2 Winkel von linkem Ober-/Unterarm (0 = hängt, 90 = zur Seite, 180 = oben), ls Armlänge (verkürzt = nach vorn),
+   lfx/lfy Fuß, lk 1 = Knie zeigt nach vorn, 0 = nach außen, z Zehenspitzen */
+const RUHE = { x: 0, y: 0, h: 0, n: 0, la1: 12, la2: 8, ra1: 12, ra2: 8, ls: 1, rs: 1, lfx: -16, lfy: 0, rfx: 16, rfy: 0, lk: 0, rk: 0, z: 0 };
+const FELDER = Object.keys(RUHE);
+const P = o => Object.assign({}, RUHE, o);
+const beide = (a, b, o) => P(Object.assign({ la1: a, la2: b, ra1: a, ra2: b }, o));
+const spiegel = p => { const q = P(p); for (const k of ['a1', 'a2', 's', 'k', 'fy']) { q['l' + k] = p['r' + k]; q['r' + k] = p['l' + k]; } q.lfx = -p.rfx; q.rfx = -p.lfx; q.x = -p.x; q.n = -p.n; return q; };
+
+function figur(ziel, zoepfe) {
+  ziel.innerHTML = '<svg viewBox="20 -14 260 336" aria-hidden="true"><ellipse class="schatten" cx="150" cy="311" rx="56" ry="8"/><path class="stuhl" d="M108 262V178H192V262" visibility="hidden"/>' +
+    '<path class="k haut" stroke-width="15"/><path class="k haut" stroke-width="15"/><path class="k hose" stroke-width="23"/><path class="k hose" stroke-width="23"/><ellipse class="schuh"/><ellipse class="schuh"/>' +
+    '<path class="hemd-f"/><path class="k haut" stroke-width="13"/><path class="k haut" stroke-width="13"/><path class="k hemd" stroke-width="18"/><path class="k hemd" stroke-width="18"/>' +
+    '<g>' + (zoepfe ? '<ellipse class="haar" cx="-28" cy="9" rx="7" ry="14"/><ellipse class="haar" cx="28" cy="9" rx="7" ry="14"/>' : '') + '<rect class="haut-f" x="-7" y="16" width="14" height="18"/><circle class="haut-f" r="25"/><path class="haar" d="M-26 0C-29-19-15-31 1-31S29-18 26 0C20-5 17-10 14-15C4-8-14-7-20-10C-22-6-23-3-26 0Z"/><circle cx="-9" cy="3" r="2.8" fill="#26160c"/><circle cx="9" cy="3" r="2.8" fill="#26160c"/><path d="M-8 11Q0 18 8 11" fill="none" stroke="#26160c" stroke-width="2.6" stroke-linecap="round"/></g></svg>';
+  const [schatten, stuhl, b1, b2, h1, h2, s1, s2, rumpf, a1, a2, e1, e2, kopf] = ziel.firstChild.children;
+  const f = n => n.toFixed(1), pt = p => f(p[0]) + ' ' + f(p[1]);
+  const rad = Math.PI / 180;
+  return {
+    stuhl(an) { stuhl.setAttribute('visibility', an ? 'visible' : 'hidden'); },
+    pose(p) {
+      const hx = 150 + p.x, hy = 200 + p.h - p.y, sn = Math.sin(p.n * rad), cs = Math.cos(p.n * rad);
+      const o = (x, y) => [hx + x * cs - y * sn, hy + x * sn + y * cs]; // Punkt am geneigten Oberkörper
+      for (const [bein, hose, schuh, s, fx, fy, vorn] of [[b1, h1, s1, -1, p.lfx, p.lfy, p.lk], [b2, h2, s2, 1, p.rfx, p.rfy, p.rk]]) {
+        const H = [hx + s * 12, hy + 4], F = [150 + fx, 303 + fy - p.y], L = 49.7;
+        const dx = F[0] - H[0], dy = F[1] - H[1], D = Math.min(Math.hypot(dx, dy) || 1, 2 * L), q = Math.sqrt(L * L - D * D / 4), r = Math.hypot(dx, dy) || 1;
+        const aussen = [H[0] + dx / 2 + s * q * dy / r, H[1] + dy / 2 - s * q * dx / r], vor = [F[0], F[1] - L];
+        const K = [aussen[0] + (vor[0] - aussen[0]) * vorn, aussen[1] + (vor[1] - aussen[1]) * vorn];
+        bein.setAttribute('d', 'M' + pt(H) + 'L' + pt(K) + 'L' + pt(F));
+        hose.setAttribute('d', 'M' + pt(H) + 'L' + pt([H[0] + (K[0] - H[0]) * .72, H[1] + (K[1] - H[1]) * .72]));
+        schuh.setAttribute('cx', f(F[0] + s * 2)); schuh.setAttribute('cy', f(F[1] + 3 + p.z * 3)); schuh.setAttribute('rx', 13 - p.z * 2); schuh.setAttribute('ry', f(7.5 + p.z * 6));
+      }
+      rumpf.setAttribute('d', 'M' + pt(o(-19, -70)) + 'L' + pt(o(19, -70)) + 'L' + pt(o(13, 0)) + 'L' + pt(o(-13, 0)) + 'Z');
+      for (const [arm, aermel, s, w1, w2, l] of [[a1, e1, -1, p.la1, p.la2, p.ls], [a2, e2, 1, p.ra1, p.ra2, p.rs]]) {
+        const S = o(s * 21, -68), n = p.n * s; // Arme neigen sich mit
+        const r1 = (w1 - n) * rad, r2 = (w2 - n) * rad, L = 40 * l;
+        const E = [S[0] + s * Math.sin(r1) * L, S[1] + Math.cos(r1) * L], H = [E[0] + s * Math.sin(r2) * L, E[1] + Math.cos(r2) * L];
+        arm.setAttribute('d', 'M' + pt(S) + 'L' + pt(E) + 'L' + pt(H));
+        aermel.setAttribute('d', 'M' + pt(S) + 'L' + pt([S[0] + (E[0] - S[0]) * .5, S[1] + (E[1] - S[1]) * .5]));
+      }
+      const K = o(0, -110);
+      kopf.setAttribute('transform', 'translate(' + pt(K) + ') rotate(' + f(p.n) + ')');
+      schatten.setAttribute('cx', f(150 + (p.lfx + p.rfx) / 2)); schatten.setAttribute('rx', f(Math.max(30, 40 + Math.abs(p.rfx - p.lfx) / 2 - p.y * .5)));
+    },
+    zeit(u, t) { // Haltung der Übung u nach t Sekunden (läuft endlos im Kreis)
+      const ges = u.bild.reduce((s, b) => s + b[0], 0); t %= ges;
+      let i = 0; while (i < u.bild.length - 1 && t >= u.bild[i][0]) { t -= u.bild[i][0]; i++; }
+      const von = u.bild[(i + u.bild.length - 1) % u.bild.length][1], nach = u.bild[i][1];
+      let k = Math.min(1, t / u.bild[i][0]); if (!u.gleich) k = k * k * (3 - 2 * k);
+      const p = {}; for (const x of FELDER) p[x] = von[x] + (nach[x] - von[x]) * k;
+      this.pose(p);
+    }
+  };
+}
+
+/* ---------- Übungen: bild = [Sekunden bis zu dieser Haltung, Haltung], foto = Haltung fürs Standbild ---------- */
+const zu = beide(10, 6), auf = beide(155, 165, { lfx: -46, rfx: 46 });
+const hoch = beide(168, 178, { y: 9, z: 1 });
+const hocke = beide(70, 115, { h: 40, lfx: -30, rfx: 30, ls: .62, rs: .62 });
+const knieL = P({ lfx: -15, lfy: -52, lk: 1, rk: 1, la1: 20, la2: 40, ra1: 30, ra2: 140, rs: .8 });
+const kreuzL = P({ n: -9, lfx: -8, lfy: -74, lk: 1, rk: 1, la1: 95, la2: 205, ra1: -28, ra2: -120, rs: .95 });
+const ohren = beide(95, 205);
+const baumL = beide(150, 200, { lfx: 6, lfy: -46, rfx: 8, x: 4 });
+const seiteL = P({ n: -24, x: 5, la1: 20, la2: 10, ra1: 172, ra2: 192, lfx: -30, rfx: 30 });
+const schrittL = beide(55, 150, { x: -30, h: 26, lfx: -58, rfx: 54, ls: .7, rs: .7 });
+const deckung = beide(30, 160, { lfx: -26, rfx: 26, h: 6, ls: .85, rs: .85 });
+const faustL = P(Object.assign({}, deckung, { la1: 140, la2: 150, ls: 1, n: 6 }));
+const skiL = beide(45, 25, { x: -14, h: 14, lfx: -46, rfx: -18 }), skiMitte = beide(60, 40, { y: 20, h: 4, lfx: -14, rfx: 14 });
+const joggL = P({ y: 5, lfx: -15, lfy: -40, lk: 1, rk: 1, la1: 25, la2: 150, ra1: 25, ra2: 60, ls: .8, rs: .8 });
+const jogg0 = P({ lk: 1, rk: 1, la1: 25, la2: 100, ra1: 25, ra2: 100, ls: .8, rs: .8 });
+const U = {
+  hampelmann: { name: 'Hampelmann', tipp: 'Arme und Beine auf und zu.', laut: 1, foto: auf, bild: [[.22, P(Object.assign({}, auf, { y: 14 }))], [.16, auf], [.12, auf], [.22, beide(60, 60, { y: 14, lfx: -28, rfx: 28 })], [.16, zu], [.12, zu]] },
+  laufen: { name: 'Laufen auf der Stelle', tipp: 'Kleine, schnelle Schritte.', laut: 1, foto: joggL, bild: [[.17, joggL], [.17, jogg0], [.17, spiegel(joggL)], [.17, jogg0]] },
+  strecksprung: { name: 'Strecksprung', tipp: 'Klein machen, hochspringen, weich landen.', laut: 1, foto: P(Object.assign({}, hoch, { y: 30 })), bild: [[.6, hocke], [.25, P(Object.assign({}, hoch, { y: 34 }))], [.25, beide(110, 120)], [.5, RUHE]] },
+  ski: { name: 'Skifahren', tipp: 'Mit beiden Füßen nach links und rechts hüpfen.', laut: 1, foto: skiL, bild: [[.25, skiMitte], [.22, skiL], [.16, skiL], [.25, skiMitte], [.22, spiegel(skiL)], [.16, spiegel(skiL)]] },
+  kniebeuge: { name: 'Kniebeugen', tipp: 'Langsam runter und wieder hoch. Die Fersen bleiben am Boden.', foto: hocke, bild: [[1.2, hocke], [.3, hocke], [1.1, beide(14, 10, { lfx: -30, rfx: 30 })], [.3, beide(14, 10, { lfx: -30, rfx: 30 })]] },
+  marsch: { name: 'Knie hochziehen', tipp: 'Abwechselnd ein Knie bis zur Hüfte.', foto: knieL, bild: [[.55, knieL], [.55, P({ lk: 1, rk: 1 })], [.55, spiegel(knieL)], [.55, P({ lk: 1, rk: 1 })]] },
+  kreuz: { name: 'Ellenbogen zum Knie', tipp: 'Rechter Ellenbogen zum linken Knie, dann andersherum.', foto: kreuzL, bild: [[.7, kreuzL], [.25, kreuzL], [.7, P(Object.assign({}, ohren, { lk: 1, rk: 1 }))], [.7, spiegel(kreuzL)], [.25, spiegel(kreuzL)], [.7, P(Object.assign({}, ohren, { lk: 1, rk: 1 }))]] },
+  einbein: { name: 'Auf einem Bein stehen', tipp: 'Nach der Hälfte das Bein wechseln.', foto: baumL, bild: [[1, baumL], [11, baumL], [1, spiegel(baumL)], [11, spiegel(baumL)]] },
+  strecken: { name: 'Groß strecken', tipp: 'Auf die Zehenspitzen und die Arme zur Decke.', foto: hoch, bild: [[1.2, hoch], [1.6, hoch], [1.2, RUHE], [.5, RUHE]] },
+  seitbeugen: { name: 'Zur Seite beugen', tipp: 'Ein Arm geht über den Kopf, dann die andere Seite.', foto: seiteL, bild: [[1.3, seiteL], [1, seiteL], [1.3, spiegel(seiteL)], [1, spiegel(seiteL)]] },
+  armkreisen: { name: 'Arme kreisen', tipp: 'Große, langsame Kreise.', gleich: 1, foto: beide(90, 90), bild: [[0.0001, beide(0, 0)], [1, beide(180, 180)], [1, beide(360, 360)]] },
+  boxen: { name: 'Luftboxen', tipp: 'Abwechselnd in die Luft boxen. Abstand halten!', foto: faustL, bild: [[.22, faustL], [.28, deckung], [.22, spiegel(faustL)], [.28, deckung]] },
+  zehen: { name: 'Zehenspitzen', tipp: 'Langsam hoch auf die Zehen und wieder runter.', foto: beide(35, 30, { y: 11, z: 1 }), bild: [[.9, beide(35, 30, { y: 11, z: 1 })], [.7, beide(35, 30, { y: 11, z: 1 })], [.9, RUHE], [.2, RUHE]] },
+  schritt: { name: 'Seitschritte', tipp: 'Gewicht nach links und rechts verlagern.', foto: schrittL, bild: [[1, schrittL], [.4, schrittL], [1, spiegel(schrittL)], [.4, spiegel(schrittL)]] }
+};
+// Nur für Reaktion und Entscheiden, nicht in der Übungsliste
+const X = {
+  sitzen: { name: 'Hinsetzen', stuhl: 1, foto: beide(22, -18, { h: 44, lfx: -20, rfx: 20, lk: 1, rk: 1, ls: .85, rs: .85 }) },
+  hocken: { name: 'In die Hocke', foto: hocke }, stehen: { name: 'Auf einem Bein stehen', foto: baumL }, oben: { name: 'Strecken', foto: hoch },
+  neigL: { name: 'Nach links lehnen', foto: beide(60, 60, { n: -22, x: 4, lfx: -28, rfx: 28 }) }, neigR: { name: 'Nach rechts lehnen', foto: beide(60, 60, { n: 22, x: -4, lfx: -28, rfx: 28 }) },
+  huepfen: { name: 'Hüpfen', foto: beide(50, 40, { y: 22 }), bild: [[.2, beide(20, 60, { h: 14 })], [.22, beide(50, 40, { y: 26 })], [.22, beide(30, 40)]] },
+  winken: { name: 'Mit beiden Armen winken', foto: beide(140, 170), bild: [[.35, beide(140, 195)], [.35, beide(140, 135)]] }
+};
+for (const k in X) if (!X[k].bild) X[k].bild = [[1, X[k].foto]];
+
+/* ---------- Fragen ---------- */
+const LIEBER = `Pizza|Pasta;Sommer|Winter;Hund|Katze;Meer|Berge;Süß|Salzig;Früh aufstehen|Lange wach bleiben;Fliegen können|Unsichtbar sein;Buch|Film;Fußball|Basketball;Pommes|Chips;Musik hören|Musik machen;Zelt|Hotel;Achterbahn|Wasserrutsche;Schokolade|Gummibärchen;Fahrrad|Roller;Malen|Basteln;In die Zukunft reisen|In die Vergangenheit reisen;Ketchup|Mayo;Zoo|Freizeitpark;Regen|Schnee;Nudeln|Reis;Comic|Roman;Stadt|Dorf;Tauchen|Klettern;Brettspiel|Videospiel;Schwimmen|Laufen;Erdbeere|Banane;Pfannkuchen|Waffeln;Kino|Konzert;Drache|Einhorn;Mit Tieren sprechen|Alle Sprachen sprechen;Weltall|Tiefsee;Kakao|Limo;Tanzen|Singen`
+  .split(';').map(z => { const [a, b] = z.split('|'); return { f: 'Was magst du lieber?', a, b }; });
+const QUIZ = [
+  ['Der Blauwal ist das größte Tier der Welt.', 1, 'Er wird bis zu 30 Meter lang.'], ['Spinnen haben sechs Beine.', 0, 'Spinnen haben acht Beine.'],
+  ['Auf hohen Bergen kocht Wasser schon unter 100 Grad.', 1, 'Dort ist der Luftdruck niedriger.'], ['Die Sonne ist ein Planet.', 0, 'Die Sonne ist ein Stern.'],
+  ['Jedes Quadrat ist auch ein Rechteck.', 1, 'Es hat vier rechte Winkel.'], ['1 ist eine Primzahl.', 0, 'Primzahlen haben genau zwei Teiler.'],
+  ['Sydney ist die Hauptstadt von Australien.', 0, 'Die Hauptstadt ist Canberra.'], ['Kraken haben drei Herzen.', 1, 'Und ihr Blut ist blau.'],
+  ['Nordrhein-Westfalen hat die meisten Einwohner aller Bundesländer.', 1, 'Es sind rund 18 Millionen.'], ['Der Mond leuchtet selbst.', 0, 'Er wird von der Sonne angestrahlt.'],
+  ['Ein Marathon ist etwas länger als 42 Kilometer.', 1, 'Genau sind es 42,195 Kilometer.'], ['Deutschland grenzt an neun Länder.', 1, 'Eines davon ist Luxemburg.'],
+  ['Die Hälfte von einem Viertel ist ein Achtel.', 1, '¼ : 2 = ⅛'], ['Pinguine leben am Nordpol.', 0, 'Wild leben sie fast nur auf der Südhalbkugel.'],
+  ['Fledermäuse sind Vögel.', 0, 'Sie sind Säugetiere.'], ['Der Rhein fließt in die Ostsee.', 0, 'Er fließt in die Nordsee.'],
+  ['Eine Stunde hat 3600 Sekunden.', 1, '60 · 60 = 3600'], ['Im Dreieck ergeben die Winkel zusammen 360 Grad.', 0, 'Es sind 180 Grad.'],
+  ['Erwachsene haben mehr Knochen als Babys.', 0, 'Bei Babys sind es mehr, viele wachsen später zusammen.'], ['Beim Basketball spielen fünf gegen fünf.', 1, 'Dazu kommen Auswechselspieler.'],
+  ['Schall ist schneller als Licht.', 0, 'Darum sieht man den Blitz vor dem Donner.'], ['Haie sind Fische.', 1, 'Wale dagegen sind Säugetiere.'],
+  ['Ein Byte besteht aus 8 Bit.', 1, 'Damit sind 256 Werte möglich.'], ['0,5 ist kleiner als 0,25.', 0, '0,5 ist doppelt so groß.']
+].map(([f, w, i]) => ({ f, a: 'Stimmt', b: 'Stimmt nicht', r: w ? 'a' : 'b', i }));
+const PAARE = [['kniebeuge', 'winken'], ['oben', 'hocken'], ['stehen', 'armkreisen'], ['boxen', 'kniebeuge'], ['marsch', 'oben'], ['seitbeugen', 'hocken'], ['huepfen', 'hocken', 1], ['hampelmann', 'stehen', 1], ['laufen', 'oben', 1]];
+const bew = k => U[k] || X[k];
+
+/* ---------- Einstellungen ---------- */
+const KEY = 'klassenkit-bewegungspause';
+let E = { dauer: 3, leise: false, ton: true, aus: [], zeichen: 'farben', fragen: 'lieber', eigene: [] };
+try { const g = JSON.parse(localStorage.getItem(KEY)); if (g && typeof g === 'object') E = Object.assign(E, g); } catch (e) {}
+if (!Array.isArray(E.aus)) E.aus = []; if (!Array.isArray(E.eigene)) E.eigene = [];
+const merken = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) {} };
+const aktive = () => Object.keys(U).filter(k => !E.aus.includes(k) && !(E.leise && U[k].laut));
+const fertigeFragen = () => E.eigene.filter(q => q.f.trim() && q.a.trim() && q.b.trim());
+
+function malen() {
+  $('hinweis').hidden = true;
+  document.querySelectorAll('#dauer button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.min === E.dauer)));
+  $('leise').setAttribute('aria-pressed', String(E.leise)); $('ton').setAttribute('aria-pressed', String(E.ton));
+  document.querySelectorAll('#zeichen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === E.zeichen)));
+  document.querySelectorAll('#fragen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === E.fragen)));
+  $('eigene').hidden = E.fragen !== 'eigene';
+  document.querySelectorAll('#uebungen button').forEach(b => { b.setAttribute('aria-pressed', String(!E.aus.includes(b.dataset.u))); b.disabled = E.leise && !!U[b.dataset.u].laut; b.style.opacity = b.disabled ? .45 : ''; });
+}
+$('uebungen').innerHTML = Object.keys(U).map(k => `<button type="button" data-u="${k}">${U[k].name}${U[k].laut ? '<small>hüpfen</small>' : ''}</button>`).join('');
+$('uebungen').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.u; E.aus = E.aus.includes(k) ? E.aus.filter(x => x !== k) : E.aus.concat(k); merken(); malen(); };
+$('dauer').onclick = e => { const b = e.target.closest('button'); if (b) { E.dauer = +b.dataset.min; merken(); malen(); } };
+$('leise').onclick = () => { E.leise = !E.leise; merken(); malen(); };
+$('ton').onclick = () => { E.ton = !E.ton; merken(); malen(); };
+$('zeichen').onclick = e => { const b = e.target.closest('button'); if (b) { E.zeichen = b.dataset.v; merken(); malen(); } };
+$('fragen').onclick = e => { const b = e.target.closest('button'); if (b) { E.fragen = b.dataset.v; if (E.fragen === 'eigene' && !E.eigene.length) E.eigene.push({ f: '', a: '', b: '', r: '' }); merken(); listeMalen(); malen(); } };
+function listeMalen() {
+  $('liste').innerHTML = E.eigene.map((q, i) => `<div class="frage" data-i="${i}">
+    <input class="breit" data-k="f" maxlength="120" aria-label="Frage ${i + 1}" placeholder="Frage, z. B. 7 · 8 = ?" value="${esc(q.f)}">
+    <input data-k="a" maxlength="40" aria-label="Antwort links" placeholder="Links: 56" value="${esc(q.a)}"><input data-k="b" maxlength="40" aria-label="Antwort rechts" placeholder="Rechts: 54" value="${esc(q.b)}">
+    <select data-k="r" aria-label="Richtige Antwort">${[['', 'Keine Lösung'], ['a', 'Links stimmt'], ['b', 'Rechts stimmt']].map(([v, t]) => `<option value="${v}"${q.r === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <button class="klein" type="button" data-weg>Entfernen</button></div>`).join('');
+  $('neu').hidden = E.eigene.length >= 40;
+}
+$('liste').oninput = e => { const k = e.target.dataset.k; if (k) { E.eigene[+e.target.closest('.frage').dataset.i][k] = e.target.value; merken(); } };
+$('liste').onclick = e => { if ('weg' in e.target.dataset) { E.eigene.splice(+e.target.closest('.frage').dataset.i, 1); merken(); listeMalen(); } };
+$('neu').onclick = () => { E.eigene.push({ f: '', a: '', b: '', r: '' }); merken(); listeMalen(); $('liste').lastElementChild.querySelector('input').focus(); };
+
+/* ---------- Zeichen für Reaktion ---------- */
+const form = d => `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+const pfeil = w => `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" transform="rotate(${w} 50 50)" d="M50 4L92 48H66V96H34V48H8Z"/></svg>`;
+const STERN = 'M50 4L63 37L98 39L71 61L80 95L50 76L20 95L29 61L2 39L37 37Z';
+function zeichenSatz(v) {
+  if (v === 'farben') return [
+    { sb: '#15803d', sf: '#fff', bild: form('M50 6L96 90H4Z'), u: 'oben' }, { sb: '#b91c1c', sf: '#fff', bild: form('M8 8H92V92H8Z'), u: 'sitzen' },
+    { sb: '#1d4ed8', sf: '#fff', bild: form('M50 5A45 45 0 1 1 49.9 5Z'), u: 'stehen' }, { sb: '#facc15', sf: '#1c1917', bild: form(STERN), u: E.leise ? 'winken' : 'huepfen' }];
+  const g = v === 'verkehrt', farbe = { sb: g ? '#6d28d9' : '#0f766e', sf: '#fff' };
+  return [[0, 'oben', 'hocken'], [180, 'hocken', 'oben'], [270, 'neigL', 'neigR'], [90, 'neigR', 'neigL']].map(([w, a, b]) => Object.assign({ bild: pfeil(w), u: g ? b : a }, farbe));
+}
+const stil = z => `--sb:${z.sb};--sf:${z.sf}`;
+
+/* ---------- Ablauf ---------- */
+let schritte = [], nr = 0, t = 0, laufend = false, pause = false, letzte = 0, raf = 0, figuren = [], gesamt = 0, art = '', wach = null, fertig = false;
+const mitte = $('mitte');
+function bewegen(ziel, u, zoepfe) { const f = figur(ziel, zoepfe); f.stuhl(!!u.stuhl); f.zeit(u, 0); figuren.push([f, u]); }
+
+function planMitmachen() {
+  const n = E.dauer * 2, wahl = aktive(); let topf = [], reihe = [];
+  while (reihe.length < n) { if (!topf.length) { topf = mischen(wahl); if (topf.length > 1 && topf[0] === reihe[reihe.length - 1]) topf.push(topf.shift()); } reihe.push(topf.shift()); }
+  return reihe.flatMap((k, i) => {
+    const u = U[k], zeige = (vor, sek) => { mitte.innerHTML = `<div class="uebung"><div class="figur"></div><div><p class="vor">${vor}</p><h2>${u.name}</h2><p class="tipp">${u.tipp}</p><div class="sek">${sek}</div></div></div>`; bewegen(mitte.querySelector('.figur'), u, i % 2); };
+    const uhr = d => x => { const s = String(Math.ceil(d - x)), el = mitte.querySelector('.sek'); if (el.textContent !== s) el.textContent = s; };
+    return [{ d: 6, zeigen() { zeige(i ? 'Gleich kommt' : 'Los geht es mit', 6); }, tick: uhr(6) },
+      { d: 24, zeigen() { zeige('Mitmachen!', 24); ton(660); }, tick: uhr(24) }];
+  });
+}
+function planReaktion() {
+  const satz = zeichenSatz(E.zeichen), sek = E.dauer * 60 - 10, plan = [{ d: 10, zeigen() {
+    mitte.innerHTML = `<div class="regeln"><h2>${E.zeichen === 'verkehrt' ? 'Achtung: Mach immer das Gegenteil!' : 'Merk dir die Zeichen!'}</h2><div class="vier">${satz.map(z => `<div style="${stil(z)}">${z.bild}<div class="figur" style="height:100%;min-height:0"></div><b>${bew(z.u).name}</b></div>`).join('')}</div></div>`;
+    mitte.querySelectorAll('.figur').forEach((el, i) => bewegen(el, bew(satz[i].u), i % 2));
+  } }];
+  let s = 0, alt = -1, ohne = false;
+  while (s < sek - 1) {
+    let d = 5 - 2.4 * Math.min(1, s / Math.min(sek, 150)); if (sek - s - d < 2.4) d = sek - s;
+    let i; do i = Math.floor(Math.random() * 4); while (i === alt); alt = i;
+    const hilfe = s < sek * .35, erste = !hilfe && !ohne; if (erste) ohne = true;
+    const z = satz[i];
+    plan.push({ d, zeigen() {
+      mitte.innerHTML = `<div class="signal" style="${stil(z)}"><div class="paar">${z.bild}${hilfe ? '<div class="figur" style="height:100%;display:grid;place-items:center"></div>' : ''}</div><b>${hilfe ? bew(z.u).name : erste ? 'Jetzt ohne Hilfe!' : ''}</b></div>`;
+      if (hilfe) bewegen(mitte.querySelector('.figur'), bew(z.u), i % 2); ton(520);
+    } });
+    s += d;
+  }
+  return plan;
+}
+function planEntscheiden() {
+  const alle = E.fragen === 'quiz' ? QUIZ : E.fragen === 'eigene' ? fertigeFragen() : LIEBER;
+  const paare = PAARE.filter(p => !(E.leise && p[2])), plan = []; let s = 0, topf = [], ptopf = [];
+  while (s < E.dauer * 60 - 1) {
+    if (!topf.length) topf = mischen(alle); if (!ptopf.length) ptopf = mischen(paare);
+    const q = topf.pop(), p = ptopf.pop(), d = q.r ? 10 : 9; // mit Lösung etwas Lesezeit mehr
+    const zeige = loesung => {
+      const kl = x => loesung ? (q.r === x ? ' richtig' : ' falsch') : '';
+      mitte.innerHTML = `<div class="entscheid"><h2>${loesung ? esc(q.i || 'Richtig ist: ' + q[q.r]) : esc(q.f)}</h2><div class="seiten">${['a', 'b'].map((x, i) => `<div class="seite ${i ? 'r' : 'l'}${kl(x)}"><strong>${esc(q[x])}</strong><div class="figur" style="height:100%;min-height:0"></div><span>${loesung ? (q.r === x ? '✓ Richtig' : '&nbsp;') : bew(p[i]).name}</span></div>`).join('')}</div></div>`;
+      mitte.querySelectorAll('.figur').forEach((el, i) => bewegen(el, bew(p[i]), i));
+    };
+    plan.push({ d, zeigen() { zeige(false); ton(520); } }); s += d;
+    if (q.r) { plan.push({ d: 5, zeigen() { zeige(true); ton(780); } }); s += 5; }
+  }
+  return plan;
+}
+const NAMEN = { mitmachen: 'Mitmachen', reaktion: 'Reaktion', entscheiden: 'Entscheiden' };
+const vorspann = () => ({ d: 4, zeigen() { mitte.innerHTML = `<div class="zentral"><h2>${NAMEN[art]}</h2><p>Steht auf und stellt euch neben euren Platz.</p><div class="zahl" style="font-size:min(34vh,40vw)">4</div></div>`; }, tick(x) { mitte.querySelector('.zahl').textContent = Math.ceil(4 - x); } });
+const ausklang = () => ({ d: 16, zeigen() { mitte.innerHTML = '<div class="zentral"><h2 aria-live="polite">Einatmen</h2><div class="atem"></div><p>Zum Schluss werden wir ganz ruhig.</p></div>'; ton(440); },
+  tick(x) { const ein = x % 8 < 4, k = ein ? x % 4 / 4 : 1 - x % 4 / 4, w = k * k * (3 - 2 * k); mitte.querySelector('.atem').style.transform = `scale(${(.55 + .6 * w).toFixed(3)})`; const h = mitte.querySelector('h2'), s = ein ? 'Einatmen' : 'Ausatmen'; if (h.textContent !== s) h.textContent = s; } });
+
+function starten(a) {
+  if (a === 'mitmachen' && !aktive().length) return melden(E.leise ? 'Bei „Leise“ bleibt keine Übung übrig. Wähle unter „Übungen auswählen“ mehr aus.' : 'Wähle unter „Übungen auswählen“ mindestens eine Übung aus.');
+  if (a === 'entscheiden' && E.fragen === 'eigene' && !fertigeFragen().length) { $('fragenDetails').open = true; return melden('Trage zuerst mindestens eine eigene Frage mit beiden Antworten ein.'); }
+  art = a; schritte = [vorspann(), ...(a === 'mitmachen' ? planMitmachen() : a === 'reaktion' ? planReaktion() : planEntscheiden()), ausklang()];
+  gesamt = schritte.reduce((s, x) => s + x.d, 0);
+  $('start').inert = true; document.body.style.overflow = 'hidden'; $('spiel').hidden = false; $('hinweis').hidden = true;
+  $('bPause').hidden = $('bWeiter').hidden = false;
+  fertig = false; setPause(false); tonAn(); wachBleiben(); laufend = true; gehe(0); letzte = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(bild);
+  $('bPause').focus({ preventScroll: true });
+}
+function melden(s) { $('hinweis').textContent = s; $('hinweis').hidden = false; $('hinweis').scrollIntoView({ block: 'center' }); }
+function gehe(i) { nr = i; t = 0; figuren = []; if (i >= schritte.length) return schluss(); schritte[i].zeigen(); }
+function bild(jetzt) {
+  if (!laufend) return;
+  const dt = Math.min(.25, Math.max(0, (jetzt - letzte) / 1000)); letzte = jetzt;
+  if (!pause) {
+    t += dt;
+    if (t >= schritte[nr].d) gehe(nr + 1);
+    if (!laufend) return;
+    const s = schritte[nr]; if (s.tick) s.tick(t);
+    for (const [f, u] of figuren) f.zeit(u, t);
+    let vorbei = t; for (let i = 0; i < nr; i++) vorbei += schritte[i].d;
+    $('balken').style.transform = `scaleX(${(vorbei / gesamt).toFixed(4)})`;
+    const r = Math.max(0, Math.ceil(gesamt - vorbei)), rs = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); if ($('rest').textContent !== rs) $('rest').textContent = rs;
+  }
+  raf = requestAnimationFrame(bild);
+}
+function schluss() {
+  laufend = false; fertig = true; $('balken').style.transform = 'scaleX(1)'; $('rest').textContent = '0:00'; $('bPause').hidden = $('bWeiter').hidden = true;
+  mitte.innerHTML = '<div class="zentral"><h2>Geschafft!</h2><p>Setzt euch leise hin. Weiter geht es.</p><div class="fertig"><button class="haupt" type="button" id="zurListe">Fertig</button><button type="button" id="nochmal">Noch eine Runde</button></div></div>';
+  $('zurListe').onclick = beenden; $('nochmal').onclick = () => starten(art);
+}
+function beenden() {
+  laufend = false; cancelAnimationFrame(raf); figuren = []; $('spiel').hidden = true; $('start').inert = false; document.body.style.overflow = ''; mitte.innerHTML = '';
+  if (wach) { wach.release().catch(() => {}); wach = null; }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+}
+function setPause(p) { pause = p; $('pausiert').hidden = !p; $('bPause').textContent = p ? 'Fortsetzen' : 'Anhalten'; }
+$('bPause').onclick = () => setPause(!pause);
+$('bWeiter').onclick = () => { setPause(false); gehe(nr + 1); };
+$('bEnde').onclick = beenden;
+const voll = $('spiel').requestFullscreen || $('spiel').webkitRequestFullscreen;
+$('bVoll').hidden = !voll || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+$('bVoll').onclick = () => { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const p = voll.call($('spiel')); if (p && p.catch) p.catch(() => {}); } };
+document.addEventListener('keydown', e => {
+  if ($('spiel').hidden) return;
+  if (e.key === 'Escape') beenden();
+  else if (!fertig && e.key === 'ArrowRight') $('bWeiter').click();
+  else if (!fertig && e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setPause(!pause); }
+});
+
+/* Bildschirm anlassen, Ton (kurzer weicher Klang, ohne Audiodatei) */
+function wachBleiben() { if (navigator.wakeLock && !wach) navigator.wakeLock.request('screen').then(w => { if ($('spiel').hidden) w.release(); else { wach = w; w.addEventListener('release', () => { wach = null; }); } }).catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && laufend) wachBleiben(); });
+let ac = null;
+function tonAn() { if (!E.ton) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
+function ton(hz) {
+  if (!E.ton || !ac || ac.state !== 'running') return;
+  const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime; o.frequency.value = hz; o.type = 'sine';
+  g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.25, n + .015); g.gain.exponentialRampToValueAtTime(.001, n + .4); o.connect(g).connect(ac.destination); o.start(n); o.stop(n + .42);
+}
+
+/* ---------- Startseite des Tools ---------- */
+const standbild = (el, u, zoepfe) => { const f = figur(el, zoepfe); f.pose(u.foto); };
+standbild($('bildMit'), U.hampelmann);
+$('bildRea').innerHTML = zeichenSatz('farben').map(z => `<i style="background:${z.sb};color:${z.sf}">${z.bild}</i>`).join('');
+$('bildEnt').innerHTML = '<i style="background:#1d4ed8"></i><i style="background:#b93a0a"></i>';
+standbild($('bildEnt').children[0], U.boxen); standbild($('bildEnt').children[1], U.kniebeuge, 1);
+document.querySelectorAll('.start').forEach(b => { b.onclick = () => starten(b.dataset.art); });
+$('zufall').onclick = () => { const a = ['reaktion', 'entscheiden']; if (aktive().length) a.push('mitmachen'); let w = a[Math.floor(Math.random() * a.length)]; if (w === 'entscheiden' && E.fragen === 'eigene' && !fertigeFragen().length) w = 'reaktion'; starten(w); };
+listeMalen(); malen();
+}
+</script>
+</html>
